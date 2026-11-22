@@ -3,12 +3,17 @@ import type {
   StateItem as AssistantRunStateItem
 } from '@metorial/product-assistant-client';
 import type {
+  DashboardInstanceAssistantsFilesGetOutput,
+  DashboardInstanceAssistantsFilesListQuery,
   DashboardInstanceAssistantsGetOutput,
   DashboardInstanceAssistantsListQuery,
+  DashboardInstanceAssistantsPreferencesGetOutput,
+  DashboardInstanceAssistantsPreferencesUpdateBody,
   DashboardInstanceConversationsCreateBody,
   DashboardInstanceConversationsGetOutput,
   DashboardInstanceConversationsListQuery,
   DashboardInstanceConversationsUpdateBody,
+  DashboardInstanceConversationsMessagesApprovalsBody,
   DashboardInstanceConversationsMessagesCreateBody,
   DashboardInstanceConversationsMessagesGetOutput,
   DashboardInstanceConversationsMessagesListQuery
@@ -24,8 +29,12 @@ export type AssistantConversation = DashboardInstanceConversationsGetOutput;
 export type AssistantConversationMessage = DashboardInstanceConversationsMessagesGetOutput;
 export type AssistantLiveState = AssistantRunState;
 export type AssistantLiveStateItem = AssistantRunStateItem;
+export type AssistantPreference = DashboardInstanceAssistantsPreferencesGetOutput;
+export type AssistantFile = DashboardInstanceAssistantsFilesGetOutput;
+export type AssistantFileArea = AssistantFile['area'];
+export type AssistantWriteApproval = AssistantPreference['writeApproval'];
 
-export let metorialAssistantSlug = 'test';
+export let metorialAssistantSlug = 'dashboard';
 export let defaultAssistantSlug = metorialAssistantSlug;
 
 type AssistantScope = {
@@ -117,6 +126,120 @@ export let useFixedAssistant = (
 ) => {
   return useAssistant(organizationId, instanceId, assistantSlug ?? defaultAssistantSlug);
 };
+
+export let assistantPreferenceLoader = createLoader({
+  name: 'assistantPreference',
+  parents: [],
+  fetch: (i: AssistantScope & { assistantId: string }) =>
+    withAuth(sdk => sdk.assistant.assistants.preferences.get(i.instanceId, i.assistantId)),
+  mutators: {
+    update: async (
+      i: DashboardInstanceAssistantsPreferencesUpdateBody,
+      { input: { instanceId, assistantId }, setOutput }
+    ) => {
+      let preference = await withAuth(sdk =>
+        sdk.assistant.assistants.preferences.update(instanceId, assistantId, i)
+      );
+
+      setOutput(preference);
+
+      return preference;
+    }
+  }
+});
+
+export let useAssistantPreference = (
+  organizationId: string | null | undefined,
+  instanceId: string | null | undefined,
+  assistantId: string | null | undefined
+) => {
+  let preference = assistantPreferenceLoader.use(
+    organizationId && instanceId && assistantId
+      ? {
+          organizationId,
+          instanceId,
+          assistantId
+        }
+      : null
+  );
+
+  return {
+    ...preference,
+    useUpdateMutator: preference.useMutator('update')
+  };
+};
+
+export let assistantFilesLoader = createLoader({
+  name: 'assistantFiles',
+  parents: [],
+  fetch: (
+    i: AssistantScope & { assistantId: string } & DashboardInstanceAssistantsFilesListQuery
+  ) => withAuth(sdk => sdk.assistant.assistants.files.list(i.instanceId, i.assistantId, i)),
+  mutators: {}
+});
+
+export let useAssistantFiles = (
+  organizationId: string | null | undefined,
+  instanceId: string | null | undefined,
+  assistantId: string | null | undefined,
+  query?: DashboardInstanceAssistantsFilesListQuery | null
+) => {
+  return usePaginator(
+    pagination =>
+      assistantFilesLoader.use(
+        organizationId && instanceId && assistantId && query !== null
+          ? {
+              organizationId,
+              instanceId,
+              assistantId,
+              ...pagination,
+              ...(query ?? {})
+            }
+          : null
+      ),
+    organizationId && instanceId && assistantId
+      ? `${organizationId}:${instanceId}:${assistantId}:${query?.area ?? 'all'}`
+      : null
+  );
+};
+
+export let assistantFileLoader = createLoader({
+  name: 'assistantFile',
+  parents: [assistantFilesLoader],
+  fetch: (i: AssistantScope & { assistantId: string; assistantFileId: string }) =>
+    withAuth(sdk =>
+      sdk.assistant.assistants.files.get(i.instanceId, i.assistantId, i.assistantFileId)
+    ),
+  mutators: {}
+});
+
+export let useAssistantFile = (
+  organizationId: string | null | undefined,
+  instanceId: string | null | undefined,
+  assistantId: string | null | undefined,
+  assistantFileId: string | null | undefined
+) => {
+  return assistantFileLoader.use(
+    organizationId && instanceId && assistantId && assistantFileId
+      ? {
+          organizationId,
+          instanceId,
+          assistantId,
+          assistantFileId
+        }
+      : null
+  );
+};
+
+export let useDeleteAssistantFile = assistantFilesLoader.createExternalMutator(
+  (i: AssistantScope & { assistantId: string; assistantFileId: string }) =>
+    withAuth(sdk =>
+      sdk.assistant.assistants.files.delete(i.instanceId, i.assistantId, i.assistantFileId)
+    ),
+  {
+    disableToast: true
+  }
+);
 
 export let conversationsLoader = createLoader({
   name: 'assistantConversations',
@@ -263,6 +386,25 @@ export let useCreateConversationMessage = conversationMessagesLoader.createExter
     disableToast: true
   }
 );
+
+export let useRespondToConversationApprovals =
+  conversationMessagesLoader.createExternalMutator(
+    (
+      i: DashboardInstanceConversationsMessagesApprovalsBody &
+        ConversationScope & { assistantMessageId: string }
+    ) =>
+      withAuth(sdk =>
+        sdk.assistant.conversations.messages.approvals(
+          i.instanceId,
+          i.assistantConversationId,
+          i.assistantMessageId,
+          { responses: i.responses, remember: i.remember }
+        )
+      ),
+    {
+      disableToast: true
+    }
+  );
 
 export let useCancelConversationMessage = conversationMessagesLoader.createExternalMutator(
   (i: ConversationScope & { assistantMessageId: string }) =>

@@ -1,6 +1,7 @@
 import type { AssistantLiveStateItem } from '@metorial/state';
 import { Error } from '@metorial/ui';
 import styled from 'styled-components';
+import { ApprovalCard, hasOpenApproval } from './approvalCard';
 import {
   JsonBlock,
   ToolContentStack,
@@ -101,32 +102,44 @@ let toolPresentations: Record<string, ToolPresentation> = {
   }
 };
 
-export let McpToolCard = (p: { item: McpItem }) => {
+let getCallsStatus = (calls: McpItem['calls']): 'running' | 'completed' | 'failed' => {
+  let hasFailure = calls.some(call => call.status == 'failed' && !isDeniedCall(call));
+  if (hasFailure) return 'failed';
+
+  let isActive = calls.some(
+    call => call.status == 'running' || call.status == 'waiting_for_user'
+  );
+  return isActive ? 'running' : 'completed';
+};
+
+let isDeniedCall = (call: McpItem['calls'][number]) => call.approval?.decision == 'deny';
+
+let McpToolBody = (p: { item: McpItem; calls: McpItem['calls'] }) => {
   let item = p.item;
-  let status: 'running' | 'completed' | 'failed' = item.calls.some(
-    call => call.status == 'failed'
-  )
-    ? 'failed'
-    : item.calls.some(call => call.status == 'running')
-      ? 'running'
-      : 'completed';
+  let calls = p.calls;
+  let status = getCallsStatus(calls);
+  let approvalCall = calls.length == 1 ? calls[0]!.approval : undefined;
 
   let presentation = toolPresentations[item.tool.key];
-  let errors = item.calls.filter(call => call.error);
+  let errors = calls.filter(call => call.error && !isDeniedCall(call));
 
-  let summary = presentation
-    ? status == 'running'
-      ? presentation.running
-      : presentation.done
-    : `${status == 'running' ? 'Running' : 'Ran'} tool ${item.tool.name}`;
+  let summary = approvalCall
+    ? approvalCall.title
+    : presentation
+      ? status == 'running'
+        ? presentation.running
+        : presentation.done
+      : `${status == 'running' ? 'Running' : 'Ran'} tool ${item.tool.name}`;
+
+  let secondaryText = approvalCall?.decision
+    ? approvalCall.decision == 'approve'
+      ? 'Approved'
+      : 'Denied'
+    : presentation?.secondary?.(calls);
 
   if (presentation) {
     return (
-      <ToolDisclosureCard
-        summary={summary}
-        secondaryText={presentation.secondary?.(item.calls)}
-        status={status}
-      >
+      <ToolDisclosureCard summary={summary} secondaryText={secondaryText} status={status}>
         {errors.length ? (
           <ToolContentStack>
             {errors.map(call => (
@@ -139,15 +152,15 @@ export let McpToolCard = (p: { item: McpItem }) => {
   }
 
   return (
-    <ToolDisclosureCard summary={summary} status={status} defaultOpen={true}>
+    <ToolDisclosureCard
+      summary={summary}
+      secondaryText={secondaryText}
+      status={status}
+      defaultOpen={!approvalCall}
+    >
       <ToolContentStack>
-        {item.calls.map(call => (
+        {calls.map(call => (
           <CallBlock key={call.id}>
-            {/* <div>
-              <CallTitle>{item.tool.name}</CallTitle>
-              <CallSummary>{getCallSummary(call.input) ?? 'Tool call'}</CallSummary>
-            </div> */}
-
             <ToolSection>
               <ToolSectionLabel>Input</ToolSectionLabel>
               <JsonBlock value={call.input} />
@@ -160,10 +173,34 @@ export let McpToolCard = (p: { item: McpItem }) => {
               </ToolSection>
             )}
 
-            {call.error && <Error>{call.error.message}</Error>}
+            {call.error && !isDeniedCall(call) && <Error>{call.error.message}</Error>}
           </CallBlock>
         ))}
       </ToolContentStack>
     </ToolDisclosureCard>
+  );
+};
+
+export let McpToolCard = (p: { item: McpItem; messageId?: string }) => {
+  let openApprovals = p.item.calls.filter(hasOpenApproval);
+  let otherCalls = p.item.calls.filter(call => !hasOpenApproval(call));
+
+  if (!openApprovals.length) {
+    return <McpToolBody item={p.item} calls={otherCalls} />;
+  }
+
+  return (
+    <ToolContentStack style={{ width: '100%' }}>
+      {otherCalls.length ? <McpToolBody item={p.item} calls={otherCalls} /> : null}
+
+      {openApprovals.map(call => (
+        <ApprovalCard
+          key={call.id}
+          toolName={p.item.tool.name}
+          call={call}
+          messageId={p.messageId}
+        />
+      ))}
+    </ToolContentStack>
   );
 };

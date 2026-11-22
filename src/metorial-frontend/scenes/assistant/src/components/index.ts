@@ -1,4 +1,6 @@
+export * from './approvalContext';
 export * from './composer';
+export * from './filesPanel';
 export * from './helpers';
 export * from './suggestions';
 export * from './textShimmer';

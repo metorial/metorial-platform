@@ -70,3 +70,16 @@ export let getTranscriptEntries = (
 
   return entries;
 };
+
+export let hasOpenApprovals = (messages: AssistantConversationMessage[]) => {
+  return messages.some(message =>
+    getPersistedMessageItems(message).some(
+      item =>
+        item.type == 'tool' &&
+        item.calls.some(
+          call =>
+            call.status == 'waiting_for_user' && !!call.approval && !call.approval.decision
+        )
+    )
+  );
+};

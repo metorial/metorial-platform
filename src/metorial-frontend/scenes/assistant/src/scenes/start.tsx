@@ -1,11 +1,12 @@
 import { renderWithLoader } from '@metorial/data-hooks';
 import {
-  useMetorialAssistantEnabled,
   metorialAssistantSlug,
   useAssistant,
   useCreateConversation,
   useCurrentInstance,
   useCurrentOrganization,
+  useDashboardAgentEnabled,
+  useMetorialAssistantEnabled,
   useUser
 } from '@metorial/state';
 import { theme } from '@metorial/ui';
@@ -221,6 +222,11 @@ let Description = styled.p`
 
 let defaultSuggestions: AssistantSuggestion[] = [
   {
+    id: 'attention',
+    label: 'What needs my attention?',
+    prompt: 'Look through this instance and tell me what needs my attention right now.'
+  },
+  {
     id: 'provider-errors',
     label: 'Summarize provider errors',
     prompt: 'Summarize the most important provider errors in this instance.'
@@ -229,11 +235,6 @@ let defaultSuggestions: AssistantSuggestion[] = [
     id: 'configuration-review',
     label: 'Review configuration',
     prompt: 'Review this instance configuration and suggest the most useful next steps.'
-  },
-  {
-    id: 'find-files',
-    label: 'Find relevant files',
-    prompt: 'Find the most relevant files and recent changes for the issue I am investigating.'
   }
 ];
 
@@ -389,6 +390,7 @@ let AssistantBrandIcon = () => {
 };
 
 let AssistantStartSceneInner = (p: {
+  enabled?: boolean;
   assistantSlug?: string;
   showBrandIcon?: boolean;
   showHeader?: boolean;
@@ -477,7 +479,11 @@ let AssistantStartSceneInner = (p: {
 };
 
 export let AssistantStartScene = (p: Parameters<typeof AssistantStartSceneInner>[0]) => {
-  let enabled = useMetorialAssistantEnabled();
+  let projectAssistantEnabled = useMetorialAssistantEnabled();
+  let dashboardAgentEnabled = useDashboardAgentEnabled();
+  let isDashboardAgent = (p.assistantSlug ?? metorialAssistantSlug) == metorialAssistantSlug;
+  let enabled =
+    p.enabled ?? (isDashboardAgent ? dashboardAgentEnabled : projectAssistantEnabled);
   if (!enabled) return null;
 
   return <AssistantStartSceneInner {...p} />;

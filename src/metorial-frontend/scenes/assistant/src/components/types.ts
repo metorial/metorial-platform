@@ -36,3 +36,12 @@ export type AssistantConversationNavigationState = {
   initialPrompt?: string;
   initialModelId?: string;
 } | null;
+
+export type AssistantPermissionMode = 'ask' | 'allow_all';
+
+export type AssistantPermissionControl = {
+  value: AssistantPermissionMode;
+  onChange?: (value: AssistantPermissionMode) => void;
+  disabled?: boolean;
+  hint?: string;
+};

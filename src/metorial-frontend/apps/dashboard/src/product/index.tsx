@@ -344,6 +344,12 @@ let DeployPage = dynamicPage(() =>
   import('./pages/setup-provider').then(c => c.SetupProviderPage)
 );
 let ExplorerPage = dynamicPage(() => import('./pages/explorer').then(c => c.ExplorerPage));
+let AssistantPage = dynamicPage(() =>
+  import('./pages/(assistant)/start').then(c => c.AssistantPage)
+);
+let AssistantConversationPage = dynamicPage(() =>
+  import('./pages/(assistant)/conversation').then(c => c.AssistantConversationPage)
+);
 let DocumentPage = dynamicPage(() => import('./pages/doc').then(c => c.DocumentPage));
 let SkillItemDocumentPage = dynamicPage(() =>
   import('./pages/skill-item-document').then(c => c.SkillItemDocumentPage)
@@ -692,6 +698,31 @@ export let productExplorerSlice = createSlice([
             element: <ExplorerPage />
           }
         ]
+      }
+    ]
+  }
+]);
+
+export let productAssistantSlice = createSlice([
+  {
+    element: <ProductWrapper />,
+
+    children: [
+      {
+        path: 'assistant',
+        element: (
+          <FlaggedPage flag="dashboard-agent">
+            <AssistantPage />
+          </FlaggedPage>
+        )
+      },
+      {
+        path: 'assistant/conversation/:assistantConversationId',
+        element: (
+          <FlaggedPage flag="dashboard-agent">
+            <AssistantConversationPage />
+          </FlaggedPage>
+        )
       }
     ]
   }
@@ -1714,6 +1745,7 @@ export let productSlice = createSlice([
       ...productLogsSlice.routes,
       ...productTraceDetailSlice.routes,
       ...productExplorerSlice.routes,
+      ...productAssistantSlice.routes,
       ...productDocumentSlice.routes,
       ...productIntegrationsSlice.routes,
       ...productCallbacksSlice.routes,

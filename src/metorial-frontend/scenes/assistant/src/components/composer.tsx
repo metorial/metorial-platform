@@ -4,7 +4,11 @@ import { useMemo, useRef } from 'react';
 import TextareaAutosize from 'react-textarea-autosize';
 import styled from 'styled-components';
 import { AssistantSuggestions } from './suggestions';
-import type { AssistantModelOption, AssistantSuggestion } from './types';
+import type {
+  AssistantModelOption,
+  AssistantPermissionControl,
+  AssistantSuggestion
+} from './types';
 
 let ComposerRoot = styled.div`
   display: flex;
@@ -79,6 +83,17 @@ let ModelSelectWrap = styled.div`
   max-width: 200px;
 `;
 
+let PermissionSelectWrap = styled.div`
+  width: 100%;
+  min-width: 0;
+  max-width: 180px;
+`;
+
+let permissionItems = [
+  { id: 'ask', label: 'Ask Before Writing' },
+  { id: 'allow_all', label: 'Allow All Writes' }
+];
+
 let SendButton = styled.button<{ 'data-disabled'?: 'true' | 'false' }>`
   display: flex;
   align-items: center;
@@ -131,6 +146,7 @@ export let AssistantComposer = (p: {
   onSelectSuggestion?: (suggestion: AssistantSuggestion) => void;
   submitLabel?: string;
   minRows?: number;
+  permission?: AssistantPermissionControl;
 }) => {
   let inputRef = useRef<HTMLTextAreaElement | null>(null);
   let modelItems = useMemo(
@@ -181,6 +197,22 @@ export let AssistantComposer = (p: {
                   items={modelItems}
                 />
               </ModelSelectWrap>
+            )}
+
+            {p.permission && (
+              <PermissionSelectWrap title={p.permission.hint}>
+                <Select
+                  size="1"
+                  label="Write Permissions"
+                  hideLabel
+                  disabled={p.permission.disabled || !p.permission.onChange}
+                  value={p.permission.value}
+                  onChange={value =>
+                    p.permission?.onChange?.(value == 'allow_all' ? 'allow_all' : 'ask')
+                  }
+                  items={permissionItems}
+                />
+              </PermissionSelectWrap>
             )}
           </FooterLeft>
 

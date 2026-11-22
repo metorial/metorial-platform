@@ -13,3 +13,10 @@ export let useMetorialAssistantEnabled = () => {
 
   return aiAvailable && organization.data?.currentProject?.assistantEnabled === true;
 };
+
+export let useDashboardAgentEnabled = () => {
+  let flags = useDashboardFlags();
+  let aiAvailable = useAiAvailable();
+
+  return aiAvailable && flags.data?.flags['dashboard-agent'] === true;
+};

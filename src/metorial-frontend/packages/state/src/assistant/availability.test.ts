@@ -13,7 +13,11 @@ vi.mock('../organization/loaders/flags', () => ({
   useDashboardFlags: mocks.useDashboardFlags
 }));
 
-import { useAiAvailable, useMetorialAssistantEnabled } from './availability';
+import {
+  useAiAvailable,
+  useDashboardAgentEnabled,
+  useMetorialAssistantEnabled
+} from './availability';
 
 let aiFlags = (value: boolean | undefined) => ({
   data: value === undefined ? null : { flags: { 'ai-available': value } }
@@ -45,5 +49,16 @@ describe('assistant UI availability', () => {
 
     expect(useAiAvailable()).toBe(enabled);
     expect(useMetorialAssistantEnabled()).toBe(enabled);
+  });
+
+  it.each([
+    [{ 'ai-available': true, 'dashboard-agent': true }, true],
+    [{ 'ai-available': true, 'dashboard-agent': false }, false],
+    [{ 'ai-available': true }, false],
+    [{ 'ai-available': false, 'dashboard-agent': true }, false]
+  ])('requires ai-available and the dashboard-agent flag (%j)', (flags, enabled) => {
+    mocks.useDashboardFlags.mockReturnValue({ data: { flags } });
+
+    expect(useDashboardAgentEnabled()).toBe(enabled);
   });
 });

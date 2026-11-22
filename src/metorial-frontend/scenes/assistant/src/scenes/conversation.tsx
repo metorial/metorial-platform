@@ -1,25 +1,33 @@
 import { renderWithLoader } from '@metorial/data-hooks';
 import {
-  useMetorialAssistantEnabled,
   conversationsLoader,
+  metorialAssistantSlug,
+  useAssistantPreference,
   useConversationHistory,
   useCurrentInstance,
-  useCurrentOrganization
+  useCurrentOrganization,
+  useMetorialAssistantEnabled
 } from '@metorial/state';
 import { Button, Error, Text, theme } from '@metorial/ui';
-import { RiCloseLine } from '@remixicon/react';
+import { RiCloseLine, RiFolderLine } from '@remixicon/react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import {
+  AssistantApprovalContext,
   AssistantComposer,
+  AssistantFilesPanel,
   AssistantTranscript,
   getMessageText,
+  hasOpenApprovals,
+  type AssistantApprovalContextValue,
   type AssistantConversationNavigationState,
   type AssistantModelOption,
+  type AssistantPermissionControl,
   type AssistantSuggestion,
   type AssistantTranscriptMessageMeta
 } from '../components';
+import { getAssistantPageContext } from '../lib/pageContext';
 
 let ConversationScrollContainer = styled.div`
   height: 100%;
@@ -55,6 +63,12 @@ let ComposerDock = styled.div`
   justify-content: center;
   background: ${theme.colors.background};
   padding-bottom: 20px;
+`;
+
+let ComposerToolbar = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
 `;
 
 let FollowupCard = styled.div`
@@ -109,7 +123,7 @@ let defaultSuggestions: AssistantSuggestion[] = [
   {
     id: 'review',
     label: 'Review recent changes',
-    prompt: 'Review the relevant files and explain the most important changes.'
+    prompt: 'Review what changed recently and explain the most important differences.'
   }
 ];
 
@@ -148,6 +162,7 @@ let getComposerParentMessageId = (d: {
 };
 
 let AssistantConversationSceneInner = (p: {
+  enabled?: boolean;
   assistantConversationId?: string;
   initialPrompt?: string;
   initialModelId?: string;
@@ -186,6 +201,7 @@ let AssistantConversationSceneInner = (p: {
     pendingParentMessageId?: string | null;
   } | null>(null);
   let [isSubmittingComposer, setIsSubmittingComposer] = useState(false);
+  let [isFilesOpen, setIsFilesOpen] = useState(false);
   let didConsumeInitialPromptRef = useRef(false);
   let scrollContainerRef = useRef<HTMLDivElement | null>(null);
   let shouldAutoScrollRef = useRef(true);
@@ -219,6 +235,56 @@ let AssistantConversationSceneInner = (p: {
     rootMessageId: history.conversation.data?.rootMessageId
   });
   let conversationTitle = history.conversation.data?.title?.trim() || null;
+
+  let assistant = history.conversation.data?.assistant;
+  let isDashboardAgent = assistant?.slug == metorialAssistantSlug;
+  let getMessageContext = () => (isDashboardAgent ? getAssistantPageContext() : undefined);
+
+  let preference = useAssistantPreference(
+    organization.data?.id,
+    instance.data?.id,
+    isDashboardAgent ? assistant?.id : null
+  );
+  let updatePreference = preference.useUpdateMutator();
+  let hasConversationGrant = history.conversation.data?.writeApprovalGrant == 'allow_all';
+  let permission: AssistantPermissionControl | undefined =
+    isDashboardAgent && preference.data
+      ? {
+          value:
+            hasConversationGrant || preference.data.writeApproval == 'allow_all'
+              ? 'allow_all'
+              : 'ask',
+          disabled: preference.isLoading || updatePreference.isLoading,
+          hint: hasConversationGrant
+            ? 'All writes are allowed in this conversation.'
+            : 'Choose whether the agent asks before making changes.',
+          onChange: hasConversationGrant
+            ? undefined
+            : writeApproval => void updatePreference.mutate({ writeApproval })
+        }
+      : undefined;
+
+  let approvalContext = useMemo<AssistantApprovalContextValue>(
+    () => ({
+      respond: async response => {
+        try {
+          await history.respondToApprovals({
+            messageId: response.messageId,
+            responses: [{ toolCallId: response.toolCallId, decision: response.decision }],
+            remember: response.remember
+          });
+          shouldAutoScrollRef.current = true;
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      isResponding: history.isRespondingToApprovals,
+      RenderError: history.approvalsMutator.RenderError
+    }),
+    [history.respondToApprovals, history.isRespondingToApprovals, history.approvalsMutator]
+  );
+  let isAwaitingApproval = hasOpenApprovals(history.currentMessages);
 
   useEffect(() => {
     if (!assistantConversationId || !history.conversation.data) return;
@@ -278,7 +344,8 @@ let AssistantConversationSceneInner = (p: {
       .submitMessage({
         text: initialPrompt,
         parentMessageId,
-        modelId: initialModelId ?? selectedModelId
+        modelId: initialModelId ?? selectedModelId,
+        context: getMessageContext()
       })
       .then(() => {
         shouldAutoScrollRef.current = true;
@@ -321,7 +388,8 @@ let AssistantConversationSceneInner = (p: {
       .submitMessage({
         text: followup.text,
         parentMessageId: composerParentMessageId,
-        modelId: followup.modelId
+        modelId: followup.modelId,
+        context: getMessageContext()
       })
       .catch(() => {
         if (!didCancel) setQueuedFollowup(followup);
@@ -441,7 +509,8 @@ let AssistantConversationSceneInner = (p: {
       await history.submitMessage({
         text: nextText,
         parentMessageId: composerParentMessageId,
-        modelId: selectedModelId
+        modelId: selectedModelId,
+        context: getMessageContext()
       });
     } catch {
       setDraft(nextText);
@@ -475,7 +544,8 @@ let AssistantConversationSceneInner = (p: {
       await history.submitMessage({
         text: editingDraft,
         parentMessageId,
-        modelId: selectedModelId
+        modelId: selectedModelId,
+        context: getMessageContext()
       });
     } catch {
       return;
@@ -520,21 +590,23 @@ let AssistantConversationSceneInner = (p: {
         {history.streamError && <Error>{history.streamError}</Error>}
 
         <TranscriptPanel>
-          <AssistantTranscript
-            messages={history.currentMessages}
-            liveState={history.liveState}
-            isWaitingForResponse={history.isWaitingForResponse}
-            error={history.submitError}
-            messageMetaById={messageMetaById}
-            editingMessageId={editingMessageId}
-            editingValue={editingDraft}
-            isSubmittingEdit={history.isCreatingMessage}
-            onStartEdit={handleStartEdit}
-            onEditingChange={setEditingDraft}
-            onCancelEdit={handleCancelEdit}
-            onSubmitEdit={handleSubmitEdit}
-            onSelectReferenceMessage={history.setReferenceMessage}
-          />
+          <AssistantApprovalContext.Provider value={approvalContext}>
+            <AssistantTranscript
+              messages={history.currentMessages}
+              liveState={history.liveState}
+              isWaitingForResponse={history.isWaitingForResponse}
+              error={history.submitError}
+              messageMetaById={messageMetaById}
+              editingMessageId={editingMessageId}
+              editingValue={editingDraft}
+              isSubmittingEdit={history.isCreatingMessage}
+              onStartEdit={handleStartEdit}
+              onEditingChange={setEditingDraft}
+              onCancelEdit={handleCancelEdit}
+              onSubmitEdit={handleSubmitEdit}
+              onSelectReferenceMessage={history.setReferenceMessage}
+            />
+          </AssistantApprovalContext.Provider>
         </TranscriptPanel>
 
         <ComposerDock>
@@ -557,6 +629,22 @@ let AssistantConversationSceneInner = (p: {
             </FollowupCard>
           )}
 
+          {isDashboardAgent && assistant && (
+            <ComposerToolbar>
+              <Button
+                type="button"
+                size="1"
+                variant="ghost"
+                iconLeft={<RiFolderLine />}
+                onClick={() => setIsFilesOpen(true)}
+              >
+                Files
+              </Button>
+            </ComposerToolbar>
+          )}
+
+          <updatePreference.RenderError />
+
           <AssistantComposer
             value={draft}
             onChange={setDraft}
@@ -569,8 +657,22 @@ let AssistantConversationSceneInner = (p: {
             onSelectModel={setSelectedModelId}
             suggestions={p.suggestions ?? defaultSuggestions}
             onSelectSuggestion={suggestion => setDraft(suggestion.prompt)}
+            permission={permission}
+            placeholder={
+              isAwaitingApproval
+                ? 'Approve or deny the action above, or send a message to deny it and continue'
+                : undefined
+            }
           />
         </ComposerDock>
+
+        {isDashboardAgent && assistant && (
+          <AssistantFilesPanel
+            isOpen={isFilesOpen}
+            onOpenChange={setIsFilesOpen}
+            assistantId={assistant.id}
+          />
+        )}
       </ConversationLayout>
     </ConversationScrollContainer>
   ));
@@ -579,8 +681,8 @@ let AssistantConversationSceneInner = (p: {
 export let AssistantConversationScene = (
   p: Parameters<typeof AssistantConversationSceneInner>[0]
 ) => {
-  let enabled = useMetorialAssistantEnabled();
-  if (!enabled) return null;
+  let projectAssistantEnabled = useMetorialAssistantEnabled();
+  if (!(p.enabled ?? projectAssistantEnabled)) return null;
 
   return <AssistantConversationSceneInner {...p} />;
 };

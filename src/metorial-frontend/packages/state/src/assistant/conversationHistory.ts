@@ -15,7 +15,8 @@ import type {
 import {
   useAllConversationMessages,
   useConversation,
-  useCreateConversationMessage
+  useCreateConversationMessage,
+  useRespondToConversationApprovals
 } from './loaders/assistant';
 
 export type AssistantHistoryMessageQuery = Omit<
@@ -87,6 +88,7 @@ let isLiveItemRunning = (item: AssistantLiveStateItem) => {
       return item.operations.some(operation => operation.status == 'running');
     case 'files/write':
     case 'document/edit':
+    case 'tool_search':
     case 'shell':
     case 'message':
     case 'reasoning':
@@ -297,6 +299,7 @@ export let useConversationHistory = (
     }
   );
   let createMessage = useCreateConversationMessage();
+  let respondToApprovals = useRespondToConversationApprovals();
 
   usePollingRefetch(
     conversation.refetch,
@@ -625,6 +628,42 @@ export let useConversationHistory = (
     ]
   );
 
+  let respondToApprovalsMessage = useCallback(
+    async (input: {
+      messageId: string;
+      responses: { toolCallId: string; decision: 'approve' | 'deny'; reason?: string }[];
+      remember?: 'conversation' | 'always';
+    }) => {
+      if (!organizationId || !instanceId || !assistantConversationId) {
+        throw new Error('Missing assistant conversation scope.');
+      }
+
+      let [response, error] = await respondToApprovals.mutate({
+        organizationId,
+        instanceId,
+        assistantConversationId,
+        assistantMessageId: input.messageId,
+        responses: input.responses,
+        remember: input.remember
+      });
+
+      if (error || !response) {
+        throw new Error(error?.data.message ?? 'Unable to respond to approval.');
+      }
+
+      if (response.request?.status == 'pending') {
+        setSettledRequestId(null);
+        setLocalStreamRequestId(response.request.id);
+      }
+
+      conversationRefetchRef.current?.();
+      messagesRefetchRef.current?.();
+
+      return response;
+    },
+    [assistantConversationId, instanceId, organizationId, respondToApprovals]
+  );
+
   let liveItems = liveState?.items ?? [];
   let hasRunningLiveItems = !!activeRequestId && liveItems.some(isLiveItemRunning);
   let isWaitingForResponse = !!activeRequestId && liveItems.length === 0;
@@ -652,6 +691,9 @@ export let useConversationHistory = (
     referenceMessageId: referenceNode?.id ?? null,
     setReferenceMessage,
     submitMessage,
+    respondToApprovals: respondToApprovalsMessage,
+    approvalsMutator: respondToApprovals,
+    isRespondingToApprovals: respondToApprovals.isLoading,
     isCreatingMessage,
     submitError,
     liveState,

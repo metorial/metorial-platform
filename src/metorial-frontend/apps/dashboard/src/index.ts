@@ -8,6 +8,7 @@ export {
 
 export {
   deploySlice,
+  productAssistantSlice,
   productCallbacksSlice,
   productChatSlice,
   productDocumentSlice,

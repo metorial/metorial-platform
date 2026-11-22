@@ -23,15 +23,12 @@ import { McpToolCard } from './tools/mcpTool';
 import { SearchToolCard } from './tools/searchTool';
 import { DocumentEditToolCard, SkillChangesToolCard } from './tools/skillTools';
 import {
-  getStatusLabel,
   ToolContentStack,
-  ToolDetail,
-  ToolHeader,
-  ToolHeaderMain,
+  ToolDisclosureCard,
+  ToolMetaChip,
+  ToolMetaRow,
   ToolPathTag,
-  ToolStatusBadge,
-  ToolSurfaceCard,
-  ToolTitle
+  ToolSurfaceCard
 } from './tools/shared';
 import { WebToolCard } from './tools/webTool';
 import type { AssistantTranscriptMessageMeta } from './types';
@@ -534,23 +531,54 @@ let MessageCard = (p: {
   );
 };
 
+let CompactionDivider = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  color: color-mix(in srgb, ${theme.colors.foreground} 48%, transparent);
+  font-size: 12px;
+  font-weight: 500;
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: color-mix(in srgb, ${theme.colors.foreground} 10%, transparent);
+  }
+`;
+
 let CompactionCard = (p: {
   item: Extract<AssistantLiveStateItem, { type: 'compaction' }>;
 }) => {
   return (
-    <ToolSurfaceCard>
-      <ToolHeader>
-        <ToolHeaderMain>
-          <ToolTitle>Compaction</ToolTitle>
-          <ToolDetail>{p.item.summary ?? 'Compressing conversation history.'}</ToolDetail>
-        </ToolHeaderMain>
-        {p.item.status != 'completed' ? (
-          <ToolStatusBadge data-status={p.item.status}>
-            {getStatusLabel(p.item.status)}
-          </ToolStatusBadge>
-        ) : null}
-      </ToolHeader>
-    </ToolSurfaceCard>
+    <CompactionDivider role="separator">
+      {p.item.status == 'running' ? 'Compacting Conversation' : 'Conversation Compacted'}
+    </CompactionDivider>
+  );
+};
+
+let ToolSearchCard = (p: {
+  item: Extract<AssistantLiveStateItem, { type: 'tool_search' }>;
+}) => {
+  let isRunning = p.item.status == 'running' || p.item.status == 'pending';
+
+  return (
+    <ToolDisclosureCard
+      summary={isRunning ? 'Searching Tools' : 'Searched Tools'}
+      secondaryText={p.item.query}
+      status={p.item.status}
+      defaultOpen={false}
+    >
+      {p.item.results.length ? (
+        <ToolMetaRow>
+          {p.item.results.map(result => (
+            <ToolMetaChip key={result}>{result}</ToolMetaChip>
+          ))}
+        </ToolMetaRow>
+      ) : undefined}
+    </ToolDisclosureCard>
   );
 };
 
@@ -608,7 +636,7 @@ export let AssistantStateItemCard = (p: {
   }
 
   if (p.item.type == 'tool') {
-    return <McpToolCard item={p.item} />;
+    return <McpToolCard item={p.item} messageId={p.message?.id} />;
   }
 
   if (p.item.type == 'error') {
@@ -617,6 +645,10 @@ export let AssistantStateItemCard = (p: {
 
   if (p.item.type == 'compaction') {
     return <CompactionCard item={p.item} />;
+  }
+
+  if (p.item.type == 'tool_search') {
+    return <ToolSearchCard item={p.item} />;
   }
 
   if (p.item.type == 'document/edit') {
