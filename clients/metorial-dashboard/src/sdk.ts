@@ -32,6 +32,8 @@ import {
   MetorialDashboardInstanceConversationsEndpoint,
   MetorialDashboardInstanceConversationsAttachmentsEndpoint,
   MetorialDashboardInstanceConversationsMessagesEndpoint,
+  MetorialDashboardInstanceConversationsMessagesFeedbackEndpoint,
+  MetorialDashboardInstanceConversationsQueueEndpoint,
   MetorialDashboardInstanceConversationsSkillsEndpoint,
   MetorialDashboardInstanceConversationsScopedFilesEndpoint,
   MetorialDashboardInstanceConversationsWorkspaceEndpoint,
@@ -427,6 +429,8 @@ export type AssistantRequestDeltaConnectionOptions = {
   onEvent?: (event: AssistantRequestDeltaEvent) => void | Promise<void>;
   onSnapshot?: (event: AssistantRequestDeltaEvent) => void | Promise<void>;
   onDelta?: (event: AssistantRequestDeltaEvent) => void | Promise<void>;
+  onQueue?: (event: AssistantRequestDeltaEvent) => void | Promise<void>;
+  onDone?: (event: AssistantRequestDeltaEvent) => void | Promise<void>;
   onError?: (event: AssistantRequestDeltaEvent) => void | Promise<void>;
   onClose?: () => void | Promise<void>;
 };
@@ -588,6 +592,10 @@ let createAssistantRequestDeltaConnection = (
           await opts.onSnapshot?.(event);
         } else if (event.event == 'delta') {
           await opts.onDelta?.(event);
+        } else if (event.event == 'queue') {
+          await opts.onQueue?.(event);
+        } else if (event.event == 'done') {
+          await opts.onDone?.(event);
         } else if (event.event == 'error') {
           await opts.onError?.(event);
         }
@@ -1095,7 +1103,13 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
     }),
     memories: new MetorialDashboardInstanceMemoriesEndpoint(manager),
     conversations: Object.assign(new MetorialDashboardInstanceConversationsEndpoint(manager), {
-      messages: new MetorialDashboardInstanceConversationsMessagesEndpoint(manager),
+      messages: Object.assign(
+        new MetorialDashboardInstanceConversationsMessagesEndpoint(manager),
+        {
+          feedback: new MetorialDashboardInstanceConversationsMessagesFeedbackEndpoint(manager)
+        }
+      ),
+      queue: new MetorialDashboardInstanceConversationsQueueEndpoint(manager),
       attachments: new MetorialDashboardInstanceConversationsAttachmentsEndpoint(manager),
       skills: new MetorialDashboardInstanceConversationsSkillsEndpoint(manager),
       workspace: new MetorialDashboardInstanceConversationsWorkspaceEndpoint(manager),

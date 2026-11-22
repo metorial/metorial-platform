@@ -118,6 +118,11 @@ export type DashboardInstanceConversationsGetOutput = {
         imageUrl: string;
       };
     }[];
+    capabilities: {
+      todos: boolean;
+      questions: boolean;
+      handoffTargets: string[];
+    };
     createdAt: Date;
     updatedAt: Date;
   };
@@ -229,6 +234,7 @@ export let mapDashboardInstanceConversationsGetOutput =
               1,
               [2, [1, ['context_window', ['provider', 0, [1, ['image_url']]]]]]
             ],
+            ['capabilities', 0, [1, ['handoff_targets']]],
             'created_at',
             'updated_at'
           ]

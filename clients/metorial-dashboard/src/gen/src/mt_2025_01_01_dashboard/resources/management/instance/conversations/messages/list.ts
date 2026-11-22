@@ -6,7 +6,8 @@ export type ManagementInstanceConversationsMessagesListOutput = {
     id: string;
     conversationItemId: string;
     type: 'root' | 'user' | 'assistant';
-    status: 'pending' | 'waiting_for_user' | 'completed';
+    status:
+      'pending' | 'waiting_for_user' | 'completed' | 'failed' | 'cancelled';
     assistantId: string | null;
     parentMessageId: string | null;
     model: {
@@ -109,6 +110,47 @@ export type ManagementInstanceConversationsMessagesListOutput = {
       createdAt: Date;
       updatedAt: Date;
     };
+    latestRequest: {
+      object: 'assistant.request';
+      id: string;
+      status:
+        'pending' | 'waiting_for_user' | 'completed' | 'cancelled' | 'failed';
+      createdAt: Date;
+      updatedAt: Date;
+    };
+    run: {
+      object: 'assistant.run';
+      id: string;
+      status:
+        | 'pending'
+        | 'running'
+        | 'waiting_for_user'
+        | 'completed'
+        | 'cancelled'
+        | 'failed';
+      startedAt: Date | null;
+      completedAt: Date | null;
+      failedAt: Date | null;
+      cancelledAt: Date | null;
+      durationMs: number | null;
+      activeDurationMs: number | null;
+      error: { message: string } | null;
+    } | null;
+    myFeedback: {
+      object: 'assistant.message.feedback';
+      id: string;
+      rating: 'positive' | 'negative';
+      reasons: (
+        | 'incorrect'
+        | 'ignored_instructions'
+        | 'missed_context'
+        | 'too_long'
+        | 'too_slow'
+      )[];
+      comment: string | null;
+      createdAt: Date;
+      updatedAt: Date;
+    } | null;
     items: Record<string, any>[];
     createdAt: Date;
   }[];
@@ -232,6 +274,23 @@ export let mapManagementInstanceConversationsMessagesListOutput =
               ]
             ]
           ],
+          ['latest_request', 1, 8],
+          [
+            'run',
+            0,
+            [
+              1,
+              [
+                'started_at',
+                'completed_at',
+                'failed_at',
+                'cancelled_at',
+                'duration_ms',
+                'active_duration_ms'
+              ]
+            ]
+          ],
+          ['my_feedback', 1, 8],
           'created_at'
         ]
       ]
