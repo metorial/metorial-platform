@@ -40,7 +40,8 @@ export let dashboardProjectSkillSyncConfigurationController = Controller.create(
         ),
         {
           name: 'Get project skill sync configuration',
-          description: 'Get the skill sync settings for a project'
+          description: 'Get the skill sync settings for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))
@@ -77,7 +78,8 @@ export let dashboardProjectSkillSyncConfigurationController = Controller.create(
         ),
         {
           name: 'Update project skill sync configuration',
-          description: 'Update the skill sync settings for a project'
+          description: 'Update the skill sync settings for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))

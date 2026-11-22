@@ -60,7 +60,8 @@ export let skillSyncController = Controller.create(
         ),
         {
           name: 'List skill syncs',
-          description: 'Returns a paginated list of skill syncs.'
+          description: 'Returns a paginated list of skill syncs.',
+          agentAccess: 'deny'
         }
       )
       .use(hasFlags(['skills-enabled']))
@@ -101,7 +102,8 @@ export let skillSyncController = Controller.create(
         ),
         {
           name: 'Get skill sync',
-          description: 'Retrieves a skill sync.'
+          description: 'Retrieves a skill sync.',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: [...readScopes] }))
@@ -117,7 +119,8 @@ export let skillSyncController = Controller.create(
         {
           name: 'Get skill sync repository checks',
           description: 'Returns the latest repository checks and review requirements.',
-          hideInDocs: true
+          hideInDocs: true,
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: [...readScopes] }))
@@ -140,7 +143,8 @@ export let skillSyncController = Controller.create(
         {
           name: 'Force skill sync',
           description:
-            'Starts a new sync of the same marketplace or plugin and sends it to every linked repository, even if nothing changed.'
+            'Starts a new sync of the same marketplace or plugin and sends it to every linked repository, even if nothing changed.',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: [...writeScopes] }))

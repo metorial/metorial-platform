@@ -28,7 +28,8 @@ export let callbackTriggerSelectionOptionController = Controller.create(
           name: 'List callback trigger selection options',
           description:
             'Returns a paginated list of the values a connected account can pick for one field of a trigger group selection, such as its folders. Only connections the caller may use are considered. The provider decides the page size, so `limit` is not applied, and the list can only be paged forward with `after`.',
-          hideInDocs: true
+          hideInDocs: true,
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['instance.callback:read'] }))

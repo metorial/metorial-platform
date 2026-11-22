@@ -16,7 +16,8 @@ export let dashboardOrganizationInviteController = Controller.create(
       .get(Path('/dashboard/organization-join/find', 'dashboard.organizations.join.get'), {
         name: 'Join organization',
         description: 'Join an organization',
-        confidential: true
+        confidential: true,
+        agentAccess: 'deny'
       })
       .query(
         'default',
@@ -40,7 +41,8 @@ export let dashboardOrganizationInviteController = Controller.create(
         {
           name: 'Join organization',
           description: 'Join an organization',
-          confidential: true
+          confidential: true,
+          agentAccess: 'deny'
         }
       )
       .body(
@@ -67,7 +69,8 @@ export let dashboardOrganizationInviteController = Controller.create(
         {
           name: 'Reject organization invite',
           description: 'Reject an organization invite',
-          confidential: true
+          confidential: true,
+          agentAccess: 'deny'
         }
       )
       .body(

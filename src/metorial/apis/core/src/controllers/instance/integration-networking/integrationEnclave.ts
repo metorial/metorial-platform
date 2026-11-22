@@ -109,7 +109,8 @@ export let dashboardIntegrationEnclaveController = Controller.create(
         {
           name: 'Get last used integration enclaves',
           description: 'Returns recently used integration enclaves for dashboard filters.',
-          hideInDocs: true
+          hideInDocs: true,
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())

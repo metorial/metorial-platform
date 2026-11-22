@@ -7,7 +7,7 @@ import {
 } from '@metorial/module-organization';
 import { Controller, Path } from '@metorial/rest';
 import { checkAccess } from '../../middleware/checkAccess';
-import { isDashboardGroup } from '../../middleware/isDashboard';
+import { isDashboardGroup, isDashboardOrAgentGroup } from '../../middleware/isDashboard';
 import { organizationGroup } from '../../middleware/organizationGroup';
 import { projectAuthConfigConfigurationPresenter } from '@metorial/presenters';
 
@@ -22,7 +22,7 @@ export let dashboardAuthConfigConfigurationController = Controller.create(
   },
   {
     get: organizationGroup
-      .use(isDashboardGroup())
+      .use(isDashboardOrAgentGroup())
       .get(
         Path(
           '/dashboard/organizations/:organizationId/projects/:projectId/configure/auth-config',
@@ -30,7 +30,8 @@ export let dashboardAuthConfigConfigurationController = Controller.create(
         ),
         {
           name: 'Get project auth config configuration',
-          description: 'Get auth config export/import settings for a project'
+          description: 'Get auth config export/import settings for a project',
+          agentAccess: 'dashboard_allowlisted'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))
@@ -71,7 +72,8 @@ export let dashboardAuthConfigConfigurationController = Controller.create(
         ),
         {
           name: 'Update project auth config configuration',
-          description: 'Update auth config export/import settings for a project'
+          description: 'Update auth config export/import settings for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))

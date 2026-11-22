@@ -26,7 +26,8 @@ export let dashboardIntegrationNamingConfigurationController = Controller.create
         ),
         {
           name: 'Get project integration naming configuration',
-          description: 'Get integration naming settings for a project'
+          description: 'Get integration naming settings for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))
@@ -69,7 +70,8 @@ export let dashboardIntegrationNamingConfigurationController = Controller.create
         ),
         {
           name: 'Update project integration naming configuration',
-          description: 'Update integration naming settings for a project'
+          description: 'Update integration naming settings for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))

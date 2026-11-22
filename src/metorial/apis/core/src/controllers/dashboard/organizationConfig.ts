@@ -92,7 +92,8 @@ export let dashboardOrganizationConfigController = Controller.create(
         ),
         {
           name: 'List organization configs',
-          description: 'List materialized configs for the current user and organization'
+          description: 'List materialized configs for the current user and organization',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization:read'] }))
@@ -125,7 +126,8 @@ export let dashboardOrganizationConfigController = Controller.create(
         ),
         {
           name: 'Get organization config',
-          description: 'Get a config by config ID, config type ID, or type identifier'
+          description: 'Get a config by config ID, config type ID, or type identifier',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization:read'] }))
@@ -150,7 +152,8 @@ export let dashboardOrganizationConfigController = Controller.create(
         ),
         {
           name: 'Set organization config',
-          description: 'Set a config by config ID, config type ID, or type identifier'
+          description: 'Set a config by config ID, config type ID, or type identifier',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization:read'] }))
@@ -192,7 +195,8 @@ export let dashboardOrganizationConfigController = Controller.create(
         {
           name: 'Patch organization config',
           description:
-            'Apply path-based operations to a config by config ID, config type ID, or type identifier'
+            'Apply path-based operations to a config by config ID, config type ID, or type identifier',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization:read'] }))

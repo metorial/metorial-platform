@@ -25,7 +25,8 @@ export let dashboardSessionlessMcpConfigurationController = Controller.create(
         ),
         {
           name: 'Get project sessionless MCP configuration',
-          description: 'Get the sessionless MCP setting for a project'
+          description: 'Get the sessionless MCP setting for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))
@@ -66,7 +67,8 @@ export let dashboardSessionlessMcpConfigurationController = Controller.create(
         ),
         {
           name: 'Update project sessionless MCP configuration',
-          description: 'Enable or disable sessionless MCP connections for a project'
+          description: 'Enable or disable sessionless MCP connections for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))

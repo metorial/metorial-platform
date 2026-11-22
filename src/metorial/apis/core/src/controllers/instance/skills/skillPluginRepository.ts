@@ -26,7 +26,8 @@ export let skillPluginRepositoryController = Controller.create(
         ),
         {
           name: 'List skill plugin repositories',
-          description: 'Returns repositories linked to a skill plugin.'
+          description: 'Returns repositories linked to a skill plugin.',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())
@@ -54,7 +55,8 @@ export let skillPluginRepositoryController = Controller.create(
         ),
         {
           name: 'Get skill plugin repository',
-          description: 'Retrieves a repository linked to a skill plugin.'
+          description: 'Retrieves a repository linked to a skill plugin.',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())
@@ -80,7 +82,8 @@ export let skillPluginRepositoryController = Controller.create(
         ),
         {
           name: 'Link skill plugin repository',
-          description: 'Links an SCM repository to a skill plugin.'
+          description: 'Links an SCM repository to a skill plugin.',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())
@@ -112,7 +115,8 @@ export let skillPluginRepositoryController = Controller.create(
         ),
         {
           name: 'Unlink skill plugin repository',
-          description: 'Unlinks an SCM repository from a skill plugin.'
+          description: 'Unlinks an SCM repository from a skill plugin.',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())

@@ -27,7 +27,8 @@ export let dashboardOrganizationLayoutController = Controller.create(
         ),
         {
           name: 'List organization layouts',
-          description: 'List materialized layouts for the current user and organization'
+          description: 'List materialized layouts for the current user and organization',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization:read'] }))
@@ -60,7 +61,8 @@ export let dashboardOrganizationLayoutController = Controller.create(
         ),
         {
           name: 'Get organization layout',
-          description: 'Get a layout by layout ID, layout type ID, or type identifier'
+          description: 'Get a layout by layout ID, layout type ID, or type identifier',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization:read'] }))
@@ -85,7 +87,8 @@ export let dashboardOrganizationLayoutController = Controller.create(
         ),
         {
           name: 'Set organization layout',
-          description: 'Set a layout by layout ID, layout type ID, or type identifier'
+          description: 'Set a layout by layout ID, layout type ID, or type identifier',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization:read'] }))

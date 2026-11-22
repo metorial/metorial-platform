@@ -25,7 +25,8 @@ export let providerInvocationController = Controller.create(
         {
           name: 'Get provider invocation',
           description: 'Returns a single normalized provider invocation by ID.',
-          confidential: true
+          confidential: true,
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())
@@ -51,7 +52,8 @@ export let providerInvocationController = Controller.create(
         name: 'List provider invocations',
         description:
           'Returns normalized provider invocations and their logs for dashboard diagnostics.',
-        confidential: true
+        confidential: true,
+        agentAccess: 'deny'
       })
       .use(isDashboardGroup())
       .use(requireNonPublishableMachineAccess())

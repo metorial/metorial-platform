@@ -15,7 +15,8 @@ export let flagsController = Controller.create(
     get: organizationGroup
       .get(Path('/dashboard/organizations/:organizationId/flags', 'organizations.flags.get'), {
         name: 'Get flags',
-        description: 'Get feature flags for the current organization and user'
+        description: 'Get feature flags for the current organization and user',
+        agentAccess: 'deny'
       })
       .use(isDashboardGroup())
       .query(

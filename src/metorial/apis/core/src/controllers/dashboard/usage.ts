@@ -10,7 +10,7 @@ import { Controller, Path } from '@metorial/rest';
 import { normalizeArrayParam } from '../../lib/normalizeArrayParam';
 import { checkAccess } from '../../middleware/checkAccess';
 import { instanceGroup } from '../../middleware/instanceGroup';
-import { isDashboardGroup } from '../../middleware/isDashboard';
+import { isDashboardGroup, isDashboardOrAgentGroup } from '../../middleware/isDashboard';
 import { organizationGroup } from '../../middleware/organizationGroup';
 import {
   instanceUsageSummaryPresenter,
@@ -33,7 +33,8 @@ export let dashboardUsageController = Controller.create(
         ),
         {
           name: 'Get organization usage timeline',
-          description: 'Get usage counts over time for every instance of the organization.'
+          description: 'Get usage counts over time for every instance of the organization.',
+          agentAccess: 'deny'
         }
       )
       .query(
@@ -139,7 +140,7 @@ export let dashboardInstanceUsageController = Controller.create(
   },
   {
     getTimeline: instanceGroup
-      .use(isDashboardGroup())
+      .use(isDashboardOrAgentGroup())
       .get(
         Path(
           '/dashboard/instances/:instanceId/usage/timeline',
@@ -148,7 +149,8 @@ export let dashboardInstanceUsageController = Controller.create(
         {
           name: 'Get instance usage timeline',
           description: 'Returns bucketed usage metrics for the instance over a time range.',
-          hideInDocs: true
+          hideInDocs: true,
+          agentAccess: 'dashboard_allowlisted'
         }
       )
       .use(checkAccess({ possibleScopes: ['instance.provider.session:read'] }))
@@ -178,7 +180,7 @@ export let dashboardInstanceUsageController = Controller.create(
       }),
 
     getSummary: instanceGroup
-      .use(isDashboardGroup())
+      .use(isDashboardOrAgentGroup())
       .get(
         Path(
           '/dashboard/instances/:instanceId/usage/summary',
@@ -187,7 +189,8 @@ export let dashboardInstanceUsageController = Controller.create(
         {
           name: 'Get instance usage summary',
           description: 'Returns usage totals for the instance over a time range.',
-          hideInDocs: true
+          hideInDocs: true,
+          agentAccess: 'dashboard_allowlisted'
         }
       )
       .use(checkAccess({ possibleScopes: ['instance.provider.session:read'] }))

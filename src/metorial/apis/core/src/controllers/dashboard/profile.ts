@@ -17,7 +17,8 @@ export let profileController = Controller.create(
         Path('/dashboard/organizations/:organizationId/profile', 'organizations.profile.get'),
         {
           name: 'Get own profile',
-          description: 'Get the profile for the current organization'
+          description: 'Get the profile for the current organization',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())
@@ -39,7 +40,8 @@ export let profileController = Controller.create(
         ),
         {
           name: 'Update own profile',
-          description: 'Update the profile for the current organization'
+          description: 'Update the profile for the current organization',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())

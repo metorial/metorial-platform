@@ -32,7 +32,8 @@ export let dashboardToolCallingConfigurationController = Controller.create(
         ),
         {
           name: 'Get project tool calling configuration',
-          description: 'Get tool calling settings for a project'
+          description: 'Get tool calling settings for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))
@@ -73,7 +74,8 @@ export let dashboardToolCallingConfigurationController = Controller.create(
         ),
         {
           name: 'Update project tool calling configuration',
-          description: 'Update tool calling settings for a project'
+          description: 'Update tool calling settings for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))

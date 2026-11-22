@@ -90,7 +90,8 @@ export let providerTriggerController = Controller.create(
         {
           name: 'List provider triggers',
           description:
-            'Returns a paginated list of provider triggers for a provider version or all active user-managed callbacks in the instance.'
+            'Returns a paginated list of provider triggers for a provider version or all active user-managed callbacks in the instance.',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())

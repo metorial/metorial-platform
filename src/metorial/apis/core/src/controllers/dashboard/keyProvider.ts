@@ -70,7 +70,8 @@ export let dashboardKeyProviderController = Controller.create(
         ),
         {
           name: 'List key providers',
-          description: 'Returns a paginated list of key providers for a project'
+          description: 'Returns a paginated list of key providers for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))
@@ -108,7 +109,8 @@ export let dashboardKeyProviderController = Controller.create(
         ),
         {
           name: 'Create managed key provider',
-          description: 'Creates a Metorial-managed key provider for a project'
+          description: 'Creates a Metorial-managed key provider for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))
@@ -151,7 +153,8 @@ export let dashboardKeyProviderController = Controller.create(
         ),
         {
           name: 'Import key provider',
-          description: 'Imports a customer-managed key provider for a project'
+          description: 'Imports a customer-managed key provider for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))
@@ -198,7 +201,8 @@ export let dashboardKeyProviderController = Controller.create(
         ),
         {
           name: 'Get key provider',
-          description: 'Retrieves a key provider for a project'
+          description: 'Retrieves a key provider for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))
@@ -233,7 +237,8 @@ export let dashboardKeyProviderController = Controller.create(
         ),
         {
           name: 'Get key provider setup info',
-          description: 'Returns setup instructions for importing a key provider'
+          description: 'Returns setup instructions for importing a key provider',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))
@@ -282,7 +287,8 @@ export let dashboardKeyProviderController = Controller.create(
         ),
         {
           name: 'Validate key provider',
-          description: 'Validates that a key provider is reachable and configured correctly'
+          description: 'Validates that a key provider is reachable and configured correctly',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))
@@ -319,7 +325,8 @@ export let dashboardKeyProviderController = Controller.create(
         ),
         {
           name: 'Set default key provider',
-          description: 'Sets the default key provider for a project'
+          description: 'Sets the default key provider for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))
@@ -356,7 +363,8 @@ export let dashboardKeyProviderController = Controller.create(
         ),
         {
           name: 'List key provider errors',
-          description: 'Returns aggregated key provider errors for diagnostics'
+          description: 'Returns aggregated key provider errors for diagnostics',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))

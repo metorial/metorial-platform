@@ -24,7 +24,8 @@ export let dashboardWorkforceConfigurationController = Controller.create(
         ),
         {
           name: 'Get project workforce configuration',
-          description: 'Get workforce settings for a project'
+          description: 'Get workforce settings for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))
@@ -60,7 +61,8 @@ export let dashboardWorkforceConfigurationController = Controller.create(
         ),
         {
           name: 'Update project workforce configuration',
-          description: 'Update workforce settings for a project'
+          description: 'Update workforce settings for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))

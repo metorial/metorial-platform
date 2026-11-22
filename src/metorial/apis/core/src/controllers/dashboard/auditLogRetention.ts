@@ -3,7 +3,7 @@ import { auditLogRetentionService } from '@metorial/module-audit-log';
 import { organizationAuditLogRetentionPresenter } from '@metorial/presenters';
 import { Controller, Path } from '@metorial/rest';
 import { checkAccess } from '../../middleware/checkAccess';
-import { isDashboardGroup } from '../../middleware/isDashboard';
+import { isDashboardGroup, isDashboardOrAgentGroup } from '../../middleware/isDashboard';
 import { organizationGroup } from '../../middleware/organizationGroup';
 
 export let dashboardAuditLogRetentionController = Controller.create(
@@ -13,7 +13,7 @@ export let dashboardAuditLogRetentionController = Controller.create(
   },
   {
     get: organizationGroup
-      .use(isDashboardGroup())
+      .use(isDashboardOrAgentGroup())
       .get(
         Path(
           '/dashboard/organizations/:organizationId/configure/audit-log-retention',
@@ -21,7 +21,8 @@ export let dashboardAuditLogRetentionController = Controller.create(
         ),
         {
           name: 'Get audit log retention configuration',
-          description: 'Get the audit log retention period for an organization'
+          description: 'Get the audit log retention period for an organization',
+          agentAccess: 'dashboard_allowlisted'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization:read'] }))
@@ -43,7 +44,8 @@ export let dashboardAuditLogRetentionController = Controller.create(
         ),
         {
           name: 'Update audit log retention configuration',
-          description: 'Update the audit log retention period for an organization'
+          description: 'Update the audit log retention period for an organization',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization:write'] }))

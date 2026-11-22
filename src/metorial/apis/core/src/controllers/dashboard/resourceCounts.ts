@@ -3,7 +3,7 @@ import { resourceCountService } from '@metorial-subspace/module-tenant';
 import { Controller, Path } from '@metorial/rest';
 import { checkAccess } from '../../middleware/checkAccess';
 import { instanceGroup } from '../../middleware/instanceGroup';
-import { isDashboardGroup } from '../../middleware/isDashboard';
+import { isDashboardOrAgentGroup } from '../../middleware/isDashboard';
 import {
   resourceCountResourceValidator,
   type ResourceCountResource
@@ -23,7 +23,7 @@ export let dashboardResourceCountsController = Controller.create(
   },
   {
     get: instanceGroup
-      .use(isDashboardGroup())
+      .use(isDashboardOrAgentGroup())
       .get(
         Path(
           '/dashboard/instances/:instanceId/resource-counts',
@@ -32,7 +32,8 @@ export let dashboardResourceCountsController = Controller.create(
         {
           name: 'Get resource counts',
           description: 'Returns counts for requested dashboard resources.',
-          hideInDocs: true
+          hideInDocs: true,
+          agentAccess: 'dashboard_allowlisted'
         }
       )
       .use(checkAccess({ possibleScopes: ['instance.provider:read'] }))

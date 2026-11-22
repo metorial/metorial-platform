@@ -26,7 +26,8 @@ export let skillMarketplaceRepositoryController = Controller.create(
         ),
         {
           name: 'List skill marketplace repositories',
-          description: 'Returns repositories linked to a skill marketplace.'
+          description: 'Returns repositories linked to a skill marketplace.',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())
@@ -55,7 +56,8 @@ export let skillMarketplaceRepositoryController = Controller.create(
         ),
         {
           name: 'Get skill marketplace repository',
-          description: 'Retrieves a repository linked to a skill marketplace.'
+          description: 'Retrieves a repository linked to a skill marketplace.',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())
@@ -81,7 +83,8 @@ export let skillMarketplaceRepositoryController = Controller.create(
         ),
         {
           name: 'Link skill marketplace repository',
-          description: 'Links an SCM repository to a skill marketplace.'
+          description: 'Links an SCM repository to a skill marketplace.',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())
@@ -113,7 +116,8 @@ export let skillMarketplaceRepositoryController = Controller.create(
         ),
         {
           name: 'Unlink skill marketplace repository',
-          description: 'Unlinks an SCM repository from a skill marketplace.'
+          description: 'Unlinks an SCM repository from a skill marketplace.',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())

@@ -14,7 +14,8 @@ export let dashboardBootController = Controller.create(
     boot: userOrConsumerGroup
       .post(Path('/dashboard/boot', 'dashboard.boot'), {
         name: 'Create organization',
-        description: 'Create a new organization'
+        description: 'Create a new organization',
+        agentAccess: 'deny'
       })
       .body('default', v.object({}))
       .output(bootPresenter)

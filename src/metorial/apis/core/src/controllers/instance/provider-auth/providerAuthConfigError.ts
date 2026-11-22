@@ -63,7 +63,8 @@ export let providerAuthConfigErrorController = Controller.create(
       .get(instancePath('provider-auth-config-errors', 'providerAuthConfigErrors.list'), {
         name: 'List provider auth config errors',
         description:
-          'Returns a paginated list of provider auth config errors for dashboard diagnostics.'
+          'Returns a paginated list of provider auth config errors for dashboard diagnostics.',
+        agentAccess: 'deny'
       })
       .use(isDashboardGroup())
       .use(checkAccess({ possibleScopes: ['instance.provider.auth:read'] }))
@@ -153,7 +154,8 @@ export let providerAuthConfigErrorController = Controller.create(
         ),
         {
           name: 'Get provider auth config error',
-          description: 'Retrieves a specific provider auth config error by ID.'
+          description: 'Retrieves a specific provider auth config error by ID.',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())
@@ -174,7 +176,8 @@ export let providerAuthConfigErrorController = Controller.create(
         {
           name: 'List provider auth config error groups',
           description:
-            'Returns grouped provider auth config errors aggregated by type and canonical message.'
+            'Returns grouped provider auth config errors aggregated by type and canonical message.',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())
@@ -240,7 +243,8 @@ export let providerAuthConfigErrorController = Controller.create(
         ),
         {
           name: 'Get provider auth config error group',
-          description: 'Retrieves a specific grouped provider auth config error by ID.'
+          description: 'Retrieves a specific grouped provider auth config error by ID.',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())

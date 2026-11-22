@@ -24,7 +24,8 @@ export let dashboardOwnershipAccessController = Controller.create(
           name: 'Get ownership access',
           description:
             'Returns whether consumer-owned resources are restricted for the caller and which actors count as the caller.',
-          hideInDocs: true
+          hideInDocs: true,
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['instance.provider:read'] }))

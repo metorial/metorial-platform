@@ -15,7 +15,8 @@ export let dashboardUserController = Controller.create(
     get: userGroup
       .get(Path('/user', 'management.user.get'), {
         name: 'Get user',
-        description: 'Get the current user information'
+        description: 'Get the current user information',
+        agentAccess: 'deny'
       })
       .use(checkAccess({ possibleScopes: ['user:read', 'consumer#instance.profile:read'] }))
       .output(userPresenter)
@@ -46,7 +47,8 @@ export let dashboardUserController = Controller.create(
     update: userGroup
       .post(Path('/user', 'management.user.update'), {
         name: 'Update user',
-        description: 'Update the current user information'
+        description: 'Update the current user information',
+        agentAccess: 'deny'
       })
       .use(checkAccess({ possibleScopes: ['user:write'] }))
       .body(
@@ -73,7 +75,8 @@ export let dashboardUserController = Controller.create(
     delete: userGroup
       .post(Path('/user', 'management.user.delete'), {
         name: 'Update user',
-        description: 'Update the current user information'
+        description: 'Update the current user information',
+        agentAccess: 'deny'
       })
       .use(checkAccess({ possibleScopes: ['user:write'] }))
       .body(

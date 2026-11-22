@@ -26,7 +26,8 @@ export let dashboardResourceOwnershipConfigurationController = Controller.create
         ),
         {
           name: 'Get project resource ownership configuration',
-          description: 'Get who can use consumer-owned resources in a project'
+          description: 'Get who can use consumer-owned resources in a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))
@@ -67,7 +68,8 @@ export let dashboardResourceOwnershipConfigurationController = Controller.create
         ),
         {
           name: 'Update project resource ownership configuration',
-          description: 'Update who can use consumer-owned resources in a project'
+          description: 'Update who can use consumer-owned resources in a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))

@@ -18,7 +18,8 @@ export let dashboardOrganizationController = Controller.create(
       .use(isDashboardGroup())
       .post(Path('/dashboard/organizations', 'dashboard.organizations.create'), {
         name: 'Create organization',
-        description: 'Create a new organization'
+        description: 'Create a new organization',
+        agentAccess: 'deny'
       })
       .body(
         'default',
@@ -43,7 +44,8 @@ export let dashboardOrganizationController = Controller.create(
       .use(isDashboardGroup())
       .get(Path('/dashboard/organizations', 'dashboard.organizations.list'), {
         name: 'List organizations',
-        description: 'List all organizations'
+        description: 'List all organizations',
+        agentAccess: 'deny'
       })
       .query('default', Paginator.validate())
       .outputList(organizationPresenter)
@@ -81,7 +83,8 @@ export let dashboardOrganizationController = Controller.create(
         Path('/dashboard/organizations/:organizationId', 'dashboard.organizations.update'),
         {
           name: 'Update organization',
-          description: 'Update the current organization information'
+          description: 'Update the current organization information',
+          agentAccess: 'deny'
         }
       )
       .body(
@@ -114,7 +117,8 @@ export let dashboardOrganizationController = Controller.create(
         Path('/dashboard/organizations/:organizationId', 'dashboard.organizations.delete'),
         {
           name: 'Delete organization',
-          description: 'Delete the current organization'
+          description: 'Delete the current organization',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization:write'] }))

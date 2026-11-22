@@ -8,7 +8,7 @@ import {
 import { projectDataRetentionConfigurationPresenter } from '@metorial/presenters';
 import { Controller, Path } from '@metorial/rest';
 import { checkAccess } from '../../middleware/checkAccess';
-import { isDashboardGroup } from '../../middleware/isDashboard';
+import { isDashboardGroup, isDashboardOrAgentGroup } from '../../middleware/isDashboard';
 import { organizationGroup } from '../../middleware/organizationGroup';
 
 let dataRetentionLevelValidator = v.optional(
@@ -25,7 +25,7 @@ export let dashboardDataRetentionConfigurationController = Controller.create(
   },
   {
     get: organizationGroup
-      .use(isDashboardGroup())
+      .use(isDashboardOrAgentGroup())
       .get(
         Path(
           '/dashboard/organizations/:organizationId/projects/:projectId/configure/data-retention',
@@ -33,7 +33,8 @@ export let dashboardDataRetentionConfigurationController = Controller.create(
         ),
         {
           name: 'Get project data retention configuration',
-          description: 'Get message data retention settings for a project'
+          description: 'Get message data retention settings for a project',
+          agentAccess: 'dashboard_allowlisted'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))
@@ -74,7 +75,8 @@ export let dashboardDataRetentionConfigurationController = Controller.create(
         ),
         {
           name: 'Update project data retention configuration',
-          description: 'Update message data retention settings for a project'
+          description: 'Update message data retention settings for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))

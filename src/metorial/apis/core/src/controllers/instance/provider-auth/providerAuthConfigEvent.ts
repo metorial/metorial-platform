@@ -39,7 +39,8 @@ export let providerAuthConfigEventController = Controller.create(
       .get(instancePath('provider-auth-config-events', 'providerAuthConfigEvents.list'), {
         name: 'List provider auth config events',
         description:
-          'Returns a paginated list of provider auth config events for dashboard diagnostics.'
+          'Returns a paginated list of provider auth config events for dashboard diagnostics.',
+        agentAccess: 'deny'
       })
       .use(isDashboardGroup())
       .use(checkAccess({ possibleScopes: ['instance.provider.auth:read'] }))
@@ -114,7 +115,8 @@ export let providerAuthConfigEventController = Controller.create(
         ),
         {
           name: 'Get provider auth config event',
-          description: 'Retrieves a specific provider auth config event by ID.'
+          description: 'Retrieves a specific provider auth config event by ID.',
+          agentAccess: 'deny'
         }
       )
       .use(isDashboardGroup())

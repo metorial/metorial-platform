@@ -26,7 +26,8 @@ export let dashboardOAuthAuthorizationRequestController = Controller.create(
         {
           name: 'Get OAuth authorization request',
           description: 'Get an oauth authorization request by its url token',
-          confidential: true
+          confidential: true,
+          agentAccess: 'deny'
         }
       )
       .output(oauthAuthorizationRequestPresenter)
@@ -61,7 +62,8 @@ export let dashboardOAuthAuthorizationRequestController = Controller.create(
           name: 'List OAuth authorization request consumer targets',
           description:
             'Lists the portal consumer profiles the current user can approve a consumer oauth authorization request as',
-          confidential: true
+          confidential: true,
+          agentAccess: 'deny'
         }
       )
       .outputList(oauthAuthorizationRequestConsumerTargetPresenter)
@@ -100,7 +102,8 @@ export let dashboardOAuthAuthorizationRequestController = Controller.create(
         {
           name: 'Approve OAuth authorization request',
           description: 'Approve an oauth authorization request for an organization',
-          confidential: true
+          confidential: true,
+          agentAccess: 'deny'
         }
       )
       .body(
@@ -150,7 +153,8 @@ export let dashboardOAuthAuthorizationRequestController = Controller.create(
         {
           name: 'Reject OAuth authorization request',
           description: 'Reject an oauth authorization request',
-          confidential: true
+          confidential: true,
+          agentAccess: 'deny'
         }
       )
       .body(

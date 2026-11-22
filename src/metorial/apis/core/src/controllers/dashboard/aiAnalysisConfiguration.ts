@@ -7,7 +7,7 @@ import {
 import { projectAiAnalysisConfigurationPresenter } from '@metorial/presenters';
 import { Controller, Path } from '@metorial/rest';
 import { checkAccess } from '../../middleware/checkAccess';
-import { isDashboardGroup } from '../../middleware/isDashboard';
+import { isDashboardGroup, isDashboardOrAgentGroup } from '../../middleware/isDashboard';
 import { organizationGroup } from '../../middleware/organizationGroup';
 
 export let dashboardAiAnalysisConfigurationController = Controller.create(
@@ -18,7 +18,7 @@ export let dashboardAiAnalysisConfigurationController = Controller.create(
   },
   {
     get: organizationGroup
-      .use(isDashboardGroup())
+      .use(isDashboardOrAgentGroup())
       .get(
         Path(
           '/dashboard/organizations/:organizationId/projects/:projectId/configure/ai-analysis',
@@ -26,7 +26,8 @@ export let dashboardAiAnalysisConfigurationController = Controller.create(
         ),
         {
           name: 'Get project AI analysis configuration',
-          description: 'Get Metorial Assistant and AI-based analysis settings for a project'
+          description: 'Get Metorial Assistant and AI-based analysis settings for a project',
+          agentAccess: 'dashboard_allowlisted'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))
@@ -67,7 +68,8 @@ export let dashboardAiAnalysisConfigurationController = Controller.create(
         ),
         {
           name: 'Update project AI analysis configuration',
-          description: 'Configure Metorial Assistant and AI-based analysis for a project'
+          description: 'Configure Metorial Assistant and AI-based analysis for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))

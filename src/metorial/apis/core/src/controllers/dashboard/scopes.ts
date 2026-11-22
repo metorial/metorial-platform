@@ -12,11 +12,15 @@ export let scopesController = Controller.create(
   },
   {
     get: organizationGroup
-      .get(Path('/dashboard/organizations/:organizationId/scopes', 'organizations.scopes.get'), {
-        name: 'Get my organization scopes',
-        description:
-          "Get the effective scopes the current dashboard member has for this organization"
-      })
+      .get(
+        Path('/dashboard/organizations/:organizationId/scopes', 'organizations.scopes.get'),
+        {
+          name: 'Get my organization scopes',
+          description:
+            'Get the effective scopes the current dashboard member has for this organization',
+          agentAccess: 'deny'
+        }
+      )
       .use(isDashboardGroup())
       .output(organizationScopesPresenter)
       .do(async ctx => {

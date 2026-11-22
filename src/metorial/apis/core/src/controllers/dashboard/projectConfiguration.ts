@@ -4,7 +4,7 @@ import { accessService } from '@metorial/module-access';
 import { projectRetentionService, projectService } from '@metorial/module-organization';
 import { Controller, Path } from '@metorial/rest';
 import { checkAccess } from '../../middleware/checkAccess';
-import { isDashboardGroup } from '../../middleware/isDashboard';
+import { isDashboardGroup, isDashboardOrAgentGroup } from '../../middleware/isDashboard';
 import { organizationGroup } from '../../middleware/organizationGroup';
 import { projectRetentionPresenter } from '@metorial/presenters';
 
@@ -19,7 +19,7 @@ export let dashboardProjectConfigurationController = Controller.create(
   },
   {
     getRetention: organizationGroup
-      .use(isDashboardGroup())
+      .use(isDashboardOrAgentGroup())
       .get(
         Path(
           '/dashboard/organizations/:organizationId/projects/:projectId/configure/retention',
@@ -27,7 +27,8 @@ export let dashboardProjectConfigurationController = Controller.create(
         ),
         {
           name: 'Get project retention configuration',
-          description: 'Get log retention settings for a project'
+          description: 'Get log retention settings for a project',
+          agentAccess: 'dashboard_allowlisted'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:read'] }))
@@ -62,7 +63,8 @@ export let dashboardProjectConfigurationController = Controller.create(
         ),
         {
           name: 'Update project retention configuration',
-          description: 'Update log retention settings for a project'
+          description: 'Update log retention settings for a project',
+          agentAccess: 'deny'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))
