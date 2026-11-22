@@ -8,6 +8,7 @@ import { notifyExpiredApiKeyAdminsQueueProcessor } from './queues/expired/notify
 import { sendExpiredApiKeyEmailQueueProcessor } from './queues/expired/sendExpiredApiKeyEmail';
 import { syncCliAuthScopesQueueProcessor } from './queues/syncCliAuthScopes';
 
+export * from './lib/agentApplication';
 export * from './lib/apiKeyIpFilters';
 export * from './lib/secretVerification';
 export { startCliAuthScopesSync } from './queues/syncCliAuthScopes';

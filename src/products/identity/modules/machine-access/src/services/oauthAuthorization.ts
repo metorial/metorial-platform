@@ -1040,6 +1040,7 @@ class OAuthAuthorizationService {
 
   async issueInternalOAuthToken(d: {
     oauthAuthorization: OAuthAuthorizationWithRelations;
+    accessTokenLifetimeSeconds?: number;
     context?: Context;
   }) {
     if (d.oauthAuthorization.oauthApplication.type != 'internal') {
@@ -1055,7 +1056,7 @@ class OAuthAuthorizationService {
     return await this.issueOAuthToken({
       oauthAuthorization: d.oauthAuthorization,
       withRefreshToken: false,
-      accessTokenLifetimeSeconds: 24 * 60 * 60,
+      accessTokenLifetimeSeconds: d.accessTokenLifetimeSeconds ?? 24 * 60 * 60,
       context: d.context
     });
   }

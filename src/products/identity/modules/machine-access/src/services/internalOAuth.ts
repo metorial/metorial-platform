@@ -18,14 +18,28 @@ import {
   Organization,
   OrganizationActor,
   OrganizationMember,
+  ResourceActor,
   User,
   withTransaction
 } from '@metorial/db';
 import { Fabric } from '@metorial/fabric';
 import { generateCustomId } from '@metorial/id';
 import { organizationActorService } from '@metorial/module-organization/src/services/organizationActor';
-import { addHours } from 'date-fns';
+import { addHours, addSeconds } from 'date-fns';
+import { consumerScopes, coreScopes } from '../../../access/src/definitions';
+import {
+  DASHBOARD_AGENT_APPLICATION_NAME,
+  DASHBOARD_AGENT_SYSTEM_IDENTIFIER,
+  DASHBOARD_AGENT_TOKEN_LIFETIME_SECONDS,
+  DASHBOARD_AGENT_TOKEN_REUSE_MIN_REMAINING_SECONDS
+} from '../lib/agentApplication';
 import { ensureScopesAllowed } from '../lib/oauthAuthorizationGuards';
+import {
+  consumerOAuthScopes,
+  getConsumerEffectiveScopes,
+  getUserEffectiveScopes,
+  normalizeScopes
+} from '../lib/oauthAuthorizationScopes';
 import { installationInclude } from '../lib/oauthInstallationInclude';
 import { validateOAuthScopes } from '../lib/oauthScopeValidation';
 import { machineAccessService } from './machineAccess';
@@ -34,6 +48,9 @@ import { authorizationInclude, oauthAuthorizationService } from './oauthAuthoriz
 import { oauthAuthorizationInstallationService } from './oauthAuthorizationInstallation';
 
 let INTERNAL_TOKEN_REFRESH_BEFORE_HOURS = 1;
+
+let agentApplicationScopes = normalizeScopes([...coreScopes, ...consumerScopes]);
+let agentSystemContext: Context = { ip: '0.0.0.0', ua: 'Metorial Agent' };
 
 let internalOAuthApplicationInclude = {
   organization: true,
@@ -108,6 +125,16 @@ class InternalOAuthService {
     }
 
     return systemIdentifier;
+  }
+
+  private validateApplicationScopes(scopes: string[]) {
+    let consumerPrefixed = scopes.filter(scope => scope.startsWith('consumer#'));
+    let others = scopes.filter(scope => !scope.startsWith('consumer#'));
+
+    return normalizeScopes([
+      ...validateOAuthScopes(others),
+      ...validateOAuthScopes(consumerPrefixed, 'consumer')
+    ]);
   }
 
   private async hash(value: unknown) {
@@ -333,7 +360,7 @@ class InternalOAuthService {
     let systemIdentifier = this.normalizeSystemIdentifier({
       systemIdentifier: d.systemIdentifier
     });
-    let scopes = validateOAuthScopes(d.input.scopes);
+    let scopes = this.validateApplicationScopes(d.input.scopes);
     this.assertActorInOrganization({
       organization: d.organization,
       actor: d.appActor
@@ -566,6 +593,222 @@ class InternalOAuthService {
     }
 
     return internalOAuthToken;
+  }
+
+  private async getAgentApplication(d: { organization: Organization }) {
+    let existing = await db.oAuthApplication.findFirst({
+      where: {
+        organizationOid: d.organization.oid,
+        systemIdentifier: DASHBOARD_AGENT_SYSTEM_IDENTIFIER
+      },
+      include: internalOAuthApplicationInclude
+    });
+
+    if (existing && existing.status != 'active') {
+      throw new ServiceError(
+        forbiddenError({ message: 'The Metorial agent is disabled for this organization' })
+      );
+    }
+
+    if (
+      existing &&
+      existing.name == DASHBOARD_AGENT_APPLICATION_NAME &&
+      this.arraysEqual(existing.scopes, agentApplicationScopes)
+    ) {
+      return existing;
+    }
+
+    let systemActor = await organizationActorService.getSystemActor({
+      organization: d.organization
+    });
+
+    return await this.ensureInternalOAuthApplication({
+      organization: d.organization,
+      systemIdentifier: DASHBOARD_AGENT_SYSTEM_IDENTIFIER,
+      performedBy: systemActor,
+      context: agentSystemContext,
+      input: {
+        name: DASHBOARD_AGENT_APPLICATION_NAME,
+        scopes: agentApplicationScopes
+      }
+    });
+  }
+
+  private async getAgentInstanceOrganization(d: { instance: Instance }) {
+    return await db.organization.findUniqueOrThrow({
+      where: { oid: d.instance.organizationOid }
+    });
+  }
+
+  private assertResourceActorForInstance(d: {
+    resourceActor: ResourceActor;
+    instance: Instance;
+  }) {
+    if (d.resourceActor.projectOid != d.instance.projectOid) {
+      throw new ServiceError(
+        forbiddenError({ message: 'The agent actor does not belong to this project' })
+      );
+    }
+  }
+
+  private async issueAgentToken(d: {
+    oauthAuthorization: Awaited<
+      ReturnType<typeof oauthAuthorizationInstallationService.getOrCreateUserAuthorization>
+    >;
+    context: Context;
+  }) {
+    let reusable = await db.oAuthToken.findFirst({
+      where: {
+        oauthAuthorizationOid: d.oauthAuthorization.oid,
+        accessTokenExpiresAt: {
+          gt: addSeconds(new Date(), DASHBOARD_AGENT_TOKEN_REUSE_MIN_REMAINING_SECONDS)
+        }
+      },
+      orderBy: { accessTokenExpiresAt: 'desc' }
+    });
+
+    let oauthToken =
+      reusable ??
+      (await oauthAuthorizationService.issueInternalOAuthToken({
+        oauthAuthorization: d.oauthAuthorization,
+        accessTokenLifetimeSeconds: DASHBOARD_AGENT_TOKEN_LIFETIME_SECONDS,
+        context: d.context
+      }));
+
+    return { token: oauthToken.accessToken, expiresAt: oauthToken.accessTokenExpiresAt };
+  }
+
+  async ensureAgentTokenForMember(d: {
+    resourceActor: ResourceActor;
+    instance: Instance;
+    requestedScopes?: string[];
+    context?: Context;
+  }) {
+    this.assertResourceActorForInstance(d);
+
+    if (!d.resourceActor.organizationActorOid) {
+      throw new ServiceError(
+        forbiddenError({ message: 'The agent actor is not an organization member' })
+      );
+    }
+
+    let organization = await this.getAgentInstanceOrganization({ instance: d.instance });
+    let member = await db.organizationMember.findFirst({
+      where: {
+        actorOid: d.resourceActor.organizationActorOid,
+        organizationOid: organization.oid,
+        status: 'active'
+      },
+      include: { actor: true, user: true }
+    });
+
+    if (!member || member.user.type != 'user' || member.user.status != 'active') {
+      throw new ServiceError(
+        forbiddenError({ message: 'The agent actor is not an active organization member' })
+      );
+    }
+
+    let context = d.context ?? agentSystemContext;
+    let oauthApplication = await this.getAgentApplication({ organization });
+
+    return await withTransaction(async () => {
+      let oauthInstallation = await this.getOrCreateInstallation({
+        oauthApplication,
+        organization
+      });
+
+      let scopes = await getUserEffectiveScopes({
+        organization,
+        member,
+        oauthApplication,
+        requestedScopes: d.requestedScopes ?? normalizeScopes(coreScopes)
+      });
+
+      let oauthAuthorization =
+        await oauthAuthorizationInstallationService.getOrCreateUserAuthorization({
+          oauthApplication,
+          oauthInstallation,
+          organization,
+          member,
+          user: member.user,
+          scopes,
+          requestingIp: context.ip,
+          acceptingIp: context.ip,
+          context
+        });
+
+      return await this.issueAgentToken({ oauthAuthorization, context });
+    });
+  }
+
+  async ensureAgentTokenForConsumer(d: {
+    resourceActor: ResourceActor;
+    instance: Instance;
+    requestedScopes?: string[];
+    context?: Context;
+  }) {
+    this.assertResourceActorForInstance(d);
+
+    if (!d.resourceActor.consumerProfileOid) {
+      throw new ServiceError(
+        forbiddenError({ message: 'The agent actor is not a consumer profile' })
+      );
+    }
+
+    let organization = await this.getAgentInstanceOrganization({ instance: d.instance });
+    let consumerProfile = await db.consumerProfile.findFirst({
+      where: {
+        oid: d.resourceActor.consumerProfileOid,
+        organizationOid: organization.oid,
+        instanceOid: d.instance.oid,
+        status: 'active',
+        deletedAt: null
+      },
+      include: { consumer: { include: { user: true } } }
+    });
+    let user = consumerProfile?.consumer.user;
+
+    if (
+      !consumerProfile ||
+      consumerProfile.consumer.isServiceAccount ||
+      !user ||
+      user.type != 'user' ||
+      user.status != 'active'
+    ) {
+      throw new ServiceError(
+        forbiddenError({ message: 'The agent actor is not an active consumer profile' })
+      );
+    }
+
+    let context = d.context ?? agentSystemContext;
+    let oauthApplication = await this.getAgentApplication({ organization });
+
+    return await withTransaction(async () => {
+      let oauthInstallation = await this.getOrCreateInstallation({
+        oauthApplication,
+        organization
+      });
+
+      let scopes = getConsumerEffectiveScopes({
+        oauthApplication,
+        requestedScopes: d.requestedScopes ?? consumerOAuthScopes
+      });
+
+      let oauthAuthorization =
+        await oauthAuthorizationInstallationService.getOrCreateConsumerAuthorization({
+          oauthApplication,
+          oauthInstallation,
+          organization,
+          consumerProfile,
+          user,
+          scopes,
+          requestingIp: context.ip,
+          acceptingIp: context.ip,
+          context
+        });
+
+      return await this.issueAgentToken({ oauthAuthorization, context });
+    });
   }
 
   async ensureToken(d: {

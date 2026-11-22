@@ -7,7 +7,11 @@ let {
   getOrCreateInstallationMock,
   issueInternalOAuthTokenMock,
   machineAccessCreateMock,
-  getSystemActorMock
+  getSystemActorMock,
+  getOrCreateUserAuthorizationMock,
+  getOrCreateConsumerAuthorizationMock,
+  getMemberEffectiveAccessMock,
+  getGrantedScopesMock
 } = vi.hoisted(() => ({
   mockDb: {
     oAuthApplication: {
@@ -28,12 +32,28 @@ let {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
       upsert: vi.fn()
+    },
+    oAuthToken: {
+      findFirst: vi.fn()
+    },
+    organization: {
+      findUniqueOrThrow: vi.fn()
+    },
+    organizationMember: {
+      findFirst: vi.fn()
+    },
+    consumerProfile: {
+      findFirst: vi.fn()
     }
   },
   getOrCreateInstallationMock: vi.fn(),
   issueInternalOAuthTokenMock: vi.fn(),
   machineAccessCreateMock: vi.fn(),
-  getSystemActorMock: vi.fn()
+  getSystemActorMock: vi.fn(),
+  getOrCreateUserAuthorizationMock: vi.fn(),
+  getOrCreateConsumerAuthorizationMock: vi.fn(),
+  getMemberEffectiveAccessMock: vi.fn(),
+  getGrantedScopesMock: vi.fn()
 }));
 
 vi.mock('@metorial/db', () => ({
@@ -71,7 +91,18 @@ vi.mock('@lowerdeck/service', () => ({
 
 vi.mock('./../src/services/oauthAuthorizationInstallation', () => ({
   oauthAuthorizationInstallationService: {
-    getOrCreateInstallation: (...args: any[]) => getOrCreateInstallationMock(...args)
+    getOrCreateInstallation: (...args: any[]) => getOrCreateInstallationMock(...args),
+    getOrCreateUserAuthorization: (...args: any[]) =>
+      getOrCreateUserAuthorizationMock(...args),
+    getOrCreateConsumerAuthorization: (...args: any[]) =>
+      getOrCreateConsumerAuthorizationMock(...args)
+  }
+}));
+
+vi.mock('@metorial/module-organization/src/services/effectiveAccess', () => ({
+  effectiveAccessService: {
+    getMemberEffectiveAccess: (...args: any[]) => getMemberEffectiveAccessMock(...args),
+    getGrantedScopes: (...args: any[]) => getGrantedScopesMock(...args)
   }
 }));
 
@@ -98,6 +129,8 @@ vi.mock('@metorial/module-organization/src/services/organizationActor', () => ({
   }
 }));
 
+import { consumerScopes, coreScopes } from '../../access/src/definitions';
+import { normalizeScopes } from '../src/lib/oauthAuthorizationScopes';
 import { internalOAuthService } from '../src/services/internalOAuth';
 
 let baseContext = { ip: '203.0.113.10' } as any;
@@ -526,5 +559,241 @@ describe('internalOAuthService', () => {
     ).rejects.toBeInstanceOf(ServiceError);
 
     expect(mockDb.oAuthAuthorization.create).not.toHaveBeenCalled();
+  });
+
+  describe('agent tokens', () => {
+    let agentScopes = normalizeScopes([...coreScopes, ...consumerScopes]);
+    let agentApp = {
+      ...baseApp,
+      systemIdentifier: 'dashboard-agent',
+      name: 'Metorial Agent',
+      scopes: agentScopes
+    } as any;
+    let v2Org = { oid: 1n, id: 'org_1', authVersion: 'v2' } as any;
+    let instance = { oid: 90n, id: 'ins_1', organizationOid: 1n, projectOid: 95n } as any;
+    let memberResourceActor = {
+      oid: 100n,
+      projectOid: 95n,
+      organizationActorOid: 10n,
+      consumerProfileOid: null
+    } as any;
+    let consumerResourceActor = {
+      oid: 101n,
+      projectOid: 95n,
+      organizationActorOid: null,
+      consumerProfileOid: 110n
+    } as any;
+    let consumerProfile = {
+      oid: 110n,
+      organizationOid: 1n,
+      instanceOid: 90n,
+      status: 'active',
+      consumer: { isServiceAccount: false, user: { oid: 21n, type: 'user', status: 'active' } }
+    } as any;
+    let issuedToken = {
+      ...baseToken,
+      accessToken: 'agent-access-token',
+      accessTokenExpiresAt: addHours(new Date(), 1)
+    };
+
+    beforeEach(() => {
+      mockDb.organization.findUniqueOrThrow.mockResolvedValue(v2Org);
+      mockDb.oAuthApplication.findFirst.mockResolvedValue(agentApp);
+      mockDb.organizationMember.findFirst.mockResolvedValue({
+        ...baseMember,
+        status: 'active',
+        user: { oid: 20n, type: 'user', status: 'active' }
+      });
+      mockDb.consumerProfile.findFirst.mockResolvedValue(consumerProfile);
+      mockDb.oAuthToken.findFirst.mockResolvedValue(null);
+      getMemberEffectiveAccessMock.mockResolvedValue({});
+      getGrantedScopesMock.mockReturnValue([
+        'organization:read',
+        'organization.project:read',
+        'organization.project:manage'
+      ]);
+      getOrCreateUserAuthorizationMock.mockResolvedValue(baseAuthorization);
+      getOrCreateConsumerAuthorizationMock.mockResolvedValue(baseAuthorization);
+      issueInternalOAuthTokenMock.mockResolvedValue(issuedToken);
+    });
+
+    it('issues a one hour member token limited to the member effective scopes', async () => {
+      let result = await internalOAuthService.ensureAgentTokenForMember({
+        resourceActor: memberResourceActor,
+        instance,
+        requestedScopes: [
+          'organization:read',
+          'organization.project:read',
+          'organization:write'
+        ]
+      });
+
+      expect(result).toEqual({
+        token: 'agent-access-token',
+        expiresAt: issuedToken.accessTokenExpiresAt
+      });
+      expect(getOrCreateUserAuthorizationMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          oauthApplication: agentApp,
+          member: expect.objectContaining({ oid: 30n }),
+          scopes: ['organization.project:read', 'organization:read']
+        })
+      );
+      expect(issueInternalOAuthTokenMock).toHaveBeenCalledWith(
+        expect.objectContaining({ accessTokenLifetimeSeconds: 3600 })
+      );
+    });
+
+    it('requests all core scopes by default and never consumer scopes for members', async () => {
+      await internalOAuthService.ensureAgentTokenForMember({
+        resourceActor: memberResourceActor,
+        instance
+      });
+
+      let call = getOrCreateUserAuthorizationMock.mock.calls[0][0];
+      expect(call.scopes).toEqual([
+        'organization.project:manage',
+        'organization.project:read',
+        'organization:read'
+      ]);
+      expect(call.scopes.some((scope: string) => scope.startsWith('consumer#'))).toBe(false);
+    });
+
+    it('bootstraps the dashboard-agent app on first use', async () => {
+      mockDb.oAuthApplication.findFirst.mockResolvedValue(null);
+      mockDb.oAuthApplication.findUniqueOrThrow.mockResolvedValue(agentApp);
+
+      await internalOAuthService.ensureAgentTokenForMember({
+        resourceActor: memberResourceActor,
+        instance
+      });
+
+      expect(mockDb.oAuthApplication.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            type: 'internal',
+            accessLevel: 'organization',
+            systemIdentifier: 'dashboard-agent',
+            name: 'Metorial Agent',
+            scopes: agentScopes
+          })
+        })
+      );
+    });
+
+    it('reuses a token with enough remaining lifetime', async () => {
+      mockDb.oAuthToken.findFirst.mockResolvedValue({
+        accessToken: 'existing-token',
+        accessTokenExpiresAt: addMinutes(new Date(), 50)
+      });
+
+      let result = await internalOAuthService.ensureAgentTokenForMember({
+        resourceActor: memberResourceActor,
+        instance
+      });
+
+      expect(result.token).toBe('existing-token');
+      expect(issueInternalOAuthTokenMock).not.toHaveBeenCalled();
+    });
+
+    it('rejects inactive members, foreign project actors and a disabled agent app', async () => {
+      mockDb.organizationMember.findFirst.mockResolvedValue(null);
+      await expect(
+        internalOAuthService.ensureAgentTokenForMember({
+          resourceActor: memberResourceActor,
+          instance
+        })
+      ).rejects.toBeInstanceOf(ServiceError);
+
+      await expect(
+        internalOAuthService.ensureAgentTokenForMember({
+          resourceActor: { ...memberResourceActor, projectOid: 999n },
+          instance
+        })
+      ).rejects.toBeInstanceOf(ServiceError);
+
+      await expect(
+        internalOAuthService.ensureAgentTokenForMember({
+          resourceActor: consumerResourceActor,
+          instance
+        })
+      ).rejects.toBeInstanceOf(ServiceError);
+
+      mockDb.organizationMember.findFirst.mockResolvedValue({
+        ...baseMember,
+        status: 'active',
+        user: { oid: 20n, type: 'user', status: 'active' }
+      });
+      mockDb.oAuthApplication.findFirst.mockResolvedValue({ ...agentApp, status: 'inactive' });
+      await expect(
+        internalOAuthService.ensureAgentTokenForMember({
+          resourceActor: memberResourceActor,
+          instance
+        })
+      ).rejects.toBeInstanceOf(ServiceError);
+
+      expect(getOrCreateUserAuthorizationMock).not.toHaveBeenCalled();
+      expect(issueInternalOAuthTokenMock).not.toHaveBeenCalled();
+    });
+
+    it('issues a consumer token with consumer scopes only', async () => {
+      let result = await internalOAuthService.ensureAgentTokenForConsumer({
+        resourceActor: consumerResourceActor,
+        instance
+      });
+
+      expect(result.token).toBe('agent-access-token');
+      expect(getOrCreateConsumerAuthorizationMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          oauthApplication: agentApp,
+          consumerProfile,
+          user: consumerProfile.consumer.user,
+          scopes: normalizeScopes(consumerScopes)
+        })
+      );
+      expect(getOrCreateUserAuthorizationMock).not.toHaveBeenCalled();
+    });
+
+    it('rejects consumers that are inactive, service accounts, user-less or on another instance', async () => {
+      let rejected = [
+        null,
+        {
+          ...consumerProfile,
+          consumer: { ...consumerProfile.consumer, isServiceAccount: true }
+        },
+        { ...consumerProfile, consumer: { ...consumerProfile.consumer, user: null } },
+        {
+          ...consumerProfile,
+          consumer: {
+            ...consumerProfile.consumer,
+            user: { oid: 21n, type: 'user', status: 'deleted' }
+          }
+        }
+      ];
+
+      for (let profile of rejected) {
+        mockDb.consumerProfile.findFirst.mockResolvedValue(profile);
+        await expect(
+          internalOAuthService.ensureAgentTokenForConsumer({
+            resourceActor: consumerResourceActor,
+            instance
+          })
+        ).rejects.toBeInstanceOf(ServiceError);
+      }
+
+      await expect(
+        internalOAuthService.ensureAgentTokenForConsumer({
+          resourceActor: memberResourceActor,
+          instance
+        })
+      ).rejects.toBeInstanceOf(ServiceError);
+
+      expect(mockDb.consumerProfile.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ instanceOid: 90n, status: 'active' })
+        })
+      );
+      expect(getOrCreateConsumerAuthorizationMock).not.toHaveBeenCalled();
+    });
   });
 });
