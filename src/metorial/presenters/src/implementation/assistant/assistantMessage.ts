@@ -48,12 +48,59 @@ let presentItems = (items: Record<string, any>[]) =>
     };
   });
 
+let runStatuses = [
+  'pending',
+  'running',
+  'waiting_for_user',
+  'completed',
+  'cancelled',
+  'failed'
+] as const;
+
+let feedbackReasons = [
+  'incorrect',
+  'ignored_instructions',
+  'missed_context',
+  'too_long',
+  'too_slow'
+] as const;
+
+export let assistantMessageFeedbackSchema = v.object({
+  object: v.literal('assistant.message.feedback'),
+  id: v.string(),
+  rating: v.enumOf(['positive', 'negative']),
+  reasons: v.array(v.enumOf([...feedbackReasons])),
+  comment: v.nullable(v.string()),
+  created_at: v.date(),
+  updated_at: v.date()
+});
+
+export let presentAssistantMessageFeedback = (feedback: {
+  id: string;
+  rating: 'positive' | 'negative';
+  reasons: (typeof feedbackReasons)[number][];
+  comment: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}) => ({
+  object: 'assistant.message.feedback' as const,
+  id: feedback.id,
+  rating: feedback.rating,
+  reasons: feedback.reasons,
+  comment: feedback.comment,
+  created_at: feedback.createdAt,
+  updated_at: feedback.updatedAt
+});
+
 export let v1AssistantMessagePresenter = Presenter.create(assistantMessageType)
   .presenter(async ({ assistantConversationItem }, opts) => {
     let message = assistantConversationItem.message;
     if (!message.request) {
       throw new Error(`Assistant message ${message.id} is missing a request`);
     }
+
+    let runMetadata = message.run?.metadata;
+    let latestRequest = message.childRequests[0] ?? message.request;
 
     return {
       object: 'assistant.message' as const,
@@ -64,6 +111,7 @@ export let v1AssistantMessagePresenter = Presenter.create(assistantMessageType)
       assistant_id: message.assistant?.id ?? null,
       parent_message_id: message.parentMessage?.id ?? null,
       model: message.model ? presentAssistantModel(message.model) : null,
+
       request: {
         object: 'assistant.request' as const,
         id: message.request.id,
@@ -75,6 +123,34 @@ export let v1AssistantMessagePresenter = Presenter.create(assistantMessageType)
         created_at: message.request.createdAt,
         updated_at: message.request.updatedAt
       },
+
+      latest_request: {
+        object: 'assistant.request' as const,
+        id: latestRequest.id,
+        status: latestRequest.status,
+        created_at: latestRequest.createdAt,
+        updated_at: latestRequest.updatedAt
+      },
+
+      run: message.run
+        ? {
+            object: 'assistant.run' as const,
+            id: message.run.id,
+            status: message.run.status,
+            started_at: runMetadata?.startedAt ? new Date(runMetadata.startedAt) : null,
+            completed_at: runMetadata?.completedAt ? new Date(runMetadata.completedAt) : null,
+            failed_at: runMetadata?.failedAt ? new Date(runMetadata.failedAt) : null,
+            cancelled_at: runMetadata?.cancelledAt ? new Date(runMetadata.cancelledAt) : null,
+            duration_ms: runMetadata?.durationMs ?? null,
+            active_duration_ms: runMetadata?.activeDurationMs ?? null,
+            error: runMetadata?.error ? { message: runMetadata.error.message } : null
+          }
+        : null,
+
+      my_feedback: assistantConversationItem.myFeedback
+        ? presentAssistantMessageFeedback(assistantConversationItem.myFeedback)
+        : null,
+
       items: presentItems(message.state.items as Record<string, any>[]),
       created_at: message.createdAt
     };
@@ -85,10 +161,11 @@ export let v1AssistantMessagePresenter = Presenter.create(assistantMessageType)
       id: v.string(),
       conversation_item_id: v.string(),
       type: v.enumOf(['root', 'user', 'assistant']),
-      status: v.enumOf(['pending', 'waiting_for_user', 'completed']),
+      status: v.enumOf(['pending', 'waiting_for_user', 'completed', 'failed', 'cancelled']),
       assistant_id: v.nullable(v.string()),
       parent_message_id: v.nullable(v.string()),
       model: v.nullable(assistantModelSchema),
+
       request: v.object({
         object: v.literal('assistant.request'),
         id: v.string(),
@@ -108,6 +185,32 @@ export let v1AssistantMessagePresenter = Presenter.create(assistantMessageType)
         created_at: v.date(),
         updated_at: v.date()
       }),
+
+      latest_request: v.object({
+        object: v.literal('assistant.request'),
+        id: v.string(),
+        status: v.enumOf(['pending', 'waiting_for_user', 'completed', 'cancelled', 'failed']),
+        created_at: v.date(),
+        updated_at: v.date()
+      }),
+
+      run: v.nullable(
+        v.object({
+          object: v.literal('assistant.run'),
+          id: v.string(),
+          status: v.enumOf([...runStatuses]),
+          started_at: v.nullable(v.date()),
+          completed_at: v.nullable(v.date()),
+          failed_at: v.nullable(v.date()),
+          cancelled_at: v.nullable(v.date()),
+          duration_ms: v.nullable(v.number()),
+          active_duration_ms: v.nullable(v.number()),
+          error: v.nullable(v.object({ message: v.string() }))
+        })
+      ),
+
+      my_feedback: v.nullable(assistantMessageFeedbackSchema),
+
       items: v.array(v.record(v.any())),
       created_at: v.date()
     })

@@ -8,3 +8,4 @@ export * from './assistantProject';
 export * from './assistantProjectFile';
 export * from './assistantProjectSkill';
 export * from './assistantScopedFile';
+export * from './assistantQueuedMessage';

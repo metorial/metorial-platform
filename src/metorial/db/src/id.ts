@@ -310,6 +310,8 @@ export let ID = createIdGenerator({
   productAssistantModelProvider: idType.sorted('pampr_'),
   productAssistantRequest: idType.sorted('pasq_'),
   productAssistantModelRun: idType.sorted('pamrn_'),
+  productAssistantQueuedMessage: idType.sorted('paqm_'),
+  productAssistantMessageFeedback: idType.sorted('pamfb_'),
   productAssistantSubspaceMcpConnection: idType.sorted('pasmc_'),
   productAssistantSubspaceMcpToolCache: idType.sorted('pastc_'),
   productAssistantActorPreference: idType.sorted('papref_'),

@@ -159,6 +159,8 @@ model ResourceActor {
   productAssistantProjectSkills            ProductAssistantProjectSkill[]
   productAssistantScopedFiles ProductAssistantScopedFile[]
   productAssistantActorPreferences         ProductAssistantActorPreference[]
+  productAssistantQueuedMessages           ProductAssistantQueuedMessage[]
+  productAssistantMessageFeedback          ProductAssistantMessageFeedback[]
 
   @@unique([resourceTenantOid, identifier])
   @@unique([resourceTenantOid, consumerProfileOid])

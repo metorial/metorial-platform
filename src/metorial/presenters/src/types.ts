@@ -220,6 +220,7 @@ import type {
   ProductAssistantProjectFileRecord,
   ProductAssistantProjectRecord,
   ProductAssistantProjectSkillRecord,
+  ProductAssistantQueuedMessageWithRelations,
   ProductAssistantScopedFileRecord
 } from '@metorial/module-product-assistant';
 import {
@@ -1451,6 +1452,10 @@ export let assistantScopedFileType = PresentableType.create<{
 export let assistantMessageType = PresentableType.create<{
   assistantConversationItem: ProductAssistantConversationItemWithMessage;
 }>()('assistant_message');
+
+export let assistantQueuedMessageType = PresentableType.create<{
+  assistantQueuedMessage: ProductAssistantQueuedMessageWithRelations;
+}>()('assistant_queued_message');
 
 export let machineAccessType = PresentableType.create<{
   machineAccess: MachineAccess & {

@@ -443,6 +443,7 @@ declare global {
     type ProductAssistantMessageSerializedContent = ProductAssistant.MessageSerializedContent;
     type ProductAssistantRunCost = ProductAssistant.RunCost;
     type ProductAssistantRunMetadata = ProductAssistant.RunMetadata;
+    type ProductAssistantQueuedMessageParts = ProductAssistant.InputMessagePart[];
     type ProductAssistantSubspaceMcpToolList = ProductAssistant.SubspaceMcpToolList;
 
     type SystemEventPayload = { [key: string]: any };

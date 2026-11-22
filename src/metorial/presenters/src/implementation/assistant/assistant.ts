@@ -47,6 +47,11 @@ export let v1AssistantPresenter = Presenter.create(assistantType)
       ? presentAssistantModel(assistant.defaultModel)
       : null,
     available_models: assistant.availableModels.map(presentAssistantModel),
+    capabilities: {
+      todos: assistant.capabilities.todos,
+      questions: assistant.capabilities.questions,
+      handoff_targets: assistant.capabilities.handoffTargets
+    },
     created_at: assistant.createdAt,
     updated_at: assistant.updatedAt
   }))
@@ -60,6 +65,11 @@ export let v1AssistantPresenter = Presenter.create(assistantType)
       organization_id: v.nullable(v.string()),
       default_model: v.nullable(assistantModelSchema),
       available_models: v.array(assistantModelSchema),
+      capabilities: v.object({
+        todos: v.boolean(),
+        questions: v.boolean(),
+        handoff_targets: v.array(v.string())
+      }),
       created_at: v.date(),
       updated_at: v.date()
     })

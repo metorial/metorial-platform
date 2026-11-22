@@ -18,6 +18,7 @@ model ProductAssistantModel {
   messages          ProductAssistantMessage[]
   assistantRequests ProductAssistantRequest[]
   modelRuns         ProductAssistantModelRun[]
+  queuedMessages    ProductAssistantQueuedMessage[]
 
   @@unique([slug, providerOid])
   @@index([providerOid])

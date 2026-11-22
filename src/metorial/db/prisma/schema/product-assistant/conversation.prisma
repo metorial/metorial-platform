@@ -40,6 +40,8 @@ model ProductAssistantConversation {
   attachments                       ProductAssistantConversationAttachment[]
   skills                            ProductAssistantConversationSkill[]
   scopedFiles                       ProductAssistantScopedFile[]
+  queuedMessages                    ProductAssistantQueuedMessage[]
+  messageFeedback                   ProductAssistantMessageFeedback[]
 
   @@index([projectOid, instanceOid])
   @@index([assistantOid, assistantInstanceOid])
@@ -122,6 +124,8 @@ enum ProductAssistantMessageStatus {
   pending
   waiting_for_user
   completed
+  failed
+  cancelled
 }
 
 model ProductAssistantMessage {
@@ -161,6 +165,7 @@ model ProductAssistantMessage {
   childRequests  ProductAssistantRequest[]          @relation("ProductAssistantRequestParentMessage")
   conversations  ProductAssistantConversationItem[]
   rootMessageFor ProductAssistantConversation[]
+  feedback       ProductAssistantMessageFeedback[]
 
   @@index([runOid])
   @@index([requestOid])

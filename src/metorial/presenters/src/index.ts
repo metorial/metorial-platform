@@ -55,6 +55,7 @@ import {
   v1AssistantConversationSkillPresenter,
   v1AssistantMessagePresenter,
   v1AssistantPreferencePresenter,
+  v1AssistantQueuedMessagePresenter,
   v1AssistantPresenter,
   v1AssistantProjectFilePresenter,
   v1AssistantProjectPresenter,
@@ -358,6 +359,7 @@ import {
   assistantProjectSkillType,
   assistantProjectType,
   assistantScopedFileType,
+  assistantQueuedMessageType,
   assistantType,
   auditLogStreamEventType,
   auditLogStreamType,
@@ -698,6 +700,11 @@ export let assistantPreferencePresenter = declarePresenter(assistantPreferenceTy
 export let assistantMessagePresenter = declarePresenter(assistantMessageType, {
   mt_2025_01_01_dashboard: v1AssistantMessagePresenter,
   mt_2026_01_01_magnetar: v1AssistantMessagePresenter
+});
+
+export let assistantQueuedMessagePresenter = declarePresenter(assistantQueuedMessageType, {
+  mt_2025_01_01_dashboard: v1AssistantQueuedMessagePresenter,
+  mt_2026_01_01_magnetar: v1AssistantQueuedMessagePresenter
 });
 
 export let oauthAuthorizationRequestPresenter = declarePresenter(

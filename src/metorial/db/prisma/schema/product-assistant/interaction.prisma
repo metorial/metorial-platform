@@ -1,0 +1,66 @@
+model ProductAssistantQueuedMessage {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  /// [ProductAssistantQueuedMessageParts]
+  parts Json
+
+  context Json?
+  access  Json?
+
+  position Int
+
+  conversationOid BigInt
+  conversation    ProductAssistantConversation @relation(fields: [conversationOid], references: [oid], onDelete: Cascade)
+
+  resourceActorOid BigInt
+  resourceActor    ResourceActor @relation(fields: [resourceActorOid], references: [oid], onDelete: Cascade)
+
+  modelOid BigInt?
+  model    ProductAssistantModel? @relation(fields: [modelOid], references: [oid], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([conversationOid, position])
+  @@index([resourceActorOid])
+}
+
+enum ProductAssistantMessageFeedbackRating {
+  positive
+  negative
+}
+
+enum ProductAssistantMessageFeedbackReason {
+  incorrect
+  ignored_instructions
+  missed_context
+  too_long
+  too_slow
+}
+
+model ProductAssistantMessageFeedback {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  rating  ProductAssistantMessageFeedbackRating
+  reasons ProductAssistantMessageFeedbackReason[]
+  comment String?
+
+  messageOid BigInt
+  message    ProductAssistantMessage @relation(fields: [messageOid], references: [oid], onDelete: Cascade)
+
+  conversationOid BigInt
+  conversation    ProductAssistantConversation @relation(fields: [conversationOid], references: [oid], onDelete: Cascade)
+
+  resourceActorOid BigInt
+  resourceActor    ResourceActor @relation(fields: [resourceActorOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([messageOid, resourceActorOid])
+  @@index([conversationOid])
+  @@index([rating, createdAt])
+  @@index([createdAt])
+}

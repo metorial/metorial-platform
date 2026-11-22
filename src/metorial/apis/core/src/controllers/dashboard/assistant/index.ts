@@ -6,6 +6,7 @@ import { assistantMemoryHandlers } from './memories';
 import { assistantMessageHandlers } from './messages';
 import { assistantPreferenceHandlers } from './preferences';
 import { assistantProjectHandlers } from './projects';
+import { assistantQueueHandlers } from './queue';
 import { assistantSkillHandlers } from './skills';
 
 export let dashboardAssistantController = Controller.create(
@@ -21,6 +22,7 @@ export let dashboardAssistantController = Controller.create(
     ...assistantAttachmentHandlers,
     ...assistantSkillHandlers,
     ...assistantProjectHandlers,
-    ...assistantMessageHandlers
+    ...assistantMessageHandlers,
+    ...assistantQueueHandlers
   }
 );

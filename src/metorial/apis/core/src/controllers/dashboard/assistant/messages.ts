@@ -1,7 +1,9 @@
 import { Paginator } from '@lowerdeck/pagination';
 import { v } from '@lowerdeck/validation';
+import type { Scope } from '@metorial/module-access';
 import {
   productAssistantApprovalService,
+  productAssistantFeedbackService,
   productAssistantMessageService,
   productAssistantRequestService
 } from '@metorial/module-product-assistant';
@@ -35,6 +37,25 @@ let assistantMessagePartSchema = v.union([
     })
   })
 ]);
+
+let questionAnswerSchema = v.union([
+  v.object({
+    option_ids: v.array(v.string(), {
+      description: 'The ids of the options the user picked.'
+    }),
+    other: v.optional(
+      v.string({ description: 'A custom answer, if the question allows one.' })
+    )
+  }),
+  v.object({
+    skipped: v.boolean({ description: 'Set to true when the user skipped the question.' })
+  })
+]);
+
+let writeScopes: Scope[] = [
+  'instance.assistant.conversation:write',
+  'consumer#instance.assistant.conversation:write'
+];
 
 export let assistantMessageHandlers = {
   listMessages: assistantConversationGroup
@@ -280,6 +301,58 @@ export let assistantMessageHandlers = {
       });
     }),
 
+  answerQuestions: assistantMessageGroup
+    .post(
+      instancePath(
+        'conversations/:assistantConversationId/messages/:assistantMessageId/question-answers',
+        'conversations.messages.question_answers'
+      ),
+      {
+        name: 'Answer assistant questions',
+        description:
+          'Answer the questions an assistant asked. The assistant continues once every question is answered or skipped.'
+      }
+    )
+    .use(checkAccess({ possibleScopes: writeScopes }))
+    .use(requireConsumerTokenForPublishableKey())
+    .body(
+      'default',
+      v.object({
+        tool_call_id: v.optional(
+          v.string({
+            description:
+              'The question tool call to answer. Defaults to the question that is waiting.'
+          })
+        ),
+        answers: v.record(questionAnswerSchema, {
+          description: 'Answers keyed by question id, for example `q1`.'
+        })
+      })
+    )
+    .output(assistantMessagePresenter)
+    .do(async ctx => {
+      let item = await productAssistantRequestService.answerAssistantQuestions({
+        ...getAssistantScope(ctx),
+        conversation: ctx.assistantConversation,
+        input: {
+          messageId: ctx.assistantConversationItem.message.id,
+          toolCallId: ctx.body.tool_call_id,
+          answers: Object.fromEntries(
+            Object.entries(ctx.body.answers).map(([questionId, answer]) => [
+              questionId,
+              'skipped' in answer
+                ? { skipped: true as const }
+                : { optionIds: answer.option_ids, other: answer.other }
+            ])
+          )
+        }
+      });
+
+      return assistantMessagePresenter.present({
+        assistantConversationItem: item
+      });
+    }),
+
   cancelMessage: assistantMessageGroup
     .post(
       instancePath(
@@ -309,6 +382,165 @@ export let assistantMessageHandlers = {
         input: {
           messageId: ctx.assistantConversationItem.message.id
         }
+      });
+
+      return assistantMessagePresenter.present({
+        assistantConversationItem: item
+      });
+    }),
+
+  regenerateMessage: assistantMessageGroup
+    .post(
+      instancePath(
+        'conversations/:assistantConversationId/messages/:assistantMessageId/regenerate',
+        'conversations.messages.regenerate'
+      ),
+      {
+        name: 'Regenerate assistant message',
+        description:
+          'Create a new reply to the same user message. Returns the user message, whose latest request tracks the new reply.'
+      }
+    )
+    .use(checkAccess({ possibleScopes: writeScopes }))
+    .use(requireConsumerTokenForPublishableKey())
+    .body(
+      'default',
+      v.object({
+        model_id: v.optional(
+          v.string({
+            description: 'The model to use for the new reply. Defaults to the default model.'
+          })
+        )
+      })
+    )
+    .output(assistantMessagePresenter)
+    .do(async ctx => {
+      let { item } = await productAssistantRequestService.regenerateAssistantMessage({
+        ...getAssistantScope(ctx),
+        conversation: ctx.assistantConversation,
+        input: {
+          messageId: ctx.assistantConversationItem.message.id,
+          modelId: ctx.body.model_id
+        }
+      });
+
+      return assistantMessagePresenter.present({
+        assistantConversationItem: item
+      });
+    }),
+
+  setFeedback: assistantMessageGroup
+    .put(
+      instancePath(
+        'conversations/:assistantConversationId/messages/:assistantMessageId/feedback',
+        'conversations.messages.feedback.set'
+      ),
+      {
+        name: 'Set message feedback',
+        description: 'Rate an assistant reply. Replaces any feedback you left before.'
+      }
+    )
+    .use(
+      checkAccess({
+        possibleScopes: [
+          'instance.assistant.conversation:read',
+          'consumer#instance.assistant.conversation:read'
+        ]
+      })
+    )
+    .use(requireConsumerTokenForPublishableKey())
+    .body(
+      'default',
+      v.object({
+        rating: v.enumOf(['positive', 'negative'], {
+          description: 'Whether the reply was helpful.'
+        }),
+        reasons: v.optional(
+          v.array(
+            v.enumOf([
+              'incorrect',
+              'ignored_instructions',
+              'missed_context',
+              'too_long',
+              'too_slow'
+            ]),
+            { description: 'What went wrong. Only stored for negative ratings.' }
+          )
+        ),
+        comment: v.optional(
+          v.nullable(
+            v.string({
+              description: 'An optional comment.',
+              modifiers: [v.maxLength(2000)]
+            })
+          )
+        )
+      })
+    )
+    .output(assistantMessagePresenter)
+    .do(async ctx => {
+      let scope = getAssistantScope(ctx);
+
+      await productAssistantFeedbackService.setFeedback({
+        ...scope,
+        conversation: ctx.assistantConversation,
+        auditScope: ctx.auditScope,
+        input: {
+          messageId: ctx.assistantConversationItem.message.id,
+          rating: ctx.body.rating,
+          reasons: ctx.body.reasons,
+          comment: ctx.body.comment
+        }
+      });
+
+      let item = await productAssistantMessageService.getAssistantMessageById({
+        ...scope,
+        conversation: ctx.assistantConversation,
+        messageId: ctx.assistantConversationItem.message.id
+      });
+
+      return assistantMessagePresenter.present({
+        assistantConversationItem: item
+      });
+    }),
+
+  deleteFeedback: assistantMessageGroup
+    .delete(
+      instancePath(
+        'conversations/:assistantConversationId/messages/:assistantMessageId/feedback',
+        'conversations.messages.feedback.delete'
+      ),
+      {
+        name: 'Delete message feedback',
+        description: 'Remove the feedback you left on an assistant reply.'
+      }
+    )
+    .use(
+      checkAccess({
+        possibleScopes: [
+          'instance.assistant.conversation:read',
+          'consumer#instance.assistant.conversation:read'
+        ]
+      })
+    )
+    .use(requireConsumerTokenForPublishableKey())
+    .output(assistantMessagePresenter)
+    .do(async ctx => {
+      let scope = getAssistantScope(ctx);
+
+      await productAssistantFeedbackService.deleteFeedback({
+        ...scope,
+        conversation: ctx.assistantConversation,
+        auditScope: ctx.auditScope,
+        input: {
+          messageId: ctx.assistantConversationItem.message.id
+        }
+      });
+
+      let item = await productAssistantMessageService.getAssistantMessageById({
+        ...scope,
+        conversation: ctx.assistantConversation,
+        messageId: ctx.assistantConversationItem.message.id
       });
 
       return assistantMessagePresenter.present({
