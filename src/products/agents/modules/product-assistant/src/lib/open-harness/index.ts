@@ -3,8 +3,11 @@
 export {
   Agent,
   ToolDeniedError,
+  type AgentBeforeStepResult,
   type AgentCompaction,
   type AgentEvent,
+  type AgentProviderOptions,
+  type AgentStepInfo,
   type StepModelSelector,
   type ApproveFn,
   type SubagentEventFn,

@@ -6,10 +6,13 @@ import {
   type LanguageModelUsage,
   type ModelMessage,
   type PrepareStepFunction,
+  type ProviderMetadata,
   type ToolSet
 } from 'ai';
 import type { ClientHandoffToolMetadata } from '../definitions/handoffTool';
 import { getHandoffToolMetadata } from '../definitions/handoffTool';
+import type { AgentOperationApprovalMetadata } from '../definitions/operationApproval';
+import { getAgentOperationMetadata } from '../definitions/operationApproval';
 import { z } from 'zod';
 import {
   AgentRegistry,
@@ -35,6 +38,11 @@ import {
   type SubagentSessionsConfig,
   type SubagentSource
 } from './lib/subagents';
+import {
+  getCompactionTokens,
+  isCompactionBlockMetadata,
+  parseGatewayCostUsd
+} from './lib/gatewayCost';
 import { pruneOldToolResults } from './lib/pruneToolResults';
 import { defaultEstimateTokens } from './lib/utils';
 import type { FsProvider } from './providers/types';
@@ -64,11 +72,39 @@ export type AgentEvent =
       toolName: string;
       input: unknown;
       handoff?: ClientHandoffToolMetadata;
+      providerExecuted?: boolean;
     }
-  | { type: 'tool.done'; toolCallId: string; toolName: string; output: unknown }
-  | { type: 'tool.error'; toolCallId: string; toolName: string; error: string }
+  | {
+      type: 'tool.done';
+      toolCallId: string;
+      toolName: string;
+      output: unknown;
+      providerExecuted?: boolean;
+    }
+  | {
+      type: 'tool.error';
+      toolCallId: string;
+      toolName: string;
+      error: string;
+      providerExecuted?: boolean;
+    }
+  | {
+      type: 'tool.approval_request';
+      toolCallId: string;
+      toolName: string;
+      approvalId: string;
+      input: unknown;
+      operation?: AgentOperationApprovalMetadata;
+    }
+  | { type: 'tool.denied'; toolCallId: string; toolName: string }
   | { type: 'step.start'; stepNumber: number }
-  | { type: 'step.done'; stepNumber: number; usage: TokenUsage; finishReason: string }
+  | {
+      type: 'step.done';
+      stepNumber: number;
+      usage: TokenUsage;
+      finishReason: string;
+      costUsd?: number;
+    }
   | { type: 'compaction.start'; reason: 'overflow' | 'manual'; tokensBefore: number }
   | { type: 'compaction.pruned'; tokensRemoved: number; messagesRemoved: number }
   | { type: 'compaction.summary'; summary: string }
@@ -76,7 +112,8 @@ export type AgentEvent =
   | { type: 'error'; error: Error }
   | {
       type: 'done';
-      result: 'complete' | 'stopped' | 'max_steps' | 'error';
+      result:
+        'complete' | 'stopped' | 'max_steps' | 'error' | 'waiting_for_approval' | 'refused';
       messages: ModelMessage[];
       totalUsage: TokenUsage;
     };
@@ -130,6 +167,22 @@ const TASK_SESSION_MODES = ['stateless', 'new', 'resume', 'fork'] as const;
 
 export type StepModelSelector = (signal?: AbortSignal) => Promise<LanguageModel>;
 
+export type AgentProviderOptions = NonNullable<
+  Parameters<typeof streamText>[0]['providerOptions']
+>;
+
+export type AgentBeforeStepResult = { stop: { message: string } } | void;
+
+export type AgentStepInfo = {
+  stepNumber: number;
+  costUsd?: number;
+  usage: LanguageModelUsage;
+  providerMetadata?: ProviderMetadata;
+};
+
+const DEFAULT_WRAP_UP_REMINDER =
+  'You are close to the step limit for this turn. Stop starting new investigations. Finish or safely park what is in progress, then reply with what you did, what is still open, and what the user should do next.';
+
 // ── Agent ────────────────────────────────────────────────────────────
 
 export class Agent {
@@ -162,6 +215,18 @@ export class Agent {
   readonly tools?: ToolSet;
 
   readonly compaction?: AgentCompaction;
+
+  /** True when the agent was constructed with an explicit `compaction: undefined`. */
+  readonly compactionDisabled: boolean;
+
+  readonly providerOptions?: AgentProviderOptions;
+  readonly prepareStepProviderOptions?: (d: {
+    stepNumber: number;
+    lastStepInputTokens?: number;
+  }) => AgentProviderOptions | undefined;
+  readonly beforeStep?: (d: { stepNumber: number }) => Promise<AgentBeforeStepResult>;
+  readonly afterStep?: (d: AgentStepInfo) => Promise<void>;
+  readonly wrapUpSteps?: number;
 
   /**
    * Filesystem provider used for harness-managed reads such as AGENTS.md and
@@ -239,8 +304,29 @@ export class Agent {
      * Compact the conversation when it nears the model context window.
      * The session reads this before each turn. The agent also prunes older
      * tool results between steps so a long tool loop stays inside the window.
+     * Passing the key with the value `undefined` disables client-side compaction entirely,
+     * for agents that rely on provider-side compaction.
      */
     compaction?: AgentCompaction;
+    /** Provider options forwarded to every model call. */
+    providerOptions?: AgentProviderOptions;
+    /** Per-step provider options, deep-merged over `providerOptions`. */
+    prepareStepProviderOptions?: (d: {
+      stepNumber: number;
+      lastStepInputTokens?: number;
+    }) => AgentProviderOptions | undefined;
+    /**
+     * Awaited before every model call (`stepNumber` starts at 1). Returning `{ stop }` ends the
+     * run: the message is shown as the final assistant reply.
+     */
+    beforeStep?: (d: { stepNumber: number }) => Promise<AgentBeforeStepResult>;
+    /**
+     * Awaited after every model call. Errors are logged and the run continues.
+     * `costUsd` is the gateway-reported cost of the call.
+     */
+    afterStep?: (d: AgentStepInfo) => Promise<void>;
+    /** In the last N steps before `maxSteps`, a reminder to wrap up is appended once. */
+    wrapUpSteps?: number;
   }) {
     this.name = options.name;
     this.description = options.description;
@@ -267,6 +353,12 @@ export class Agent {
     this.skillsConfig = options.skills;
     this.tools = options.tools;
     this.compaction = options.compaction;
+    this.compactionDisabled = 'compaction' in options && options.compaction === undefined;
+    this.providerOptions = options.providerOptions;
+    this.prepareStepProviderOptions = options.prepareStepProviderOptions;
+    this.beforeStep = options.beforeStep;
+    this.afterStep = options.afterStep;
+    this.wrapUpSteps = options.wrapUpSteps;
 
     if (options.subagentSessions) {
       getSubagentSessionRuntime(options.subagentSessions);
@@ -303,6 +395,26 @@ export class Agent {
       messages.push({ role: 'user', content: input });
     } else {
       messages.push(...input);
+    }
+
+    if (this.beforeStep) {
+      let gate: AgentBeforeStepResult;
+
+      try {
+        gate = await this.beforeStep({ stepNumber: 1 });
+      } catch (error) {
+        yield {
+          type: 'error',
+          error: error instanceof Error ? error : new Error(String(error))
+        };
+        yield { type: 'done', result: 'error', messages, totalUsage: emptyTokenUsage() };
+        return;
+      }
+
+      if (gate?.stop) {
+        yield* stopEvents(gate.stop.message, messages);
+        return;
+      }
     }
 
     if (this.instructions && this.cachedInstructions === null) {
@@ -356,6 +468,10 @@ export class Agent {
     let compactionEvents: AgentEvent[] = [];
     let summarizedHistory = false;
     let compaction = this.compaction;
+
+    let stopRequest: { message: string } | undefined;
+    let wrapUpInjected = false;
+    let approvalRequested = false;
 
     let prepareCompaction: PrepareStepFunction<ToolSet> = async ({
       messages: stepMessages,
@@ -445,21 +561,68 @@ export class Agent {
       return { messages: nextMessages };
     };
 
+    let reachedStepLimit = stepCountIs(this.maxSteps);
+
     const stream = streamText({
       model: this.model,
       system,
       messages,
       tools,
-      stopWhen: stepCountIs(this.maxSteps),
+      stopWhen: async ({ steps }) => {
+        if (await reachedStepLimit({ steps })) return true;
+        if (!this.beforeStep) return false;
+
+        let gate = await this.beforeStep({ stepNumber: steps.length + 1 });
+        if (!gate?.stop) return false;
+
+        stopRequest = gate.stop;
+        return true;
+      },
       temperature: this.temperature,
       maxOutputTokens: this.maxTokens,
       abortSignal: options?.signal,
+      providerOptions: this.providerOptions,
+      onStepFinish: async step => {
+        if (!this.afterStep) return;
+
+        try {
+          await this.afterStep({
+            stepNumber: step.stepNumber + 1,
+            costUsd: parseGatewayCostUsd(step.providerMetadata),
+            usage: step.usage,
+            providerMetadata: step.providerMetadata
+          });
+        } catch (error) {
+          console.error('Agent afterStep hook failed', error);
+        }
+      },
       prepareStep: async step => {
         let stepModel = await this.selectStepModel?.(options?.signal);
         let compacted = await prepareCompaction(step);
+        let result: NonNullable<Awaited<ReturnType<PrepareStepFunction<ToolSet>>>> = {
+          ...compacted
+        };
 
-        if (!stepModel) return compacted;
-        return { ...compacted, model: stepModel };
+        if (
+          this.wrapUpSteps &&
+          !wrapUpInjected &&
+          this.maxSteps - step.stepNumber <= this.wrapUpSteps
+        ) {
+          wrapUpInjected = true;
+          result.messages = [
+            ...(compacted?.messages ?? step.messages),
+            { role: 'user', content: DEFAULT_WRAP_UP_REMINDER }
+          ];
+        }
+
+        let stepProviderOptions = this.prepareStepProviderOptions?.({
+          stepNumber: step.stepNumber + 1,
+          lastStepInputTokens: step.steps.at(-1)?.usage.inputTokens
+        });
+        if (stepProviderOptions) result.providerOptions = stepProviderOptions;
+        if (stepModel) result.model = stepModel;
+
+        return Object.keys(result).length > 0 ? result : undefined;
       }
     });
 
@@ -470,6 +633,8 @@ export class Agent {
     const completedStepMessages: ModelMessage[] = [];
     let doneEmitted = false;
     let abortReason: string | undefined;
+    let compactionBlocks = new Map<string, string>();
+    let compactionPending = false;
 
     let drainCompactionEvents = function* (): Generator<AgentEvent> {
       while (compactionEvents.length > 0) {
@@ -490,16 +655,39 @@ export class Agent {
             yield { type: 'step.start', stepNumber };
             break;
 
+          case 'text-start':
+            if (isCompactionBlockMetadata(part.providerMetadata)) {
+              compactionBlocks.set(part.id, '');
+              compactionPending = true;
+              yield { type: 'compaction.start', reason: 'overflow', tokensBefore: 0 };
+            }
+            break;
+
           case 'text-delta':
+            if (compactionBlocks.has(part.id)) {
+              compactionBlocks.set(part.id, compactionBlocks.get(part.id) + part.text);
+              break;
+            }
+
             stepText += part.text;
             yield { type: 'text.delta', text: part.text };
             break;
 
-          case 'text-end':
+          case 'text-end': {
+            let compactionSummary = compactionBlocks.get(part.id);
+            if (compactionSummary !== undefined) {
+              compactionBlocks.delete(part.id);
+              if (compactionSummary) {
+                yield { type: 'compaction.summary', summary: compactionSummary };
+              }
+              break;
+            }
+
             if (stepText) {
               yield { type: 'text.done', text: stepText };
             }
             break;
+          }
 
           case 'reasoning-delta':
             stepReasoning += part.text;
@@ -546,7 +734,8 @@ export class Agent {
               input: part.input,
               handoff: tools?.[part.toolName]
                 ? getHandoffToolMetadata(tools[part.toolName])
-                : undefined
+                : undefined,
+              ...(part.providerExecuted ? { providerExecuted: true } : {})
             };
             break;
 
@@ -555,7 +744,8 @@ export class Agent {
               type: 'tool.done',
               toolCallId: part.toolCallId,
               toolName: part.toolName,
-              output: part.output
+              output: part.output,
+              ...(part.providerExecuted ? { providerExecuted: true } : {})
             };
             break;
 
@@ -564,7 +754,30 @@ export class Agent {
               type: 'tool.error',
               toolCallId: part.toolCallId,
               toolName: part.toolName,
-              error: String(part.error)
+              error: String(part.error),
+              ...(part.providerExecuted ? { providerExecuted: true } : {})
+            };
+            break;
+
+          case 'tool-approval-request':
+            if (part.isAutomatic) break;
+
+            approvalRequested = true;
+            yield {
+              type: 'tool.approval_request',
+              toolCallId: part.toolCall.toolCallId,
+              toolName: part.toolCall.toolName,
+              approvalId: part.approvalId,
+              input: part.toolCall.input,
+              operation: getAgentOperationMetadata(tools?.[part.toolCall.toolName])
+            };
+            break;
+
+          case 'tool-output-denied':
+            yield {
+              type: 'tool.denied',
+              toolCallId: part.toolCallId,
+              toolName: part.toolName
             };
             break;
 
@@ -576,8 +789,19 @@ export class Agent {
               type: 'step.done',
               stepNumber,
               usage: toTokenUsage(part.usage),
-              finishReason: part.finishReason
+              finishReason: part.finishReason,
+              costUsd: parseGatewayCostUsd(part.providerMetadata)
             };
+
+            if (compactionPending) {
+              compactionPending = false;
+              let tokens = getCompactionTokens(part.providerMetadata);
+              yield {
+                type: 'compaction.done',
+                tokensBefore: tokens.before ?? 0,
+                tokensAfter: tokens.after ?? 0
+              };
+            }
             break;
 
           case 'error':
@@ -588,18 +812,27 @@ export class Agent {
             break;
 
           case 'finish': {
-            const result =
-              part.finishReason === 'stop'
-                ? 'complete'
-                : part.finishReason === 'tool-calls'
-                  ? 'max_steps'
-                  : part.finishReason === 'error'
-                    ? 'error'
-                    : 'stopped';
+            const result: Extract<AgentEvent, { type: 'done' }>['result'] = stopRequest
+              ? 'complete'
+              : approvalRequested
+                ? 'waiting_for_approval'
+                : part.finishReason === 'content-filter'
+                  ? 'refused'
+                  : part.finishReason === 'stop'
+                    ? 'complete'
+                    : part.finishReason === 'tool-calls'
+                      ? 'max_steps'
+                      : part.finishReason === 'error'
+                        ? 'error'
+                        : 'stopped';
 
-            let steps = await stream.steps;
-            messages.push(...steps.flatMap(step => step.response.messages));
+            messages.push(...(await stream.responseMessages));
             doneEmitted = true;
+
+            if (stopRequest) {
+              yield* stopEvents(stopRequest.message, messages, toTokenUsage(part.totalUsage));
+              break;
+            }
 
             yield {
               type: 'done',
@@ -715,7 +948,16 @@ function createChildFromTemplate(
     maxSteps: template.maxSteps,
     temperature: template.temperature,
     maxTokens: template.maxTokens,
-    compaction: template.compaction,
+    ...(template.compaction
+      ? { compaction: template.compaction }
+      : template.compactionDisabled
+        ? { compaction: undefined }
+        : {}),
+    providerOptions: template.providerOptions,
+    prepareStepProviderOptions: template.prepareStepProviderOptions,
+    beforeStep: template.beforeStep,
+    afterStep: template.afterStep,
+    wrapUpSteps: template.wrapUpSteps,
     instructions: template.instructions,
     ...(nextDepth > 0 && template.subagents
       ? {
@@ -1246,6 +1488,25 @@ function formatOptionalAttr(name: string, value: string | undefined) {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────
+
+function emptyTokenUsage(): TokenUsage {
+  return { inputTokens: undefined, outputTokens: undefined, totalTokens: undefined };
+}
+
+function* stopEvents(
+  message: string,
+  messages: ModelMessage[],
+  totalUsage: TokenUsage = emptyTokenUsage()
+): Generator<AgentEvent> {
+  yield { type: 'text.delta', text: message };
+  yield { type: 'text.done', text: message };
+  yield {
+    type: 'done',
+    result: 'complete',
+    messages: [...messages, { role: 'assistant', content: message }],
+    totalUsage
+  };
+}
 
 function toTokenUsage(usage: LanguageModelUsage): TokenUsage {
   return {

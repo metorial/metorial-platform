@@ -6,6 +6,7 @@ import type {
   Message,
   State,
   StateItem,
+  ToolApprovalState,
   ToolCallState,
   WebOperation,
   WebSearchResult
@@ -22,6 +23,7 @@ import { createServerState } from '../delta';
 import type { SessionEvent } from '../open-harness';
 import type { AgentRunExtension, AgentRunStateWriter, AgentRunToolAdapter } from './extension';
 import { parsePartialJson } from './partialJson';
+import { dropLastTurn, trimMessagesAtCompaction } from './repair';
 
 export type AgentRunWireMessage = WireMessage;
 
@@ -36,12 +38,18 @@ let fileExploreTools = ['readFile', 'listFiles', 'grep'];
 let fileWriteTools = ['writeFile', 'editFile', 'deleteFile'];
 let webTools = ['webSearch', 'getWebContent'];
 
+export let REFUSAL_MESSAGE = "I can't help with that request.";
+
+let toolSearchToolName = /tool[_-]?search/i;
+
 export type AgentRunResult = {
   status: 'completed' | 'waiting_for_user';
   state: State;
   serialized: PrismaJson.ProductAssistantMessageSerializedContent;
   snapshotIndex: number;
   usage: AgentRunUsage;
+  refused: boolean;
+  costUsd?: number;
   metadata: PrismaJson.ProductAssistantRunMetadata;
 };
 
@@ -95,6 +103,19 @@ let getWebSearchResults = (output: unknown): WebSearchResult[] => {
       category: getString(result, 'category')
     }))
     .filter(result => result.url);
+};
+
+let getToolSearchResults = (output: unknown): string[] => {
+  let references = Array.isArray(output)
+    ? output
+    : isRecord(output) && Array.isArray(output.value)
+      ? output.value
+      : [];
+
+  return references
+    .filter(isRecord)
+    .map(reference => getString(reference, 'toolName'))
+    .filter((name): name is string => !!name);
 };
 
 let getErrorMessage = (error: unknown) => {
@@ -240,6 +261,97 @@ export let applyHandoffToolResponses = (
   };
 };
 
+export type ApprovalToolCall = {
+  toolName: string;
+  call: ToolCallState & { approval: ToolApprovalState };
+};
+
+export type ApprovalToolResponse = {
+  toolCallId: string;
+  decision: 'approve' | 'deny';
+  reason?: string;
+};
+
+export let getApprovalToolCalls = (state: State) => {
+  let calls: ApprovalToolCall[] = [];
+
+  for (let item of state.items) {
+    if (item.type != 'tool') continue;
+
+    for (let call of item.calls) {
+      if (!call.approval) continue;
+      calls.push({ toolName: item.tool.key, call: call as ApprovalToolCall['call'] });
+    }
+  }
+
+  return calls;
+};
+
+export let getOpenApprovalToolCalls = (state: State) =>
+  getApprovalToolCalls(state).filter(
+    ({ call }) => call.status == 'waiting_for_user' && !call.approval.decision
+  );
+
+let decideApproval = (call: ApprovalToolCall['call'], response: ApprovalToolResponse) => {
+  call.approval.decision = response.decision;
+  if (response.reason) call.approval.reason = response.reason;
+
+  if (response.decision == 'approve') {
+    call.status = 'running';
+  } else {
+    call.status = 'failed';
+    call.error = { message: response.reason || 'Denied by the user' };
+  }
+};
+
+export let applyApprovalToolResponses = (state: State, responses: ApprovalToolResponse[]) => {
+  let nextState = structuredClone(state);
+  let openById = new Map(
+    getOpenApprovalToolCalls(nextState).map(({ toolName, call }) => [
+      call.id,
+      { toolName, call }
+    ])
+  );
+  let seen = new Set<string>();
+
+  for (let response of responses) {
+    if (seen.has(response.toolCallId)) {
+      throw new Error(`Duplicate approval response for tool call ${response.toolCallId}`);
+    }
+    seen.add(response.toolCallId);
+
+    let open = openById.get(response.toolCallId);
+    if (!open) {
+      throw new Error(`No open approval found for tool call ${response.toolCallId}`);
+    }
+
+    decideApproval(open.call, response);
+  }
+
+  return {
+    state: nextState,
+    remaining: getOpenApprovalToolCalls(nextState),
+    decided: responses.map(response => ({
+      toolCallId: response.toolCallId,
+      toolName: openById.get(response.toolCallId)!.toolName,
+      approvalId: openById.get(response.toolCallId)!.call.approval.approvalId,
+      decision: response.decision,
+      reason: response.reason
+    }))
+  };
+};
+
+export let denyOpenApprovals = (state: State, reason: string) => {
+  let nextState = structuredClone(state);
+  let open = getOpenApprovalToolCalls(nextState);
+
+  for (let { call } of open) {
+    decideApproval(call, { toolCallId: call.id, decision: 'deny', reason });
+  }
+
+  return { state: nextState, denied: open.length };
+};
+
 let findLastItem = <T extends StateItem>(
   state: State,
   predicate: (item: StateItem) => item is T
@@ -270,6 +382,9 @@ export class AgentRunState {
   private startedAt = new Date();
   private extensions: AgentRunExtension[];
   private toolInputText = new Map<string, string>();
+  private costUsd = 0;
+  private hasCost = false;
+  private refused = false;
 
   constructor(
     initialMessages: ModelMessage[] = [],
@@ -395,6 +510,11 @@ export class AgentRunState {
         break;
 
       case 'tool.start':
+        if (event.providerExecuted && toolSearchToolName.test(event.toolName)) {
+          this.upsertToolSearchItem(event.toolCallId, event.input);
+          break;
+        }
+
         if (fileExploreTools.includes(event.toolName)) {
           this.upsertFileExploreOperation({
             toolCallId: event.toolCallId,
@@ -439,6 +559,8 @@ export class AgentRunState {
         break;
 
       case 'tool.done':
+        if (this.finishToolSearch(event.toolCallId, event.output)) break;
+
         this.updateToolDone({
           toolCallId: event.toolCallId,
           toolName: event.toolName,
@@ -447,12 +569,45 @@ export class AgentRunState {
         break;
 
       case 'tool.error':
+        if (this.failToolSearch(event.toolCallId)) break;
+
         this.updateToolError({
           toolCallId: event.toolCallId,
           toolName: event.toolName,
           error: event.error
         });
         break;
+
+      case 'tool.approval_request': {
+        let call = this.upsertGenericToolCall({
+          toolCallId: event.toolCallId,
+          toolName: event.toolName,
+          input: event.input
+        });
+
+        call.status = 'waiting_for_user';
+        call.approval = {
+          approvalId: event.approvalId,
+          operationKey: event.operation?.key ?? event.toolName,
+          group: event.operation?.group ?? '',
+          title: event.operation?.title ?? event.toolName,
+          method: event.operation?.method ?? '',
+          path: event.operation?.path ?? '',
+          effect: event.operation?.effect ?? 'write',
+          input: event.input
+        };
+        break;
+      }
+
+      case 'tool.denied': {
+        let call = this.findGenericToolCall(event.toolCallId);
+        if (!call) break;
+
+        call.status = 'failed';
+        call.error ??= { message: call.approval?.reason || 'Denied by the user' };
+        if (call.approval) call.approval.decision = 'deny';
+        break;
+      }
 
       case 'compaction.start':
         this.state.items.push({
@@ -491,16 +646,30 @@ export class AgentRunState {
 
       case 'step.done':
         this.addUsage(event);
+
+        if (typeof event.costUsd == 'number') {
+          this.costUsd += event.costUsd;
+          this.hasCost = true;
+        }
         break;
 
       case 'error':
         this.addErrorItem(event.error);
         break;
 
-      case 'done':
-        this.serialized = serializeMessages(event.messages);
+      case 'done': {
+        let messages = event.messages;
+
+        if (event.result == 'refused') {
+          this.refused = true;
+          this.addRefusalItem();
+          messages = dropLastTurn(messages);
+        }
+
+        this.serialized = serializeMessages(trimMessagesAtCompaction(messages));
         if (event.result == 'error') this.addErrorItem('Agent run failed');
         break;
+      }
 
       case 'step.start':
       case 'turn.start':
@@ -515,18 +684,27 @@ export class AgentRunState {
   result(): AgentRunResult {
     let state = this.getSnapshot()[2] as unknown as State;
 
+    let waiting =
+      getWaitingHandoffToolCalls(state).length > 0 ||
+      getOpenApprovalToolCalls(state).length > 0;
+    let costUsd = this.hasCost ? this.costUsd : undefined;
+
     return {
-      status: getWaitingHandoffToolCalls(state).length > 0 ? 'waiting_for_user' : 'completed',
+      status: waiting ? 'waiting_for_user' : 'completed',
       state,
       serialized: this.serialized,
       snapshotIndex: this.version,
       usage: this.usage,
+      refused: this.refused,
+      costUsd,
       metadata: {
         startedAt: this.startedAt.toISOString(),
         completedAt: new Date().toISOString(),
         usage: this.usage,
         usageEvents: this.usageEvents,
-        compactions: this.state.items.filter(item => item.type == 'compaction')
+        compactions: this.state.items.filter(item => item.type == 'compaction'),
+        ...(this.refused ? { refused: true } : {}),
+        ...(costUsd !== undefined ? { costUsd } : {})
       }
     };
   }
@@ -973,6 +1151,65 @@ export class AgentRunState {
       call.error = error;
       call.status = 'failed';
     }
+  }
+
+  private upsertToolSearchItem(toolCallId: string, input: unknown) {
+    let existing = this.findToolSearchItem(toolCallId);
+    let query = getString(input, 'query') ?? getString(input, 'pattern') ?? '';
+
+    if (existing) {
+      existing.query = query;
+      existing.status = 'running';
+      return existing;
+    }
+
+    let item: StateItem = {
+      id: createItemId(),
+      type: 'tool_search',
+      toolCallId,
+      status: 'running',
+      query,
+      results: []
+    };
+    this.state.items.push(item);
+
+    return item;
+  }
+
+  private findToolSearchItem(toolCallId: string) {
+    return this.state.items.find(
+      (item): item is Extract<StateItem, { type: 'tool_search' }> =>
+        item.type == 'tool_search' && item.toolCallId == toolCallId
+    );
+  }
+
+  private finishToolSearch(toolCallId: string, output: unknown) {
+    let item = this.findToolSearchItem(toolCallId);
+    if (!item) return false;
+
+    item.results = getToolSearchResults(output);
+    item.status = 'completed';
+    return true;
+  }
+
+  private failToolSearch(toolCallId: string) {
+    let item = this.findToolSearchItem(toolCallId);
+    if (!item) return false;
+
+    item.status = 'failed';
+    return true;
+  }
+
+  private addRefusalItem() {
+    this.state.items.push({
+      id: createItemId(),
+      type: 'message',
+      status: 'completed',
+      message: {
+        role: 'assistant',
+        parts: [{ type: 'text', text: REFUSAL_MESSAGE }]
+      }
+    });
   }
 
   private addErrorItem(error: unknown) {

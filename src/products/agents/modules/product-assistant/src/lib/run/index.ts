@@ -14,10 +14,13 @@ import { getConversationHistory } from '../history/getHistory';
 import { Agent, DefaultCompactionStrategy, Session } from '../open-harness';
 import { getAgentRunExtensions } from './extension';
 import type { AgentRunResult, AgentRunStateOptions, AgentRunWireMessage } from './state';
-import { AgentRunState } from './state';
+import { AgentRunState, getApprovalToolCalls } from './state';
+import { appendToolContent, buildApprovalResponseParts, repairMessages } from './repair';
 
+export * from './cost';
 export * from './extension';
 export * from './partialJson';
+export * from './repair';
 export * from './state';
 
 export type AgentRunOptions = AgentRunStateOptions & {
@@ -69,19 +72,15 @@ let inputMessageToModelMessages = (input: InputMessage): ModelMessage[] => [
   }
 ];
 
-let handoffResponsesToModelMessages = (
+let handoffResponsesToToolParts = (
   responses: Array<{ toolCallId: string; toolName: string; output: unknown }>
-): ModelMessage[] => [
-  {
-    role: 'tool',
-    content: responses.map(response => ({
-      type: 'tool-result',
-      toolCallId: response.toolCallId,
-      toolName: response.toolName,
-      output: response.output
-    }))
-  } as ModelMessage
-];
+) =>
+  responses.map(response => ({
+    type: 'tool-result',
+    toolCallId: response.toolCallId,
+    toolName: response.toolName,
+    output: response.output
+  }));
 
 export class AgentRun {
   abortController = new AbortController();
@@ -101,7 +100,7 @@ export class AgentRun {
 
     return new Session({
       agent: this.agent,
-      autoCompact: compaction?.autoCompact ?? true,
+      autoCompact: this.agent.compactionDisabled ? false : (compaction?.autoCompact ?? true),
       contextWindow: compaction?.contextWindow ?? Math.ceil(this.model.contextWindow * 0.9),
       reservedTokens: compaction?.reservedTokens ?? 20_000,
       shouldCompact: compaction?.shouldCompact,
@@ -186,7 +185,7 @@ export class AgentRun {
       size: d.historySize
     });
 
-    session.messages.push(...historyToModelMessages(history));
+    session.messages.push(...repairMessages(historyToModelMessages(history)));
 
     return await this.runSession({
       session,
@@ -198,15 +197,40 @@ export class AgentRun {
   async resume(d: {
     serialized: PrismaJson.ProductAssistantMessageSerializedContent;
     state: State;
-    responses: Array<{ toolCallId: string; toolName: string; output: unknown }>;
+    responses?: Array<{ toolCallId: string; toolName: string; output: unknown }>;
     delta?: AgentRunOptions;
   }): Promise<AgentRunResult> {
     let session = await this.createSession();
-    session.messages.push(...deserializeMessages(d.serialized));
+    let messages = deserializeMessages(d.serialized);
+
+    let approvalParts = buildApprovalResponseParts(
+      messages,
+      getApprovalToolCalls(d.state).flatMap(({ call }) =>
+        call.approval.decision
+          ? [
+              {
+                approvalId: call.approval.approvalId,
+                toolCallId: call.id,
+                approved: call.approval.decision == 'approve',
+                reason: call.approval.reason
+              }
+            ]
+          : []
+      )
+    );
+
+    session.messages.push(
+      ...repairMessages(
+        appendToolContent(messages, [
+          ...handoffResponsesToToolParts(d.responses ?? []),
+          ...approvalParts
+        ])
+      )
+    );
 
     return await this.runSession({
       session,
-      input: handoffResponsesToModelMessages(d.responses),
+      input: [],
       initialState: d.state,
       delta: d.delta
     });
