@@ -91,6 +91,8 @@ import {
   ProductAssistant,
   ProductAssistantActorFile,
   ProductAssistantActorPreference,
+  ProductAssistantConversation,
+  ProductAssistantConversationAttachment,
   ProductAssistantWriteApproval,
   Project,
   ProjectBrand,
@@ -883,10 +885,22 @@ export type AuditProductAssistantActorFile = Omit<ProductAssistantActorFile, 'co
   assistant: ProductAssistant;
 };
 
+export type AuditProductAssistantConversationSkill = {
+  conversation: Pick<ProductAssistantConversation, 'id'>;
+  skill: { id: string; name: string };
+};
+
+export type AuditProductAssistantConversationAttachment = {
+  conversation: Pick<ProductAssistantConversation, 'id'>;
+  attachment: Pick<
+    ProductAssistantConversationAttachment,
+    'id' | 'name' | 'kind' | 'mediaType' | 'byteSize'
+  > & { fileId: string };
+};
+
 export type AuditProductAssistantActorPreference = ProductAssistantActorPreference & {
   assistant: ProductAssistant;
 };
-
 
 export type AuditConsumerProfile = ConsumerProfile & {
   consumer: { id: string; email: string };
@@ -1889,6 +1903,14 @@ export interface FabricEvents {
   'assistant.preference.updated:after': { assistant: ProductAssistant; actor: ResourceActor; preference: AuditProductAssistantActorPreference; previousWriteApproval: ProductAssistantWriteApproval; auditScope: AuditScope };
   'assistant.file.deleted:before': { assistant: ProductAssistant; actor: ResourceActor; file: AuditProductAssistantActorFile; auditScope: AuditScope };
   'assistant.file.deleted:after': { assistant: ProductAssistant; actor: ResourceActor; file: AuditProductAssistantActorFile; auditScope: AuditScope };
+  'assistant.conversation.skill.attached:before': AuditProductAssistantConversationSkill & { actor: ResourceActor; auditScope: AuditScope };
+  'assistant.conversation.skill.attached:after': AuditProductAssistantConversationSkill & { actor: ResourceActor; auditScope: AuditScope };
+  'assistant.conversation.skill.detached:before': AuditProductAssistantConversationSkill & { actor: ResourceActor; auditScope: AuditScope };
+  'assistant.conversation.skill.detached:after': AuditProductAssistantConversationSkill & { actor: ResourceActor; auditScope: AuditScope };
+  'assistant.conversation.attachment.created:before': AuditProductAssistantConversationAttachment & { actor: ResourceActor; auditScope: AuditScope };
+  'assistant.conversation.attachment.created:after': AuditProductAssistantConversationAttachment & { actor: ResourceActor; auditScope: AuditScope };
+  'assistant.conversation.attachment.deleted:before': AuditProductAssistantConversationAttachment & { actor: ResourceActor; auditScope: AuditScope };
+  'assistant.conversation.attachment.deleted:after': AuditProductAssistantConversationAttachment & { actor: ResourceActor; auditScope: AuditScope };
 
   'networking.firewall.changed:after': { firewallId: string };
   'networking.firewall.mirrored:after': { firewallId: string };

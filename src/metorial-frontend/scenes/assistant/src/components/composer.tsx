@@ -1,8 +1,17 @@
-import { Select, theme } from '@metorial/ui';
-import { RiArrowUpLine } from '@remixicon/react';
-import { useMemo, useRef } from 'react';
+import { Button, Error, Select, theme } from '@metorial/ui';
+import { RiArrowUpLine, RiAttachment2 } from '@remixicon/react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import TextareaAutosize from 'react-textarea-autosize';
 import styled from 'styled-components';
+import { attachmentAccept } from '../lib/attachmentRules';
+import type { ComposerAttachment } from '../lib/attachmentUploads';
+import {
+  ChipRow,
+  ComposerAttachmentChip,
+  SkillChip,
+  type SkillChipItem
+} from './attachmentChips';
+import { SkillPicker, type PickedSkill } from './skillPicker';
 import { AssistantSuggestions } from './suggestions';
 import type {
   AssistantModelOption,
@@ -20,7 +29,7 @@ let ComposerRoot = styled.div`
   box-sizing: border-box;
 `;
 
-let ComposerCard = styled.div`
+let ComposerCard = styled.div<{ 'data-dragging'?: 'true' | 'false' }>`
   position: relative;
   display: flex;
   flex-direction: column;
@@ -29,7 +38,8 @@ let ComposerCard = styled.div`
   min-width: 0;
   box-sizing: border-box;
   /* background: ${theme.colors.gray100}; */
-  border: 1px solid ${theme.colors.gray400};
+  border: 1px solid
+    ${p => (p['data-dragging'] == 'true' ? theme.colors.gray700 : theme.colors.gray400)};
   border-radius: 12px;
   padding: 14px 14px 10px;
   box-shadow: ${theme.shadows.small};
@@ -124,12 +134,43 @@ let SendButton = styled.button<{ 'data-disabled'?: 'true' | 'false' }>`
   }
 `;
 
+let ContextStack = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+`;
+
+let HiddenFileInput = styled.input`
+  display: none;
+`;
+
 let SuggestionsWrap = styled.div`
   display: flex;
   justify-content: flex-start;
   width: 100%;
   min-width: 0;
 `;
+
+export type AssistantComposerAttachments = {
+  items: ComposerAttachment[];
+  errors: string[];
+  onAddFiles: (files: File[]) => void;
+  onRemove: (localId: string) => void;
+  onDismissErrors?: () => void;
+  disabled?: boolean;
+};
+
+export type AssistantComposerSkills = {
+  selected: SkillChipItem[];
+  onPick: (skill: PickedSkill) => void;
+  onRemove: (skillId: string) => void;
+  disabled?: boolean;
+  error?: ReactNode;
+};
+
+let hasFiles = (event: React.DragEvent) =>
+  Array.from(event.dataTransfer.types).includes('Files');
 
 export let AssistantComposer = (p: {
   value: string;
@@ -147,8 +188,12 @@ export let AssistantComposer = (p: {
   submitLabel?: string;
   minRows?: number;
   permission?: AssistantPermissionControl;
+  attachments?: AssistantComposerAttachments;
+  skills?: AssistantComposerSkills;
 }) => {
   let inputRef = useRef<HTMLTextAreaElement | null>(null);
+  let fileInputRef = useRef<HTMLInputElement | null>(null);
+  let [isDragging, setIsDragging] = useState(false);
   let modelItems = useMemo(
     () =>
       (p.modelOptions ?? []).map(option => ({
@@ -158,7 +203,30 @@ export let AssistantComposer = (p: {
     [p.modelOptions]
   );
 
-  let canSubmit = !!p.value.trim() && !p.isSubmitting && !p.disabled;
+  let attachmentItems = p.attachments?.items ?? [];
+  let skillItems = p.skills?.selected ?? [];
+  let attachedCount = attachmentItems.filter(
+    item => item.status == 'ready' || item.status == 'uploaded'
+  ).length;
+  let isAttachmentPending = attachmentItems.some(
+    item =>
+      item.status == 'uploading' || item.status == 'registering' || item.status == 'error'
+  );
+  let canSubmit =
+    (!!p.value.trim() || attachedCount > 0) &&
+    !isAttachmentPending &&
+    !p.isSubmitting &&
+    !p.disabled;
+  let failedAttachments = attachmentItems.filter(item => item.status == 'error');
+  let attachmentErrors = [
+    ...failedAttachments.map(item => `${item.name}: ${item.error ?? 'Upload failed.'}`),
+    ...(p.attachments?.errors ?? [])
+  ];
+  let canAttach = !!p.attachments && !p.attachments.disabled && !p.disabled;
+  let addFiles = (files: File[]) => {
+    if (!canAttach || !files.length) return;
+    p.attachments?.onAddFiles(files);
+  };
   let selectedModelId = p.selectedModelId ?? p.modelOptions?.[0]?.id;
   let handleSelectSuggestion = (suggestion: AssistantSuggestion) => {
     p.onSelectSuggestion?.(suggestion);
@@ -167,7 +235,55 @@ export let AssistantComposer = (p: {
 
   return (
     <ComposerRoot>
-      <ComposerCard>
+      <ComposerCard
+        data-dragging={isDragging ? 'true' : 'false'}
+        onDragOver={event => {
+          if (!canAttach || !hasFiles(event)) return;
+          event.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={event => {
+          if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+          setIsDragging(false);
+        }}
+        onDrop={event => {
+          if (!canAttach || !hasFiles(event)) return;
+          event.preventDefault();
+          setIsDragging(false);
+          addFiles(Array.from(event.dataTransfer.files));
+        }}
+      >
+        {(!!attachmentItems.length || !!skillItems.length || !!attachmentErrors.length) && (
+          <ContextStack>
+            {(!!attachmentItems.length || !!skillItems.length) && (
+              <ChipRow>
+                {skillItems.map(skill => (
+                  <SkillChip
+                    key={skill.skillId}
+                    skill={skill}
+                    disabled={p.skills?.disabled}
+                    onRemove={p.skills?.onRemove}
+                  />
+                ))}
+
+                {attachmentItems.map(item => (
+                  <ComposerAttachmentChip
+                    key={item.localId}
+                    item={item}
+                    onRemove={p.attachments!.onRemove}
+                  />
+                ))}
+              </ChipRow>
+            )}
+
+            {attachmentErrors.map((message, index) => (
+              <Error key={`${index}:${message}`} size={12}>
+                {message}
+              </Error>
+            ))}
+          </ContextStack>
+        )}
+
         <ComposerInput
           ref={inputRef}
           value={p.value}
@@ -175,6 +291,17 @@ export let AssistantComposer = (p: {
           minRows={p.minRows ?? 1}
           placeholder={p.placeholder ?? 'How can I help you?'}
           onChange={event => p.onChange(event.currentTarget.value)}
+          onPaste={event => {
+            if (!canAttach) return;
+
+            let images = Array.from(event.clipboardData.files).filter(file =>
+              file.type.startsWith('image/')
+            );
+            if (!images.length) return;
+
+            event.preventDefault();
+            addFiles(images);
+          }}
           onKeyDown={event => {
             if (event.key == 'Enter' && !event.shiftKey) {
               event.preventDefault();
@@ -185,6 +312,40 @@ export let AssistantComposer = (p: {
 
         <ComposerFooter>
           <FooterLeft>
+            {p.attachments && (
+              <>
+                <HiddenFileInput
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept={attachmentAccept}
+                  onChange={event => {
+                    addFiles(Array.from(event.currentTarget.files ?? []));
+                    event.currentTarget.value = '';
+                  }}
+                />
+
+                <Button
+                  type="button"
+                  size="1"
+                  variant="ghost"
+                  disabled={!canAttach}
+                  aria-label="Attach Files"
+                  title="Attach files or paste an image"
+                  iconLeft={<RiAttachment2 />}
+                  onClick={() => fileInputRef.current?.click()}
+                />
+              </>
+            )}
+
+            {p.skills && (
+              <SkillPicker
+                selectedSkillIds={skillItems.map(skill => skill.skillId)}
+                disabled={p.skills.disabled || p.disabled}
+                onSelect={p.skills.onPick}
+              />
+            )}
+
             {!!modelItems.length && (
               <ModelSelectWrap>
                 <Select
@@ -228,6 +389,8 @@ export let AssistantComposer = (p: {
           </SendButton>
         </ComposerFooter>
       </ComposerCard>
+
+      {p.skills?.error}
 
       {!!p.suggestions?.length && p.onSelectSuggestion && (
         <SuggestionsWrap>

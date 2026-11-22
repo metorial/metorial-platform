@@ -2,12 +2,13 @@ import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { db, ID, withTransaction, type ProductAssistantMessageStatus } from '@metorial/db';
 import { createQueue, QueueRetryError, type IQueue } from '@metorial/queue';
 import { getAssistantDefinition } from '../lib/definitions/assistantDefinition';
+import { getConversationHistory } from '../lib/history/getHistory';
 import type { Agent } from '../lib/open-harness';
 import { AgentRun, addCosts, calculateCost, getAgentRunExtensions } from '../lib/run';
 import { assertAiChatAllowed } from '../lib/reducedSubprocessors';
 import { watchAssistantRunCancel } from '../lib/run/cancel';
 import { createAssistantRunDeltaPublisher } from '../lib/run/redisDeltas';
-import type { InputMessage, State } from '../types';
+import type { MessagePart, State } from '../types';
 
 type ProcessAssistantRequestJob = {
   assistantRequestId: string;
@@ -49,7 +50,7 @@ let zeroCost = {
   totalCost: 0
 } satisfies PrismaJson.ProductAssistantRunCost;
 
-let getInputMessage = (state: unknown): InputMessage => {
+let getInputMessage = (state: unknown): { parts: MessagePart[] } => {
   let parsed = state as unknown as State;
   let item = parsed.items?.find(item => item.type == 'message' && item.message.role == 'user');
 
@@ -219,7 +220,14 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
         d: Parameters<typeof assistantImplementation.getAgent>[0] & { input: unknown }
       ) => ReturnType<typeof assistantImplementation.getAgent>;
 
+      let messageChain = await getConversationHistory({
+        conversation,
+        lastMessageId: parentMessage.id,
+        size: historySize
+      });
+
       agent = await getAgent({
+        messageChainIds: [...messageChain.map(message => message.id), inputMessage.id],
         input: assistantImplementation.input ? conversation.input : undefined,
         requestInput: assistantImplementation.requestInput ? request.input : undefined,
         actor: request.resourceActor,
@@ -253,6 +261,7 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
       let result =
         isResume && existingAssistantMessage
           ? await runner.resume({
+              conversation,
               serialized: existingAssistantMessage.serialized,
               state: existingAssistantMessage.state as State,
               responses: data.handoffResponses ?? [],

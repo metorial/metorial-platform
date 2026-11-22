@@ -2,7 +2,10 @@ import { renderWithLoader } from '@metorial/data-hooks';
 import {
   conversationsLoader,
   metorialAssistantSlug,
+  useAssistantConversationSkills,
   useAssistantPreference,
+  useAttachAssistantSkill,
+  useDetachAssistantSkill,
   useConversationHistory,
   useCurrentInstance,
   useCurrentOrganization,
@@ -15,9 +18,11 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import {
   AssistantApprovalContext,
+  AssistantAttachmentContext,
   AssistantComposer,
   AssistantFilesPanel,
   AssistantTranscript,
+  getMessageAttachments,
   getMessageText,
   hasOpenApprovals,
   type AssistantApprovalContextValue,
@@ -25,9 +30,18 @@ import {
   type AssistantModelOption,
   type AssistantPermissionControl,
   type AssistantSuggestion,
-  type AssistantTranscriptMessageMeta
+  type AssistantTranscriptMessageMeta,
+  type PickedSkill,
+  type SkillChipItem
 } from '../components';
 import { getAssistantPageContext } from '../lib/pageContext';
+import { useAttachmentUploads } from '../lib/useAttachmentUploads';
+
+type SubmittedAttachment = NonNullable<
+  NonNullable<AssistantConversationNavigationState>['initialAttachments']
+>[number];
+
+let noAttachments: SubmittedAttachment[] = [];
 
 let ConversationScrollContainer = styled.div`
   height: 100%;
@@ -197,6 +211,7 @@ let AssistantConversationSceneInner = (p: {
   let [editingDraft, setEditingDraft] = useState('');
   let [queuedFollowup, setQueuedFollowup] = useState<{
     text: string;
+    attachments: SubmittedAttachment[];
     modelId?: string;
     pendingParentMessageId?: string | null;
   } | null>(null);
@@ -219,6 +234,7 @@ let AssistantConversationSceneInner = (p: {
       : typeof locationState?.initialPrompt == 'string'
         ? locationState.initialPrompt.trim()
         : '';
+  let initialAttachments = locationState?.initialAttachments ?? noAttachments;
   let initialModelId =
     typeof p.initialModelId == 'string'
       ? p.initialModelId
@@ -239,6 +255,46 @@ let AssistantConversationSceneInner = (p: {
   let assistant = history.conversation.data?.assistant;
   let isDashboardAgent = assistant?.slug == metorialAssistantSlug;
   let getMessageContext = () => (isDashboardAgent ? getAssistantPageContext() : undefined);
+
+  let uploads = useAttachmentUploads({
+    conversationId: isDashboardAgent ? assistantConversationId : null
+  });
+  let conversationSkills = useAssistantConversationSkills(
+    organization.data?.id,
+    instance.data?.id,
+    isDashboardAgent ? assistantConversationId : null
+  );
+  let attachSkill = useAttachAssistantSkill();
+  let detachSkill = useDetachAssistantSkill();
+  let skillScope =
+    organization.data && instance.data && assistantConversationId
+      ? {
+          organizationId: organization.data.id,
+          instanceId: instance.data.id,
+          assistantConversationId
+        }
+      : null;
+  let skillChips = useMemo<SkillChipItem[]>(
+    () =>
+      (conversationSkills.data?.items ?? []).map(skill => ({
+        skillId: skill.skillId,
+        name: skill.name,
+        available: skill.available
+      })),
+    [conversationSkills.data]
+  );
+  let handlePickSkill = async (skill: PickedSkill) => {
+    if (!skillScope) return;
+    await attachSkill.mutate({ ...skillScope, skillId: skill.id });
+  };
+  let handleRemoveSkill = async (skillId: string) => {
+    if (!skillScope) return;
+    await detachSkill.mutate({ ...skillScope, skillId });
+  };
+  let attachmentScope = useMemo(
+    () => (assistantConversationId ? { conversationId: assistantConversationId } : null),
+    [assistantConversationId]
+  );
 
   let preference = useAssistantPreference(
     organization.data?.id,
@@ -327,7 +383,8 @@ let AssistantConversationSceneInner = (p: {
   }, [initialPrompt]);
 
   useEffect(() => {
-    if (!initialPrompt || didConsumeInitialPromptRef.current) return;
+    if (!initialPrompt && !initialAttachments.length) return;
+    if (didConsumeInitialPromptRef.current) return;
     if (!organization.data || !instance.data || !assistantConversationId) return;
 
     let parentMessageId = composerParentMessageId;
@@ -343,6 +400,7 @@ let AssistantConversationSceneInner = (p: {
     void history
       .submitMessage({
         text: initialPrompt,
+        attachments: initialAttachments,
         parentMessageId,
         modelId: initialModelId ?? selectedModelId,
         context: getMessageContext()
@@ -356,6 +414,7 @@ let AssistantConversationSceneInner = (p: {
     assistantConversationId,
     composerParentMessageId,
     history,
+    initialAttachments,
     initialModelId,
     initialPrompt,
     instance.data,
@@ -387,6 +446,7 @@ let AssistantConversationSceneInner = (p: {
     void history
       .submitMessage({
         text: followup.text,
+        attachments: followup.attachments,
         parentMessageId: composerParentMessageId,
         modelId: followup.modelId,
         context: getMessageContext()
@@ -487,15 +547,18 @@ let AssistantConversationSceneInner = (p: {
   let isSubmitting = isSubmittingComposer || history.isCreatingMessage;
   let isGeneratingResponse = !history.isAssistantReady || history.isWaitingForResponse;
   let handleSubmit = async () => {
-    if (!draft.trim()) return;
+    let nextAttachments = isDashboardAgent ? uploads.registered : noAttachments;
+    if (!draft.trim() && !nextAttachments.length) return;
 
     let nextText = draft.trim();
     setDraft('');
     shouldAutoScrollRef.current = true;
 
     if (!history.isAssistantReady || !composerParentMessageId) {
+      uploads.clear();
       setQueuedFollowup({
         text: nextText,
+        attachments: nextAttachments,
         modelId: selectedModelId,
         pendingParentMessageId:
           history.referenceMessage?.id ?? history.conversation.data?.rootMessageId ?? null
@@ -508,10 +571,12 @@ let AssistantConversationSceneInner = (p: {
     try {
       await history.submitMessage({
         text: nextText,
+        attachments: nextAttachments,
         parentMessageId: composerParentMessageId,
         modelId: selectedModelId,
         context: getMessageContext()
       });
+      uploads.clear();
     } catch {
       setDraft(nextText);
     } finally {
@@ -531,11 +596,14 @@ let AssistantConversationSceneInner = (p: {
   };
 
   let handleSubmitEdit = async () => {
-    if (!editingMessageId || !editingDraft.trim()) return;
+    if (!editingMessageId) return;
 
     let editingMessage =
       history.nodesById.get(editingMessageId)?.message ??
       history.flatMessages.find(message => message.id == editingMessageId);
+    let editingAttachments = editingMessage ? getMessageAttachments(editingMessage) : [];
+    if (!editingDraft.trim() && !editingAttachments.length) return;
+
     let parentMessageId =
       editingMessage?.parentMessageId ?? history.conversation.data?.rootMessageId;
     if (!parentMessageId) return;
@@ -543,6 +611,7 @@ let AssistantConversationSceneInner = (p: {
     try {
       await history.submitMessage({
         text: editingDraft,
+        attachments: editingAttachments,
         parentMessageId,
         modelId: selectedModelId,
         context: getMessageContext()
@@ -590,23 +659,25 @@ let AssistantConversationSceneInner = (p: {
         {history.streamError && <Error>{history.streamError}</Error>}
 
         <TranscriptPanel>
-          <AssistantApprovalContext.Provider value={approvalContext}>
-            <AssistantTranscript
-              messages={history.currentMessages}
-              liveState={history.liveState}
-              isWaitingForResponse={history.isWaitingForResponse}
-              error={history.submitError}
-              messageMetaById={messageMetaById}
-              editingMessageId={editingMessageId}
-              editingValue={editingDraft}
-              isSubmittingEdit={history.isCreatingMessage}
-              onStartEdit={handleStartEdit}
-              onEditingChange={setEditingDraft}
-              onCancelEdit={handleCancelEdit}
-              onSubmitEdit={handleSubmitEdit}
-              onSelectReferenceMessage={history.setReferenceMessage}
-            />
-          </AssistantApprovalContext.Provider>
+          <AssistantAttachmentContext.Provider value={attachmentScope}>
+            <AssistantApprovalContext.Provider value={approvalContext}>
+              <AssistantTranscript
+                messages={history.currentMessages}
+                liveState={history.liveState}
+                isWaitingForResponse={history.isWaitingForResponse}
+                error={history.submitError}
+                messageMetaById={messageMetaById}
+                editingMessageId={editingMessageId}
+                editingValue={editingDraft}
+                isSubmittingEdit={history.isCreatingMessage}
+                onStartEdit={handleStartEdit}
+                onEditingChange={setEditingDraft}
+                onCancelEdit={handleCancelEdit}
+                onSubmitEdit={handleSubmitEdit}
+                onSelectReferenceMessage={history.setReferenceMessage}
+              />
+            </AssistantApprovalContext.Provider>
+          </AssistantAttachmentContext.Provider>
         </TranscriptPanel>
 
         <ComposerDock>
@@ -658,6 +729,33 @@ let AssistantConversationSceneInner = (p: {
             suggestions={p.suggestions ?? defaultSuggestions}
             onSelectSuggestion={suggestion => setDraft(suggestion.prompt)}
             permission={permission}
+            attachments={
+              isDashboardAgent
+                ? {
+                    items: uploads.items,
+                    errors: uploads.errors,
+                    onAddFiles: uploads.addFiles,
+                    onRemove: uploads.remove,
+                    onDismissErrors: uploads.dismissErrors
+                  }
+                : undefined
+            }
+            skills={
+              isDashboardAgent && skillScope
+                ? {
+                    selected: skillChips,
+                    onPick: handlePickSkill,
+                    onRemove: handleRemoveSkill,
+                    error: (
+                      <>
+                        <attachSkill.RenderError />
+                        <detachSkill.RenderError />
+                        <uploads.RenderRemoveError />
+                      </>
+                    )
+                  }
+                : undefined
+            }
             placeholder={
               isAwaitingApproval
                 ? 'Approve or deny the action above, or send a message to deny it and continue'
@@ -671,6 +769,7 @@ let AssistantConversationSceneInner = (p: {
             isOpen={isFilesOpen}
             onOpenChange={setIsFilesOpen}
             assistantId={assistant.id}
+            conversationId={assistantConversationId}
           />
         )}
       </ConversationLayout>

@@ -14,6 +14,8 @@ let ensureFilePurpose = async (d: {
 
 export let chatMessageAttachmentFilePurposeSlug = 'chat_message_attachment';
 
+export let assistantAttachmentFilePurposeSlug = 'assistant_attachment';
+
 export let purposes = {
   user_image: ensureFilePurpose({
     name: 'User Image',
@@ -60,6 +62,13 @@ export let purposes = {
   chat_message_attachment: ensureFilePurpose({
     name: 'Chat Message Attachment',
     slug: chatMessageAttachmentFilePurposeSlug,
+    ownerType: 'instance',
+    canHaveLinks: true
+  }),
+
+  assistant_attachment: ensureFilePurpose({
+    name: 'Assistant Attachment',
+    slug: assistantAttachmentFilePurposeSlug,
     ownerType: 'instance',
     canHaveLinks: true
   }),

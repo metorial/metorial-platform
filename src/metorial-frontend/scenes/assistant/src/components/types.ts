@@ -35,6 +35,13 @@ export type AssistantTranscriptMessageMeta = {
 export type AssistantConversationNavigationState = {
   initialPrompt?: string;
   initialModelId?: string;
+  initialAttachments?: {
+    id: string;
+    name: string;
+    mediaType: string;
+    kind: 'text' | 'image';
+    size: number;
+  }[];
 } | null;
 
 export type AssistantPermissionMode = 'ask' | 'allow_all';

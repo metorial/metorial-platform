@@ -9,10 +9,26 @@ export type MessagePart =
       encoding: 'base64' | 'utf-8';
       filename?: string;
       mediaType: string;
-    };
+    }
+  | MessageAttachmentPart;
+
+export type AttachmentKind = 'text' | 'image';
+
+export type MessageAttachmentPart = {
+  type: 'attachment';
+  attachmentId: string;
+  name: string;
+  mediaType: string;
+  kind: AttachmentKind;
+  size: number;
+};
+
+export type InputMessagePart =
+  | Exclude<MessagePart, MessageAttachmentPart>
+  | { type: 'attachment'; attachmentId: string };
 
 export type InputMessage = {
-  parts: MessagePart[];
+  parts: InputMessagePart[];
 };
 
 export type ItemStatus = 'pending' | 'running' | 'waiting_for_user' | 'completed' | 'failed';

@@ -12,6 +12,7 @@ import type {
   AssistantLiveState,
   AssistantLiveStateItem
 } from './loaders/assistant';
+import type { AssistantConversationAttachment } from './loaders/attachments';
 import {
   useAllConversationMessages,
   useConversation,
@@ -39,6 +40,10 @@ export type AssistantConversationHistoryNode = {
 
 export type AssistantSubmitMessageInput = {
   text: string;
+  attachments?: Pick<
+    AssistantConversationAttachment,
+    'id' | 'name' | 'mediaType' | 'kind' | 'size'
+  >[];
   parentMessageId?: string | null;
   modelId?: string;
   context?: Record<string, unknown>;
@@ -104,6 +109,7 @@ let createOptimisticMessage = (d: {
   id: string;
   parentMessageId: string | null;
   text: string;
+  attachments: NonNullable<AssistantSubmitMessageInput['attachments']>;
   createdAt: Date;
 }): AssistantConversationMessage => {
   let items = [
@@ -113,7 +119,17 @@ let createOptimisticMessage = (d: {
       status: 'completed',
       message: {
         role: 'user',
-        parts: [{ type: 'text', text: d.text }]
+        parts: [
+          ...(d.text ? [{ type: 'text', text: d.text }] : []),
+          ...d.attachments.map(attachment => ({
+            type: 'attachment',
+            attachmentId: attachment.id,
+            name: attachment.name,
+            mediaType: attachment.mediaType,
+            kind: attachment.kind,
+            size: attachment.size
+          }))
+        ]
       }
     }
   ];
@@ -553,7 +569,8 @@ export let useConversationHistory = (
       }
 
       let text = input.text.trim();
-      if (!text) return null;
+      let attachments = input.attachments ?? [];
+      if (!text && !attachments.length) return null;
 
       let createdAt = new Date();
       let optimisticId = `optimistic-message:${createdAt.getTime()}:${Math.random()
@@ -565,6 +582,7 @@ export let useConversationHistory = (
         id: optimisticId,
         parentMessageId: fallbackParentMessageId,
         text,
+        attachments,
         createdAt
       });
       let previousReferenceId = referenceMessageIdRef.current;
@@ -583,7 +601,13 @@ export let useConversationHistory = (
           modelId: input.modelId,
           context: input.context,
           message: {
-            parts: [{ type: 'text', text }]
+            parts: [
+              ...(text ? [{ type: 'text' as const, text }] : []),
+              ...attachments.map(attachment => ({
+                type: 'attachment' as const,
+                attachmentId: attachment.id
+              }))
+            ]
           }
         });
 

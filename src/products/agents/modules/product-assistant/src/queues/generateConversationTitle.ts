@@ -26,6 +26,7 @@ let getFirstUserMessageText = (state: unknown) => {
     .map(part => {
       if (part.type == 'text') return part.text.trim();
       if (part.type == 'file') return `[File: ${part.filename || part.mediaType}]`;
+      if (part.type == 'attachment') return `[Attachment: ${part.name}]`;
       return null;
     })
     .filter((part): part is string => !!part && part.trim().length > 0);

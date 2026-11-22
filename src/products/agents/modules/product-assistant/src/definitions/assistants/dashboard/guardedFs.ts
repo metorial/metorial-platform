@@ -49,7 +49,8 @@ export let protectPaths = (inner: IFileSystem, protectedPaths: string[]): IFileS
 
       if (typeof property == 'string' && MUTATING_METHODS.has(property)) {
         return async (...args: unknown[]) => {
-          let blocked = args.find(isProtected);
+          let written = property == 'cp' ? args.slice(1, 2) : args;
+          let blocked = written.find(isProtected);
           if (blocked !== undefined) throw new ProtectedPathError(String(blocked));
           return await value.apply(target, args);
         };

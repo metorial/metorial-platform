@@ -214,7 +214,9 @@ import type {
   AvailableProductAssistant,
   ProductAssistantActorFileRecord,
   ProductAssistantActorPreferenceValue,
+  ProductAssistantConversationAttachmentRecord,
   ProductAssistantConversationItemWithMessage,
+  ProductAssistantConversationSkillRecord,
   ProductAssistantConversationWithAssistant
 } from '@metorial/module-product-assistant';
 import {
@@ -1420,6 +1422,15 @@ export let assistantConversationType = PresentableType.create<{
   organization: Organization;
   instance: Instance;
 }>()('assistant_conversation');
+
+export let assistantConversationAttachmentType = PresentableType.create<{
+  conversationAttachment: ProductAssistantConversationAttachmentRecord;
+  content?: { encoding: 'utf-8' | 'base64'; data: string };
+}>()('assistant_conversation_attachment');
+
+export let assistantConversationSkillType = PresentableType.create<{
+  conversationSkill: ProductAssistantConversationSkillRecord;
+}>()('assistant_conversation_skill');
 
 export let assistantMessageType = PresentableType.create<{
   assistantConversationItem: ProductAssistantConversationItemWithMessage;

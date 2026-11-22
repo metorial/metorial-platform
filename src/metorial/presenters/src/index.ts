@@ -51,6 +51,8 @@ import {
   v1AgentPresenter,
   v1ApiKeyPresenter,
   v1AssistantConversationPresenter,
+  v1AssistantConversationAttachmentPresenter,
+  v1AssistantConversationSkillPresenter,
   v1AssistantFilePresenter,
   v1AssistantMessagePresenter,
   v1AssistantPreferencePresenter,
@@ -344,6 +346,8 @@ import {
   agentInstanceType,
   agentType,
   apiKeyType,
+  assistantConversationAttachmentType,
+  assistantConversationSkillType,
   assistantConversationType,
   assistantFileType,
   assistantMessageType,
@@ -643,6 +647,22 @@ export let assistantConversationPresenter = declarePresenter(assistantConversati
   mt_2025_01_01_dashboard: v1AssistantConversationPresenter,
   mt_2026_01_01_magnetar: v1AssistantConversationPresenter
 });
+
+export let assistantConversationAttachmentPresenter = declarePresenter(
+  assistantConversationAttachmentType,
+  {
+    mt_2025_01_01_dashboard: v1AssistantConversationAttachmentPresenter,
+    mt_2026_01_01_magnetar: v1AssistantConversationAttachmentPresenter
+  }
+);
+
+export let assistantConversationSkillPresenter = declarePresenter(
+  assistantConversationSkillType,
+  {
+    mt_2025_01_01_dashboard: v1AssistantConversationSkillPresenter,
+    mt_2026_01_01_magnetar: v1AssistantConversationSkillPresenter
+  }
+);
 
 export let assistantPreferencePresenter = declarePresenter(assistantPreferenceType, {
   mt_2025_01_01_dashboard: v1AssistantPreferencePresenter,

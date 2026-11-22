@@ -9,10 +9,21 @@ export type MessagePart =
       encoding: 'base64' | 'utf-8';
       filename?: string;
       mediaType: string;
+    }
+  | {
+      type: 'attachment';
+      attachmentId: string;
+      name: string;
+      mediaType: string;
+      kind: 'text' | 'image';
+      size: number;
     };
 
+export type InputMessagePart =
+  Exclude<MessagePart, { type: 'attachment' }> | { type: 'attachment'; attachmentId: string };
+
 export type InputMessage = {
-  parts: MessagePart[];
+  parts: InputMessagePart[];
 };
 
 export type ItemStatus = 'pending' | 'running' | 'waiting_for_user' | 'completed' | 'failed';
@@ -113,10 +124,7 @@ export type WebOperation = (
 };
 
 export type DocumentEditOperationKind =
-  | 'replace'
-  | 'insert_before'
-  | 'insert_after'
-  | 'delete';
+  'replace' | 'insert_before' | 'insert_after' | 'delete';
 
 export type DocumentEditOperation = {
   kind: DocumentEditOperationKind;

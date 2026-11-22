@@ -1,3 +1,4 @@
+import { badRequestError, ServiceError } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { v } from '@lowerdeck/validation';
 import { productAssistantConversationService } from '@metorial/module-product-assistant';
@@ -12,6 +13,24 @@ import {
   getAssistantAccess,
   getAssistantScope
 } from './context';
+
+let splitConversationInput = (input: Record<string, unknown> | undefined) => {
+  if (!input) return { skillIds: [], assistantInput: input };
+
+  let { skill_ids: skillIds, ...rest } = input;
+  if (skillIds === undefined) return { skillIds: [], assistantInput: input };
+
+  if (!Array.isArray(skillIds) || skillIds.some(skillId => typeof skillId != 'string')) {
+    throw new ServiceError(
+      badRequestError({ message: 'input.skill_ids must be an array of skill ids' })
+    );
+  }
+
+  return {
+    skillIds: skillIds as string[],
+    assistantInput: Object.keys(rest).length ? rest : undefined
+  };
+};
 
 export let assistantConversationHandlers = {
   listConversations: assistantInstanceGroup
@@ -78,14 +97,18 @@ export let assistantConversationHandlers = {
     )
     .output(assistantConversationPresenter)
     .do(async ctx => {
+      let { skillIds, assistantInput } = splitConversationInput(ctx.body.input);
+
       let assistantConversation =
         await productAssistantConversationService.createAssistantConversation({
           ...getAssistantScope(ctx),
           access: await getAssistantAccess(ctx),
+          auditScope: ctx.auditScope,
+          skillIds,
           input: {
             assistantId: ctx.body.assistant_id,
             title: ctx.body.title,
-            input: ctx.body.input
+            input: assistantInput
           }
         });
 

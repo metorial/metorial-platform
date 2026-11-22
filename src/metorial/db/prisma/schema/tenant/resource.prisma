@@ -152,6 +152,8 @@ model ResourceActor {
   createdProductAssistantConversations     ProductAssistantConversation[]            @relation("ProductAssistantConversationCreator")
   productAssistantRequests                 ProductAssistantRequest[]
   productAssistantConversationParticipants ProductAssistantConversationParticipant[]
+  productAssistantAttachments              ProductAssistantConversationAttachment[]
+  productAssistantAttachedSkills           ProductAssistantConversationSkill[]
   productAssistantActorPreferences         ProductAssistantActorPreference[]
   productAssistantActorFiles               ProductAssistantActorFile[]
 

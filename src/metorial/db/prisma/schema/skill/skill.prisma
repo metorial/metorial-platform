@@ -52,9 +52,10 @@ model Skill {
   storeOid BigInt? @unique
   store    Store?  @relation(fields: [storeOid], references: [oid], onDelete: Cascade)
 
-  parentSkillOid BigInt?
-  parentSkill    Skill?  @relation("SkillHierarchy", fields: [parentSkillOid], references: [oid], onDelete: Cascade)
-  childSkills    Skill[] @relation("SkillHierarchy")
+  parentSkillOid                     BigInt?
+  parentSkill                        Skill?                              @relation("SkillHierarchy", fields: [parentSkillOid], references: [oid], onDelete: Cascade)
+  childSkills                        Skill[]                             @relation("SkillHierarchy")
+  productAssistantConversationSkills ProductAssistantConversationSkill[]
 
   forkedFromSkillVersionOid BigInt?
   forkedFromSkillVersion    SkillVersion? @relation("SkillForkBaseVersion", fields: [forkedFromSkillVersionOid], references: [oid], onDelete: SetNull)
@@ -85,7 +86,7 @@ model Skill {
   consumerSkills                  ConsumerSkill[]
   skillGroupItems                 SkillGroupItem[]
   magicMcpEndpointSkillSelections MagicMcpEndpointSkillSelection[]
-  skillParticipants               SkillParticipant[]               @ignore
+  skillParticipants               SkillParticipant[]                  @ignore
   skillVersions                   SkillVersion[]
   skillAgents                     SkillAgent[]
   skillPluginSkills               SkillPluginSkill[]

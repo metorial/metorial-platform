@@ -2653,9 +2653,10 @@ model File {
   skillExportRefs               SkillExportRef[]
   skillImports                  SkillImport[]
   sandboxImageBuilds            SandboxMachineImageBuild[]
-  mergeRequestItemsAsBaseFile   SkillMergeRequestItem[]    @relation("SkillMergeRequestItemBaseFile")
-  mergeRequestItemsAsSourceFile SkillMergeRequestItem[]    @relation("SkillMergeRequestItemSourceFile")
-  mergeRequestItemsAsTargetFile SkillMergeRequestItem[]    @relation("SkillMergeRequestItemTargetFile")
+  mergeRequestItemsAsBaseFile   SkillMergeRequestItem[]                  @relation("SkillMergeRequestItemBaseFile")
+  mergeRequestItemsAsSourceFile SkillMergeRequestItem[]                  @relation("SkillMergeRequestItemSourceFile")
+  mergeRequestItemsAsTargetFile SkillMergeRequestItem[]                  @relation("SkillMergeRequestItemTargetFile")
+  productAssistantAttachments   ProductAssistantConversationAttachment[]
 
   @@index([storeId, status])
   @@index([status, expiresAt, oid])
@@ -6001,6 +6002,56 @@ model ProductAssistantInstance {
   @@index([projectOid])
 }
 
+enum ProductAssistantAttachmentKind {
+  text
+  image
+}
+
+model ProductAssistantConversationAttachment {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  kind      ProductAssistantAttachmentKind
+  name      String
+  mediaType String
+  byteSize  Int
+  sha256    String
+
+  conversationOid BigInt
+  conversation    ProductAssistantConversation @relation(fields: [conversationOid], references: [oid], onDelete: Cascade)
+
+  fileOid BigInt @unique
+  file    File   @relation(fields: [fileOid], references: [oid], onDelete: Cascade)
+
+  createdByResourceActorOid BigInt
+  createdByResourceActor    ResourceActor @relation(fields: [createdByResourceActorOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([conversationOid])
+  @@index([createdByResourceActorOid])
+}
+
+model ProductAssistantConversationSkill {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  conversationOid BigInt
+  conversation    ProductAssistantConversation @relation(fields: [conversationOid], references: [oid], onDelete: Cascade)
+
+  skillOid BigInt
+  skill    Skill  @relation(fields: [skillOid], references: [oid], onDelete: Cascade)
+
+  attachedByResourceActorOid BigInt
+  attachedByResourceActor    ResourceActor @relation(fields: [attachedByResourceActorOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([conversationOid, skillOid])
+  @@index([skillOid])
+  @@index([attachedByResourceActorOid])
+}
+
 model ProductAssistantConversation {
   oid BigInt @id @default(autoincrement())
   id  String @unique
@@ -6037,6 +6088,8 @@ model ProductAssistantConversation {
   items                             ProductAssistantConversationItem[]
   assistantRequests                 ProductAssistantRequest[]
   assistantConversationParticipants ProductAssistantConversationParticipant[]
+  attachments                       ProductAssistantConversationAttachment[]
+  skills                            ProductAssistantConversationSkill[]
 
   @@index([projectOid, instanceOid])
   @@index([assistantOid, assistantInstanceOid])
@@ -8134,9 +8187,10 @@ model Skill {
   storeOid BigInt? @unique
   store    Store?  @relation(fields: [storeOid], references: [oid], onDelete: Cascade)
 
-  parentSkillOid BigInt?
-  parentSkill    Skill?  @relation("SkillHierarchy", fields: [parentSkillOid], references: [oid], onDelete: Cascade)
-  childSkills    Skill[] @relation("SkillHierarchy")
+  parentSkillOid                     BigInt?
+  parentSkill                        Skill?                              @relation("SkillHierarchy", fields: [parentSkillOid], references: [oid], onDelete: Cascade)
+  childSkills                        Skill[]                             @relation("SkillHierarchy")
+  productAssistantConversationSkills ProductAssistantConversationSkill[]
 
   forkedFromSkillVersionOid BigInt?
   forkedFromSkillVersion    SkillVersion? @relation("SkillForkBaseVersion", fields: [forkedFromSkillVersionOid], references: [oid], onDelete: SetNull)
@@ -8167,7 +8221,7 @@ model Skill {
   consumerSkills                  ConsumerSkill[]
   skillGroupItems                 SkillGroupItem[]
   magicMcpEndpointSkillSelections MagicMcpEndpointSkillSelection[]
-  skillParticipants               SkillParticipant[]               @ignore
+  skillParticipants               SkillParticipant[]                  @ignore
   skillVersions                   SkillVersion[]
   skillAgents                     SkillAgent[]
   skillPluginSkills               SkillPluginSkill[]
@@ -8745,6 +8799,8 @@ model ResourceActor {
   createdProductAssistantConversations     ProductAssistantConversation[]            @relation("ProductAssistantConversationCreator")
   productAssistantRequests                 ProductAssistantRequest[]
   productAssistantConversationParticipants ProductAssistantConversationParticipant[]
+  productAssistantAttachments              ProductAssistantConversationAttachment[]
+  productAssistantAttachedSkills           ProductAssistantConversationSkill[]
   productAssistantActorPreferences         ProductAssistantActorPreference[]
   productAssistantActorFiles               ProductAssistantActorFile[]
 

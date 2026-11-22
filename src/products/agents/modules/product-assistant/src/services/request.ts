@@ -8,6 +8,7 @@ import type {
   ResourceActor
 } from '@metorial/db';
 import { db, ID, Prisma, withTransaction } from '@metorial/db';
+import { attachmentReferencePart } from '../lib/attachments/model';
 import type { AssistantAccess, Implementation } from '../lib/definitions';
 import { getAssistantDefinition } from '../lib/definitions/assistantDefinition';
 import { resolveAssistantRequestInput } from '../lib/definitions/conversationInput';
@@ -28,15 +29,19 @@ import { listenToAssistantRunDeltas } from '../lib/run/redisDeltas';
 import { createItemId, type AgentRunWireMessage } from '../lib/run/state';
 import { generateAssistantConversationTitleQueue } from '../queues/generateConversationTitle';
 import { processAssistantRequestQueue } from '../queues/processRequest';
-import { type InputMessage, type State } from '../types';
+import { type InputMessage, type MessagePart, type State } from '../types';
+import { productAssistantConversationAttachmentService } from './attachment';
 import {
   productAssistantConversationItemInclude,
   type ProductAssistantConversationItemWithMessage
 } from './message';
 import { productAssistantConversationParticipantService } from './participant';
-let serializeInputMessage = (
-  input: InputMessage
-): PrismaJson.ProductAssistantMessageSerializedContent => ({
+
+let dashboardAssistantSlug = 'dashboard';
+
+let serializeInputMessage = (input: {
+  parts: MessagePart[];
+}): PrismaJson.ProductAssistantMessageSerializedContent => ({
   b: 'ai-sdk-1',
   messages: [
     [
@@ -51,6 +56,8 @@ let serializeInputMessage = (
             };
           }
 
+          if (part.type == 'attachment') return attachmentReferencePart(part);
+
           return {
             type: 'file',
             filename: part.filename,
@@ -63,7 +70,7 @@ let serializeInputMessage = (
   ]
 });
 
-let inputMessageState = (input: InputMessage) =>
+let inputMessageState = (input: { parts: MessagePart[] }) =>
   ({
     items: [
       {
@@ -180,6 +187,61 @@ class ProductAssistantRequestServiceImpl {
     }
 
     return item.message;
+  }
+
+  private async resolveInputMessage(d: {
+    project: Project;
+    instance: Instance;
+    actor: ResourceActor;
+    conversation: ProductAssistantConversation;
+    assistantSlug: string;
+    input: InputMessage;
+  }): Promise<{ parts: MessagePart[] }> {
+    if (
+      d.assistantSlug == dashboardAssistantSlug &&
+      d.input.parts.some(part => part.type == 'file')
+    ) {
+      throw new ServiceError(
+        badRequestError({
+          message:
+            'This assistant does not accept inline files. Upload the file and add it with an attachment part.'
+        })
+      );
+    }
+
+    let attachmentIds = d.input.parts.flatMap(part =>
+      part.type == 'attachment' ? [part.attachmentId] : []
+    );
+    if (!attachmentIds.length) return { parts: d.input.parts as MessagePart[] };
+
+    let attachments = new Map(
+      (
+        await productAssistantConversationAttachmentService.resolveForMessage({
+          project: d.project,
+          instance: d.instance,
+          actor: d.actor,
+          conversation: d.conversation,
+          attachmentIds
+        })
+      ).map(attachment => [attachment.id, attachment])
+    );
+
+    return {
+      parts: d.input.parts.map((part): MessagePart => {
+        if (part.type != 'attachment') return part;
+
+        let attachment = attachments.get(part.attachmentId)!;
+
+        return {
+          type: 'attachment',
+          attachmentId: attachment.id,
+          name: attachment.name,
+          mediaType: attachment.mediaType,
+          kind: attachment.kind,
+          size: attachment.byteSize
+        };
+      })
+    };
   }
 
   async getAssistantRequestById(d: { requestId: string }) {
@@ -317,6 +379,15 @@ class ProductAssistantRequestServiceImpl {
       }
     });
 
+    let message = await this.resolveInputMessage({
+      project: d.project,
+      instance: d.instance,
+      actor: d.actor,
+      conversation: d.conversation,
+      assistantSlug: assistant.implementation.slug,
+      input: d.input.message
+    });
+
     let definition = await getAssistantDefinition(assistant.implementation.slug);
     let requestInput = await resolveAssistantRequestInput({
       project: d.project,
@@ -354,8 +425,8 @@ class ProductAssistantRequestServiceImpl {
           assistantInstanceOid: d.conversation.assistantInstanceOid,
           parentMessageOid: parentMessage.oid,
           modelOid: model.oid,
-          state: inputMessageState(d.input.message),
-          serialized: serializeInputMessage(d.input.message)
+          state: inputMessageState(message),
+          serialized: serializeInputMessage(message)
         }
       });
 

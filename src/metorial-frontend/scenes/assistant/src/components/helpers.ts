@@ -30,12 +30,42 @@ export let getMessageText = (message: AssistantConversationMessage) => {
   if (!messageItem) return '';
 
   return messageItem.message.parts
-    .map(part => {
-      if (part.type == 'text') return part.text;
-      return part.filename ?? `${part.mediaType} attachment`;
+    .flatMap(part => {
+      if (part.type == 'text') return [part.text];
+      if (part.type == 'attachment') return [];
+      return [part.filename ?? `${part.mediaType} attachment`];
     })
     .join('\n\n')
     .trim();
+};
+
+export type MessageAttachmentSummary = {
+  id: string;
+  name: string;
+  mediaType: string;
+  kind: 'text' | 'image';
+  size: number;
+};
+
+export let getMessageAttachments = (
+  message: AssistantConversationMessage
+): MessageAttachmentSummary[] => {
+  let messageItem = getMessageItem(message);
+  if (!messageItem) return [];
+
+  return messageItem.message.parts.flatMap(part =>
+    part.type == 'attachment'
+      ? [
+          {
+            id: part.attachmentId,
+            name: part.name,
+            mediaType: part.mediaType,
+            kind: part.kind,
+            size: part.size
+          }
+        ]
+      : []
+  );
 };
 
 export let getTranscriptEntries = (

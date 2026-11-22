@@ -24,6 +24,30 @@ let presentRequestContext = (input: unknown) => {
   };
 };
 
+let presentItems = (items: Record<string, any>[]) =>
+  items.map(item => {
+    if (item.type != 'message' || !Array.isArray(item.message?.parts)) return item;
+
+    return {
+      ...item,
+      message: {
+        ...item.message,
+        parts: item.message.parts.map((part: Record<string, any>) =>
+          part.type == 'attachment'
+            ? {
+                type: 'attachment',
+                attachment_id: part.attachmentId,
+                name: part.name,
+                media_type: part.mediaType,
+                kind: part.kind,
+                size: part.size
+              }
+            : part
+        )
+      }
+    };
+  });
+
 export let v1AssistantMessagePresenter = Presenter.create(assistantMessageType)
   .presenter(async ({ assistantConversationItem }, opts) => {
     let message = assistantConversationItem.message;
@@ -51,7 +75,7 @@ export let v1AssistantMessagePresenter = Presenter.create(assistantMessageType)
         created_at: message.request.createdAt,
         updated_at: message.request.updatedAt
       },
-      items: message.state.items as Record<string, any>[],
+      items: presentItems(message.state.items as Record<string, any>[]),
       created_at: message.createdAt
     };
   })

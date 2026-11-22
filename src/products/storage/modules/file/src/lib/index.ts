@@ -4,6 +4,7 @@ export * from './contentHashes';
 export * from './instanceScope';
 export * from './delegation';
 export * from './fileContent';
+export * from './fileContentPolicy';
 export * from './fileHead';
 export * from './signedDownloadUrl';
 export * from './signedUploadUrl';

@@ -16,9 +16,12 @@ import styled, { keyframes } from 'styled-components';
 import type {
   AssistantConversationNavigationState,
   AssistantModelOption,
-  AssistantSuggestion
+  AssistantSuggestion,
+  PickedSkill,
+  SkillChipItem
 } from '../components';
 import { AssistantComposer } from '../components';
+import { useAttachmentUploads } from '../lib/useAttachmentUploads';
 
 // @ts-ignore
 import assistantFace from '../../assets/face.png';
@@ -415,9 +418,13 @@ let AssistantStartSceneInner = (p: {
   let createConversation = useCreateConversation();
   let user = useUser();
   let showHeader = p.showHeader ?? true;
+  let supportsContext = (p.assistantSlug ?? metorialAssistantSlug) == metorialAssistantSlug;
+  let uploads = useAttachmentUploads({ conversationId: null });
 
   let [draft, setDraft] = useState('');
   let [selectedModelId, setSelectedModelId] = useState<string>();
+  let [selectedSkills, setSelectedSkills] = useState<SkillChipItem[]>([]);
+  let [createdConversationId, setCreatedConversationId] = useState<string | null>(null);
 
   let modelOptions = useMemo(() => getModelOptions(assistant.data), [assistant.data]);
 
@@ -429,23 +436,50 @@ let AssistantStartSceneInner = (p: {
   let isSubmitting = createConversation.isLoading;
 
   let handleSubmit = async () => {
-    if (!draft.trim() || !organization.data || !instance.data || !assistant.data) return;
+    let hasAttachments = supportsContext && uploads.items.length > 0;
+    if ((!draft.trim() && !hasAttachments) || !organization.data || !instance.data) return;
+    if (!assistant.data) return;
 
-    let [conversation] = await createConversation.mutate({
-      organizationId: organization.data.id,
-      instanceId: instance.data.id,
-      assistantId: assistant.data.id,
-      input: p.conversationInput
-    });
-    if (!conversation) return;
+    let conversationId = createdConversationId;
+
+    if (!conversationId) {
+      let skillIds = supportsContext ? selectedSkills.map(skill => skill.skillId) : [];
+      let [conversation] = await createConversation.mutate({
+        organizationId: organization.data.id,
+        instanceId: instance.data.id,
+        assistantId: assistant.data.id,
+        input: skillIds.length
+          ? { ...p.conversationInput, skill_ids: skillIds }
+          : p.conversationInput
+      });
+      if (!conversation) return;
+
+      conversationId = conversation.id;
+      setCreatedConversationId(conversation.id);
+    }
+
+    let initialAttachments = hasAttachments
+      ? await uploads.registerPending(conversationId)
+      : [];
+    if (!initialAttachments) return;
 
     let initialPrompt = draft.trim();
     setDraft('');
+    uploads.clear();
 
-    p.onOpenConversation(conversation.id, {
+    p.onOpenConversation(conversationId, {
       initialPrompt,
-      initialModelId: selectedModelId
+      initialModelId: selectedModelId,
+      initialAttachments
     });
+  };
+
+  let handlePickSkill = (skill: PickedSkill) => {
+    setSelectedSkills(current =>
+      current.some(item => item.skillId == skill.id)
+        ? current
+        : [...current, { skillId: skill.id, name: skill.name, available: true }]
+    );
   };
 
   return renderWithLoader({ organization, instance, assistant })(() => (
@@ -472,6 +506,31 @@ let AssistantStartSceneInner = (p: {
           suggestions={p.suggestions ?? defaultSuggestions}
           onSelectSuggestion={suggestion => setDraft(suggestion.prompt)}
           submitLabel="Start conversation"
+          attachments={
+            supportsContext
+              ? {
+                  items: uploads.items,
+                  errors: uploads.errors,
+                  onAddFiles: uploads.addFiles,
+                  onRemove: uploads.remove,
+                  onDismissErrors: uploads.dismissErrors,
+                  disabled: isSubmitting
+                }
+              : undefined
+          }
+          skills={
+            supportsContext
+              ? {
+                  selected: selectedSkills,
+                  onPick: handlePickSkill,
+                  onRemove: skillId =>
+                    setSelectedSkills(current =>
+                      current.filter(skill => skill.skillId != skillId)
+                    ),
+                  disabled: isSubmitting || !!createdConversationId
+                }
+              : undefined
+          }
         />
       </Hero>
     </CenterLayout>

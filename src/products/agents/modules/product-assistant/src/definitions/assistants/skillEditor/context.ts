@@ -1,18 +1,14 @@
-import {
-  badRequestError,
-  forbiddenError,
-  notFoundError,
-  ServiceError
-} from '@lowerdeck/error';
+import { badRequestError, forbiddenError, ServiceError } from '@lowerdeck/error';
 import { v } from '@lowerdeck/validation';
 import type { Instance, Project, ResourceActor } from '@metorial/db';
 import { skillService } from '@metorial/module-skill';
-import { storeItemService, storeService } from '@metorial/module-store';
+import { storeItemService } from '@metorial/module-store';
 import {
   serializeAssistantAccess,
   type AssistantAccess,
   type AssistantAccessClaims
 } from '../../../lib/definitions';
+import { loadReadableSkill, storeAccessInput } from '../../../lib/skillAccess';
 
 export type SkillEditorMode =
   'block' | 'rewrite' | 'summarize' | 'document' | 'skill' | 'metadata' | 'ask';
@@ -95,36 +91,17 @@ let requireAccess = (access?: AssistantAccess) => {
   return access;
 };
 
-let accessInput = (access: AssistantAccess) => ({
-  authorization: access.authorization,
-  defaultPermissions: access.defaultPermissions,
-  overridePermissions: access.overridePermissions
-});
-
 export let loadSkillForAssistant = async (d: Scope & { skillId: string }) => {
   let access = requireAccess(d.access);
-  let skill = await skillService.getSkillById({
+  let { skill, store, permissions } = await loadReadableSkill({
     project: d.project,
     instance: d.instance,
-    skillId: d.skillId,
-    accessTags: access.authorization.type == 'restricted' ? access.accessTags : undefined
+    access,
+    skillId: d.skillId
   });
-  if (!skill.store) throw new ServiceError(notFoundError('skill.store', d.skillId));
-
-  let permissions = await storeService.getStorePermissions({
-    project: d.project,
-    instance: d.instance,
-    store: skill.store,
-    ...accessInput(access)
-  });
-
-  let canRead = permissions.hasFullAccess || permissions.permissions.includes('content_read');
-  if (!canRead) {
-    throw new ServiceError(forbiddenError({ message: 'You cannot read this skill.' }));
-  }
 
   let canWrite =
-    !skill.store.isReadOnly &&
+    !store.isReadOnly &&
     (permissions.hasFullAccess || permissions.permissions.includes('content_write'));
 
   if (canWrite && access.authorization.type == 'restricted') {
@@ -133,13 +110,13 @@ export let loadSkillForAssistant = async (d: Scope & { skillId: string }) => {
         project: d.project,
         instance: d.instance,
         skill,
-        ...accessInput(access)
+        ...storeAccessInput(access)
       })
       .then(() => true)
       .catch(() => false);
   }
 
-  return { skill, store: skill.store, access, canWrite };
+  return { skill, store, access, canWrite };
 };
 
 export let findSkillDocument = async (
@@ -151,7 +128,7 @@ export let findSkillDocument = async (
     storeId: d.storeId,
     documentIds: [d.documentId],
     types: ['document'],
-    ...accessInput(d.access)
+    ...storeAccessInput(d.access)
   });
   let item = (await paginator.run({ limit: 1 })).items[0];
   if (!item?.document) {

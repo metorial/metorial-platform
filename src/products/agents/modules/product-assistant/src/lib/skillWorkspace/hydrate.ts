@@ -113,10 +113,10 @@ let createDocumentLoader =
   };
 
 export let loadSkillStoreEntries = async (
-  d: SkillWorkspaceScope & { storeId: string }
+  d: SkillWorkspaceScope & { storeId: string; budget?: WorkspaceLoadBudget }
 ): Promise<SkillStoreEntry[]> => {
   let items = await listAllStoreItems(d);
-  let budget = new WorkspaceLoadBudget();
+  let budget = d.budget ?? new WorkspaceLoadBudget();
 
   return items.map(item => {
     if (item.kind == 'directory') {

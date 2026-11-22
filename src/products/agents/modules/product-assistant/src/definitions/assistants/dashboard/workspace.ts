@@ -12,7 +12,8 @@ export let WORKSPACE_PATHS = {
   memories: '/memories',
   skills: '/skills',
   agentsMd: '/agents.md',
-  results: '/tmp/results'
+  results: '/tmp/results',
+  attachments: '/attachments'
 } as const;
 
 let EXECUTION_LIMITS = {
@@ -85,6 +86,7 @@ export let createDashboardSandbox = async (d: {
   agentsMd: string;
   workspaceFs: IFileSystem;
   memoriesFs: IFileSystem;
+  extraMounts?: { mountPoint: string; filesystem: IFileSystem }[];
   catalog: AgentApiCatalog;
   client: AgentApiClient;
 }) => {
@@ -94,11 +96,16 @@ export let createDashboardSandbox = async (d: {
     base,
     mounts: [
       { mountPoint: WORKSPACE_PATHS.workspace, filesystem: d.workspaceFs },
-      { mountPoint: WORKSPACE_PATHS.memories, filesystem: d.memoriesFs }
+      { mountPoint: WORKSPACE_PATHS.memories, filesystem: d.memoriesFs },
+      ...(d.extraMounts ?? [])
     ]
   });
 
-  let fs = protectPaths(mounted, [WORKSPACE_PATHS.skills, WORKSPACE_PATHS.agentsMd]);
+  let fs = protectPaths(mounted, [
+    WORKSPACE_PATHS.skills,
+    WORKSPACE_PATHS.agentsMd,
+    WORKSPACE_PATHS.attachments
+  ]);
 
   let sandbox = await createSandbox({
     fs,

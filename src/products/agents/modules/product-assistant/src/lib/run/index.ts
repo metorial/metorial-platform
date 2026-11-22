@@ -8,7 +8,8 @@ import type {
 } from '@metorial/db';
 import type { FilePart, ModelMessage, TextPart } from 'ai';
 import { summaryModel } from '../../definitions/models/_util';
-import type { InputMessage, State } from '../../types';
+import { attachmentReferencePart, hydrateAttachmentParts } from '../attachments';
+import type { MessagePart, State } from '../../types';
 import type { Implementation, Model } from '../definitions';
 import { getConversationHistory } from '../history/getHistory';
 import { Agent, DefaultCompactionStrategy, Session } from '../open-harness';
@@ -47,7 +48,7 @@ let historyToModelMessages = (history: ProductAssistantMessage[]) =>
     []
   );
 
-let inputMessageToModelMessages = (input: InputMessage): ModelMessage[] => [
+let inputMessageToModelMessages = (input: { parts: MessagePart[] }): ModelMessage[] => [
   {
     role: 'user',
     content: input.parts.map(p => {
@@ -66,6 +67,8 @@ let inputMessageToModelMessages = (input: InputMessage): ModelMessage[] => [
           data: Buffer.from(p.data, p.encoding)
         } satisfies FilePart;
       }
+
+      if (p.type === 'attachment') return attachmentReferencePart(p) satisfies TextPart;
 
       throw new Error(`Unsupported part type: ${JSON.stringify(p)}`);
     })
@@ -172,7 +175,7 @@ export class AgentRun {
   }
 
   async run(d: {
-    input: InputMessage;
+    input: { parts: MessagePart[] };
     conversation: ProductAssistantConversation;
     lastMessageId: string;
     historySize: number;
@@ -185,16 +188,24 @@ export class AgentRun {
       size: d.historySize
     });
 
-    session.messages.push(...repairMessages(historyToModelMessages(history)));
+    let messages = await hydrateAttachmentParts({
+      messages: [...repairMessages(historyToModelMessages(history))],
+      conversation: d.conversation
+    });
+    session.messages.push(...messages);
 
     return await this.runSession({
       session,
-      input: inputMessageToModelMessages(d.input),
+      input: await hydrateAttachmentParts({
+        messages: inputMessageToModelMessages(d.input),
+        conversation: d.conversation
+      }),
       delta: d.delta
     });
   }
 
   async resume(d: {
+    conversation: ProductAssistantConversation;
     serialized: PrismaJson.ProductAssistantMessageSerializedContent;
     state: State;
     responses?: Array<{ toolCallId: string; toolName: string; output: unknown }>;
@@ -220,12 +231,15 @@ export class AgentRun {
     );
 
     session.messages.push(
-      ...repairMessages(
-        appendToolContent(messages, [
-          ...handoffResponsesToToolParts(d.responses ?? []),
-          ...approvalParts
-        ])
-      )
+      ...(await hydrateAttachmentParts({
+        messages: repairMessages(
+          appendToolContent(messages, [
+            ...handoffResponsesToToolParts(d.responses ?? []),
+            ...approvalParts
+          ])
+        ),
+        conversation: d.conversation
+      }))
     );
 
     return await this.runSession({

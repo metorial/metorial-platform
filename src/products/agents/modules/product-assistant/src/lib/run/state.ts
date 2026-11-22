@@ -11,6 +11,7 @@ import type {
   WebOperation,
   WebSearchResult
 } from '../../types';
+import { dehydrateMessages } from '../attachments/model';
 import type { ClientHandoffToolMetadata } from '../definitions';
 import type {
   DeltaTransportSink,
@@ -191,7 +192,7 @@ let serializeMessages = (
 
   return {
     b: 'ai-sdk-1',
-    messages: messages.map((msg, i) => [now + i, msg])
+    messages: dehydrateMessages(messages).map((msg, i) => [now + i, msg])
   };
 };
 

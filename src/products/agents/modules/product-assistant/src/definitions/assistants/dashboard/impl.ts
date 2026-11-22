@@ -11,12 +11,28 @@ import {
   getAgentApiCatalog
 } from '@metorial/metorial-api-tools';
 import { db } from '@metorial/db';
-import { implementation, restoreAssistantAccess, serializeAssistantAccess } from '../../../lib/definitions';
+import {
+  implementation,
+  restoreAssistantAccess,
+  serializeAssistantAccess
+} from '../../../lib/definitions';
 import { createActorWorkspace } from '../../../lib/actorWorkspace';
 import { Agent } from '../../../lib/open-harness';
 import { assertAiChatAllowed } from '../../../lib/reducedSubprocessors';
 import { attachAgentRunExtension } from '../../../lib/run/extension';
 import { productAssistantActorPreferenceService } from '../../../services/actorPreference';
+import { productAssistantConversationSkillService } from '../../../services/conversationSkill';
+import {
+  createAttachmentImageLoader,
+  createAttachmentsMount,
+  createViewAttachmentTool,
+  viewAttachmentToolName
+} from '../../../lib/attachments';
+import {
+  createUserSkillsMount,
+  renderUserSkillsSection,
+  userSkillsMountPath
+} from '../../../lib/userSkills';
 import { claudeHaiku55, claudeSonnet55 } from '../../models/anthropic';
 import { createApprovalPolicy, resolveWriteApproval } from './approval';
 import {
@@ -26,7 +42,7 @@ import {
   type DashboardRequest,
   type DashboardSurface
 } from './context';
-import { renderAgentsMd, renderSystemPrompt } from './prompts';
+import { renderAgentsMd, renderAttachmentsSection, renderSystemPrompt } from './prompts';
 import {
   assertAgentSpendAvailable,
   checkAgentSpend,
@@ -65,7 +81,8 @@ let assertDashboardAgentAllowed = async (d: { project: Project; instance: Instan
 
   throw new ServiceError(
     forbiddenError({
-      message: getFlagDisabledReason(flag) ?? 'The Metorial Agent is not enabled for this account.'
+      message:
+        getFlagDisabledReason(flag) ?? 'The Metorial Agent is not enabled for this account.'
     })
   );
 };
@@ -168,11 +185,51 @@ export let dashboardAssistantImplementation = implementation({
       })
     });
 
+    let userSkills = await productAssistantConversationSkillService.resolveForRequest({
+      project: d.project,
+      instance: d.instance,
+      conversation: d.conversation,
+      access
+    });
+    let userSkillsMount = await createUserSkillsMount({
+      project: d.project,
+      instance: d.instance,
+      access,
+      resolved: userSkills.available
+    });
+
+    let attachmentsMount = await createAttachmentsMount({
+      conversation: d.conversation,
+      actor: access.actor,
+      messageChainIds: d.messageChainIds
+    });
+    let viewAttachment = createViewAttachmentTool({
+      entries: attachmentsMount.entries,
+      loadImage: createAttachmentImageLoader({
+        entries: attachmentsMount.entries,
+        conversation: d.conversation
+      })
+    });
+
     let dashboardSandbox = await createDashboardSandbox({
       surface: request.surface,
-      agentsMd: renderAgentsMd({ surface: request.surface, catalog }),
+      agentsMd: renderAgentsMd({
+        surface: request.surface,
+        catalog,
+        extraSections: [
+          renderAttachmentsSection(attachmentsMount.entries),
+          renderUserSkillsSection({
+            entries: userSkillsMount.entries,
+            unavailable: userSkills.unavailable
+          })
+        ]
+      }),
       workspaceFs: workspace.workspaceFs,
       memoriesFs: workspace.memoriesFs,
+      extraMounts: [
+        { mountPoint: userSkillsMountPath, filesystem: userSkillsMount.fs },
+        { mountPoint: WORKSPACE_PATHS.attachments, filesystem: attachmentsMount.fs }
+      ],
       catalog,
       client
     });
@@ -204,6 +261,7 @@ export let dashboardAssistantImplementation = implementation({
       tools: {
         tool_search: anthropic.tools.toolSearchBm25_20251119() as unknown as ToolSet[string],
         ...dashboardSandbox.sandbox.tools,
+        [viewAttachmentToolName]: viewAttachment as unknown as ToolSet[string],
         ...apiTools
       },
       maxSteps: MAX_STEPS,

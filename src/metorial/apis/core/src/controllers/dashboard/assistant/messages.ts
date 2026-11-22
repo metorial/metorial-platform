@@ -27,6 +27,12 @@ let assistantMessagePartSchema = v.union([
     encoding: v.enumOf(['utf-8', 'base64']),
     media_type: v.string(),
     filename: v.optional(v.string())
+  }),
+  v.object({
+    type: v.literal('attachment'),
+    attachment_id: v.string({
+      description: 'The id of an attachment registered on this conversation'
+    })
   })
 ]);
 
@@ -109,20 +115,21 @@ export let assistantMessageHandlers = {
         conversation: ctx.assistantConversation,
         input: {
           message: {
-            parts: ctx.body.message.parts.map(part =>
-              part.type == 'text'
-                ? {
-                    type: 'text' as const,
-                    text: part.text
-                  }
-                : {
-                    type: 'file' as const,
-                    filename: part.filename,
-                    mediaType: part.media_type,
-                    data: part.data,
-                    encoding: part.encoding
-                  }
-            )
+            parts: ctx.body.message.parts.map(part => {
+              if (part.type == 'text') return { type: 'text' as const, text: part.text };
+
+              if (part.type == 'attachment') {
+                return { type: 'attachment' as const, attachmentId: part.attachment_id };
+              }
+
+              return {
+                type: 'file' as const,
+                filename: part.filename,
+                mediaType: part.media_type,
+                data: part.data,
+                encoding: part.encoding
+              };
+            })
           },
           parentMessageId: ctx.body.parent_message_id,
           modelId: ctx.body.model_id,

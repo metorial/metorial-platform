@@ -70,6 +70,7 @@ export type ImplementationGetAgentContext<Input, RequestInput = unknown> = {
   actor: ResourceActor | null;
   model: Model;
   conversation: ProductAssistantConversation;
+  messageChainIds: string[];
   project: Project;
   instance: Instance;
   assistant: ProductAssistant;

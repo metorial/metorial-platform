@@ -88,9 +88,10 @@ model File {
   skillExportRefs               SkillExportRef[]
   skillImports                  SkillImport[]
   sandboxImageBuilds            SandboxMachineImageBuild[]
-  mergeRequestItemsAsBaseFile   SkillMergeRequestItem[]    @relation("SkillMergeRequestItemBaseFile")
-  mergeRequestItemsAsSourceFile SkillMergeRequestItem[]    @relation("SkillMergeRequestItemSourceFile")
-  mergeRequestItemsAsTargetFile SkillMergeRequestItem[]    @relation("SkillMergeRequestItemTargetFile")
+  mergeRequestItemsAsBaseFile   SkillMergeRequestItem[]                  @relation("SkillMergeRequestItemBaseFile")
+  mergeRequestItemsAsSourceFile SkillMergeRequestItem[]                  @relation("SkillMergeRequestItemSourceFile")
+  mergeRequestItemsAsTargetFile SkillMergeRequestItem[]                  @relation("SkillMergeRequestItemTargetFile")
+  productAssistantAttachments   ProductAssistantConversationAttachment[]
 
   @@index([storeId, status])
   @@index([status, expiresAt, oid])

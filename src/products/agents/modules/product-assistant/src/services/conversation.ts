@@ -1,6 +1,7 @@
-import { notFoundError, ServiceError } from '@lowerdeck/error';
+import { badRequestError, notFoundError, ServiceError } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
+import type { AuditScope } from '@metorial/audit-scope';
 import type {
   Instance,
   ProductAssistantConversation,
@@ -17,6 +18,7 @@ import { assertAiChatAllowed } from '../lib/reducedSubprocessors';
 import type { State } from '../types';
 import type { AvailableProductAssistant } from './assistant';
 import { productAssistantService } from './assistant';
+import { productAssistantConversationSkillService } from './conversationSkill';
 import {
   productAssistantConversationParticipantInclude,
   productAssistantConversationParticipantService
@@ -192,6 +194,8 @@ class ProductAssistantConversationServiceImpl {
     instance: Instance;
     actor: ResourceActor;
     access?: AssistantAccess;
+    auditScope?: AuditScope;
+    skillIds?: string[];
     input: {
       assistantId: string;
       title?: string | null;
@@ -200,6 +204,19 @@ class ProductAssistantConversationServiceImpl {
   }) {
     this.ensureScope(d);
     assertAiChatAllowed(d.project);
+
+    let skills = await productAssistantConversationSkillService.prepareForCreate({
+      project: d.project,
+      instance: d.instance,
+      access: d.access,
+      skillIds: d.skillIds ?? []
+    });
+    let skillAuditScope = d.auditScope;
+    if (skills.length && !skillAuditScope) {
+      throw new ServiceError(
+        badRequestError({ message: 'An audit scope is required to attach skills.' })
+      );
+    }
 
     let assistant = await productAssistantService.get({
       project: d.project,
@@ -287,6 +304,15 @@ class ProductAssistantConversationServiceImpl {
           requestOid: request.oid
         }
       });
+
+      if (skills.length && skillAuditScope) {
+        await productAssistantConversationSkillService.attachPreparedOnCreate({
+          conversation,
+          actor: d.actor,
+          auditScope: skillAuditScope,
+          skills
+        });
+      }
 
       return {
         ...conversation,

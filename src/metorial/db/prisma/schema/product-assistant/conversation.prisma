@@ -34,6 +34,8 @@ model ProductAssistantConversation {
   items                             ProductAssistantConversationItem[]
   assistantRequests                 ProductAssistantRequest[]
   assistantConversationParticipants ProductAssistantConversationParticipant[]
+  attachments                       ProductAssistantConversationAttachment[]
+  skills                            ProductAssistantConversationSkill[]
 
   @@index([projectOid, instanceOid])
   @@index([assistantOid, assistantInstanceOid])

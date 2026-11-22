@@ -17,6 +17,7 @@ import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import styled from 'styled-components';
+import { MessageAttachmentView, type MessageAttachmentPartData } from './messageAttachments';
 import { BashToolCard } from './tools/bashTool';
 import { EditToolCard } from './tools/editTool';
 import { McpToolCard } from './tools/mcpTool';
@@ -115,9 +116,10 @@ let getCopyValue = (
   parts: Extract<AssistantLiveStateItem, { type: 'message' }>['message']['parts']
 ) => {
   return parts
-    .map(part => {
-      if (part.type == 'text') return part.text;
-      return part.filename ?? `${part.mediaType} attachment`;
+    .flatMap(part => {
+      if (part.type == 'text') return [part.text];
+      if (part.type == 'attachment') return [];
+      return [part.filename ?? `${part.mediaType} attachment`];
     })
     .join('\n\n')
     .trim();
@@ -342,6 +344,16 @@ let markdownComponents: Components = {
 let markdownRemarkPlugins = [remarkGfm, remarkMath];
 let markdownRehypePlugins = [rehypeKatex];
 
+let AttachmentRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+`;
+
+let isAttachmentPart = (part: { type: string }): part is MessageAttachmentPartData =>
+  part.type == 'attachment';
+
 let MessagePart = (p: {
   renderMarkdown?: boolean;
   animateText?: boolean;
@@ -401,6 +413,7 @@ let MessageCard = (p: {
   let tone: 'user' | 'assistant' | 'system' =
     role == 'user' ? 'user' : role == 'system' ? 'system' : 'assistant';
   let copyValue = getCopyValue(p.item.message.parts);
+  let attachmentParts = p.item.message.parts.filter(isAttachmentPart);
   let { copied, copy } = useCopy(copyValue);
   let canEdit = role == 'user' && !!p.message;
   let siblingCount = p.messageMeta?.siblingCount ?? 0;
@@ -429,14 +442,24 @@ let MessageCard = (p: {
             </InlineEditWrap>
           ) : (
             <ToolContentStack>
-              {p.item.message.parts.map((part, index) => (
-                <MessagePart
-                  key={`${p.item.id}:${index}`}
-                  part={part as any}
-                  renderMarkdown={role != 'user'}
-                  animateText={p.isLive && role == 'assistant'}
-                />
-              ))}
+              {p.item.message.parts.map((part, index) =>
+                isAttachmentPart(part) ? null : (
+                  <MessagePart
+                    key={`${p.item.id}:${index}`}
+                    part={part as any}
+                    renderMarkdown={role != 'user'}
+                    animateText={p.isLive && role == 'assistant'}
+                  />
+                )
+              )}
+
+              {!!attachmentParts.length && (
+                <AttachmentRow>
+                  {attachmentParts.map(part => (
+                    <MessageAttachmentView key={part.attachmentId} part={part} />
+                  ))}
+                </AttachmentRow>
+              )}
             </ToolContentStack>
           )}
         </MessageSurface>

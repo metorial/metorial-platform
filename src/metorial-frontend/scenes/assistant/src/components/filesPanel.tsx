@@ -1,17 +1,24 @@
 import { renderWithLoader, renderWithPagination } from '@metorial/data-hooks';
 import {
+  useAssistantAttachments,
+  useAssistantConversationSkills,
   useAssistantFile,
   useAssistantFiles,
   useCurrentInstance,
   useCurrentOrganization,
+  useDeleteAssistantAttachment,
   useDeleteAssistantFile,
+  useDetachAssistantSkill,
   type AssistantFile,
   type AssistantFileArea
 } from '@metorial/state';
-import { Button, confirm, Panel, Select, Text, theme } from '@metorial/ui';
+import { Button, confirm, Panel, Select, Tabs, Text, theme } from '@metorial/ui';
 import { RiArrowLeftLine } from '@remixicon/react';
 import { useState } from 'react';
 import styled from 'styled-components';
+import { formatBytes } from '../lib/attachmentRules';
+import { unavailableSkillHint } from './attachmentChips';
+import { AttachmentContentView } from './attachmentPreview';
 import { getCodeLanguage, JsonBlock, ToolMetaChip } from './tools/shared';
 
 let FileList = styled.div`
@@ -73,12 +80,6 @@ let areaItems = [
   { id: 'workspace', label: 'Workspace' },
   { id: 'memories', label: 'Memories' }
 ];
-
-let formatBytes = (bytes: number) => {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-};
 
 let areaLabel = (area: AssistantFileArea) => (area == 'memories' ? 'Memories' : 'Workspace');
 
@@ -215,18 +216,213 @@ let FileListing = (p: { assistantId: string; onView: (file: AssistantFile) => vo
   );
 };
 
+let AttachmentsListing = (p: {
+  conversationId: string;
+  onView: (attachment: { id: string; name: string }) => void;
+}) => {
+  let organization = useCurrentOrganization();
+  let instance = useCurrentInstance();
+  let attachments = useAssistantAttachments(
+    organization.data?.id,
+    instance.data?.id,
+    p.conversationId
+  );
+  let deleteAttachment = useDeleteAssistantAttachment();
+
+  return (
+    <>
+      <deleteAttachment.RenderError />
+
+      {renderWithLoader({ attachments })(({ attachments }) =>
+        attachments.data.items.length ? (
+          <FileList>
+            {attachments.data.items.map(attachment => (
+              <FileRow key={attachment.id}>
+                <FileInfo>
+                  <FilePath>{attachment.name}</FilePath>
+
+                  <FileMeta>
+                    <ToolMetaChip>
+                      {attachment.kind == 'image' ? 'Image' : 'Text'}
+                    </ToolMetaChip>
+                    <Text size="1">{formatBytes(attachment.size)}</Text>
+                    <Text size="1">Added {attachment.createdAt.toLocaleString()}</Text>
+                  </FileMeta>
+                </FileInfo>
+
+                <FileActions>
+                  <Button
+                    type="button"
+                    size="2"
+                    variant="outline"
+                    onClick={() => p.onView({ id: attachment.id, name: attachment.name })}
+                  >
+                    View
+                  </Button>
+
+                  <Button
+                    type="button"
+                    size="2"
+                    variant="outline"
+                    color="red"
+                    disabled={deleteAttachment.isLoading}
+                    onClick={() =>
+                      confirm({
+                        title: 'Remove Attachment',
+                        description: `${attachment.name} will be removed from this conversation. Messages that referenced it will no longer show a preview.`,
+                        confirmText: 'Remove',
+                        onConfirm: () =>
+                          void deleteAttachment.mutate({
+                            organizationId: organization.data!.id,
+                            instanceId: instance.data!.id,
+                            assistantConversationId: p.conversationId,
+                            assistantConversationAttachmentId: attachment.id
+                          })
+                      })
+                    }
+                  >
+                    Remove
+                  </Button>
+                </FileActions>
+              </FileRow>
+            ))}
+          </FileList>
+        ) : (
+          <Text size="2">No files have been attached to this conversation yet.</Text>
+        )
+      )}
+    </>
+  );
+};
+
+let AttachmentView = (p: {
+  conversationId: string;
+  attachment: { id: string; name: string };
+  onBack: () => void;
+}) => (
+  <>
+    <Toolbar>
+      <Button
+        type="button"
+        size="2"
+        variant="outline"
+        iconLeft={<RiArrowLeftLine />}
+        onClick={p.onBack}
+      >
+        All Attachments
+      </Button>
+    </Toolbar>
+
+    <FilePath style={{ marginBottom: 12 }}>{p.attachment.name}</FilePath>
+
+    <AttachmentContentView
+      conversationId={p.conversationId}
+      attachmentId={p.attachment.id}
+      name={p.attachment.name}
+    />
+  </>
+);
+
+let SkillsListing = (p: { conversationId: string }) => {
+  let organization = useCurrentOrganization();
+  let instance = useCurrentInstance();
+  let skills = useAssistantConversationSkills(
+    organization.data?.id,
+    instance.data?.id,
+    p.conversationId
+  );
+  let detachSkill = useDetachAssistantSkill();
+
+  return (
+    <>
+      <detachSkill.RenderError />
+
+      {renderWithLoader({ skills })(({ skills }) =>
+        skills.data.items.length ? (
+          <FileList>
+            {skills.data.items.map(skill => (
+              <FileRow key={skill.id}>
+                <FileInfo>
+                  <FilePath>{skill.name}</FilePath>
+
+                  <FileMeta>
+                    {!skill.available && (
+                      <ToolMetaChip data-tone="warning">Unavailable</ToolMetaChip>
+                    )}
+                    {skill.description && <Text size="1">{skill.description}</Text>}
+                    {!skill.available && <Text size="1">{unavailableSkillHint}</Text>}
+                  </FileMeta>
+                </FileInfo>
+
+                <FileActions>
+                  <Button
+                    type="button"
+                    size="2"
+                    variant="outline"
+                    color="red"
+                    disabled={detachSkill.isLoading}
+                    onClick={() =>
+                      confirm({
+                        title: 'Remove Skill',
+                        description: `${skill.name} will no longer be available to the agent in this conversation.`,
+                        confirmText: 'Remove',
+                        onConfirm: () =>
+                          void detachSkill.mutate({
+                            organizationId: organization.data!.id,
+                            instanceId: instance.data!.id,
+                            assistantConversationId: p.conversationId,
+                            skillId: skill.skillId
+                          })
+                      })
+                    }
+                  >
+                    Remove
+                  </Button>
+                </FileActions>
+              </FileRow>
+            ))}
+          </FileList>
+        ) : (
+          <Text size="2">No skills are attached to this conversation.</Text>
+        )
+      )}
+    </>
+  );
+};
+
+type FilesPanelTab = 'files' | 'attachments' | 'skills';
+
 export let AssistantFilesPanel = (p: {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   assistantId: string;
+  conversationId?: string | null;
 }) => {
+  let [tab, setTab] = useState<FilesPanelTab>('files');
   let [selectedFileId, setSelectedFileId] = useState<string | null>(null);
+  let [selectedAttachment, setSelectedAttachment] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+
+  let tabs = [
+    { id: 'files', label: 'Files' },
+    ...(p.conversationId
+      ? [
+          { id: 'attachments', label: 'Attachments' },
+          { id: 'skills', label: 'Skills' }
+        ]
+      : [])
+  ];
 
   return (
     <Panel.Wrapper
       isOpen={p.isOpen}
       onOpenChange={isOpen => {
-        if (!isOpen) setSelectedFileId(null);
+        if (!isOpen) {
+          setSelectedFileId(null);
+          setSelectedAttachment(null);
+        }
         p.onOpenChange(isOpen);
       }}
       width={720}
@@ -234,22 +430,55 @@ export let AssistantFilesPanel = (p: {
       <Panel.Header>
         <Panel.Title>Agent Files</Panel.Title>
         <Panel.Description>
-          Notes and memories the agent saved for later. Deleting a file removes it for good.
+          Notes and memories the agent saved for later, plus the files and skills attached to
+          this conversation.
         </Panel.Description>
       </Panel.Header>
 
       <Panel.Content>
-        {selectedFileId ? (
-          <FileContent
-            assistantId={p.assistantId}
-            fileId={selectedFileId}
-            onBack={() => setSelectedFileId(null)}
+        {tabs.length > 1 && (
+          <Tabs
+            current={tab}
+            tabs={tabs}
+            action={id => {
+              setTab(id as FilesPanelTab);
+              setSelectedFileId(null);
+              setSelectedAttachment(null);
+            }}
           />
-        ) : (
-          <FileListing
-            assistantId={p.assistantId}
-            onView={file => setSelectedFileId(file.id)}
-          />
+        )}
+
+        {tab == 'files' &&
+          (selectedFileId ? (
+            <FileContent
+              assistantId={p.assistantId}
+              fileId={selectedFileId}
+              onBack={() => setSelectedFileId(null)}
+            />
+          ) : (
+            <FileListing
+              assistantId={p.assistantId}
+              onView={file => setSelectedFileId(file.id)}
+            />
+          ))}
+
+        {tab == 'attachments' &&
+          p.conversationId &&
+          (selectedAttachment ? (
+            <AttachmentView
+              conversationId={p.conversationId}
+              attachment={selectedAttachment}
+              onBack={() => setSelectedAttachment(null)}
+            />
+          ) : (
+            <AttachmentsListing
+              conversationId={p.conversationId}
+              onView={setSelectedAttachment}
+            />
+          ))}
+
+        {tab == 'skills' && p.conversationId && (
+          <SkillsListing conversationId={p.conversationId} />
         )}
       </Panel.Content>
     </Panel.Wrapper>
