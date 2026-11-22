@@ -21,4 +21,6 @@ export type DashboardInstanceConversationsSkillsAttachBody = {
 };
 
 export let mapDashboardInstanceConversationsSkillsAttachBody =
-  /* @__PURE__ */ mapObject<DashboardInstanceConversationsSkillsAttachBody>(['skill_id']);
+  /* @__PURE__ */ mapObject<DashboardInstanceConversationsSkillsAttachBody>([
+    'skill_id'
+  ]);

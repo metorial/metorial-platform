@@ -81,6 +81,7 @@ export type ManagementInstanceConversationsListOutput = {
           })
         | null;
     };
+    assistantProjectId: string | null;
     rootMessageId: string;
     writeApprovalGrant: 'ask' | 'allow_all' | null;
     assistant: {
@@ -218,6 +219,7 @@ export let mapManagementInstanceConversationsListOutput =
               ]
             ]
           ],
+          'assistant_project_id',
           'root_message_id',
           'write_approval_grant',
           [
@@ -260,10 +262,13 @@ export type ManagementInstanceConversationsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & { assistantId?: string | string[] | undefined };
+} & {
+  assistantId?: string | string[] | undefined;
+  assistantProjectId?: string | undefined;
+};
 
 export let mapManagementInstanceConversationsListQuery =
   /* @__PURE__ */ createMapper<ManagementInstanceConversationsListQuery>([
     3,
-    [[0, [1, ['assistant_id']]]]
+    [[0, [1, ['assistant_id', 'assistant_project_id']]]]
   ]);

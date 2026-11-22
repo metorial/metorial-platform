@@ -25,7 +25,9 @@ export type DashboardInstanceConversationsSkillsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-};
+} & {};
 
 export let mapDashboardInstanceConversationsSkillsListQuery =
-  /* @__PURE__ */ createMapper<DashboardInstanceConversationsSkillsListQuery>(0);
+  /* @__PURE__ */ createMapper<DashboardInstanceConversationsSkillsListQuery>(
+    0
+  );

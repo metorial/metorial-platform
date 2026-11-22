@@ -1,7 +1,4 @@
-import {
-  createMapper,
-  mapObject
-} from '@metorial/util-resource-mapper/compact';
+import { mapObject } from '@metorial/util-resource-mapper/compact';
 
 export type ConversationsUpdateOutput = {
   object: 'assistant.conversation';
@@ -83,6 +80,7 @@ export type ConversationsUpdateOutput = {
         })
       | null;
   };
+  assistantProjectId: string | null;
   rootMessageId: string;
   writeApprovalGrant: 'ask' | 'allow_all' | null;
   assistant: {
@@ -210,6 +208,7 @@ export let mapConversationsUpdateOutput =
           ]
         ]
       ],
+      'assistant_project_id',
       'root_message_id',
       'write_approval_grant',
       [
@@ -241,7 +240,10 @@ export let mapConversationsUpdateOutput =
     1
   );
 
-export type ConversationsUpdateBody = { title?: string | undefined };
+export type ConversationsUpdateBody = {
+  title?: string | undefined;
+  assistantProjectId?: string | null | undefined;
+};
 
 export let mapConversationsUpdateBody =
-  /* @__PURE__ */ createMapper<ConversationsUpdateBody>(0);
+  /* @__PURE__ */ mapObject<ConversationsUpdateBody>(['assistant_project_id']);

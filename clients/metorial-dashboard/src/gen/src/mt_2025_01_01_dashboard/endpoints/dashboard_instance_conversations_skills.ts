@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceConversationsSkillsAttachBody,
@@ -69,12 +72,14 @@ export class MetorialDashboardInstanceConversationsSkillsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceConversationsSkillsListOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceConversationsSkillsListOutput
+    );
   }
 
   /**
-   * @name Attach assistant conversation skill
-   * @description Attach a skill to an assistant conversation.
+   * @name Attach skill to assistant conversation
+   * @description Attach a skill you can read to an assistant conversation. The assistant reads attached skills before it starts working.
    *
    * @param `instanceId` - string
    * @param `assistantConversationId` - string
@@ -99,12 +104,14 @@ export class MetorialDashboardInstanceConversationsSkillsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._post(request).transform(mapDashboardInstanceConversationsSkillsAttachOutput);
+    return this._post(request).transform(
+      mapDashboardInstanceConversationsSkillsAttachOutput
+    );
   }
 
   /**
-   * @name Detach assistant conversation skill
-   * @description Detach a skill from an assistant conversation.
+   * @name Detach skill from assistant conversation
+   * @description Remove a skill from an assistant conversation.
    *
    * @param `instanceId` - string
    * @param `assistantConversationId` - string

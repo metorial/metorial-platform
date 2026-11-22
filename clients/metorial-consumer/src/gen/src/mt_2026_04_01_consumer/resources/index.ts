@@ -8,6 +8,8 @@ export * from './magic-mcp-servers';
 export * from './magic-mcp-sessions';
 export * from './magic-mcp-tokens';
 export * from './management';
+export * from './memories';
+export * from './projects';
 export * from './provider-categories';
 export * from './provider-collections';
 export * from './provider-listings';

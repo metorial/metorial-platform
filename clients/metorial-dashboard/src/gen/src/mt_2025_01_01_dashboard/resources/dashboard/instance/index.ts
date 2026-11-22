@@ -25,6 +25,7 @@ export * from './magic-mcp-groups';
 export * from './magic-mcp-servers';
 export * from './magic-mcp-sessions';
 export * from './magic-mcp-tokens';
+export * from './memories';
 export * from './monitor-alerts';
 export * from './monitors';
 export * from './network-policies';

@@ -7,6 +7,7 @@ export type DashboardInstanceConversationsAttachmentsCreateOutput = {
   name: string;
   mediaType: string;
   size: number;
+  content?: { encoding: 'utf-8' | 'base64'; data: string } | undefined;
   createdAt: Date;
 };
 
@@ -21,4 +22,6 @@ export type DashboardInstanceConversationsAttachmentsCreateBody = {
 };
 
 export let mapDashboardInstanceConversationsAttachmentsCreateBody =
-  /* @__PURE__ */ mapObject<DashboardInstanceConversationsAttachmentsCreateBody>(['file_id']);
+  /* @__PURE__ */ mapObject<DashboardInstanceConversationsAttachmentsCreateBody>(
+    ['file_id']
+  );

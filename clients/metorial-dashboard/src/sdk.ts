@@ -9,7 +9,6 @@ import {
   MetorialDashboardInstanceAgentsEndpoint,
   MetorialDashboardInstanceAgentsInstancesEndpoint,
   MetorialDashboardInstanceAssistantsEndpoint,
-  MetorialDashboardInstanceAssistantsFilesEndpoint,
   MetorialDashboardInstanceAssistantsPreferencesEndpoint,
   MetorialDashboardInstanceCallbackEventsEndpoint,
   MetorialDashboardInstanceCallbackTriggerSelectionOptionsEndpoint,
@@ -82,6 +81,7 @@ import {
   MetorialDashboardInstanceMagicMcpServersSessionEndpoint,
   MetorialDashboardInstanceMagicMcpSessionsEndpoint,
   MetorialDashboardInstanceMagicMcpTokensEndpoint,
+  MetorialDashboardInstanceMemoriesEndpoint,
   MetorialDashboardInstanceMonitorAlertsEndpoint,
   MetorialDashboardInstanceMonitorsEndpoint,
   MetorialDashboardInstanceNetworkPoliciesEndpoint,
@@ -1091,9 +1091,9 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
 
   assistant: {
     assistants: Object.assign(new MetorialDashboardInstanceAssistantsEndpoint(manager), {
-      preferences: new MetorialDashboardInstanceAssistantsPreferencesEndpoint(manager),
-      files: new MetorialDashboardInstanceAssistantsFilesEndpoint(manager)
+      preferences: new MetorialDashboardInstanceAssistantsPreferencesEndpoint(manager)
     }),
+    memories: new MetorialDashboardInstanceMemoriesEndpoint(manager),
     conversations: Object.assign(new MetorialDashboardInstanceConversationsEndpoint(manager), {
       messages: new MetorialDashboardInstanceConversationsMessagesEndpoint(manager),
       attachments: new MetorialDashboardInstanceConversationsAttachmentsEndpoint(manager),

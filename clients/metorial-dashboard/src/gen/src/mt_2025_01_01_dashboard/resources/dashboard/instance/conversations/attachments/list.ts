@@ -8,6 +8,7 @@ export type DashboardInstanceConversationsAttachmentsListOutput = {
     name: string;
     mediaType: string;
     size: number;
+    content?: { encoding: 'utf-8' | 'base64'; data: string } | undefined;
     createdAt: Date;
   }[];
   pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
@@ -25,7 +26,9 @@ export type DashboardInstanceConversationsAttachmentsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-};
+} & {};
 
 export let mapDashboardInstanceConversationsAttachmentsListQuery =
-  /* @__PURE__ */ createMapper<DashboardInstanceConversationsAttachmentsListQuery>(0);
+  /* @__PURE__ */ createMapper<DashboardInstanceConversationsAttachmentsListQuery>(
+    0
+  );

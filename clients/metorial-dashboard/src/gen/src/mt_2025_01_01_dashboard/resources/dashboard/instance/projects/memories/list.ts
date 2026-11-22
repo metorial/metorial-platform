@@ -4,7 +4,11 @@ export type DashboardInstanceProjectsMemoriesListOutput = {
   items: {
     object: 'assistant.scoped_file';
     id: string;
-    area: 'conversation_workspace' | 'project_workspace' | 'project_memories';
+    area:
+      | 'personal_memories'
+      | 'conversation_workspace'
+      | 'project_workspace'
+      | 'project_memories';
     path: string;
     size: number;
     version: number;

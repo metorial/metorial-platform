@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceConversationsAttachmentsCreateBody,
@@ -44,7 +47,7 @@ export class MetorialDashboardInstanceConversationsAttachmentsEndpoint {
 
   /**
    * @name List assistant conversation attachments
-   * @description List the attachments registered on an assistant conversation.
+   * @description List the files attached to an assistant conversation.
    *
    * @param `instanceId` - string
    * @param `assistantConversationId` - string
@@ -66,7 +69,9 @@ export class MetorialDashboardInstanceConversationsAttachmentsEndpoint {
       path,
 
       query: query
-        ? mapDashboardInstanceConversationsAttachmentsListQuery.transformTo(query)
+        ? mapDashboardInstanceConversationsAttachmentsListQuery.transformTo(
+            query
+          )
         : undefined,
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
@@ -78,7 +83,7 @@ export class MetorialDashboardInstanceConversationsAttachmentsEndpoint {
 
   /**
    * @name Create assistant conversation attachment
-   * @description Register an uploaded file as an attachment on an assistant conversation.
+   * @description Attach an uploaded file to an assistant conversation. Upload the file with the assistant_attachment purpose first, then add the attachment to a message with an attachment part.
    *
    * @param `instanceId` - string
    * @param `assistantConversationId` - string
@@ -98,7 +103,9 @@ export class MetorialDashboardInstanceConversationsAttachmentsEndpoint {
 
     let request = {
       path,
-      body: mapDashboardInstanceConversationsAttachmentsCreateBody.transformTo(body),
+      body: mapDashboardInstanceConversationsAttachmentsCreateBody.transformTo(
+        body
+      ),
 
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
@@ -134,7 +141,9 @@ export class MetorialDashboardInstanceConversationsAttachmentsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceConversationsAttachmentsGetOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceConversationsAttachmentsGetOutput
+    );
   }
 
   /**

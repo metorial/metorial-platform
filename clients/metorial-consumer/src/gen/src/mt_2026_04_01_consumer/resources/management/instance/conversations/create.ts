@@ -80,6 +80,7 @@ export type ManagementInstanceConversationsCreateOutput = {
         })
       | null;
   };
+  assistantProjectId: string | null;
   rootMessageId: string;
   writeApprovalGrant: 'ask' | 'allow_all' | null;
   assistant: {
@@ -207,6 +208,7 @@ export let mapManagementInstanceConversationsCreateOutput =
           ]
         ]
       ],
+      'assistant_project_id',
       'root_message_id',
       'write_approval_grant',
       [
@@ -241,10 +243,12 @@ export let mapManagementInstanceConversationsCreateOutput =
 export type ManagementInstanceConversationsCreateBody = {
   assistantId: string;
   title?: string | undefined;
+  assistantProjectId?: string | undefined;
   input?: Record<string, any> | undefined;
 };
 
 export let mapManagementInstanceConversationsCreateBody =
   /* @__PURE__ */ mapObject<ManagementInstanceConversationsCreateBody>([
-    'assistant_id'
+    'assistant_id',
+    'assistant_project_id'
   ]);

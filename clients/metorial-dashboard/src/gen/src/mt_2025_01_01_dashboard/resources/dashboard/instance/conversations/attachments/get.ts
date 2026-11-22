@@ -7,8 +7,8 @@ export type DashboardInstanceConversationsAttachmentsGetOutput = {
   name: string;
   mediaType: string;
   size: number;
-  createdAt: Date;
   content?: { encoding: 'utf-8' | 'base64'; data: string } | undefined;
+  createdAt: Date;
 };
 
 export let mapDashboardInstanceConversationsAttachmentsGetOutput =

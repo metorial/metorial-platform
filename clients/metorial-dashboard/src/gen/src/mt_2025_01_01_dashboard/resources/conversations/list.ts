@@ -81,6 +81,7 @@ export type ConversationsListOutput = {
           })
         | null;
     };
+    assistantProjectId: string | null;
     rootMessageId: string;
     writeApprovalGrant: 'ask' | 'allow_all' | null;
     assistant: {
@@ -218,6 +219,7 @@ export let mapConversationsListOutput =
               ]
             ]
           ],
+          'assistant_project_id',
           'root_message_id',
           'write_approval_grant',
           [
@@ -260,10 +262,13 @@ export type ConversationsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & { assistantId?: string | string[] | undefined };
+} & {
+  assistantId?: string | string[] | undefined;
+  assistantProjectId?: string | undefined;
+};
 
 export let mapConversationsListQuery =
   /* @__PURE__ */ createMapper<ConversationsListQuery>([
     3,
-    [[0, [1, ['assistant_id']]]]
+    [[0, [1, ['assistant_id', 'assistant_project_id']]]]
   ]);

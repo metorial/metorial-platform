@@ -7,6 +7,7 @@ export type DashboardInstanceConversationsAttachmentsDeleteOutput = {
   name: string;
   mediaType: string;
   size: number;
+  content?: { encoding: 'utf-8' | 'base64'; data: string } | undefined;
   createdAt: Date;
 };
 
