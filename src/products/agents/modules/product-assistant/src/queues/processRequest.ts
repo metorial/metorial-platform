@@ -1,11 +1,9 @@
 import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { db, ID, withTransaction, type ProductAssistantMessageStatus } from '@metorial/db';
 import { createQueue, QueueRetryError, type IQueue } from '@metorial/queue';
-import { type Model } from '../lib/definitions';
 import { getAssistantDefinition } from '../lib/definitions/assistantDefinition';
 import type { Agent } from '../lib/open-harness';
-import type { AgentRunUsage } from '../lib/run';
-import { AgentRun, getAgentRunExtensions } from '../lib/run';
+import { AgentRun, addCosts, calculateCost, getAgentRunExtensions } from '../lib/run';
 import { assertAiChatAllowed } from '../lib/reducedSubprocessors';
 import { watchAssistantRunCancel } from '../lib/run/cancel';
 import { createAssistantRunDeltaPublisher } from '../lib/run/redisDeltas';
@@ -17,6 +15,11 @@ type ProcessAssistantRequestJob = {
     toolCallId: string;
     toolName: string;
     output: unknown;
+  }>;
+  approvalResponses?: Array<{
+    toolCallId: string;
+    decision: 'approve' | 'deny';
+    reason?: string;
   }>;
 };
 
@@ -59,20 +62,30 @@ let getInputMessage = (state: unknown): InputMessage => {
   };
 };
 
-let calculateCost = (
-  usage: AgentRunUsage,
-  model: Model
-): PrismaJson.ProductAssistantRunCost => {
-  let inputCost = (usage.inputTokens / 1_000_000) * model.inputCostPerMillionTokens;
-  let outputCost = (usage.outputTokens / 1_000_000) * model.outputCostPerMillionTokens;
+let addMetadata = (
+  previous: PrismaJson.ProductAssistantRunMetadata,
+  next: PrismaJson.ProductAssistantRunMetadata
+): PrismaJson.ProductAssistantRunMetadata => {
+  let usage = previous.usage
+    ? {
+        inputTokens: previous.usage.inputTokens + (next.usage?.inputTokens ?? 0),
+        outputTokens: previous.usage.outputTokens + (next.usage?.outputTokens ?? 0),
+        totalTokens: previous.usage.totalTokens + (next.usage?.totalTokens ?? 0)
+      }
+    : next.usage;
+  let costUsd =
+    previous.costUsd !== undefined || next.costUsd !== undefined
+      ? (previous.costUsd ?? 0) + (next.costUsd ?? 0)
+      : undefined;
 
   return {
-    inputTokens: usage.inputTokens,
-    outputTokens: usage.outputTokens,
-    totalTokens: usage.totalTokens,
-    inputCost,
-    outputCost,
-    totalCost: inputCost + outputCost
+    ...next,
+    startedAt: previous.startedAt ?? next.startedAt,
+    usage,
+    usageEvents: [...(previous.usageEvents ?? []), ...(next.usageEvents ?? [])],
+    compactions: [...(previous.compactions ?? []), ...(next.compactions ?? [])],
+    ...(costUsd !== undefined ? { costUsd } : {}),
+    ...(previous.refused || next.refused ? { refused: true } : {})
   };
 };
 
@@ -169,6 +182,9 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
 
       return run;
     });
+    let previousCost = run.cost as PrismaJson.ProductAssistantRunCost;
+    let previousMetadata = run.metadata as PrismaJson.ProductAssistantRunMetadata;
+    let runStartedAt = previousMetadata.startedAt ?? startedAt.toISOString();
     let publisher = await createAssistantRunDeltaPublisher({ runId: run.id });
 
     await db.productAssistantModelRun.update({
@@ -178,7 +194,8 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
       data: {
         status: 'running',
         metadata: {
-          startedAt: startedAt.toISOString()
+          ...previousMetadata,
+          startedAt: runStartedAt
         } satisfies PrismaJson.ProductAssistantRunMetadata
       }
     });
@@ -207,6 +224,7 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
         requestInput: assistantImplementation.requestInput ? request.input : undefined,
         actor: request.resourceActor,
         model,
+        conversation,
         project: conversation.project,
         instance: conversation.instance,
         assistant: conversation.assistant,
@@ -228,12 +246,16 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
         onCancel: () => runner.abortController.abort()
       });
 
+      let isResume =
+        !!(data.handoffResponses?.length || data.approvalResponses?.length) &&
+        !!existingAssistantMessage;
+
       let result =
-        data.handoffResponses?.length && existingAssistantMessage
+        isResume && existingAssistantMessage
           ? await runner.resume({
               serialized: existingAssistantMessage.serialized,
               state: existingAssistantMessage.state as State,
-              responses: data.handoffResponses,
+              responses: data.handoffResponses ?? [],
               delta: publisher.delta
             })
           : await runner.run({
@@ -244,7 +266,7 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
               delta: publisher.delta
             });
       let completedAt = new Date();
-      let cost = calculateCost(result.usage, model);
+      let cost = addCosts(previousCost, calculateCost(result.usage, model, result.costUsd));
       let requestStatus: 'completed' | 'waiting_for_user' | 'cancelled' =
         cancelWatcher.cancelled ? 'cancelled' : result.status;
 
@@ -305,12 +327,14 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
             status: requestStatus,
             cost,
             metadata: {
-              ...result.metadata,
-              startedAt: startedAt.toISOString(),
+              ...addMetadata(previousMetadata, result.metadata),
               ...(requestStatus != 'waiting_for_user'
                 ? { completedAt: completedAt.toISOString() }
                 : {}),
-              durationMs: completedAt.getTime() - startedAt.getTime(),
+              durationMs:
+                (previousMetadata.durationMs ?? 0) +
+                completedAt.getTime() -
+                startedAt.getTime(),
               finalSnapshotIndex: result.snapshotIndex
             } satisfies PrismaJson.ProductAssistantRunMetadata
           }
@@ -342,9 +366,10 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
           },
           data: {
             status: failedStatus,
-            cost: zeroCost,
+            cost: previousCost,
             metadata: {
-              startedAt: startedAt.toISOString(),
+              ...previousMetadata,
+              startedAt: runStartedAt,
               failedAt: new Date().toISOString(),
               error: {
                 message: errorMessage(error)

@@ -4,6 +4,7 @@ import { Service } from '@lowerdeck/service';
 import type {
   Instance,
   ProductAssistantConversation,
+  ProductAssistantWriteApproval,
   Project,
   ResourceActor
 } from '@metorial/db';
@@ -324,6 +325,16 @@ class ProductAssistantConversationServiceImpl {
     return await this.enrichConversation({
       project: d.project,
       conversation
+    });
+  }
+
+  async setWriteApprovalGrant(d: {
+    conversation: Pick<ProductAssistantConversation, 'oid'>;
+    grant: ProductAssistantWriteApproval | null;
+  }) {
+    await db.productAssistantConversation.update({
+      where: { oid: d.conversation.oid },
+      data: { writeApprovalGrant: d.grant }
     });
   }
 }

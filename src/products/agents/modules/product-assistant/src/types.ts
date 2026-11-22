@@ -5,6 +5,7 @@ export type InputMessage = ProductAssistantTypes.InputMessage;
 export type ItemStatus = ProductAssistantTypes.ItemStatus;
 export type Message = ProductAssistantTypes.Message;
 export type ToolCallState = ProductAssistantTypes.ToolCallState;
+export type ToolApprovalState = ProductAssistantTypes.ToolApprovalState;
 export type FileExploreOperation = ProductAssistantTypes.FileExploreOperation;
 export type FileWriteChange = ProductAssistantTypes.FileWriteChange;
 export type WebSearchResult = ProductAssistantTypes.WebSearchResult;

@@ -28,6 +28,7 @@
     "@metorial/db": "^1.0.0",
     "@metorial/docs-editor-schema": "^1.0.0",
     "@metorial/editions": "workspace:*",
+    "@metorial/fabric": "^1.0.0",
     "@metorial/module-access": "^1.0.0",
     "@metorial/module-documents": "^1.0.0",
     "@metorial/module-file": "^1.0.0",
@@ -42,7 +43,13 @@
     "just-bash": "^3.6.0",
     "zod": "^4.6.7",
     "yjs": "^13.6.31",
-    "@metorial/settings": "workspace:*"
+    "@metorial/settings": "workspace:*",
+    "@ai-sdk/anthropic": "^4.0.98",
+    "@metorial/metorial-api-tools": "^1.0.0",
+    "@metorial/agent-skills": "^1.0.0",
+    "@metorial/module-rate-limit": "^1.0.0",
+    "@metorial/module-machine-access": "^1.0.0",
+    "@metorial/module-flags": "^1.0.0"
   },
   "devDependencies": {
     "@metorial/tsconfig": "^1.0.0",

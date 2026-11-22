@@ -1,4 +1,5 @@
 import { combineQueueProcessors } from '@metorial/queue';
+import './listeners/actorRetention';
 import { generateAssistantConversationTitleQueueProcessor } from './queues/generateConversationTitle';
 import { processAssistantRequestQueueProcessor } from './queues/processRequest';
 import { subspaceIntegrationCleanupProcessor } from './queues/subspaceIntegrationCleanup';

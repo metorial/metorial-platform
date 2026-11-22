@@ -47,3 +47,17 @@ export let claudeOpus47 = model({
   slug: 'claude-opus-4-7',
   provider: anthropic
 });
+
+export let claudeSonnet55 = model({
+  model: gateway('anthropic/claude-sonnet-5.5'),
+  name: 'Claude Sonnet 5.5',
+  slug: 'claude-sonnet-5-5',
+  provider: anthropic
+});
+
+export let claudeHaiku55 = model({
+  model: gateway('anthropic/claude-haiku-5.5'),
+  name: 'Claude Haiku 5.5',
+  slug: 'claude-haiku-5-5',
+  provider: anthropic
+});

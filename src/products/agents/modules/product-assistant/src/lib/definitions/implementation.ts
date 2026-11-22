@@ -3,6 +3,7 @@ import type { AuditScope } from '@metorial/audit-scope';
 import type {
   Instance,
   ProductAssistant,
+  ProductAssistantConversation,
   ProductAssistantImplementation,
   ProductAssistantInstance,
   Project,
@@ -68,6 +69,7 @@ export type ImplementationGetAgentContext<Input, RequestInput = unknown> = {
   requestInput: RequestInput | undefined;
   actor: ResourceActor | null;
   model: Model;
+  conversation: ProductAssistantConversation;
   project: Project;
   instance: Instance;
   assistant: ProductAssistant;

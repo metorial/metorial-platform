@@ -14,16 +14,25 @@ import { resolveAssistantRequestInput } from '../lib/definitions/conversationInp
 import { requestAssistantRunCancel } from '../lib/run/cancel';
 import { assertAiChatAllowed } from '../lib/reducedSubprocessors';
 import {
+  applyApprovalToolResponses,
   applyHandoffToolResponses,
+  denyOpenApprovals,
+  getApprovalToolCalls,
   getHandoffToolCalls,
-  getWaitingHandoffToolCalls
+  getOpenApprovalToolCalls,
+  getWaitingHandoffToolCalls,
+  NEW_MESSAGE_DENIAL_REASON,
+  type ApprovalToolResponse
 } from '../lib/run';
 import { listenToAssistantRunDeltas } from '../lib/run/redisDeltas';
 import { createItemId, type AgentRunWireMessage } from '../lib/run/state';
 import { generateAssistantConversationTitleQueue } from '../queues/generateConversationTitle';
 import { processAssistantRequestQueue } from '../queues/processRequest';
 import { type InputMessage, type State } from '../types';
-import { productAssistantConversationItemInclude } from './message';
+import {
+  productAssistantConversationItemInclude,
+  type ProductAssistantConversationItemWithMessage
+} from './message';
 import { productAssistantConversationParticipantService } from './participant';
 let serializeInputMessage = (
   input: InputMessage
@@ -109,6 +118,19 @@ let chooseModel = (d: {
 
   return model._persisted;
 };
+
+let getApprovalDecisionResponses = (state: State) =>
+  getApprovalToolCalls(state).flatMap(({ call }) =>
+    call.approval.decision
+      ? [
+          {
+            toolCallId: call.id,
+            decision: call.approval.decision,
+            reason: call.approval.reason
+          }
+        ]
+      : []
+  );
 
 let getRequestDefaultModelId = (requestInput: unknown) => {
   if (!requestInput || typeof requestInput != 'object') return undefined;
@@ -322,6 +344,8 @@ class ProductAssistantRequestServiceImpl {
         conversation: d.conversation
       });
 
+      await this.denyOpenApprovalsOfParent(tx, parentMessage);
+
       let userMessage = await tx.productAssistantMessage.create({
         data: {
           id: await ID.generateId('productAssistantMessage'),
@@ -403,6 +427,164 @@ class ProductAssistantRequestServiceImpl {
     return result;
   }
 
+  private async denyOpenApprovalsOfParent(
+    tx: Pick<
+      typeof db,
+      'productAssistantMessage' | 'productAssistantRequest' | 'productAssistantModelRun'
+    >,
+    parentMessage: Awaited<
+      ReturnType<ProductAssistantRequestServiceImpl['resolveParentMessage']>
+    >
+  ) {
+    if (parentMessage.type != 'assistant' || parentMessage.status != 'waiting_for_user')
+      return;
+
+    let denied = denyOpenApprovals(parentMessage.state as State, NEW_MESSAGE_DENIAL_REASON);
+    if (!denied.denied) return;
+
+    let stillWaiting = getWaitingHandoffToolCalls(denied.state).length > 0;
+
+    await tx.productAssistantMessage.update({
+      where: { oid: parentMessage.oid },
+      data: {
+        state: denied.state,
+        ...(stillWaiting ? {} : { status: 'completed' as const })
+      }
+    });
+
+    if (stillWaiting) return;
+
+    if (parentMessage.requestOid) {
+      await tx.productAssistantRequest.update({
+        where: { oid: parentMessage.requestOid },
+        data: { status: 'completed' }
+      });
+    }
+
+    if (parentMessage.runOid) {
+      await tx.productAssistantModelRun.update({
+        where: { oid: parentMessage.runOid },
+        data: { status: 'completed' }
+      });
+    }
+  }
+
+  async respondToApprovals(d: {
+    conversation: ProductAssistantConversation;
+    message: { id: string };
+    actor: ResourceActor;
+    responses: ApprovalToolResponse[];
+    project?: Project;
+    instance?: Instance;
+  }) {
+    if (!d.responses.length) {
+      throw new ServiceError(
+        badRequestError({
+          message: 'At least one approval response is required.'
+        })
+      );
+    }
+
+    let project =
+      d.project ??
+      (await db.project.findUniqueOrThrow({ where: { oid: d.conversation.projectOid } }));
+    let instance =
+      d.instance ??
+      (await db.instance.findUniqueOrThrow({ where: { oid: d.conversation.instanceOid } }));
+
+    assertAiChatAllowed(project);
+    this.ensureScope({ project, instance, actor: d.actor, conversation: d.conversation });
+
+    let item = await db.productAssistantConversationItem.findFirst({
+      where: {
+        conversationOid: d.conversation.oid,
+        message: {
+          id: d.message.id
+        }
+      },
+      include: productAssistantConversationItemInclude
+    });
+    if (!item) throw new ServiceError(notFoundError('assistant_message', d.message.id));
+
+    let message = item.message;
+    if (!message.request || message.status != 'waiting_for_user') {
+      throw new ServiceError(
+        badRequestError({
+          message: 'Assistant message is not waiting for approval responses.'
+        })
+      );
+    }
+    if (message.request.status != 'waiting_for_user') {
+      throw new ServiceError(
+        badRequestError({
+          message: 'Assistant request is not waiting for approval responses.'
+        })
+      );
+    }
+
+    let applied: ReturnType<typeof applyApprovalToolResponses>;
+    try {
+      applied = applyApprovalToolResponses(message.state as State, d.responses);
+    } catch (error) {
+      throw new ServiceError(
+        badRequestError({
+          message: error instanceof Error ? error.message : 'Invalid approval response.'
+        })
+      );
+    }
+
+    let shouldResume =
+      applied.remaining.length == 0 && getWaitingHandoffToolCalls(applied.state).length == 0;
+
+    let updatedItem = await this.persistWaitingState({
+      item,
+      state: applied.state,
+      shouldResume
+    });
+
+    if (shouldResume) {
+      await processAssistantRequestQueue.add({
+        assistantRequestId: message.request.id,
+        approvalResponses: getApprovalDecisionResponses(applied.state)
+      });
+    }
+
+    return updatedItem;
+  }
+
+  private async persistWaitingState(d: {
+    item: ProductAssistantConversationItemWithMessage;
+    state: State;
+    shouldResume: boolean;
+  }) {
+    let message = d.item.message;
+    let status = d.shouldResume ? ('pending' as const) : ('waiting_for_user' as const);
+
+    return await withTransaction(async tx => {
+      await tx.productAssistantMessage.update({
+        where: { oid: message.oid },
+        data: { status, state: d.state }
+      });
+
+      await tx.productAssistantRequest.update({
+        where: { oid: message.request!.oid },
+        data: { status }
+      });
+
+      if (message.run) {
+        await tx.productAssistantModelRun.update({
+          where: { oid: message.run.oid },
+          data: { status }
+        });
+      }
+
+      return await tx.productAssistantConversationItem.findUniqueOrThrow({
+        where: { oid: d.item.oid },
+        include: productAssistantConversationItemInclude
+      });
+    });
+  }
+
   async respondToAssistantHandoffs(d: {
     project: Project;
     instance: Instance;
@@ -481,7 +663,8 @@ class ProductAssistantRequestServiceImpl {
       );
     }
 
-    let shouldResume = applied.remaining.length == 0;
+    let shouldResume =
+      applied.remaining.length == 0 && getOpenApprovalToolCalls(applied.state).length == 0;
     let waitingBeforeIds = new Set(waitingBefore.map(({ call }) => call.id));
     let handoffById = new Map(
       getHandoffToolCalls(applied.state).map(({ toolName, call }) => [
@@ -498,49 +681,17 @@ class ProductAssistantRequestServiceImpl {
       };
     });
 
-    let updatedItem = await withTransaction(async tx => {
-      await tx.productAssistantMessage.update({
-        where: {
-          oid: message.oid
-        },
-        data: {
-          status: shouldResume ? 'pending' : 'waiting_for_user',
-          state: applied.state
-        }
-      });
-
-      await tx.productAssistantRequest.update({
-        where: {
-          oid: message.request!.oid
-        },
-        data: {
-          status: shouldResume ? 'pending' : 'waiting_for_user'
-        }
-      });
-
-      if (message.run) {
-        await tx.productAssistantModelRun.update({
-          where: {
-            oid: message.run.oid
-          },
-          data: {
-            status: shouldResume ? 'pending' : 'waiting_for_user'
-          }
-        });
-      }
-
-      return await tx.productAssistantConversationItem.findUniqueOrThrow({
-        where: {
-          oid: item.oid
-        },
-        include: productAssistantConversationItemInclude
-      });
+    let updatedItem = await this.persistWaitingState({
+      item,
+      state: applied.state,
+      shouldResume
     });
 
     if (shouldResume) {
       await processAssistantRequestQueue.add({
         assistantRequestId: message.request.id,
-        handoffResponses: resumeResponses
+        handoffResponses: resumeResponses,
+        approvalResponses: getApprovalDecisionResponses(applied.state)
       });
     }
 
