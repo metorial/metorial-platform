@@ -1,0 +1,49 @@
+import { createMapper } from '@metorial/util-resource-mapper/compact';
+
+export type DashboardInstanceProjectsListOutput = {
+  items: {
+    object: 'assistant.project';
+    id: string;
+    status: 'active' | 'deleting';
+    name: string;
+    description: string | null;
+    instructions: string | null;
+    counts: {
+      conversations: number;
+      files: number;
+      skills: number;
+      workspaceFiles: number;
+      memoryFiles: number;
+    };
+    createdAt: Date;
+    updatedAt: Date;
+  }[];
+  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+};
+
+export let mapDashboardInstanceProjectsListOutput =
+  /* @__PURE__ */ createMapper<DashboardInstanceProjectsListOutput>(
+    [
+      7,
+      [
+        1,
+        [
+          ['counts', 0, [1, ['workspace_files', 'memory_files']]],
+          'created_at',
+          'updated_at'
+        ]
+      ]
+    ],
+    1
+  );
+
+export type DashboardInstanceProjectsListQuery = {
+  limit?: number | undefined;
+  after?: string | undefined;
+  before?: string | undefined;
+  cursor?: string | undefined;
+  order?: 'asc' | 'desc' | undefined;
+} & {};
+
+export let mapDashboardInstanceProjectsListQuery =
+  /* @__PURE__ */ createMapper<DashboardInstanceProjectsListQuery>(0);

@@ -34,6 +34,14 @@ import {
   MetorialDashboardInstanceConversationsAttachmentsEndpoint,
   MetorialDashboardInstanceConversationsMessagesEndpoint,
   MetorialDashboardInstanceConversationsSkillsEndpoint,
+  MetorialDashboardInstanceConversationsScopedFilesEndpoint,
+  MetorialDashboardInstanceConversationsWorkspaceEndpoint,
+  MetorialDashboardInstanceProjectsEndpoint,
+  MetorialDashboardInstanceProjectsFilesEndpoint,
+  MetorialDashboardInstanceProjectsMemoriesEndpoint,
+  MetorialDashboardInstanceProjectsScopedFilesEndpoint,
+  MetorialDashboardInstanceProjectsSkillsEndpoint,
+  MetorialDashboardInstanceProjectsWorkspaceEndpoint,
   MetorialDashboardInstanceCustomProvidersCodeEndpoint,
   MetorialDashboardInstanceCustomProvidersCommitsEndpoint,
   MetorialDashboardInstanceCustomProvidersDeploymentsEndpoint,
@@ -1089,7 +1097,16 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
     conversations: Object.assign(new MetorialDashboardInstanceConversationsEndpoint(manager), {
       messages: new MetorialDashboardInstanceConversationsMessagesEndpoint(manager),
       attachments: new MetorialDashboardInstanceConversationsAttachmentsEndpoint(manager),
-      skills: new MetorialDashboardInstanceConversationsSkillsEndpoint(manager)
+      skills: new MetorialDashboardInstanceConversationsSkillsEndpoint(manager),
+      workspace: new MetorialDashboardInstanceConversationsWorkspaceEndpoint(manager),
+      scopedFiles: new MetorialDashboardInstanceConversationsScopedFilesEndpoint(manager)
+    }),
+    projects: Object.assign(new MetorialDashboardInstanceProjectsEndpoint(manager), {
+      files: new MetorialDashboardInstanceProjectsFilesEndpoint(manager),
+      skills: new MetorialDashboardInstanceProjectsSkillsEndpoint(manager),
+      workspace: new MetorialDashboardInstanceProjectsWorkspaceEndpoint(manager),
+      memories: new MetorialDashboardInstanceProjectsMemoriesEndpoint(manager),
+      scopedFiles: new MetorialDashboardInstanceProjectsScopedFilesEndpoint(manager)
     }),
     connectRequestDeltas: (
       assistantRequestId: string,

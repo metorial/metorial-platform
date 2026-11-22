@@ -80,6 +80,7 @@ export type DashboardInstanceConversationsGetOutput = {
         })
       | null;
   };
+  assistantProjectId: string | null;
   rootMessageId: string;
   writeApprovalGrant: 'ask' | 'allow_all' | null;
   assistant: {
@@ -207,6 +208,7 @@ export let mapDashboardInstanceConversationsGetOutput =
           ]
         ]
       ],
+      'assistant_project_id',
       'root_message_id',
       'write_approval_grant',
       [

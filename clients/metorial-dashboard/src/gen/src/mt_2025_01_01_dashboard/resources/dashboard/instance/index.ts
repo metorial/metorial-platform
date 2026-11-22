@@ -29,6 +29,7 @@ export * from './monitor-alerts';
 export * from './monitors';
 export * from './network-policies';
 export * from './portals';
+export * from './projects';
 export * from './proto-guard-alerts';
 export * from './proto-guard-config';
 export * from './proto-guard-suppressions';
