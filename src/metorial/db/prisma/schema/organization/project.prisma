@@ -111,6 +111,7 @@ model Project {
   productAssistantConfig                 ProductAssistantConfig?
   productAssistantInstances              ProductAssistantInstance[]
   productAssistantConversations          ProductAssistantConversation[]
+  productAssistantProjects               ProductAssistantProject[]
   productAssistantModelRuns              ProductAssistantModelRun[]
   productAssistantSubspaceMcpConnections ProductAssistantSubspaceMcpConnection[]
   outpostAccesses                        OutpostAccess[]

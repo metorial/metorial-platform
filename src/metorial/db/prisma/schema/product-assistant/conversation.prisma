@@ -27,6 +27,9 @@ model ProductAssistantConversation {
   rootMessageOid BigInt
   rootMessage    ProductAssistantMessage @relation(fields: [rootMessageOid], references: [oid], onDelete: Cascade)
 
+  assistantProjectOid BigInt?
+  assistantProject    ProductAssistantProject? @relation(fields: [assistantProjectOid], references: [oid], onDelete: Cascade)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
@@ -36,10 +39,12 @@ model ProductAssistantConversation {
   assistantConversationParticipants ProductAssistantConversationParticipant[]
   attachments                       ProductAssistantConversationAttachment[]
   skills                            ProductAssistantConversationSkill[]
+  scopedFiles                       ProductAssistantScopedFile[]
 
   @@index([projectOid, instanceOid])
   @@index([assistantOid, assistantInstanceOid])
   @@index([createdByResourceActorOid])
+  @@index([assistantProjectOid])
 }
 
 model ProductAssistantConversationParticipant {

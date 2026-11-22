@@ -19,10 +19,21 @@ export let createAttachmentContentLoader = (
   let cache = new Map<string, Promise<AttachmentContent | null>>();
 
   let load = async (attachmentId: string) => {
-    let attachment = await db.productAssistantConversationAttachment.findFirst({
-      where: { id: attachmentId, conversationOid: conversation.oid },
-      include: { file: true }
-    });
+    let attachment =
+      (await db.productAssistantConversationAttachment.findFirst({
+        where: { id: attachmentId, conversationOid: conversation.oid },
+        include: { file: true }
+      })) ??
+      (await db.productAssistantProjectFile.findFirst({
+        where: {
+          id: attachmentId,
+          assistantProject: {
+            status: 'active',
+            conversations: { some: { oid: conversation.oid } }
+          }
+        },
+        include: { file: true }
+      }));
     if (!attachment) return null;
 
     try {

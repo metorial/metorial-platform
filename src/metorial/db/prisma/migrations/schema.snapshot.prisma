@@ -2657,6 +2657,7 @@ model File {
   mergeRequestItemsAsSourceFile SkillMergeRequestItem[]                  @relation("SkillMergeRequestItemSourceFile")
   mergeRequestItemsAsTargetFile SkillMergeRequestItem[]                  @relation("SkillMergeRequestItemTargetFile")
   productAssistantAttachments   ProductAssistantConversationAttachment[]
+  productAssistantProjectFiles  ProductAssistantProjectFile[]
 
   @@index([storeId, status])
   @@index([status, expiresAt, oid])
@@ -4908,6 +4909,7 @@ model Instance {
   sandboxEgressPolicies SandboxEgressPolicy[]
 
   productAssistantConversations          ProductAssistantConversation[]
+  productAssistantProjects               ProductAssistantProject[]
   productAssistantSubspaceMcpConnections ProductAssistantSubspaceMcpConnection[]
 
   outpostAccesses OutpostAccess[]
@@ -5580,6 +5582,7 @@ model Project {
   productAssistantConfig                 ProductAssistantConfig?
   productAssistantInstances              ProductAssistantInstance[]
   productAssistantConversations          ProductAssistantConversation[]
+  productAssistantProjects               ProductAssistantProject[]
   productAssistantModelRuns              ProductAssistantModelRun[]
   productAssistantSubspaceMcpConnections ProductAssistantSubspaceMcpConnection[]
   outpostAccesses                        OutpostAccess[]
@@ -5871,11 +5874,6 @@ enum ProductAssistantWriteApproval {
   allow_all
 }
 
-enum ProductAssistantActorFileArea {
-  workspace
-  memories
-}
-
 model ProductAssistantActorPreference {
   oid BigInt @id @default(autoincrement())
   id  String @unique
@@ -5892,31 +5890,6 @@ model ProductAssistantActorPreference {
   updatedAt DateTime @default(now()) @updatedAt
 
   @@unique([assistantOid, resourceActorOid])
-  @@index([resourceActorOid])
-}
-
-model ProductAssistantActorFile {
-  oid BigInt @id @default(autoincrement())
-  id  String @unique
-
-  area ProductAssistantActorFileArea
-  path String
-
-  content  Bytes
-  byteSize Int
-  sha256   String
-  version  Int    @default(1)
-
-  assistantOid BigInt
-  assistant    ProductAssistant @relation(fields: [assistantOid], references: [oid], onDelete: Cascade)
-
-  resourceActorOid BigInt
-  resourceActor    ResourceActor @relation(fields: [resourceActorOid], references: [oid], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @default(now()) @updatedAt
-
-  @@unique([assistantOid, resourceActorOid, area, path])
   @@index([resourceActorOid])
 }
 
@@ -5963,7 +5936,6 @@ model ProductAssistant {
   assistantMessages      ProductAssistantMessage[]
   modelRuns              ProductAssistantModelRun[]
   actorPreferences       ProductAssistantActorPreference[]
-  actorFiles             ProductAssistantActorFile[]
 
   @@index([projectOid])
   @@index([implementationOid])
@@ -6081,6 +6053,9 @@ model ProductAssistantConversation {
   rootMessageOid BigInt
   rootMessage    ProductAssistantMessage @relation(fields: [rootMessageOid], references: [oid], onDelete: Cascade)
 
+  assistantProjectOid BigInt?
+  assistantProject    ProductAssistantProject? @relation(fields: [assistantProjectOid], references: [oid], onDelete: Cascade)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
@@ -6090,10 +6065,12 @@ model ProductAssistantConversation {
   assistantConversationParticipants ProductAssistantConversationParticipant[]
   attachments                       ProductAssistantConversationAttachment[]
   skills                            ProductAssistantConversationSkill[]
+  scopedFiles                       ProductAssistantScopedFile[]
 
   @@index([projectOid, instanceOid])
   @@index([assistantOid, assistantInstanceOid])
   @@index([createdByResourceActorOid])
+  @@index([assistantProjectOid])
 }
 
 model ProductAssistantConversationParticipant {
@@ -6321,6 +6298,126 @@ model ProductAssistantModelRun {
   @@index([conversationOid, status])
   @@index([assistantInstanceOid])
   @@index([projectOid])
+}
+
+enum ProductAssistantProjectStatus {
+  active
+  deleting
+}
+
+enum ProductAssistantScopedFileArea {
+  personal_memories
+  conversation_workspace
+  project_workspace
+  project_memories
+}
+
+model ProductAssistantProject {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  status ProductAssistantProjectStatus @default(active)
+
+  name         String
+  description  String?
+  instructions String?
+
+  projectOid BigInt
+  project    Project @relation(fields: [projectOid], references: [oid], onDelete: Cascade)
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid], onDelete: Cascade)
+
+  createdByResourceActorOid BigInt
+  createdByResourceActor    ResourceActor @relation(fields: [createdByResourceActorOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  conversations ProductAssistantConversation[]
+  files         ProductAssistantProjectFile[]
+  skills        ProductAssistantProjectSkill[]
+  scopedFiles   ProductAssistantScopedFile[]
+
+  @@index([createdByResourceActorOid, projectOid, instanceOid])
+  @@index([projectOid, instanceOid])
+}
+
+model ProductAssistantProjectFile {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  kind      ProductAssistantAttachmentKind
+  name      String
+  mediaType String
+  byteSize  Int
+  sha256    String
+
+  assistantProjectOid BigInt
+  assistantProject    ProductAssistantProject @relation(fields: [assistantProjectOid], references: [oid], onDelete: Cascade)
+
+  fileOid BigInt @unique
+  file    File   @relation(fields: [fileOid], references: [oid], onDelete: Cascade)
+
+  createdByResourceActorOid BigInt
+  createdByResourceActor    ResourceActor @relation(fields: [createdByResourceActorOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([assistantProjectOid, name])
+  @@index([createdByResourceActorOid])
+}
+
+model ProductAssistantProjectSkill {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  assistantProjectOid BigInt
+  assistantProject    ProductAssistantProject @relation(fields: [assistantProjectOid], references: [oid], onDelete: Cascade)
+
+  skillOid BigInt
+  skill    Skill  @relation(fields: [skillOid], references: [oid], onDelete: Cascade)
+
+  attachedByResourceActorOid BigInt
+  attachedByResourceActor    ResourceActor @relation(fields: [attachedByResourceActorOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([assistantProjectOid, skillOid])
+  @@index([skillOid])
+  @@index([attachedByResourceActorOid])
+}
+
+model ProductAssistantScopedFile {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  area ProductAssistantScopedFileArea
+  path String
+
+  content  Bytes
+  byteSize Int
+  sha256   String
+  version  Int    @default(1)
+
+  scopeOid BigInt
+
+  conversationOid BigInt?
+  conversation    ProductAssistantConversation? @relation(fields: [conversationOid], references: [oid], onDelete: Cascade)
+
+  assistantProjectOid BigInt?
+  assistantProject    ProductAssistantProject? @relation(fields: [assistantProjectOid], references: [oid], onDelete: Cascade)
+
+  resourceActorOid BigInt?
+  resourceActor    ResourceActor? @relation(fields: [resourceActorOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([area, scopeOid, path])
+  @@index([conversationOid])
+  @@index([assistantProjectOid])
+  @@index([resourceActorOid])
 }
 
 model ProductAssistantSubspaceMcpConnection {
@@ -8191,6 +8288,7 @@ model Skill {
   parentSkill                        Skill?                              @relation("SkillHierarchy", fields: [parentSkillOid], references: [oid], onDelete: Cascade)
   childSkills                        Skill[]                             @relation("SkillHierarchy")
   productAssistantConversationSkills ProductAssistantConversationSkill[]
+  productAssistantProjectSkills      ProductAssistantProjectSkill[]
 
   forkedFromSkillVersionOid BigInt?
   forkedFromSkillVersion    SkillVersion? @relation("SkillForkBaseVersion", fields: [forkedFromSkillVersionOid], references: [oid], onDelete: SetNull)
@@ -8801,8 +8899,11 @@ model ResourceActor {
   productAssistantConversationParticipants ProductAssistantConversationParticipant[]
   productAssistantAttachments              ProductAssistantConversationAttachment[]
   productAssistantAttachedSkills           ProductAssistantConversationSkill[]
+  productAssistantProjects                 ProductAssistantProject[]
+  productAssistantProjectFiles             ProductAssistantProjectFile[]
+  productAssistantProjectSkills            ProductAssistantProjectSkill[]
+  productAssistantScopedFiles ProductAssistantScopedFile[]
   productAssistantActorPreferences         ProductAssistantActorPreference[]
-  productAssistantActorFiles               ProductAssistantActorFile[]
 
   @@unique([resourceTenantOid, identifier])
   @@unique([resourceTenantOid, consumerProfileOid])

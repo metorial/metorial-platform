@@ -20,6 +20,12 @@ export let consumerAssistantConversationReadRoles = [
 export let consumerAssistantConversationWriteRoles = [
   'consumer#instance.assistant.conversation:write'
 ] as const;
+export let consumerAssistantProjectReadRoles = [
+  'consumer#instance.assistant.project:read'
+] as const;
+export let consumerAssistantProjectWriteRoles = [
+  'consumer#instance.assistant.project:write'
+] as const;
 export let consumerSkillReadRoles = ['consumer#instance.skill:read'] as const;
 export let consumerSkillWriteRoles = ['consumer#instance.skill:write'] as const;
 export let consumerSkillManageAccessRoles = ['consumer#instance.skill:manage_access'] as const;

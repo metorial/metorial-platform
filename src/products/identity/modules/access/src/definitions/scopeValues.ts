@@ -11,6 +11,8 @@ export let instanceScopes = [
   'instance.assistant:write' as const,
   'instance.assistant.conversation:read' as const,
   'instance.assistant.conversation:write' as const,
+  'instance.assistant.project:read' as const,
+  'instance.assistant.project:write' as const,
 
   'instance.skill:read' as const,
   'instance.skill:write' as const,
@@ -150,6 +152,8 @@ export let consumerScopes = [
   'consumer#instance.assistant:write' as const,
   'consumer#instance.assistant.conversation:read' as const,
   'consumer#instance.assistant.conversation:write' as const,
+  'consumer#instance.assistant.project:read' as const,
+  'consumer#instance.assistant.project:write' as const,
 
   'consumer#instance.skill:read' as const,
   'consumer#instance.skill:write' as const,

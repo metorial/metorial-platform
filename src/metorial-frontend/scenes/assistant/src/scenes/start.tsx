@@ -402,6 +402,8 @@ let AssistantStartSceneInner = (p: {
   description?: string;
   suggestions?: AssistantSuggestion[];
   conversationInput?: Record<string, unknown>;
+  assistantProjectId?: string;
+  footer?: React.ReactNode;
   layout?: 'page' | 'embedded';
   onOpenConversation: (
     conversationId: string,
@@ -448,6 +450,7 @@ let AssistantStartSceneInner = (p: {
         organizationId: organization.data.id,
         instanceId: instance.data.id,
         assistantId: assistant.data.id,
+        assistantProjectId: p.assistantProjectId,
         input: skillIds.length
           ? { ...p.conversationInput, skill_ids: skillIds }
           : p.conversationInput
@@ -532,6 +535,8 @@ let AssistantStartSceneInner = (p: {
               : undefined
           }
         />
+
+        {p.footer}
       </Hero>
     </CenterLayout>
   ));

@@ -13,19 +13,3 @@ export let assistantPreferenceAuditResource = resource({
     update: true
   }
 });
-
-export let assistantFileAuditResource = resource({
-  name: 'assistant_file',
-  payload: v.typedAny<{
-    id: string;
-    assistantId: string;
-    assistantName: string;
-    area: 'workspace' | 'memories';
-    path: string;
-    byteSize: number;
-  }>('assistant_file'),
-  presenter: undefined,
-  actions: {
-    delete: true
-  }
-});

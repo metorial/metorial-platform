@@ -5,11 +5,15 @@ import type { IFileSystem } from 'just-bash';
 import { InMemoryFs, MountableFs } from '../../../lib/sandbox/bash';
 import { createSandbox } from '../../../lib/sandbox';
 import { protectPaths } from './guardedFs';
+import { storagePaths } from '../../../lib/projects/types';
 import type { DashboardSurface } from './context';
 
 export let WORKSPACE_PATHS = {
-  workspace: '/workspace',
-  memories: '/memories',
+  workspace: storagePaths.workspace,
+  memories: storagePaths.memories,
+  projectWorkspace: storagePaths.projectWorkspace,
+  projectMemories: storagePaths.projectMemories,
+  projectFiles: storagePaths.projectFiles,
   skills: '/skills',
   agentsMd: '/agents.md',
   results: '/tmp/results',
@@ -86,6 +90,9 @@ export let createDashboardSandbox = async (d: {
   agentsMd: string;
   workspaceFs: IFileSystem;
   memoriesFs: IFileSystem;
+  projectWorkspaceFs?: IFileSystem;
+  projectMemoriesFs?: IFileSystem;
+  projectFilesFs?: IFileSystem;
   extraMounts?: { mountPoint: string; filesystem: IFileSystem }[];
   catalog: AgentApiCatalog;
   client: AgentApiClient;
@@ -97,6 +104,15 @@ export let createDashboardSandbox = async (d: {
     mounts: [
       { mountPoint: WORKSPACE_PATHS.workspace, filesystem: d.workspaceFs },
       { mountPoint: WORKSPACE_PATHS.memories, filesystem: d.memoriesFs },
+      ...(d.projectWorkspaceFs
+        ? [{ mountPoint: WORKSPACE_PATHS.projectWorkspace, filesystem: d.projectWorkspaceFs }]
+        : []),
+      ...(d.projectMemoriesFs
+        ? [{ mountPoint: WORKSPACE_PATHS.projectMemories, filesystem: d.projectMemoriesFs }]
+        : []),
+      ...(d.projectFilesFs
+        ? [{ mountPoint: WORKSPACE_PATHS.projectFiles, filesystem: d.projectFilesFs }]
+        : []),
       ...(d.extraMounts ?? [])
     ]
   });
@@ -104,7 +120,8 @@ export let createDashboardSandbox = async (d: {
   let fs = protectPaths(mounted, [
     WORKSPACE_PATHS.skills,
     WORKSPACE_PATHS.agentsMd,
-    WORKSPACE_PATHS.attachments
+    WORKSPACE_PATHS.attachments,
+    WORKSPACE_PATHS.projectFiles
   ]);
 
   let sandbox = await createSandbox({

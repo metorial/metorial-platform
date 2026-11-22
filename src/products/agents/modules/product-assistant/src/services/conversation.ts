@@ -5,23 +5,32 @@ import type { AuditScope } from '@metorial/audit-scope';
 import type {
   Instance,
   ProductAssistantConversation,
+  ProductAssistantProject,
   ProductAssistantWriteApproval,
   Project,
   ResourceActor
 } from '@metorial/db';
 import { db, ID, Prisma, withTransaction } from '@metorial/db';
+import { Fabric } from '@metorial/fabric';
 import { resourceActorPresentationInclude } from '@metorial/module-resource-actor';
+import {
+  deleteRegisteredFileQuietly,
+  releaseFileReference
+} from '../lib/attachments/register';
 import { getAssistantDefinition } from '../lib/definitions/assistantDefinition';
 import { resolveAssistantConversationInput } from '../lib/definitions/conversationInput';
 import type { AssistantAccess } from '../lib/definitions/implementation';
+import { createProjectDeletionAuditScope } from '../lib/projectDeletionAuditScope';
 import { assertAiChatAllowed } from '../lib/reducedSubprocessors';
 import type { State } from '../types';
 import type { AvailableProductAssistant } from './assistant';
 import { productAssistantService } from './assistant';
+import { attachmentReferenceEntityType } from './attachment';
 import { productAssistantConversationSkillService } from './conversationSkill';
 import {
   productAssistantConversationParticipantInclude,
-  productAssistantConversationParticipantService
+  productAssistantConversationParticipantService,
+  productAssistantProjectAccessService
 } from './participant';
 
 export let productAssistantConversationInclude = {
@@ -36,6 +45,7 @@ export let productAssistantConversationInclude = {
   },
   instance: true,
   project: true,
+  assistantProject: true,
   rootMessage: true,
   assistantConversationParticipants: {
     include: productAssistantConversationParticipantInclude
@@ -113,6 +123,7 @@ class ProductAssistantConversationServiceImpl {
     conversationId?: string;
     assistantId?: string;
     assistantIds?: string[];
+    assistantProjectId?: string;
   }) {
     return {
       projectOid: d.project.oid,
@@ -121,6 +132,10 @@ class ProductAssistantConversationServiceImpl {
       ...productAssistantConversationParticipantService.ownerAccessWhere({
         actor: d.actor
       }),
+      AND: [
+        { OR: [{ assistantProjectOid: null }, { assistantProject: { status: 'active' } }] },
+        ...(d.assistantProjectId ? [{ assistantProject: { id: d.assistantProjectId } }] : [])
+      ],
       assistant:
         d.assistantId || d.assistantIds
           ? {
@@ -143,6 +158,24 @@ class ProductAssistantConversationServiceImpl {
             }
           : undefined
     } satisfies Prisma.ProductAssistantConversationWhereInput;
+  }
+
+  private async findAccessibleProject(d: {
+    project: Project;
+    instance: Instance;
+    actor: ResourceActor;
+    assistantProjectId: string;
+  }) {
+    let assistantProject = await db.productAssistantProject.findFirst({
+      where: productAssistantProjectAccessService.projectWhere(d)
+    });
+    if (!assistantProject) {
+      throw new ServiceError(notFoundError('assistant_project', d.assistantProjectId));
+    }
+
+    productAssistantProjectAccessService.assertProjectAccess({ ...d, assistantProject });
+
+    return assistantProject;
   }
 
   async getAssistantConversationById(d: {
@@ -172,6 +205,7 @@ class ProductAssistantConversationServiceImpl {
     instance: Instance;
     actor: ResourceActor;
     assistantIds?: string[];
+    assistantProjectId?: string;
   }) {
     this.ensureScope(d);
 
@@ -198,6 +232,7 @@ class ProductAssistantConversationServiceImpl {
     skillIds?: string[];
     input: {
       assistantId: string;
+      assistantProjectId?: string;
       title?: string | null;
       input?: unknown;
     };
@@ -244,6 +279,13 @@ class ProductAssistantConversationServiceImpl {
     });
 
     return await withTransaction(async tx => {
+      let assistantProject = d.input.assistantProjectId
+        ? await this.findAccessibleProject({
+            ...d,
+            assistantProjectId: d.input.assistantProjectId
+          })
+        : null;
+
       let rootMessage = await tx.productAssistantMessage.create({
         data: {
           id: await ID.generateId('productAssistantMessage'),
@@ -266,6 +308,7 @@ class ProductAssistantConversationServiceImpl {
           instanceOid: d.instance.oid,
           createdByResourceActorOid: d.actor.oid,
           rootMessageOid: rootMessage.oid,
+          assistantProjectOid: assistantProject?.oid,
           items: {
             create: {
               id: await ID.generateId('productAssistantConversationItem'),
@@ -328,6 +371,7 @@ class ProductAssistantConversationServiceImpl {
     conversation: ProductAssistantConversation;
     input: {
       title?: string | null;
+      assistantProjectId?: string | null;
     };
   }) {
     this.ensureScope(d);
@@ -338,20 +382,101 @@ class ProductAssistantConversationServiceImpl {
       actor: d.actor
     });
 
-    let conversation = await db.productAssistantConversation.update({
-      where: {
-        oid: d.conversation.oid
-      },
-      data: {
-        title: d.input.title
-      },
-      include: productAssistantConversationInclude
+    let conversation = await withTransaction(async tx => {
+      let assistantProject = d.input.assistantProjectId
+        ? await this.findAccessibleProject({
+            ...d,
+            assistantProjectId: d.input.assistantProjectId
+          })
+        : undefined;
+
+      return await tx.productAssistantConversation.update({
+        where: {
+          oid: d.conversation.oid
+        },
+        data: {
+          title: d.input.title,
+          assistantProjectOid:
+            d.input.assistantProjectId === null ? null : assistantProject?.oid
+        },
+        include: productAssistantConversationInclude
+      });
     });
 
     return await this.enrichConversation({
       project: d.project,
       conversation
     });
+  }
+
+  async deleteConversationsForProject(d: {
+    assistantProject: ProductAssistantProject;
+    limit: number;
+  }) {
+    let conversations = await db.productAssistantConversation.findMany({
+      where: { assistantProjectOid: d.assistantProject.oid },
+      orderBy: { oid: 'asc' },
+      take: d.limit,
+      include: {
+        assistant: true,
+        attachments: { include: { file: true } }
+      }
+    });
+    if (!conversations.length) return 0;
+
+    let auditScope = await createProjectDeletionAuditScope(d);
+    let events = conversations.map(conversation => ({
+      conversation: {
+        id: conversation.id,
+        assistantId: conversation.assistant.id,
+        assistantProjectId: d.assistantProject.id
+      },
+      auditScope
+    }));
+
+    for (let event of events) {
+      await Fabric.fire('assistant.conversation.deleted:before', event);
+    }
+
+    let conversationOids = conversations.map(conversation => conversation.oid);
+
+    await withTransaction(async tx => {
+      for (let conversation of conversations) {
+        for (let attachment of conversation.attachments) {
+          await releaseFileReference({
+            entityType: attachmentReferenceEntityType,
+            entityId: attachment.id
+          });
+        }
+      }
+
+      await tx.productAssistantRequest.deleteMany({
+        where: { conversationOid: { in: conversationOids } }
+      });
+      await tx.productAssistantMessage.deleteMany({
+        where: {
+          OR: [
+            { conversations: { some: { conversationOid: { in: conversationOids } } } },
+            { oid: { in: conversations.map(conversation => conversation.rootMessageOid) } }
+          ]
+        }
+      });
+      await tx.productAssistantConversation.deleteMany({
+        where: { oid: { in: conversationOids } }
+      });
+
+      for (let event of events) {
+        await Fabric.fire('assistant.conversation.deleted:after', event);
+      }
+    });
+
+    for (let conversation of conversations) {
+      for (let attachment of conversation.attachments) {
+        await deleteRegisteredFileQuietly({ file: attachment.file, auditScope });
+      }
+    }
+
+    return conversations.length;
   }
 
   async setWriteApprovalGrant(d: {

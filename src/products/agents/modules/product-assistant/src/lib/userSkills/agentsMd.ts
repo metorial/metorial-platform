@@ -6,6 +6,9 @@ let unavailableReasons = {
   deleted: 'it was deleted or archived'
 } as const;
 
+let hasProjectSkills = (d: { entries: UserSkillEntry[] }) =>
+  d.entries.some(entry => entry.source == 'project');
+
 export let renderUserSkillsSection = (d: {
   entries: UserSkillEntry[];
   unavailable: UnavailableSkill[];
@@ -16,13 +19,14 @@ export let renderUserSkillsSection = (d: {
 
   if (d.entries.length) {
     lines.push(
-      `The user attached these skills to this conversation. They are mounted read-only under ${userSkillsMountPath}/. Before you start a task one of them covers, read the matching SKILL.md.`,
+      `The user attached these skills to this conversation${hasProjectSkills(d) ? ' or to its project (marked "from project")' : ''}. They are mounted read-only under ${userSkillsMountPath}/. Before you start a task one of them covers, read the matching SKILL.md.`,
       ''
     );
 
     for (let entry of d.entries) {
       let description = entry.description ? `: ${entry.description}` : '';
-      lines.push(`- ${entry.path}/SKILL.md (${entry.name})${description}`);
+      let origin = entry.source == 'project' ? ', from project' : '';
+      lines.push(`- ${entry.path}/SKILL.md (${entry.name}${origin})${description}`);
     }
 
     lines.push(
@@ -38,7 +42,8 @@ export let renderUserSkillsSection = (d: {
 
     for (let skill of d.unavailable) {
       let name = skill.name ? `${skill.name} (${skill.skillId})` : skill.skillId;
-      lines.push(`- ${name}: ${unavailableReasons[skill.reason]}`);
+      let origin = skill.source == 'project' ? ' (from project)' : '';
+      lines.push(`- ${name}${origin}: ${unavailableReasons[skill.reason]}`);
     }
   }
 

@@ -20,6 +20,21 @@ let PreviewImage = styled.img`
 export let toDataUrl = (mediaType: string, base64: string) =>
   `data:${mediaType};base64,${base64}`;
 
+export let FileContentPreview = (p: {
+  name: string;
+  kind: 'text' | 'image';
+  mediaType: string;
+  content: { data: string } | null | undefined;
+}) => {
+  if (!p.content) return <Text size="2">No preview is available for this file.</Text>;
+
+  if (p.kind == 'image') {
+    return <PreviewImage src={toDataUrl(p.mediaType, p.content.data)} alt={p.name} />;
+  }
+
+  return <JsonBlock value={p.content.data} language={getCodeLanguage(p.name)} lineNumbers />;
+};
+
 export let AttachmentContentView = (p: {
   conversationId: string;
   attachmentId: string;
@@ -34,16 +49,12 @@ export let AttachmentContentView = (p: {
     p.attachmentId
   );
 
-  return renderWithLoader({ attachment })(({ attachment }) => {
-    let content = attachment.data.content;
-    if (!content) return <Text size="2">No preview is available for this file.</Text>;
-
-    if (attachment.data.kind == 'image') {
-      return (
-        <PreviewImage src={toDataUrl(attachment.data.mediaType, content.data)} alt={p.name} />
-      );
-    }
-
-    return <JsonBlock value={content.data} language={getCodeLanguage(p.name)} lineNumbers />;
-  });
+  return renderWithLoader({ attachment })(({ attachment }) => (
+    <FileContentPreview
+      name={p.name}
+      kind={attachment.data.kind}
+      mediaType={attachment.data.mediaType}
+      content={attachment.data.content}
+    />
+  ));
 };

@@ -178,3 +178,31 @@ describe('dehydrateMessages', () => {
     );
   });
 });
+
+describe('attachment references with an explicit path', () => {
+  let projectRef: AttachmentReference = {
+    type: 'attachment',
+    attachmentId: 'p1',
+    name: 'diagram.png',
+    mediaType: 'image/png',
+    kind: 'image',
+    size: 4,
+    path: '/project/files/diagram.png'
+  };
+
+  it('survives a round trip through the reference part', () => {
+    let part = attachmentReferencePart(projectRef);
+
+    expect(readAttachmentReference(part)).toEqual(projectRef);
+  });
+
+  it('shows the explicit path instead of the attachments path', () => {
+    expect(attachmentReferencePart(projectRef).text).toContain('/project/files/diagram.png');
+    expect(attachmentReferencePart(projectRef).text).not.toContain('/attachments/');
+    expect(attachmentReferencePart(imageRef).text).toContain('/attachments/shot.png');
+  });
+
+  it('keeps references without a path unchanged', () => {
+    expect(readAttachmentReference(attachmentReferencePart(imageRef))).toEqual(imageRef);
+  });
+});

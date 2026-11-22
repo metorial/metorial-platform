@@ -3,8 +3,6 @@ import type {
   StateItem as AssistantRunStateItem
 } from '@metorial/product-assistant-client';
 import type {
-  DashboardInstanceAssistantsFilesGetOutput,
-  DashboardInstanceAssistantsFilesListQuery,
   DashboardInstanceAssistantsGetOutput,
   DashboardInstanceAssistantsListQuery,
   DashboardInstanceAssistantsPreferencesGetOutput,
@@ -23,6 +21,7 @@ import { useEffect } from 'react';
 import { autoPaginate } from '../../lib/autoPaginate';
 import { usePaginator } from '../../lib/usePaginator';
 import { withAuth } from '../../user';
+import { assistantProjectLoader, assistantProjectsLoader } from './projects';
 
 export type Assistant = DashboardInstanceAssistantsGetOutput;
 export type AssistantConversation = DashboardInstanceConversationsGetOutput;
@@ -30,8 +29,6 @@ export type AssistantConversationMessage = DashboardInstanceConversationsMessage
 export type AssistantLiveState = AssistantRunState;
 export type AssistantLiveStateItem = AssistantRunStateItem;
 export type AssistantPreference = DashboardInstanceAssistantsPreferencesGetOutput;
-export type AssistantFile = DashboardInstanceAssistantsFilesGetOutput;
-export type AssistantFileArea = AssistantFile['area'];
 export type AssistantWriteApproval = AssistantPreference['writeApproval'];
 
 export let metorialAssistantSlug = 'dashboard';
@@ -169,81 +166,9 @@ export let useAssistantPreference = (
   };
 };
 
-export let assistantFilesLoader = createLoader({
-  name: 'assistantFiles',
-  parents: [],
-  fetch: (
-    i: AssistantScope & { assistantId: string } & DashboardInstanceAssistantsFilesListQuery
-  ) => withAuth(sdk => sdk.assistant.assistants.files.list(i.instanceId, i.assistantId, i)),
-  mutators: {}
-});
-
-export let useAssistantFiles = (
-  organizationId: string | null | undefined,
-  instanceId: string | null | undefined,
-  assistantId: string | null | undefined,
-  query?: DashboardInstanceAssistantsFilesListQuery | null
-) => {
-  return usePaginator(
-    pagination =>
-      assistantFilesLoader.use(
-        organizationId && instanceId && assistantId && query !== null
-          ? {
-              organizationId,
-              instanceId,
-              assistantId,
-              ...pagination,
-              ...(query ?? {})
-            }
-          : null
-      ),
-    organizationId && instanceId && assistantId
-      ? `${organizationId}:${instanceId}:${assistantId}:${query?.area ?? 'all'}`
-      : null
-  );
-};
-
-export let assistantFileLoader = createLoader({
-  name: 'assistantFile',
-  parents: [assistantFilesLoader],
-  fetch: (i: AssistantScope & { assistantId: string; assistantFileId: string }) =>
-    withAuth(sdk =>
-      sdk.assistant.assistants.files.get(i.instanceId, i.assistantId, i.assistantFileId)
-    ),
-  mutators: {}
-});
-
-export let useAssistantFile = (
-  organizationId: string | null | undefined,
-  instanceId: string | null | undefined,
-  assistantId: string | null | undefined,
-  assistantFileId: string | null | undefined
-) => {
-  return assistantFileLoader.use(
-    organizationId && instanceId && assistantId && assistantFileId
-      ? {
-          organizationId,
-          instanceId,
-          assistantId,
-          assistantFileId
-        }
-      : null
-  );
-};
-
-export let useDeleteAssistantFile = assistantFilesLoader.createExternalMutator(
-  (i: AssistantScope & { assistantId: string; assistantFileId: string }) =>
-    withAuth(sdk =>
-      sdk.assistant.assistants.files.delete(i.instanceId, i.assistantId, i.assistantFileId)
-    ),
-  {
-    disableToast: true
-  }
-);
-
 export let conversationsLoader = createLoader({
   name: 'assistantConversations',
-  parents: [],
+  parents: [assistantProjectsLoader, assistantProjectLoader],
   fetch: (i: AssistantScope & DashboardInstanceConversationsListQuery) =>
     withAuth(sdk => sdk.assistant.conversations.list(i.instanceId, i)),
   mutators: {}
@@ -266,7 +191,9 @@ export let useConversations = (
             }
           : null
       ),
-    organizationId && instanceId ? `${organizationId}:${instanceId}` : null
+    organizationId && instanceId
+      ? `${organizationId}:${instanceId}:${query?.assistantProjectId ?? 'all'}`
+      : null
   );
 };
 
@@ -280,7 +207,7 @@ export let useCreateConversation = conversationsLoader.createExternalMutator(
 
 export let conversationLoader = createLoader({
   name: 'assistantConversation',
-  parents: [conversationsLoader],
+  parents: [conversationsLoader, assistantProjectsLoader, assistantProjectLoader],
   fetch: (i: ConversationScope) =>
     withAuth(sdk => sdk.assistant.conversations.get(i.instanceId, i.assistantConversationId)),
   mutators: {

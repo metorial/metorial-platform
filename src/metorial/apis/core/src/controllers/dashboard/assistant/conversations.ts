@@ -51,7 +51,10 @@ export let assistantConversationHandlers = {
       'default',
       Paginator.validate(
         v.object({
-          assistant_id: v.optional(v.union([v.string(), v.array(v.string())]))
+          assistant_id: v.optional(v.union([v.string(), v.array(v.string())])),
+          assistant_project_id: v.optional(
+            v.string({ description: 'Only return conversations in this project' })
+          )
         })
       )
     )
@@ -60,7 +63,8 @@ export let assistantConversationHandlers = {
       let assistantIds = normalizeArrayParam(ctx.query.assistant_id);
       let paginator = await productAssistantConversationService.listAssistantConversations({
         ...getAssistantScope(ctx),
-        assistantIds
+        assistantIds,
+        assistantProjectId: ctx.query.assistant_project_id
       });
       let list = await paginator.run(ctx.query);
 
@@ -92,6 +96,9 @@ export let assistantConversationHandlers = {
       v.object({
         assistant_id: v.string(),
         title: v.optional(v.string()),
+        assistant_project_id: v.optional(
+          v.string({ description: 'The id of a project to create the conversation in' })
+        ),
         input: v.optional(v.record(v.any()))
       })
     )
@@ -108,6 +115,7 @@ export let assistantConversationHandlers = {
           input: {
             assistantId: ctx.body.assistant_id,
             title: ctx.body.title,
+            assistantProjectId: ctx.body.assistant_project_id,
             input: assistantInput
           }
         });
@@ -159,7 +167,15 @@ export let assistantConversationHandlers = {
     .body(
       'default',
       v.object({
-        title: v.optional(v.string())
+        title: v.optional(v.string()),
+        assistant_project_id: v.optional(
+          v.nullable(
+            v.string({
+              description:
+                'The id of the project to move the conversation into. Send null to remove it from its project'
+            })
+          )
+        )
       })
     )
     .output(assistantConversationPresenter)
@@ -169,7 +185,8 @@ export let assistantConversationHandlers = {
           ...getAssistantScope(ctx),
           conversation: ctx.assistantConversation,
           input: {
-            title: ctx.body.title
+            title: ctx.body.title,
+            assistantProjectId: ctx.body.assistant_project_id
           }
         });
 

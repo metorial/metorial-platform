@@ -1,64 +1,78 @@
-import type { ProductAssistant, ProductAssistantActorFile, ResourceActor } from '@metorial/db';
-import { db, ID, withTransaction } from '@metorial/db';
+import type {
+  ProductAssistantConversation,
+  ProductAssistantProject,
+  ResourceActor
+} from '@metorial/db';
+import { withTransaction } from '@metorial/db';
 import { createHash } from 'node:crypto';
 import { ActorAreaFs } from './areaFs';
 import {
-  actorAreaMaxBytes,
-  actorAreaMaxFiles,
-  actorFileAreas,
+  CommitConflictError,
+  createConversationScratchStore,
+  createPersonalMemoryStore,
+  createProjectAreaStore,
+  type FileAreaStore
+} from './areaStore';
+import {
+  conversationScratchLimits,
   memoryIndexPath,
-  type ActorFileArea
+  personalMemoryLimits,
+  projectMemoryLimits,
+  projectWorkspaceLimits,
+  type ActorAreaLimits
 } from './limits';
 
 let commitAttempts = 3;
 
-class CommitConflictError extends Error {
-  constructor() {
-    super('Actor file changed while committing');
-  }
-}
+type Baseline = { oid: bigint; path: string; version: number; sha256: string };
 
-type Baseline = Pick<ProductAssistantActorFile, 'oid' | 'path' | 'version' | 'sha256'>;
+export type FileAreaSpec = {
+  label: string;
+  limits: ActorAreaLimits;
+  store: FileAreaStore;
+};
 
 let sha256Of = (content: Uint8Array) => createHash('sha256').update(content).digest('hex');
 
-export let createActorWorkspace = async (d: {
-  assistant: Pick<ProductAssistant, 'oid'>;
-  actor: Pick<ResourceActor, 'oid'>;
-}) => {
-  let owner = { assistantOid: d.assistant.oid, resourceActorOid: d.actor.oid };
+export let createFileAreaSet = async <Key extends string>(
+  specs: Record<Key, FileAreaSpec>
+) => {
+  let keys = Object.keys(specs) as Key[];
 
-  let filesystems: Record<ActorFileArea, ActorAreaFs> = {
-    workspace: new ActorAreaFs(),
-    memories: new ActorAreaFs()
-  };
-  let baselines: Record<ActorFileArea, Map<string, Baseline>> = {
-    workspace: new Map(),
-    memories: new Map()
-  };
+  let filesystems = {} as Record<Key, ActorAreaFs>;
+  let baselines = {} as Record<Key, Map<string, Baseline>>;
 
-  for (let row of await db.productAssistantActorFile.findMany({ where: owner })) {
-    filesystems[row.area].writeFileSync(row.path, new Uint8Array(row.content));
-    baselines[row.area].set(row.path, {
-      oid: row.oid,
-      path: row.path,
-      version: row.version,
-      sha256: row.sha256
-    });
-  }
+  await Promise.all(
+    keys.map(async key => {
+      let fs = new ActorAreaFs(specs[key].limits);
+      let baseline = new Map<string, Baseline>();
+
+      for (let row of await specs[key].store.list()) {
+        fs.writeFileSync(row.path, new Uint8Array(row.content));
+        baseline.set(row.path, {
+          oid: row.oid,
+          path: row.path,
+          version: row.version,
+          sha256: row.sha256
+        });
+      }
+
+      filesystems[key] = fs;
+      baselines[key] = baseline;
+    })
+  );
 
   let commitOnce = async () => {
     let warnings: string[] = [];
-    let nextBaselines: Record<ActorFileArea, Map<string, Baseline>> = {
-      workspace: new Map(),
-      memories: new Map()
-    };
+    let nextBaselines = {} as Record<Key, Map<string, Baseline>>;
 
-    await withTransaction(async tx => {
-      for (let area of actorFileAreas) {
-        let fs = filesystems[area];
-        let baseline = baselines[area];
-        let next = nextBaselines[area];
+    await withTransaction(async () => {
+      for (let key of keys) {
+        let { label, limits, store } = specs[key];
+        let fs = filesystems[key];
+        let baseline = baselines[key];
+        let next = new Map<string, Baseline>();
+        nextBaselines[key] = next;
 
         let current = new Map<string, { content: Uint8Array; sha256: string }>();
         for (let filePath of await fs.listFilePaths()) {
@@ -66,11 +80,7 @@ export let createActorWorkspace = async (d: {
           current.set(filePath, { content, sha256: sha256Of(content) });
         }
 
-        let stored = new Map(
-          (await tx.productAssistantActorFile.findMany({ where: { ...owner, area } })).map(
-            row => [row.path, row]
-          )
-        );
+        let stored = new Map((await store.list()).map(row => [row.path, row]));
         let usedFiles = stored.size;
         let usedBytes = [...stored.values()].reduce((total, row) => total + row.byteSize, 0);
 
@@ -80,14 +90,11 @@ export let createActorWorkspace = async (d: {
 
           if (existing.version != known.version) {
             warnings.push(
-              `${area} file '${filePath}' was changed in another conversation, your deletion removed it`
+              `${label} file '${filePath}' was changed in another conversation, your deletion removed it`
             );
           }
 
-          let deleted = await tx.productAssistantActorFile.deleteMany({
-            where: { oid: existing.oid, version: existing.version }
-          });
-          if (deleted.count == 0) throw new CommitConflictError();
+          if ((await store.remove(existing)) == 0) throw new CommitConflictError();
 
           stored.delete(filePath);
           usedFiles -= 1;
@@ -111,24 +118,20 @@ export let createActorWorkspace = async (d: {
           if (existing) {
             if (!known) {
               warnings.push(
-                `${area} file '${filePath}' was created in another conversation, your version replaced it`
+                `${label} file '${filePath}' was created in another conversation, your version replaced it`
               );
             } else if (known.version != existing.version) {
               warnings.push(
-                `${area} file '${filePath}' was changed in another conversation, your version replaced it`
+                `${label} file '${filePath}' was changed in another conversation, your version replaced it`
               );
             }
 
-            let updated = await tx.productAssistantActorFile.updateMany({
-              where: { oid: existing.oid, version: existing.version },
-              data: {
-                content: Buffer.from(file.content),
-                byteSize: file.content.byteLength,
-                sha256: file.sha256,
-                version: existing.version + 1
-              }
+            let updated = await store.update(existing, {
+              content: file.content,
+              byteSize: file.content.byteLength,
+              sha256: file.sha256
             });
-            if (updated.count == 0) throw new CommitConflictError();
+            if (updated == 0) throw new CommitConflictError();
 
             usedBytes += file.content.byteLength - existing.byteSize;
             next.set(filePath, {
@@ -142,30 +145,25 @@ export let createActorWorkspace = async (d: {
 
           if (known) {
             warnings.push(
-              `${area} file '${filePath}' was deleted in another conversation, your version restored it`
+              `${label} file '${filePath}' was deleted in another conversation, your version restored it`
             );
           }
 
           if (
-            usedFiles >= actorAreaMaxFiles ||
-            usedBytes + file.content.byteLength > actorAreaMaxBytes
+            usedFiles >= limits.maxFiles ||
+            usedBytes + file.content.byteLength > limits.maxBytes
           ) {
             warnings.push(
-              `${area} file '${filePath}' was not saved because the ${area} area is full`
+              `${label} file '${filePath}' was not saved because the ${label} area is full`
             );
             continue;
           }
 
-          let created = await tx.productAssistantActorFile.create({
-            data: {
-              id: await ID.generateId('productAssistantActorFile'),
-              ...owner,
-              area,
-              path: filePath,
-              content: Buffer.from(file.content),
-              byteSize: file.content.byteLength,
-              sha256: file.sha256
-            }
+          let created = await store.create({
+            path: filePath,
+            content: file.content,
+            byteSize: file.content.byteLength,
+            sha256: file.sha256
           });
 
           usedFiles += 1;
@@ -203,18 +201,60 @@ export let createActorWorkspace = async (d: {
     return await run;
   };
 
-  let readMemoryIndex = async () => {
-    let fs = filesystems.memories;
-    if (!(await fs.exists(memoryIndexPath))) return undefined;
+  return { filesystems, commit };
+};
 
-    return await fs.readFile(memoryIndexPath);
+let readIndex = async (fs: ActorAreaFs) =>
+  (await fs.exists(memoryIndexPath)) ? await fs.readFile(memoryIndexPath) : undefined;
+
+export let createActorWorkspace = async (d: {
+  actor: Pick<ResourceActor, 'oid'>;
+  conversation: Pick<ProductAssistantConversation, 'oid'>;
+  assistantProject?: Pick<ProductAssistantProject, 'oid'> | null;
+}) => {
+  let specs: Record<string, FileAreaSpec> = {
+    workspace: {
+      label: 'workspace',
+      limits: conversationScratchLimits,
+      store: createConversationScratchStore({ conversation: d.conversation })
+    },
+    memories: {
+      label: 'memories',
+      limits: personalMemoryLimits,
+      store: createPersonalMemoryStore({ actor: d.actor })
+    }
   };
 
+  if (d.assistantProject) {
+    specs.projectWorkspace = {
+      label: 'project workspace',
+      limits: projectWorkspaceLimits,
+      store: createProjectAreaStore({
+        area: 'project_workspace',
+        assistantProject: d.assistantProject
+      })
+    };
+    specs.projectMemories = {
+      label: 'project memories',
+      limits: projectMemoryLimits,
+      store: createProjectAreaStore({
+        area: 'project_memories',
+        assistantProject: d.assistantProject
+      })
+    };
+  }
+
+  let { filesystems, commit } = await createFileAreaSet(specs);
+
   return {
-    workspaceFs: filesystems.workspace,
-    memoriesFs: filesystems.memories,
+    workspaceFs: filesystems.workspace!,
+    memoriesFs: filesystems.memories!,
+    projectWorkspaceFs: filesystems.projectWorkspace,
+    projectMemoriesFs: filesystems.projectMemories,
     commit,
-    readMemoryIndex
+    readMemoryIndex: async () => await readIndex(filesystems.memories!),
+    readProjectMemoryIndex: async () =>
+      filesystems.projectMemories ? await readIndex(filesystems.projectMemories) : undefined
   };
 };
 

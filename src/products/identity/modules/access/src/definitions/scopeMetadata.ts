@@ -125,6 +125,11 @@ let scopeResourceMetadata: Record<string, { name: string; description: string }>
     name: 'Assistant Conversations',
     description: 'These endpoints manage assistant conversations and messages in an instance.'
   },
+  'instance.assistant.project': {
+    name: 'Assistant Projects',
+    description:
+      'These endpoints manage assistant projects, their files and skills, and project workspace and memory files in an instance.'
+  },
   'instance.skill': {
     name: 'Skills',
     description: 'These endpoints manage skills, skill items, templates, and template items.'
@@ -343,6 +348,11 @@ let scopeResourceMetadata: Record<string, { name: string; description: string }>
   'consumer#instance.assistant.conversation': {
     name: 'Consumer Assistant Conversations',
     description: 'These endpoints manage assistant conversations and messages for consumers.'
+  },
+  'consumer#instance.assistant.project': {
+    name: 'Consumer Assistant Projects',
+    description:
+      'These endpoints manage assistant projects, their files and skills, and project workspace and memory files for consumers.'
   },
   'consumer#instance.skill': {
     name: 'Consumer Skills',

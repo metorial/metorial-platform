@@ -175,6 +175,7 @@ model Instance {
   sandboxEgressPolicies SandboxEgressPolicy[]
 
   productAssistantConversations          ProductAssistantConversation[]
+  productAssistantProjects               ProductAssistantProject[]
   productAssistantSubspaceMcpConnections ProductAssistantSubspaceMcpConnection[]
 
   outpostAccesses OutpostAccess[]

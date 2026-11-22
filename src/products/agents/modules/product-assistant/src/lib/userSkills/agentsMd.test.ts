@@ -42,3 +42,50 @@ describe('renderUserSkillsSection', () => {
     expect(section).not.toContain('SKILL.md');
   });
 });
+
+describe('renderUserSkillsSection with project skills', () => {
+  it('marks project skills and mentions the project in the intro', () => {
+    let section = renderUserSkillsSection({
+      entries: [
+        {
+          slug: 'alpha',
+          name: 'Alpha',
+          description: null,
+          path: '/skills/user/alpha',
+          source: 'project'
+        },
+        {
+          slug: 'beta',
+          name: 'Beta',
+          description: 'Beta things',
+          path: '/skills/user/beta',
+          source: 'conversation'
+        }
+      ],
+      unavailable: [{ skillId: 'skill_9', reason: 'no_access', source: 'project' }]
+    });
+
+    expect(section).toContain('or to its project (marked "from project")');
+    expect(section).toContain('- /skills/user/alpha/SKILL.md (Alpha, from project)');
+    expect(section).toContain('- /skills/user/beta/SKILL.md (Beta): Beta things');
+    expect(section).not.toContain('Beta, from project');
+    expect(section).toContain('- skill_9 (from project): you no longer have access to it');
+  });
+
+  it('does not mention a project when none of the skills come from one', () => {
+    let section = renderUserSkillsSection({
+      entries: [
+        {
+          slug: 'a',
+          name: 'A',
+          description: null,
+          path: '/skills/user/a',
+          source: 'conversation'
+        }
+      ],
+      unavailable: []
+    });
+
+    expect(section).not.toContain('project');
+  });
+});

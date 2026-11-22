@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { MountableFs } from '../sandbox/bash';
-import { ActorAreaFs, ActorWorkspaceFsError, normalizeActorFilePath } from './areaFs';
+import { ActorAreaFs, ActorWorkspaceFsError, normalizeAreaFilePath } from './areaFs';
 import {
   actorAreaMaxBytes,
   actorAreaMaxFiles,
-  actorFileMaxBytes,
-  actorFileMaxPathLength
+  areaFileMaxBytes,
+  areaFileMaxPathLength
 } from './limits';
 
 let codeOf = async (promise: Promise<unknown>) => {
@@ -18,11 +18,11 @@ let codeOf = async (promise: Promise<unknown>) => {
   return undefined;
 };
 
-describe('normalizeActorFilePath', () => {
+describe('normalizeAreaFilePath', () => {
   it('anchors paths at the root and removes traversal and trailing slashes', () => {
-    expect(normalizeActorFilePath('notes.md')).toBe('/notes.md');
-    expect(normalizeActorFilePath('/a/../../b/./c/')).toBe('/b/c');
-    expect(normalizeActorFilePath('/')).toBe('/');
+    expect(normalizeAreaFilePath('notes.md')).toBe('/notes.md');
+    expect(normalizeAreaFilePath('/a/../../b/./c/')).toBe('/b/c');
+    expect(normalizeAreaFilePath('/')).toBe('/');
   });
 });
 
@@ -40,19 +40,19 @@ describe('ActorAreaFs', () => {
   it('rejects files above the per-file limit', async () => {
     let fs = new ActorAreaFs();
 
-    expect(await codeOf(fs.writeFile('/big.txt', new Uint8Array(actorFileMaxBytes + 1)))).toBe(
+    expect(await codeOf(fs.writeFile('/big.txt', new Uint8Array(areaFileMaxBytes + 1)))).toBe(
       'EFBIG'
     );
-    await fs.writeFile('/ok.txt', new Uint8Array(actorFileMaxBytes));
+    await fs.writeFile('/ok.txt', new Uint8Array(areaFileMaxBytes));
     expect(await codeOf(fs.appendFile('/ok.txt', 'x'))).toBe('EFBIG');
   });
 
   it('rejects writes above the per-area byte limit but allows shrinking a file', async () => {
     let fs = new ActorAreaFs();
-    let filesToFill = Math.floor(actorAreaMaxBytes / actorFileMaxBytes);
+    let filesToFill = Math.floor(actorAreaMaxBytes / areaFileMaxBytes);
 
     for (let i = 0; i < filesToFill; i++) {
-      await fs.writeFile(`/f${i}.bin`, new Uint8Array(actorFileMaxBytes));
+      await fs.writeFile(`/f${i}.bin`, new Uint8Array(areaFileMaxBytes));
     }
 
     expect(await codeOf(fs.writeFile('/extra.txt', 'x'))).toBe('ENOSPC');
@@ -75,7 +75,7 @@ describe('ActorAreaFs', () => {
   it('rejects invalid paths', async () => {
     let fs = new ActorAreaFs();
 
-    expect(await codeOf(fs.writeFile(`/${'a'.repeat(actorFileMaxPathLength)}`, 'x'))).toBe(
+    expect(await codeOf(fs.writeFile(`/${'a'.repeat(areaFileMaxPathLength)}`, 'x'))).toBe(
       'EINVAL'
     );
     expect(await codeOf(fs.writeFile(`/${'a'.repeat(129)}`, 'x'))).toBe('EINVAL');
@@ -114,7 +114,53 @@ describe('ActorAreaFs', () => {
       expect.arrayContaining(['/MEMORY.md', '/topics/a.md'])
     );
     expect(
-      await codeOf(fs.writeFile('/memories/big.bin', new Uint8Array(actorFileMaxBytes + 1)))
+      await codeOf(fs.writeFile('/memories/big.bin', new Uint8Array(areaFileMaxBytes + 1)))
     ).toBe('EFBIG');
+  });
+});
+
+describe('ActorAreaFs with custom limits', () => {
+  it('enforces the configured per-file, file count and byte limits', async () => {
+    let fs = new ActorAreaFs({ maxFileBytes: 8, maxBytes: 12, maxFiles: 2 });
+
+    expect(await codeOf(fs.writeFile('/big.txt', new Uint8Array(9)))).toBe('EFBIG');
+
+    await fs.writeFile('/a.txt', new Uint8Array(8));
+    expect(await codeOf(fs.writeFile('/b.txt', new Uint8Array(5)))).toBe('ENOSPC');
+
+    await fs.writeFile('/b.txt', new Uint8Array(4));
+    expect(await codeOf(fs.writeFile('/c.txt', 'x'))).toBe('ENOSPC');
+  });
+
+  it('keeps the personal memory limits for omitted fields', async () => {
+    let fs = new ActorAreaFs({ maxFiles: 1 });
+
+    await fs.writeFile('/a.txt', new Uint8Array(areaFileMaxBytes));
+    expect(await codeOf(fs.writeFile('/b.txt', 'x'))).toBe('ENOSPC');
+    expect(await codeOf(fs.writeFile('/a.txt', new Uint8Array(areaFileMaxBytes + 1)))).toBe(
+      'EFBIG'
+    );
+  });
+});
+
+describe('area limit presets', () => {
+  it('matches the documented sizes', async () => {
+    let limits = await import('./limits');
+
+    expect(limits.conversationScratchLimits).toEqual({
+      maxFileBytes: 256 * 1024,
+      maxBytes: 1024 * 1024,
+      maxFiles: 200
+    });
+    expect(limits.projectWorkspaceLimits).toEqual({
+      maxFileBytes: 256 * 1024,
+      maxBytes: 4 * 1024 * 1024,
+      maxFiles: 500
+    });
+    expect(limits.projectMemoryLimits).toEqual({
+      maxFileBytes: 256 * 1024,
+      maxBytes: 2 * 1024 * 1024,
+      maxFiles: 500
+    });
   });
 });

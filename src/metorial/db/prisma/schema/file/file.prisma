@@ -92,6 +92,7 @@ model File {
   mergeRequestItemsAsSourceFile SkillMergeRequestItem[]                  @relation("SkillMergeRequestItemSourceFile")
   mergeRequestItemsAsTargetFile SkillMergeRequestItem[]                  @relation("SkillMergeRequestItemTargetFile")
   productAssistantAttachments   ProductAssistantConversationAttachment[]
+  productAssistantProjectFiles  ProductAssistantProjectFile[]
 
   @@index([storeId, status])
   @@index([status, expiresAt, oid])

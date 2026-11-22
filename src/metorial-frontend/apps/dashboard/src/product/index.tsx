@@ -350,6 +350,15 @@ let AssistantPage = dynamicPage(() =>
 let AssistantConversationPage = dynamicPage(() =>
   import('./pages/(assistant)/conversation').then(c => c.AssistantConversationPage)
 );
+let AssistantProjectsPage = dynamicPage(() =>
+  import('./pages/(assistant)/projects').then(c => c.AssistantProjectsPage)
+);
+let AssistantProjectPage = dynamicPage(() =>
+  import('./pages/(assistant)/project').then(c => c.AssistantProjectPage)
+);
+let AssistantConversationsPage = dynamicPage(() =>
+  import('./pages/(assistant)/conversations').then(c => c.AssistantConversationsPage)
+);
 let DocumentPage = dynamicPage(() => import('./pages/doc').then(c => c.DocumentPage));
 let SkillItemDocumentPage = dynamicPage(() =>
   import('./pages/skill-item-document').then(c => c.SkillItemDocumentPage)
@@ -721,6 +730,30 @@ export let productAssistantSlice = createSlice([
         element: (
           <FlaggedPage flag="dashboard-agent">
             <AssistantConversationPage />
+          </FlaggedPage>
+        )
+      },
+      {
+        path: 'assistant/conversations',
+        element: (
+          <FlaggedPage flag="dashboard-agent">
+            <AssistantConversationsPage />
+          </FlaggedPage>
+        )
+      },
+      {
+        path: 'assistant/projects',
+        element: (
+          <FlaggedPage flag="dashboard-agent">
+            <AssistantProjectsPage />
+          </FlaggedPage>
+        )
+      },
+      {
+        path: 'assistant/projects/:assistantProjectId',
+        element: (
+          <FlaggedPage flag="dashboard-agent">
+            <AssistantProjectPage />
           </FlaggedPage>
         )
       }

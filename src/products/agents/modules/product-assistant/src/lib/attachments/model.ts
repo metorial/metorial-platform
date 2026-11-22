@@ -3,7 +3,12 @@ import type { MessagePart } from '../../types';
 import { attachmentTextInlineMaxBytes } from './limits';
 import { attachmentMountPath } from './path';
 
-export type AttachmentReference = Extract<MessagePart, { type: 'attachment' }>;
+export type AttachmentReference = Extract<MessagePart, { type: 'attachment' }> & {
+  path?: string;
+};
+
+let referencePath = (reference: Pick<AttachmentReference, 'name' | 'path'>) =>
+  reference.path ?? attachmentMountPath(reference.name);
 
 export type AttachmentContent =
   { kind: 'text'; text: string } | { kind: 'image'; mediaType: string; data: Uint8Array };
@@ -27,7 +32,7 @@ export let formatAttachmentSize = (bytes: number) => {
 };
 
 export let attachmentSummaryLine = (reference: AttachmentReference) =>
-  `[Attachment: ${reference.name} (${reference.kind}, ${formatAttachmentSize(reference.size)}, ${attachmentMountPath(reference.name)})]`;
+  `[Attachment: ${reference.name} (${reference.kind}, ${formatAttachmentSize(reference.size)}, ${referencePath(reference)})]`;
 
 export let attachmentReferencePart = (reference: AttachmentReference) => ({
   type: 'text' as const,
@@ -58,7 +63,8 @@ export let readAttachmentReference = (part: unknown): AttachmentReference | null
     name: candidate.name,
     mediaType: candidate.mediaType,
     kind,
-    size: candidate.size
+    size: candidate.size,
+    ...(typeof candidate.path == 'string' ? { path: candidate.path } : {})
   };
 };
 
@@ -145,7 +151,7 @@ let contentParts = (
   inToolResult: boolean
 ): AnyPart[] => {
   let marker = contentMarker(reference.attachmentId);
-  let path = attachmentMountPath(reference.name);
+  let path = referencePath(reference);
   let text = (value: string): AnyPart => ({
     type: 'text',
     text: value,

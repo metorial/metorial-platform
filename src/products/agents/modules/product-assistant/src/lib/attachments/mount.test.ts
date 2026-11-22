@@ -1,12 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { InMemoryFs } from '../sandbox/bash';
-import { createReadOnlyFs } from './mount';
+import { createAttachmentsMount, createReadOnlyFs } from './mount';
 import { createViewAttachmentTool } from './tool';
 
+let mocks = vi.hoisted(() => ({ listForHistory: vi.fn() }));
+
 vi.mock('../../services/attachment', () => ({
-  productAssistantConversationAttachmentService: {}
+  productAssistantConversationAttachmentService: { listForHistory: mocks.listForHistory }
 }));
-vi.mock('./content', () => ({ loadAttachmentContent: async () => ({}) }));
+vi.mock('./content', () => ({
+  loadAttachmentContent: async (attachment: { name: string }) => ({
+    kind: 'text',
+    text: `content of ${attachment.name}`
+  })
+}));
 vi.mock('@metorial/db', () => ({ db: {} }));
 
 describe('createReadOnlyFs', () => {
@@ -38,6 +45,39 @@ describe('createReadOnlyFs', () => {
   });
 });
 
+describe('createAttachmentsMount', () => {
+  it('serves each attachment at its own path inside the mount', async () => {
+    mocks.listForHistory.mockResolvedValue([
+      {
+        id: 'a1',
+        name: 'notes.md',
+        kind: 'text',
+        mediaType: 'text/markdown',
+        byteSize: 5,
+        createdByResourceActorOid: 1n
+      },
+      {
+        id: 'a2',
+        name: 'other.md',
+        kind: 'text',
+        mediaType: 'text/markdown',
+        byteSize: 5,
+        createdByResourceActorOid: 2n
+      }
+    ]);
+
+    let { fs, entries } = await createAttachmentsMount({
+      conversation: {} as any,
+      actor: { oid: 1n },
+      messageChainIds: []
+    });
+
+    expect(entries.map(entry => entry.path)).toEqual(['/attachments/notes.md']);
+    expect(await fs.readdir('/')).toEqual(['notes.md']);
+    expect(await fs.readFile('/notes.md')).toBe('content of notes.md');
+  });
+});
+
 describe('createViewAttachmentTool', () => {
   let entries = [
     {
@@ -66,6 +106,7 @@ describe('createViewAttachmentTool', () => {
   it('returns metadata only from execute', async () => {
     expect(await view.execute({ name: 'shot.png' }, options)).toEqual({
       name: 'shot.png',
+      path: '/attachments/shot.png',
       mediaType: 'image/png',
       size: 4
     });
@@ -80,11 +121,109 @@ describe('createViewAttachmentTool', () => {
     let output = await view.toModelOutput({
       toolCallId: 't1',
       input: { name: 'shot.png' },
-      output: { name: 'shot.png', mediaType: 'image/png', size: 4 }
+      output: {
+        name: 'shot.png',
+        path: '/attachments/shot.png',
+        mediaType: 'image/png',
+        size: 4
+      }
     });
 
     expect(output.type).toBe('content');
     expect(output.value[1]).toMatchObject({ type: 'file', mediaType: 'image/png' });
+  });
+
+  describe('with project files', () => {
+    let projectEntries = [
+      {
+        id: 'c1',
+        path: '/attachments/diagram.png',
+        name: 'diagram.png',
+        kind: 'image' as const,
+        mediaType: 'image/png',
+        size: 4
+      },
+      {
+        id: 'p1',
+        path: '/project/files/diagram.png',
+        name: 'diagram.png',
+        kind: 'image' as const,
+        mediaType: 'image/png',
+        size: 8
+      },
+      {
+        id: 'p2',
+        path: '/project/files/logo.png',
+        name: 'logo.png',
+        kind: 'image' as const,
+        mediaType: 'image/png',
+        size: 6
+      },
+      {
+        id: 'p3',
+        path: '/project/files/spec.md',
+        name: 'spec.md',
+        kind: 'text' as const,
+        mediaType: 'text/markdown',
+        size: 3
+      }
+    ];
+    let loaded: string[] = [];
+    let projectView = createViewAttachmentTool({
+      entries: projectEntries,
+      loadImage: async path => {
+        loaded.push(path);
+
+        return { mediaType: 'image/png', data: Uint8Array.from([1]) };
+      }
+    }) as any;
+
+    it('finds files by full path', async () => {
+      expect(await projectView.execute({ name: '/project/files/logo.png' }, options)).toEqual({
+        name: 'logo.png',
+        path: '/project/files/logo.png',
+        mediaType: 'image/png',
+        size: 6
+      });
+      expect(
+        await projectView.execute({ name: '/attachments/diagram.png' }, options)
+      ).toMatchObject({ path: '/attachments/diagram.png' });
+    });
+
+    it('resolves a bare name to the conversation attachment first', async () => {
+      expect(await projectView.execute({ name: 'diagram.png' }, options)).toMatchObject({
+        path: '/attachments/diagram.png'
+      });
+      expect(await projectView.execute({ name: 'logo.png' }, options)).toMatchObject({
+        path: '/project/files/logo.png'
+      });
+    });
+
+    it('loads the project image by its path and tags the reference with it', async () => {
+      let output = await projectView.toModelOutput({
+        toolCallId: 't1',
+        input: { name: '/project/files/diagram.png' },
+        output: {
+          name: 'diagram.png',
+          path: '/project/files/diagram.png',
+          mediaType: 'image/png',
+          size: 8
+        }
+      });
+
+      expect(loaded).toEqual(['/project/files/diagram.png']);
+      expect(output.value[0].providerOptions.metorial.attachment).toMatchObject({
+        attachmentId: 'p1',
+        path: '/project/files/diagram.png'
+      });
+      expect(output.value[1].providerOptions.metorial.attachmentContent).toBe('p1');
+    });
+
+    it('rejects project text files with their path', async () => {
+      await expect(
+        projectView.execute({ name: '/project/files/spec.md' }, options)
+      ).rejects.toThrow(/\/project\/files\/spec.md/);
+    });
   });
 
   it('never needs approval', () => {

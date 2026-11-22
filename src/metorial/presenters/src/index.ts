@@ -53,10 +53,13 @@ import {
   v1AssistantConversationPresenter,
   v1AssistantConversationAttachmentPresenter,
   v1AssistantConversationSkillPresenter,
-  v1AssistantFilePresenter,
   v1AssistantMessagePresenter,
   v1AssistantPreferencePresenter,
   v1AssistantPresenter,
+  v1AssistantProjectFilePresenter,
+  v1AssistantProjectPresenter,
+  v1AssistantProjectSkillPresenter,
+  v1AssistantScopedFilePresenter,
   v1AuditLogPresenter,
   v1AuditLogStreamEventPresenter,
   v1AuditLogStreamPresenter,
@@ -349,9 +352,12 @@ import {
   assistantConversationAttachmentType,
   assistantConversationSkillType,
   assistantConversationType,
-  assistantFileType,
   assistantMessageType,
   assistantPreferenceType,
+  assistantProjectFileType,
+  assistantProjectSkillType,
+  assistantProjectType,
+  assistantScopedFileType,
   assistantType,
   auditLogStreamEventType,
   auditLogStreamType,
@@ -664,14 +670,29 @@ export let assistantConversationSkillPresenter = declarePresenter(
   }
 );
 
+export let assistantProjectPresenter = declarePresenter(assistantProjectType, {
+  mt_2025_01_01_dashboard: v1AssistantProjectPresenter,
+  mt_2026_01_01_magnetar: v1AssistantProjectPresenter
+});
+
+export let assistantProjectFilePresenter = declarePresenter(assistantProjectFileType, {
+  mt_2025_01_01_dashboard: v1AssistantProjectFilePresenter,
+  mt_2026_01_01_magnetar: v1AssistantProjectFilePresenter
+});
+
+export let assistantProjectSkillPresenter = declarePresenter(assistantProjectSkillType, {
+  mt_2025_01_01_dashboard: v1AssistantProjectSkillPresenter,
+  mt_2026_01_01_magnetar: v1AssistantProjectSkillPresenter
+});
+
+export let assistantScopedFilePresenter = declarePresenter(assistantScopedFileType, {
+  mt_2025_01_01_dashboard: v1AssistantScopedFilePresenter,
+  mt_2026_01_01_magnetar: v1AssistantScopedFilePresenter
+});
+
 export let assistantPreferencePresenter = declarePresenter(assistantPreferenceType, {
   mt_2025_01_01_dashboard: v1AssistantPreferencePresenter,
   mt_2026_01_01_magnetar: v1AssistantPreferencePresenter
-});
-
-export let assistantFilePresenter = declarePresenter(assistantFileType, {
-  mt_2025_01_01_dashboard: v1AssistantFilePresenter,
-  mt_2026_01_01_magnetar: v1AssistantFilePresenter
 });
 
 export let assistantMessagePresenter = declarePresenter(assistantMessageType, {

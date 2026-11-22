@@ -313,9 +313,12 @@ export let ID = createIdGenerator({
   productAssistantSubspaceMcpConnection: idType.sorted('pasmc_'),
   productAssistantSubspaceMcpToolCache: idType.sorted('pastc_'),
   productAssistantActorPreference: idType.sorted('papref_'),
-  productAssistantActorFile: idType.sorted('pafile_'),
   productAssistantConversationAttachment: idType.sorted('paatt_'),
   productAssistantConversationSkill: idType.sorted('paskill_'),
+  productAssistantProject: idType.sorted('paproj_'),
+  productAssistantProjectFile: idType.sorted('papfile_'),
+  productAssistantProjectSkill: idType.sorted('papskill_'),
+  productAssistantScopedFile: idType.sorted('pasfile_'),
 
   auditEvent: idType.sorted('evt_'),
   auditLog: idType.sorted('aud_'),

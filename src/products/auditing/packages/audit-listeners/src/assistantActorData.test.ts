@@ -21,10 +21,7 @@ vi.mock('@metorial/fabric', () => ({
   }
 }));
 
-import {
-  recordAssistantFileDeleted,
-  recordAssistantPreferenceUpdated
-} from './assistantActorData';
+import { recordAssistantPreferenceUpdated } from './assistantActorData';
 
 let auditScope = {
   organizationOid: 1n,
@@ -72,33 +69,5 @@ describe('assistant actor data audit listeners', () => {
         }
       })
     );
-  });
-
-  it('records a file delete without any file content', async () => {
-    await recordAssistantFileDeleted({
-      assistant,
-      actor: {},
-      file: {
-        id: 'pafile_1',
-        area: 'memories',
-        path: '/MEMORY.md',
-        byteSize: 42,
-        sha256: 'abc',
-        content: new Uint8Array([1, 2, 3])
-      },
-      auditScope
-    } as any);
-
-    expect(recordEvent).toHaveBeenCalledTimes(1);
-    let payload = recordEvent.mock.calls[0]![3].payload;
-    expect(payload).toEqual({
-      id: 'pafile_1',
-      assistantId: 'pas_1',
-      assistantName: 'Dashboard Agent',
-      area: 'memories',
-      path: '/MEMORY.md',
-      byteSize: 42
-    });
-    expect(JSON.stringify(payload)).not.toContain('sha256');
   });
 });

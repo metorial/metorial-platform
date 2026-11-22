@@ -154,8 +154,11 @@ model ResourceActor {
   productAssistantConversationParticipants ProductAssistantConversationParticipant[]
   productAssistantAttachments              ProductAssistantConversationAttachment[]
   productAssistantAttachedSkills           ProductAssistantConversationSkill[]
+  productAssistantProjects                 ProductAssistantProject[]
+  productAssistantProjectFiles             ProductAssistantProjectFile[]
+  productAssistantProjectSkills            ProductAssistantProjectSkill[]
+  productAssistantScopedFiles ProductAssistantScopedFile[]
   productAssistantActorPreferences         ProductAssistantActorPreference[]
-  productAssistantActorFiles               ProductAssistantActorFile[]
 
   @@unique([resourceTenantOid, identifier])
   @@unique([resourceTenantOid, consumerProfileOid])

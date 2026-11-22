@@ -4,7 +4,9 @@ import { Fabric } from '@metorial/fabric';
 
 let deleteActorData = async (resourceActor: Prisma.ResourceActorWhereInput) =>
   await withTransaction(async tx => {
-    await tx.productAssistantActorFile.deleteMany({ where: { resourceActor } });
+    await tx.productAssistantScopedFile.deleteMany({
+      where: { area: 'personal_memories', resourceActor }
+    });
     await tx.productAssistantActorPreference.deleteMany({ where: { resourceActor } });
   });
 

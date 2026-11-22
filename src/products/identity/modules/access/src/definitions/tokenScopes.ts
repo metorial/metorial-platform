@@ -21,6 +21,8 @@ export let instanceSecretTokenScopes: Scope[] = [
   'instance.assistant:write' as const,
   'instance.assistant.conversation:read' as const,
   'instance.assistant.conversation:write' as const,
+  'instance.assistant.project:read' as const,
+  'instance.assistant.project:write' as const,
 
   'instance.skill:read' as const,
   'instance.skill:write' as const,

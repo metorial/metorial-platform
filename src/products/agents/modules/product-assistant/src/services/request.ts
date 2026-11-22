@@ -156,6 +156,21 @@ class ProductAssistantRequestServiceImpl {
     productAssistantConversationParticipantService.assertConversationAccess(d);
   }
 
+  private async assertProjectNotDeleting(d: {
+    conversation: Pick<ProductAssistantConversation, 'id' | 'assistantProjectOid'>;
+  }) {
+    if (d.conversation.assistantProjectOid === null) return;
+
+    let assistantProject = await db.productAssistantProject.findUnique({
+      where: { oid: d.conversation.assistantProjectOid },
+      select: { status: true }
+    });
+
+    if (assistantProject?.status == 'deleting') {
+      throw new ServiceError(notFoundError('assistant_conversation', d.conversation.id));
+    }
+  }
+
   private async resolveParentMessage(d: {
     conversation: ProductAssistantConversation;
     parentMessageId?: string;
@@ -353,6 +368,7 @@ class ProductAssistantRequestServiceImpl {
     };
   }) {
     assertAiChatAllowed(d.project);
+    await this.assertProjectNotDeleting({ conversation: d.conversation });
 
     let parentMessage = await this.resolveParentMessage({
       conversation: d.conversation,
@@ -415,6 +431,7 @@ class ProductAssistantRequestServiceImpl {
         conversation: d.conversation
       });
 
+      await this.assertProjectNotDeleting({ conversation: d.conversation });
       await this.denyOpenApprovalsOfParent(tx, parentMessage);
 
       let userMessage = await tx.productAssistantMessage.create({

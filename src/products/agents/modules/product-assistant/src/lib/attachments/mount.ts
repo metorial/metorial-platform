@@ -75,7 +75,7 @@ export let createAttachmentsMount = async (d: {
   for (let attachment of attachments) {
     let path = attachmentMountPath(attachment.name);
 
-    inner.writeFileLazy(path, async (): Promise<FileContent> => {
+    inner.writeFileLazy(`/${attachment.name}`, async (): Promise<FileContent> => {
       let content = await loadAttachmentContent(attachment);
 
       return content.kind == 'text' ? content.text : content.data;

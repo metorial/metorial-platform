@@ -1,5 +1,6 @@
 import { combineQueueProcessors } from '@metorial/queue';
 import './listeners/actorRetention';
+import { deleteProjectQueueProcessor } from './queues/deleteProject';
 import { generateAssistantConversationTitleQueueProcessor } from './queues/generateConversationTitle';
 import { processAssistantRequestQueueProcessor } from './queues/processRequest';
 import { subspaceIntegrationCleanupProcessor } from './queues/subspaceIntegrationCleanup';
@@ -17,6 +18,7 @@ export { generateAssistantConversationTitleQueue } from './queues/generateConver
 export { processAssistantRequestQueue } from './queues/processRequest';
 
 export let productAssistantQueueProcessor = combineQueueProcessors([
+  deleteProjectQueueProcessor,
   generateAssistantConversationTitleQueueProcessor,
   processAssistantRequestQueueProcessor,
   subspaceIntegrationCleanupProcessor

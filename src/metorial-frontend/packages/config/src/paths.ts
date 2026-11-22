@@ -1054,6 +1054,44 @@ let InstancePaths = Object.assign(
         ...subPages
       );
     },
+    assistantProjects: (
+      organization: EntityParam,
+      project: EntityParam,
+      instance: EntityParam,
+      ...subPages: SubPages
+    ) => InstancePaths(organization, project, instance, 'assistant', 'projects', ...subPages),
+    assistantProject: (
+      organization: EntityParam,
+      project: EntityParam,
+      instance: EntityParam,
+      id?: string,
+      ...subPages: SubPages
+    ) => {
+      if (!id) return '#';
+      return InstancePaths(
+        organization,
+        project,
+        instance,
+        'assistant',
+        'projects',
+        id,
+        ...subPages
+      );
+    },
+    assistantConversations: (
+      organization: EntityParam,
+      project: EntityParam,
+      instance: EntityParam,
+      ...subPages: SubPages
+    ) =>
+      InstancePaths(
+        organization,
+        project,
+        instance,
+        'assistant',
+        'conversations',
+        ...subPages
+      ),
 
     magicMcp: {
       server: (

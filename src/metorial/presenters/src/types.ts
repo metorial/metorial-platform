@@ -212,12 +212,15 @@ import type { EnrichedProviderTemplate } from '@metorial/module-magic';
 import type { PolicyDocument, ProjectBrandOverride } from '@metorial/module-organization';
 import type {
   AvailableProductAssistant,
-  ProductAssistantActorFileRecord,
   ProductAssistantActorPreferenceValue,
   ProductAssistantConversationAttachmentRecord,
   ProductAssistantConversationItemWithMessage,
   ProductAssistantConversationSkillRecord,
-  ProductAssistantConversationWithAssistant
+  ProductAssistantConversationWithAssistant,
+  ProductAssistantProjectFileRecord,
+  ProductAssistantProjectRecord,
+  ProductAssistantProjectSkillRecord,
+  ProductAssistantScopedFileRecord
 } from '@metorial/module-product-assistant';
 import {
   resourceActorPresentationInclude,
@@ -1412,11 +1415,6 @@ export let assistantPreferenceType = PresentableType.create<{
   preference: ProductAssistantActorPreferenceValue;
 }>()('assistant_preference');
 
-export let assistantFileType = PresentableType.create<{
-  assistant: AvailableProductAssistant;
-  file: ProductAssistantActorFileRecord;
-}>()('assistant_file');
-
 export let assistantConversationType = PresentableType.create<{
   assistantConversation: ProductAssistantConversationWithAssistant;
   organization: Organization;
@@ -1431,6 +1429,24 @@ export let assistantConversationAttachmentType = PresentableType.create<{
 export let assistantConversationSkillType = PresentableType.create<{
   conversationSkill: ProductAssistantConversationSkillRecord;
 }>()('assistant_conversation_skill');
+
+export let assistantProjectType = PresentableType.create<{
+  assistantProject: ProductAssistantProjectRecord;
+}>()('assistant_project');
+
+export let assistantProjectFileType = PresentableType.create<{
+  projectFile: ProductAssistantProjectFileRecord;
+  content?: { encoding: 'utf-8' | 'base64'; data: string };
+}>()('assistant_project_file');
+
+export let assistantProjectSkillType = PresentableType.create<{
+  projectSkill: ProductAssistantProjectSkillRecord;
+}>()('assistant_project_skill');
+
+export let assistantScopedFileType = PresentableType.create<{
+  scopedFile: ProductAssistantScopedFileRecord;
+  content?: { encoding: 'utf-8' | 'base64'; data: string };
+}>()('assistant_scoped_file');
 
 export let assistantMessageType = PresentableType.create<{
   assistantConversationItem: ProductAssistantConversationItemWithMessage;

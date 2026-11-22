@@ -10,3 +10,4 @@ export let SkillAssistantDock = dynamicComponent(() =>
 export let SkillStartInput = dynamicComponent<Parameters<typeof _SkillStartInput>>(() =>
   import('./components/skillStartInput').then(m => m.SkillStartInput)
 );
+export type { AssistantProjectNavigation } from './lib/projectNavigation';

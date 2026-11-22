@@ -2,11 +2,10 @@ import type { FileContent, MkdirOptions, CpOptions, RmOptions } from 'just-bash'
 import { posix as path } from 'node:path';
 import { InMemoryFs } from '../sandbox/bash';
 import {
-  actorAreaMaxBytes,
-  actorAreaMaxFiles,
-  actorFileMaxBytes,
-  actorFileMaxPathLength,
-  actorFileMaxSegmentLength
+  areaFileMaxPathLength,
+  areaFileMaxSegmentLength,
+  personalMemoryLimits,
+  type ActorAreaLimits
 } from './limits';
 
 export class ActorWorkspaceFsError extends Error {
@@ -23,7 +22,7 @@ let encoder = new TextEncoder();
 let byteLength = (content: FileContent) =>
   typeof content == 'string' ? encoder.encode(content).byteLength : content.byteLength;
 
-export let normalizeActorFilePath = (value: string) => {
+export let normalizeAreaFilePath = (value: string) => {
   let normalized = path.normalize(`/${value}`);
   return normalized.length > 1 && normalized.endsWith('/')
     ? normalized.slice(0, -1)
@@ -32,19 +31,19 @@ export let normalizeActorFilePath = (value: string) => {
 
 let invalidSegmentPattern = /[\u0000-\u001f\u007f\\]/;
 
-export let assertValidActorFilePath = (filePath: string) => {
-  if (filePath.length > actorFileMaxPathLength) {
+export let assertValidAreaFilePath = (filePath: string) => {
+  if (filePath.length > areaFileMaxPathLength) {
     throw new ActorWorkspaceFsError(
       'EINVAL',
-      `path is longer than ${actorFileMaxPathLength} characters`
+      `path is longer than ${areaFileMaxPathLength} characters`
     );
   }
 
   for (let segment of filePath.split('/')) {
-    if (segment.length > actorFileMaxSegmentLength) {
+    if (segment.length > areaFileMaxSegmentLength) {
       throw new ActorWorkspaceFsError(
         'EINVAL',
-        `path segment is longer than ${actorFileMaxSegmentLength} characters`
+        `path segment is longer than ${areaFileMaxSegmentLength} characters`
       );
     }
     if (invalidSegmentPattern.test(segment)) {
@@ -54,6 +53,13 @@ export let assertValidActorFilePath = (filePath: string) => {
 };
 
 export class ActorAreaFs extends InMemoryFs {
+  private readonly limits: ActorAreaLimits;
+
+  constructor(limits: Partial<ActorAreaLimits> = {}) {
+    super();
+    this.limits = { ...personalMemoryLimits, ...limits };
+  }
+
   async listFilePaths() {
     let filePaths: string[] = [];
 
@@ -77,10 +83,10 @@ export class ActorAreaFs extends InMemoryFs {
   }
 
   private async assertWithinLimits(filePath: string, nextSize: number) {
-    if (nextSize > actorFileMaxBytes) {
+    if (nextSize > this.limits.maxFileBytes) {
       throw new ActorWorkspaceFsError(
         'EFBIG',
-        `'${filePath}' would be ${nextSize} bytes, the limit is ${actorFileMaxBytes} bytes per file`
+        `'${filePath}' would be ${nextSize} bytes, the limit is ${this.limits.maxFileBytes} bytes per file`
       );
     }
 
@@ -88,32 +94,32 @@ export class ActorAreaFs extends InMemoryFs {
     let previousSize = exists ? (await super.stat(filePath)).size : 0;
     let usage = await this.areaUsage();
 
-    if (!exists && usage.files >= actorAreaMaxFiles) {
+    if (!exists && usage.files >= this.limits.maxFiles) {
       throw new ActorWorkspaceFsError(
         'ENOSPC',
-        `this area cannot hold more than ${actorAreaMaxFiles} files`
+        `this area cannot hold more than ${this.limits.maxFiles} files`
       );
     }
 
-    if (usage.bytes - previousSize + nextSize > actorAreaMaxBytes) {
+    if (usage.bytes - previousSize + nextSize > this.limits.maxBytes) {
       throw new ActorWorkspaceFsError(
         'ENOSPC',
-        `this area cannot hold more than ${actorAreaMaxBytes} bytes in total`
+        `this area cannot hold more than ${this.limits.maxBytes} bytes in total`
       );
     }
   }
 
   async writeFile(filePath: string, content: FileContent, options?: any) {
-    let normalized = normalizeActorFilePath(filePath);
-    assertValidActorFilePath(normalized);
+    let normalized = normalizeAreaFilePath(filePath);
+    assertValidAreaFilePath(normalized);
     await this.assertWithinLimits(normalized, byteLength(content));
 
     await super.writeFile(normalized, content, options);
   }
 
   async appendFile(filePath: string, content: FileContent, options?: any) {
-    let normalized = normalizeActorFilePath(filePath);
-    assertValidActorFilePath(normalized);
+    let normalized = normalizeAreaFilePath(filePath);
+    assertValidAreaFilePath(normalized);
 
     let existing = (await super.exists(normalized))
       ? (await super.readFileBuffer(normalized)).byteLength
@@ -124,16 +130,16 @@ export class ActorAreaFs extends InMemoryFs {
   }
 
   async mkdir(filePath: string, options?: MkdirOptions) {
-    let normalized = normalizeActorFilePath(filePath);
-    assertValidActorFilePath(normalized);
+    let normalized = normalizeAreaFilePath(filePath);
+    assertValidAreaFilePath(normalized);
 
     await super.mkdir(normalized, options);
   }
 
   async cp(src: string, dest: string, options?: CpOptions) {
-    let from = normalizeActorFilePath(src);
-    let to = normalizeActorFilePath(dest);
-    assertValidActorFilePath(to);
+    let from = normalizeAreaFilePath(src);
+    let to = normalizeAreaFilePath(dest);
+    assertValidAreaFilePath(to);
 
     let sourceStat = await super.stat(from);
     if (sourceStat.isFile) {
@@ -159,14 +165,14 @@ export class ActorAreaFs extends InMemoryFs {
   }
 
   async mv(src: string, dest: string) {
-    let to = normalizeActorFilePath(dest);
-    assertValidActorFilePath(to);
+    let to = normalizeAreaFilePath(dest);
+    assertValidAreaFilePath(to);
 
-    await super.mv(normalizeActorFilePath(src), to);
+    await super.mv(normalizeAreaFilePath(src), to);
   }
 
   async rm(filePath: string, options?: RmOptions) {
-    await super.rm(normalizeActorFilePath(filePath), options);
+    await super.rm(normalizeAreaFilePath(filePath), options);
   }
 
   async symlink(_target: string, linkPath: string): Promise<void> {

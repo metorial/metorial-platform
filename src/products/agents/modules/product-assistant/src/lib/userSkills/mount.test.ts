@@ -213,3 +213,25 @@ describe('createUserSkillsMount', () => {
     expect(mounted[0]).toMatchObject({ name: 'Al pha', description: 'one two three' });
   });
 });
+
+describe('createUserSkillsMount with merged project skills', () => {
+  it('keeps the source of each skill and gives project skills the first slugs', async () => {
+    storeEntries.set('store_p', entries('# P'));
+    storeEntries.set('store_c', entries('# C'));
+
+    let { entries: mounted, fs } = await createUserSkillsMount({
+      ...scope,
+      resolved: [
+        skill('p', 'Report', { source: 'project' }),
+        skill('c', 'Report', { source: 'conversation' })
+      ]
+    });
+
+    expect(mounted.map(item => [item.slug, item.source])).toEqual([
+      ['report', 'project'],
+      ['report-2', 'conversation']
+    ]);
+    expect(await fs.readFile('/report/SKILL.md')).toBe('# P');
+    expect(await fs.readFile('/report-2/SKILL.md')).toBe('# C');
+  });
+});

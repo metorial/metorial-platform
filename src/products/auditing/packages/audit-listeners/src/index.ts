@@ -5,6 +5,7 @@ export * from './apiKey';
 export * from './assistantActorData';
 export * from './assistantConversationAttachment';
 export * from './assistantConversationSkill';
+export * from './assistantProject';
 export * from './auditLogRetention';
 export * from './auditLogStream';
 export * from './consumer';

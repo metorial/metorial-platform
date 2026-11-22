@@ -174,7 +174,8 @@ export let createUserSkillsMount = async (d: {
       slug: item.slug,
       name: truncate(toSingleLine(item.skill.name)),
       description: await loadDescription(item.skill, item.skillFs),
-      path: `${userSkillsMountPath}/${item.slug}`
+      path: `${userSkillsMountPath}/${item.slug}`,
+      source: item.skill.source
     }))
   );
 

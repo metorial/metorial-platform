@@ -29,7 +29,15 @@ import {
   viewAttachmentToolName
 } from '../../../lib/attachments';
 import {
+  createProjectFileImageLoader,
+  createProjectFilesMount,
+  loadProjectContext,
+  renderProjectSection,
+  resolveProjectSkills
+} from '../../../lib/projects';
+import {
   createUserSkillsMount,
+  mergeUserSkills,
   renderUserSkillsSection,
   userSkillsMountPath
 } from '../../../lib/userSkills';
@@ -160,13 +168,19 @@ export let dashboardAssistantImplementation = implementation({
       claims: request.access
     });
 
+    let projectContext = await loadProjectContext({ conversation: d.conversation });
+
     let [catalog, preference, workspace] = await Promise.all([
       getAgentApiCatalog(request.surface),
       productAssistantActorPreferenceService.get({
         assistant: d.assistant,
         actor: access.actor
       }),
-      createActorWorkspace({ assistant: d.assistant, actor: access.actor })
+      createActorWorkspace({
+        actor: access.actor,
+        conversation: d.conversation,
+        assistantProject: projectContext?.project
+      })
     ]);
 
     let writeApproval = resolveWriteApproval({
@@ -185,11 +199,25 @@ export let dashboardAssistantImplementation = implementation({
       })
     });
 
-    let userSkills = await productAssistantConversationSkillService.resolveForRequest({
-      project: d.project,
-      instance: d.instance,
-      conversation: d.conversation,
-      access
+    let [conversationSkills, projectSkills] = await Promise.all([
+      productAssistantConversationSkillService.resolveForRequest({
+        project: d.project,
+        instance: d.instance,
+        conversation: d.conversation,
+        access
+      }),
+      projectContext
+        ? resolveProjectSkills({
+            project: d.project,
+            instance: d.instance,
+            access,
+            context: projectContext
+          })
+        : undefined
+    ]);
+    let userSkills = mergeUserSkills({
+      project: projectSkills,
+      conversation: conversationSkills
     });
     let userSkillsMount = await createUserSkillsMount({
       project: d.project,
@@ -203,12 +231,27 @@ export let dashboardAssistantImplementation = implementation({
       actor: access.actor,
       messageChainIds: d.messageChainIds
     });
-    let viewAttachment = createViewAttachmentTool({
+    let projectFilesMount = projectContext
+      ? await createProjectFilesMount({ files: projectContext.files })
+      : undefined;
+
+    let loadAttachmentImage = createAttachmentImageLoader({
       entries: attachmentsMount.entries,
-      loadImage: createAttachmentImageLoader({
-        entries: attachmentsMount.entries,
-        conversation: d.conversation
-      })
+      conversation: d.conversation
+    });
+    let loadProjectImage =
+      projectContext && projectFilesMount
+        ? createProjectFileImageLoader({
+            entries: projectFilesMount.entries,
+            assistantProject: projectContext.project
+          })
+        : undefined;
+    let viewAttachment = createViewAttachmentTool({
+      entries: [...attachmentsMount.entries, ...(projectFilesMount?.entries ?? [])],
+      loadImage: async path =>
+        loadProjectImage && path.startsWith(`${WORKSPACE_PATHS.projectFiles}/`)
+          ? await loadProjectImage(path)
+          : await loadAttachmentImage(path)
     });
 
     let dashboardSandbox = await createDashboardSandbox({
@@ -216,6 +259,16 @@ export let dashboardAssistantImplementation = implementation({
       agentsMd: renderAgentsMd({
         surface: request.surface,
         catalog,
+        inProject: !!projectContext,
+        projectSection:
+          projectContext && projectFilesMount
+            ? renderProjectSection({
+                project: projectContext.project,
+                files: projectFilesMount.entries,
+                skillCount: userSkillsMount.entries.filter(entry => entry.source == 'project')
+                  .length
+              })
+            : undefined,
         extraSections: [
           renderAttachmentsSection(attachmentsMount.entries),
           renderUserSkillsSection({
@@ -226,6 +279,9 @@ export let dashboardAssistantImplementation = implementation({
       }),
       workspaceFs: workspace.workspaceFs,
       memoriesFs: workspace.memoriesFs,
+      projectWorkspaceFs: workspace.projectWorkspaceFs,
+      projectMemoriesFs: workspace.projectMemoriesFs,
+      projectFilesFs: projectFilesMount?.fs,
       extraMounts: [
         { mountPoint: userSkillsMountPath, filesystem: userSkillsMount.fs },
         { mountPoint: WORKSPACE_PATHS.attachments, filesystem: attachmentsMount.fs }
@@ -254,6 +310,13 @@ export let dashboardAssistantImplementation = implementation({
         surface: request.surface,
         page: request.page,
         memoryIndex: await workspace.readMemoryIndex(),
+        project: projectContext
+          ? {
+              name: projectContext.project.name,
+              instructions: projectContext.project.instructions,
+              memoryIndex: await workspace.readProjectMemoryIndex()
+            }
+          : null,
         writeApproval
       }),
       filesystem: dashboardSandbox.sandbox.fs,

@@ -22,6 +22,7 @@ import {
   AssistantComposer,
   AssistantFilesPanel,
   AssistantTranscript,
+  ConversationProjectBar,
   getMessageAttachments,
   getMessageText,
   hasOpenApprovals,
@@ -35,6 +36,7 @@ import {
   type SkillChipItem
 } from '../components';
 import { getAssistantPageContext } from '../lib/pageContext';
+import type { AssistantProjectNavigation } from '../lib/projectNavigation';
 import { useAttachmentUploads } from '../lib/useAttachmentUploads';
 
 type SubmittedAttachment = NonNullable<
@@ -184,6 +186,7 @@ let AssistantConversationSceneInner = (p: {
   layout?: 'page' | 'embedded';
   suggestions?: AssistantSuggestion[];
   setRestrictHeight?: (enabled: boolean) => void;
+  projectNavigation?: AssistantProjectNavigation;
   renderHeader?: (d: {
     title?: string | null;
     assistantName?: string | null;
@@ -658,6 +661,14 @@ let AssistantConversationSceneInner = (p: {
       <ConversationLayout data-layout={p.layout ?? 'page'}>
         {history.streamError && <Error>{history.streamError}</Error>}
 
+        {isDashboardAgent && assistantConversationId && (
+          <ConversationProjectBar
+            conversationId={assistantConversationId}
+            projectId={history.conversation.data?.assistantProjectId ?? null}
+            navigation={p.projectNavigation}
+          />
+        )}
+
         <TranscriptPanel>
           <AssistantAttachmentContext.Provider value={attachmentScope}>
             <AssistantApprovalContext.Provider value={approvalContext}>
@@ -768,8 +779,8 @@ let AssistantConversationSceneInner = (p: {
           <AssistantFilesPanel
             isOpen={isFilesOpen}
             onOpenChange={setIsFilesOpen}
-            assistantId={assistant.id}
             conversationId={assistantConversationId}
+            projectId={history.conversation.data?.assistantProjectId ?? null}
           />
         )}
       </ConversationLayout>

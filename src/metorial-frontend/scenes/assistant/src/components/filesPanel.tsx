@@ -2,216 +2,224 @@ import { renderWithLoader, renderWithPagination } from '@metorial/data-hooks';
 import {
   useAssistantAttachments,
   useAssistantConversationSkills,
-  useAssistantFile,
-  useAssistantFiles,
+  useAssistantMemories,
+  useAssistantMemory,
   useCurrentInstance,
   useCurrentOrganization,
   useDeleteAssistantAttachment,
-  useDeleteAssistantFile,
-  useDetachAssistantSkill,
-  type AssistantFile,
-  type AssistantFileArea
+  useDeleteAssistantMemory,
+  useDetachAssistantSkill
 } from '@metorial/state';
-import { Button, confirm, Panel, Select, Tabs, Text, theme } from '@metorial/ui';
+import { Button, confirm, Panel, Tabs, Text } from '@metorial/ui';
 import { RiArrowLeftLine } from '@remixicon/react';
 import { useState } from 'react';
-import styled from 'styled-components';
 import { formatBytes } from '../lib/attachmentRules';
 import { unavailableSkillHint } from './attachmentChips';
 import { AttachmentContentView } from './attachmentPreview';
-import { getCodeLanguage, JsonBlock, ToolMetaChip } from './tools/shared';
+import {
+  FileActions,
+  FileInfo,
+  FileList,
+  FileMeta,
+  FilePath,
+  FileRow,
+  FileSection,
+  FileSectionDescription,
+  FileSectionTitle,
+  FileToolbar
+} from './fileList';
+import { ProjectFilesTab } from './projectFilesTab';
+import { ProjectSkillsTab } from './projectSkillsTab';
+import {
+  ConversationScopedFileDetail,
+  ConversationWorkspaceListing,
+  ProjectAreaListing,
+  ProjectScopedFileDetail,
+  ScopedFileDetailView,
+  FileRows,
+  confirmDeleteFile,
+  scopedAreaLabels,
+  type FileRowData
+} from './scopedFiles';
+import { ToolMetaChip } from './tools/shared';
 
-let FileList = styled.div`
-  display: flex;
-  flex-direction: column;
-`;
+let personalFilePageSize = 25;
 
-let FileRow = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid ${theme.colors.gray400};
+type SelectedFile =
+  | { section: 'scratch'; id: string }
+  | { section: 'project_workspace'; id: string }
+  | { section: 'project_memory'; id: string }
+  | { section: 'personal'; id: string };
 
-  &:last-child {
-    border-bottom: none;
-  }
-`;
+let sectionBackLabels: Record<SelectedFile['section'], string> = {
+  scratch: 'All Files',
+  project_workspace: 'All Files',
+  project_memory: 'All Files',
+  personal: 'All Files'
+};
 
-let FileInfo = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-`;
-
-let FilePath = styled.p`
-  font-size: 13px;
-  font-weight: 600;
-  color: ${theme.colors.foreground};
-  overflow-wrap: anywhere;
-`;
-
-let FileMeta = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-`;
-
-let FileActions = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-`;
-
-let Toolbar = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-`;
-
-let areaItems = [
-  { id: 'all', label: 'All Files' },
-  { id: 'workspace', label: 'Workspace' },
-  { id: 'memories', label: 'Memories' }
-];
-
-let areaLabel = (area: AssistantFileArea) => (area == 'memories' ? 'Memories' : 'Workspace');
-
-let FileContent = (p: { assistantId: string; fileId: string; onBack: () => void }) => {
+let PersonalMemoryDetail = (p: { fileId: string; onBack: () => void }) => {
   let organization = useCurrentOrganization();
   let instance = useCurrentInstance();
-  let file = useAssistantFile(
-    organization.data?.id,
-    instance.data?.id,
-    p.assistantId,
-    p.fileId
-  );
+  let file = useAssistantMemory(organization.data?.id, instance.data?.id, p.fileId);
 
   return renderWithLoader({ file })(({ file }) => (
-    <>
-      <Toolbar>
-        <Button
-          type="button"
-          size="2"
-          variant="outline"
-          iconLeft={<RiArrowLeftLine />}
-          onClick={p.onBack}
-        >
-          All Files
-        </Button>
-
-        <FileMeta>
-          <ToolMetaChip>{areaLabel(file.data.area)}</ToolMetaChip>
-          <Text size="1">{formatBytes(file.data.byteSize)}</Text>
-        </FileMeta>
-      </Toolbar>
-
-      <FilePath style={{ marginBottom: 12 }}>{file.data.path}</FilePath>
-
-      {file.data.content ? (
-        <JsonBlock
-          value={file.data.content}
-          language={getCodeLanguage(file.data.path)}
-          lineNumbers
-        />
-      ) : (
-        <Text size="2">This file is empty.</Text>
-      )}
-    </>
+    <ScopedFileDetailView
+      file={{
+        path: file.data.path,
+        size: file.data.size,
+        content: file.data.content
+      }}
+      areaLabel={scopedAreaLabels.personal_memories}
+      backLabel={sectionBackLabels.personal}
+      onBack={p.onBack}
+    />
   ));
 };
 
-let FileListing = (p: { assistantId: string; onView: (file: AssistantFile) => void }) => {
+let PersonalMemoryListing = (p: { onView: (file: FileRowData) => void }) => {
   let organization = useCurrentOrganization();
   let instance = useCurrentInstance();
-  let [area, setArea] = useState<AssistantFileArea | 'all'>('all');
-  let files = useAssistantFiles(organization.data?.id, instance.data?.id, p.assistantId, {
-    limit: 50,
-    order: 'asc',
-    area: area == 'all' ? undefined : area
+  let files = useAssistantMemories(organization.data?.id, instance.data?.id, {
+    limit: personalFilePageSize,
+    order: 'asc'
   });
-  let deleteFile = useDeleteAssistantFile();
+  let deleteFile = useDeleteAssistantMemory();
 
   return (
     <>
-      <Toolbar>
-        <Select
-          size="2"
-          label="Area"
-          hideLabel
-          value={area}
-          onChange={value => setArea(value == 'all' ? 'all' : (value as AssistantFileArea))}
-          items={areaItems}
-        />
-      </Toolbar>
-
       <deleteFile.RenderError />
 
-      {renderWithPagination(files, {
-        emptyState: <Text size="2">The agent has not saved any files yet.</Text>,
-        hidePaginationWhenUnavailable: true
-      })(({ data }) =>
-        data.items.length ? (
-          <FileList>
-            {data.items.map(file => (
-              <FileRow key={file.id}>
-                <FileInfo>
-                  <FilePath>{file.path}</FilePath>
+      {renderWithPagination(files, { hidePaginationWhenUnavailable: true })(({ data }) => (
+        <FileRows
+          files={data.items.map(file => ({
+            id: file.id,
+            path: file.path,
+            size: file.size,
+            updatedAt: file.updatedAt
+          }))}
+          emptyText="The agent has not saved any personal memories yet."
+          isDeleting={deleteFile.isLoading}
+          onView={p.onView}
+          onDelete={file =>
+            confirmDeleteFile({
+              path: file.path,
+              note: 'It applies to all of your conversations, in and outside projects.',
+              onConfirm: () =>
+                void deleteFile.mutate({
+                  organizationId: organization.data!.id,
+                  instanceId: instance.data!.id,
+                  assistantScopedFileId: file.id
+                })
+            })
+          }
+        />
+      ))}
+    </>
+  );
+};
 
-                  <FileMeta>
-                    <ToolMetaChip>{areaLabel(file.area)}</ToolMetaChip>
-                    <Text size="1">{formatBytes(file.byteSize)}</Text>
-                    <Text size="1">Updated {file.updatedAt.toLocaleString()}</Text>
-                  </FileMeta>
-                </FileInfo>
+let FilesSection = (p: { title: string; description: string; children: React.ReactNode }) => (
+  <FileSection>
+    <FileSectionTitle>{p.title}</FileSectionTitle>
+    <FileSectionDescription>{p.description}</FileSectionDescription>
 
-                <FileActions>
-                  <Button
-                    type="button"
-                    size="2"
-                    variant="outline"
-                    onClick={() => p.onView(file)}
-                  >
-                    View
-                  </Button>
+    {p.children}
+  </FileSection>
+);
 
-                  <Button
-                    type="button"
-                    size="2"
-                    variant="outline"
-                    color="red"
-                    disabled={deleteFile.isLoading}
-                    onClick={() =>
-                      confirm({
-                        title: 'Delete File',
-                        description: `${file.path} will be permanently deleted. The agent will no longer be able to use it.`,
-                        confirmText: 'Delete',
-                        onConfirm: () =>
-                          void deleteFile.mutate({
-                            organizationId: organization.data!.id,
-                            instanceId: instance.data!.id,
-                            assistantId: p.assistantId,
-                            assistantFileId: file.id
-                          })
-                      })
-                    }
-                  >
-                    Delete
-                  </Button>
-                </FileActions>
-              </FileRow>
-            ))}
-          </FileList>
-        ) : (
-          <Text size="2">The agent has not saved any files yet.</Text>
-        )
+let GroupedFiles = (p: { conversationId?: string | null; projectId?: string | null }) => {
+  let [selected, setSelected] = useState<SelectedFile | null>(null);
+  let back = () => setSelected(null);
+
+  if (selected?.section == 'scratch' && p.conversationId) {
+    return (
+      <ConversationScopedFileDetail
+        conversationId={p.conversationId}
+        fileId={selected.id}
+        backLabel={sectionBackLabels.scratch}
+        onBack={back}
+      />
+    );
+  }
+
+  if (selected?.section == 'project_workspace' && p.projectId) {
+    return (
+      <ProjectScopedFileDetail
+        projectId={p.projectId}
+        fileId={selected.id}
+        backLabel={sectionBackLabels.project_workspace}
+        onBack={back}
+      />
+    );
+  }
+
+  if (selected?.section == 'project_memory' && p.projectId) {
+    return (
+      <ProjectScopedFileDetail
+        projectId={p.projectId}
+        fileId={selected.id}
+        backLabel={sectionBackLabels.project_memory}
+        onBack={back}
+      />
+    );
+  }
+
+  if (selected?.section == 'personal') {
+    return <PersonalMemoryDetail fileId={selected.id} onBack={back} />;
+  }
+
+  return (
+    <>
+      {p.conversationId && (
+        <FilesSection
+          title="Scratch"
+          description="Working files for this conversation only. They are not shared with other conversations."
+        >
+          <ConversationWorkspaceListing
+            conversationId={p.conversationId}
+            emptyText="The agent has not saved any scratch files in this conversation yet."
+            onView={file => setSelected({ section: 'scratch', id: file.id })}
+          />
+        </FilesSection>
       )}
+
+      {p.projectId && (
+        <>
+          <FilesSection
+            title="Project Workspace"
+            description="Working files shared by every conversation in this project."
+          >
+            <ProjectAreaListing
+              projectId={p.projectId}
+              area="workspace"
+              emptyText="The agent has not saved any workspace files in this project yet."
+              onView={file => setSelected({ section: 'project_workspace', id: file.id })}
+            />
+          </FilesSection>
+
+          <FilesSection
+            title="Project Memory"
+            description="Notes the agent keeps for this project and reads in every conversation in it."
+          >
+            <ProjectAreaListing
+              projectId={p.projectId}
+              area="memories"
+              emptyText="The agent has not saved any memories in this project yet."
+              onView={file => setSelected({ section: 'project_memory', id: file.id })}
+            />
+          </FilesSection>
+        </>
+      )}
+
+      <FilesSection
+        title="Personal Memory"
+        description="Notes the agent keeps about you across all of your conversations."
+      >
+        <PersonalMemoryListing
+          onView={file => setSelected({ section: 'personal', id: file.id })}
+        />
+      </FilesSection>
     </>
   );
 };
@@ -301,7 +309,7 @@ let AttachmentView = (p: {
   onBack: () => void;
 }) => (
   <>
-    <Toolbar>
+    <FileToolbar>
       <Button
         type="button"
         size="2"
@@ -311,7 +319,7 @@ let AttachmentView = (p: {
       >
         All Attachments
       </Button>
-    </Toolbar>
+    </FileToolbar>
 
     <FilePath style={{ marginBottom: 12 }}>{p.attachment.name}</FilePath>
 
@@ -390,20 +398,20 @@ let SkillsListing = (p: { conversationId: string }) => {
   );
 };
 
-type FilesPanelTab = 'files' | 'attachments' | 'skills';
+type FilesPanelTab = 'files' | 'attachments' | 'skills' | 'project';
 
 export let AssistantFilesPanel = (p: {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  assistantId: string;
   conversationId?: string | null;
+  projectId?: string | null;
 }) => {
   let [tab, setTab] = useState<FilesPanelTab>('files');
-  let [selectedFileId, setSelectedFileId] = useState<string | null>(null);
   let [selectedAttachment, setSelectedAttachment] = useState<{
     id: string;
     name: string;
   } | null>(null);
+  let [filesKey, setFilesKey] = useState(0);
 
   let tabs = [
     { id: 'files', label: 'Files' },
@@ -412,7 +420,8 @@ export let AssistantFilesPanel = (p: {
           { id: 'attachments', label: 'Attachments' },
           { id: 'skills', label: 'Skills' }
         ]
-      : [])
+      : []),
+    ...(p.projectId ? [{ id: 'project', label: 'Project' }] : [])
   ];
 
   return (
@@ -420,8 +429,8 @@ export let AssistantFilesPanel = (p: {
       isOpen={p.isOpen}
       onOpenChange={isOpen => {
         if (!isOpen) {
-          setSelectedFileId(null);
           setSelectedAttachment(null);
+          setFilesKey(key => key + 1);
         }
         p.onOpenChange(isOpen);
       }}
@@ -430,8 +439,8 @@ export let AssistantFilesPanel = (p: {
       <Panel.Header>
         <Panel.Title>Agent Files</Panel.Title>
         <Panel.Description>
-          Notes and memories the agent saved for later, plus the files and skills attached to
-          this conversation.
+          Files and memories the agent saved, plus the files and skills attached to this
+          conversation.
         </Panel.Description>
       </Panel.Header>
 
@@ -442,25 +451,19 @@ export let AssistantFilesPanel = (p: {
             tabs={tabs}
             action={id => {
               setTab(id as FilesPanelTab);
-              setSelectedFileId(null);
               setSelectedAttachment(null);
+              setFilesKey(key => key + 1);
             }}
           />
         )}
 
-        {tab == 'files' &&
-          (selectedFileId ? (
-            <FileContent
-              assistantId={p.assistantId}
-              fileId={selectedFileId}
-              onBack={() => setSelectedFileId(null)}
-            />
-          ) : (
-            <FileListing
-              assistantId={p.assistantId}
-              onView={file => setSelectedFileId(file.id)}
-            />
-          ))}
+        {tab == 'files' && (
+          <GroupedFiles
+            key={filesKey}
+            conversationId={p.conversationId}
+            projectId={p.projectId}
+          />
+        )}
 
         {tab == 'attachments' &&
           p.conversationId &&
@@ -479,6 +482,24 @@ export let AssistantFilesPanel = (p: {
 
         {tab == 'skills' && p.conversationId && (
           <SkillsListing conversationId={p.conversationId} />
+        )}
+
+        {tab == 'project' && p.projectId && (
+          <>
+            <FilesSection
+              title="Project Files"
+              description="Reference files every conversation in this project can read."
+            >
+              <ProjectFilesTab projectId={p.projectId} readOnly />
+            </FilesSection>
+
+            <FilesSection
+              title="Project Skills"
+              description="Skills the agent can use in every conversation in this project."
+            >
+              <ProjectSkillsTab projectId={p.projectId} readOnly />
+            </FilesSection>
+          </>
         )}
       </Panel.Content>
     </Panel.Wrapper>

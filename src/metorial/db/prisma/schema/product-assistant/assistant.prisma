@@ -41,7 +41,6 @@ model ProductAssistant {
   assistantMessages      ProductAssistantMessage[]
   modelRuns              ProductAssistantModelRun[]
   actorPreferences       ProductAssistantActorPreference[]
-  actorFiles             ProductAssistantActorFile[]
 
   @@index([projectOid])
   @@index([implementationOid])
