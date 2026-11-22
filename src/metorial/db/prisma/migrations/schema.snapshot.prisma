@@ -5865,6 +5865,60 @@ model OutpostAccess {
   @@unique([outpostOid, instanceOid])
 }
 
+enum ProductAssistantWriteApproval {
+  ask
+  allow_all
+}
+
+enum ProductAssistantActorFileArea {
+  workspace
+  memories
+}
+
+model ProductAssistantActorPreference {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  writeApproval ProductAssistantWriteApproval @default(ask)
+
+  assistantOid BigInt
+  assistant    ProductAssistant @relation(fields: [assistantOid], references: [oid], onDelete: Cascade)
+
+  resourceActorOid BigInt
+  resourceActor    ResourceActor @relation(fields: [resourceActorOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([assistantOid, resourceActorOid])
+  @@index([resourceActorOid])
+}
+
+model ProductAssistantActorFile {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  area ProductAssistantActorFileArea
+  path String
+
+  content  Bytes
+  byteSize Int
+  sha256   String
+  version  Int    @default(1)
+
+  assistantOid BigInt
+  assistant    ProductAssistant @relation(fields: [assistantOid], references: [oid], onDelete: Cascade)
+
+  resourceActorOid BigInt
+  resourceActor    ResourceActor @relation(fields: [resourceActorOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([assistantOid, resourceActorOid, area, path])
+  @@index([resourceActorOid])
+}
+
 model ProductAssistantImplementation {
   oid BigInt @id @default(autoincrement())
   id  String @unique
@@ -5907,6 +5961,8 @@ model ProductAssistant {
   assistantRequests      ProductAssistantRequest[]
   assistantMessages      ProductAssistantMessage[]
   modelRuns              ProductAssistantModelRun[]
+  actorPreferences       ProductAssistantActorPreference[]
+  actorFiles             ProductAssistantActorFile[]
 
   @@index([projectOid])
   @@index([implementationOid])
@@ -5953,6 +6009,8 @@ model ProductAssistantConversation {
 
   /// [ProductAssistantConversationInput]
   input Json?
+
+  writeApprovalGrant ProductAssistantWriteApproval?
 
   assistantInstanceOid BigInt
   assistantInstance    ProductAssistantInstance @relation(fields: [assistantInstanceOid], references: [oid], onDelete: Cascade)
@@ -8687,6 +8745,8 @@ model ResourceActor {
   createdProductAssistantConversations     ProductAssistantConversation[]            @relation("ProductAssistantConversationCreator")
   productAssistantRequests                 ProductAssistantRequest[]
   productAssistantConversationParticipants ProductAssistantConversationParticipant[]
+  productAssistantActorPreferences         ProductAssistantActorPreference[]
+  productAssistantActorFiles               ProductAssistantActorFile[]
 
   @@unique([resourceTenantOid, identifier])
   @@unique([resourceTenantOid, consumerProfileOid])

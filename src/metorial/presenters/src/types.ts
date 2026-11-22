@@ -212,6 +212,8 @@ import type { EnrichedProviderTemplate } from '@metorial/module-magic';
 import type { PolicyDocument, ProjectBrandOverride } from '@metorial/module-organization';
 import type {
   AvailableProductAssistant,
+  ProductAssistantActorFileRecord,
+  ProductAssistantActorPreferenceValue,
   ProductAssistantConversationItemWithMessage,
   ProductAssistantConversationWithAssistant
 } from '@metorial/module-product-assistant';
@@ -1402,6 +1404,16 @@ export let assistantType = PresentableType.create<{
   assistant: AvailableProductAssistant;
   organization: Organization;
 }>()('assistant');
+
+export let assistantPreferenceType = PresentableType.create<{
+  assistant: AvailableProductAssistant;
+  preference: ProductAssistantActorPreferenceValue;
+}>()('assistant_preference');
+
+export let assistantFileType = PresentableType.create<{
+  assistant: AvailableProductAssistant;
+  file: ProductAssistantActorFileRecord;
+}>()('assistant_file');
 
 export let assistantConversationType = PresentableType.create<{
   assistantConversation: ProductAssistantConversationWithAssistant;

@@ -312,6 +312,8 @@ export let ID = createIdGenerator({
   productAssistantModelRun: idType.sorted('pamrn_'),
   productAssistantSubspaceMcpConnection: idType.sorted('pasmc_'),
   productAssistantSubspaceMcpToolCache: idType.sorted('pastc_'),
+  productAssistantActorPreference: idType.sorted('papref_'),
+  productAssistantActorFile: idType.sorted('pafile_'),
 
   auditEvent: idType.sorted('evt_'),
   auditLog: idType.sorted('aud_'),

@@ -1,6 +1,7 @@
 import { Paginator } from '@lowerdeck/pagination';
 import { v } from '@lowerdeck/validation';
 import {
+  productAssistantApprovalService,
   productAssistantMessageService,
   productAssistantRequestService
 } from '@metorial/module-product-assistant';
@@ -204,6 +205,67 @@ export let assistantMessageHandlers = {
             output: response.output
           }))
         }
+      });
+
+      return assistantMessagePresenter.present({
+        assistantConversationItem: item
+      });
+    }),
+
+  respondToApprovals: assistantMessageGroup
+    .post(
+      instancePath(
+        'conversations/:assistantConversationId/messages/:assistantMessageId/approvals',
+        'conversations.messages.approvals'
+      ),
+      {
+        name: 'Respond to assistant approvals',
+        description:
+          'Approve or deny one or more actions the assistant is waiting to take. Remembering a choice only applies to actions that change something, never to destructive ones.'
+      }
+    )
+    .use(
+      checkAccess({
+        possibleScopes: [
+          'instance.assistant.conversation:write',
+          'consumer#instance.assistant.conversation:write'
+        ]
+      })
+    )
+    .use(requireConsumerTokenForPublishableKey())
+    .body(
+      'default',
+      v.object({
+        responses: v.array(
+          v.object({
+            tool_call_id: v.string(),
+            decision: v.enumOf(['approve', 'deny']),
+            reason: v.optional(v.string())
+          })
+        ),
+        remember: v.optional(
+          v.enumOf(['conversation', 'always'], {
+            description:
+              'Stop asking for approval of changes, either for the rest of this conversation or for all conversations with this assistant'
+          })
+        )
+      })
+    )
+    .output(assistantMessagePresenter)
+    .do(async ctx => {
+      let item = await productAssistantApprovalService.respond({
+        ...getAssistantScope(ctx),
+        conversation: ctx.assistantConversation,
+        item: ctx.assistantConversationItem,
+        input: {
+          responses: ctx.body.responses.map(response => ({
+            toolCallId: response.tool_call_id,
+            decision: response.decision,
+            reason: response.reason
+          })),
+          remember: ctx.body.remember
+        },
+        auditScope: ctx.auditScope
       });
 
       return assistantMessagePresenter.present({

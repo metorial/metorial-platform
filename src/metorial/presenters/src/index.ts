@@ -51,7 +51,9 @@ import {
   v1AgentPresenter,
   v1ApiKeyPresenter,
   v1AssistantConversationPresenter,
+  v1AssistantFilePresenter,
   v1AssistantMessagePresenter,
+  v1AssistantPreferencePresenter,
   v1AssistantPresenter,
   v1AuditLogPresenter,
   v1AuditLogStreamEventPresenter,
@@ -343,7 +345,9 @@ import {
   agentType,
   apiKeyType,
   assistantConversationType,
+  assistantFileType,
   assistantMessageType,
+  assistantPreferenceType,
   assistantType,
   auditLogStreamEventType,
   auditLogStreamType,
@@ -638,6 +642,16 @@ export let assistantPresenter = declarePresenter(assistantType, {
 export let assistantConversationPresenter = declarePresenter(assistantConversationType, {
   mt_2025_01_01_dashboard: v1AssistantConversationPresenter,
   mt_2026_01_01_magnetar: v1AssistantConversationPresenter
+});
+
+export let assistantPreferencePresenter = declarePresenter(assistantPreferenceType, {
+  mt_2025_01_01_dashboard: v1AssistantPreferencePresenter,
+  mt_2026_01_01_magnetar: v1AssistantPreferencePresenter
+});
+
+export let assistantFilePresenter = declarePresenter(assistantFileType, {
+  mt_2025_01_01_dashboard: v1AssistantFilePresenter,
+  mt_2026_01_01_magnetar: v1AssistantFilePresenter
 });
 
 export let assistantMessagePresenter = declarePresenter(assistantMessageType, {

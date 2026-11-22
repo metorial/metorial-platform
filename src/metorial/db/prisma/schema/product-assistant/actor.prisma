@@ -1,0 +1,53 @@
+enum ProductAssistantWriteApproval {
+  ask
+  allow_all
+}
+
+enum ProductAssistantActorFileArea {
+  workspace
+  memories
+}
+
+model ProductAssistantActorPreference {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  writeApproval ProductAssistantWriteApproval @default(ask)
+
+  assistantOid BigInt
+  assistant    ProductAssistant @relation(fields: [assistantOid], references: [oid], onDelete: Cascade)
+
+  resourceActorOid BigInt
+  resourceActor    ResourceActor @relation(fields: [resourceActorOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([assistantOid, resourceActorOid])
+  @@index([resourceActorOid])
+}
+
+model ProductAssistantActorFile {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  area ProductAssistantActorFileArea
+  path String
+
+  content  Bytes
+  byteSize Int
+  sha256   String
+  version  Int    @default(1)
+
+  assistantOid BigInt
+  assistant    ProductAssistant @relation(fields: [assistantOid], references: [oid], onDelete: Cascade)
+
+  resourceActorOid BigInt
+  resourceActor    ResourceActor @relation(fields: [resourceActorOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([assistantOid, resourceActorOid, area, path])
+  @@index([resourceActorOid])
+}

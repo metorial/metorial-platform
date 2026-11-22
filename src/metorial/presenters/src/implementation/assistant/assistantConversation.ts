@@ -20,6 +20,7 @@ export let v1AssistantConversationPresenter = Presenter.create(assistantConversa
       opts
     ),
     root_message_id: assistantConversation.rootMessage.id,
+    write_approval_grant: assistantConversation.writeApprovalGrant,
     assistant: await v1AssistantPresenter
       .present({ assistant: assistantConversation.availableAssistant, organization }, opts)
       .run(),
@@ -36,6 +37,7 @@ export let v1AssistantConversationPresenter = Presenter.create(assistantConversa
       organization_id: v.string(),
       created_by_actor: documentParticipantActorSchema,
       root_message_id: v.string(),
+      write_approval_grant: v.nullable(v.enumOf(['ask', 'allow_all'])),
       assistant: v1AssistantPresenter.schema,
       created_at: v.date(),
       updated_at: v.date()

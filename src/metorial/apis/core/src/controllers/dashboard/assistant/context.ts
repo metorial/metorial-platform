@@ -3,6 +3,7 @@ import type { Instance, Project, ResourceActor } from '@metorial/db';
 import {
   productAssistantConversationService,
   productAssistantMessageService,
+  productAssistantService,
   type AssistantAccess
 } from '@metorial/module-product-assistant';
 import {
@@ -65,6 +66,15 @@ export let getAssistantAccess = async (
 };
 
 export let assistantInstanceGroup = instanceGroup.use(hasFlags(['ai-available']));
+
+export let assistantGroup = assistantInstanceGroup.use(async ctx => {
+  let assistant = await productAssistantService.get({
+    project: ctx.project,
+    assistantId: requireParam(ctx.params, 'assistantId')
+  });
+
+  return { assistant };
+});
 
 export let assistantConversationGroup = assistantInstanceGroup.use(async ctx => {
   let assistantConversationId = requireParam(ctx.params, 'assistantConversationId');

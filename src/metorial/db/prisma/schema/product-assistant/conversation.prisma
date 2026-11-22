@@ -7,6 +7,8 @@ model ProductAssistantConversation {
   /// [ProductAssistantConversationInput]
   input Json?
 
+  writeApprovalGrant ProductAssistantWriteApproval?
+
   assistantInstanceOid BigInt
   assistantInstance    ProductAssistantInstance @relation(fields: [assistantInstanceOid], references: [oid], onDelete: Cascade)
 

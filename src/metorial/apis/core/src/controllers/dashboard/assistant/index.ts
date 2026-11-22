@@ -1,7 +1,9 @@
 import { Controller } from '@metorial/rest';
 import { assistantHandlers } from './assistants';
 import { assistantConversationHandlers } from './conversations';
+import { assistantFileHandlers } from './files';
 import { assistantMessageHandlers } from './messages';
+import { assistantPreferenceHandlers } from './preferences';
 
 export let dashboardAssistantController = Controller.create(
   {
@@ -10,6 +12,8 @@ export let dashboardAssistantController = Controller.create(
   },
   {
     ...assistantHandlers,
+    ...assistantPreferenceHandlers,
+    ...assistantFileHandlers,
     ...assistantConversationHandlers,
     ...assistantMessageHandlers
   }

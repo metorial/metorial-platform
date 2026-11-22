@@ -22,6 +22,19 @@ export type Message = {
   parts: MessagePart[];
 };
 
+export type ToolApprovalState = {
+  approvalId: string;
+  operationKey: string;
+  group: string;
+  title: string;
+  method: string;
+  path: string;
+  effect: 'read' | 'write' | 'destructive';
+  input: unknown;
+  decision?: 'approve' | 'deny';
+  reason?: string;
+};
+
 export type ToolCallState = {
   id: string;
   input: unknown;
@@ -32,6 +45,7 @@ export type ToolCallState = {
     title: string;
     description?: string;
   };
+  approval?: ToolApprovalState;
 };
 
 export type FileExploreOperation = (
@@ -187,6 +201,13 @@ export type StateItem = {
       messagesRemoved?: number;
     }
   | {
+      type: 'tool_search';
+      toolCallId: string;
+      status: ItemStatus;
+      query: string;
+      results: string[];
+    }
+  | {
       type: 'document/edit';
       toolCallId: string;
       documentId: string;
@@ -227,6 +248,7 @@ export type RunCost = RunUsage & {
   inputCost: number;
   outputCost: number;
   totalCost: number;
+  source?: 'gateway' | 'estimate';
 };
 
 export type RunMetadata = {
@@ -238,6 +260,8 @@ export type RunMetadata = {
   usage?: RunUsage;
   usageEvents?: ({ eventType: string } & RunUsage)[];
   compactions?: Extract<StateItem, { type: 'compaction' }>[];
+  refused?: boolean;
+  costUsd?: number;
   error?: {
     message: string;
   };
