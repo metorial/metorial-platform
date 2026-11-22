@@ -1,0 +1,17 @@
+{
+  "name": "@metorial/agent-skills",
+  "version": "1.0.0",
+  "author": "Tobias Herber",
+  "license": "Apache-2.0",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "sync": "bun scripts/sync-metorial-skills.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@metorial/tsconfig": "^1.0.0",
+    "typescript": "5.9.3",
+    "vitest": "^5.0.4"
+  }
+}
