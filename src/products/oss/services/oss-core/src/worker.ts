@@ -29,6 +29,7 @@ import { organizationQueueProcessor } from '@metorial/module-organization';
 import { outpostQueueProcessor } from '@metorial/module-outpost';
 import { portalQueueProcessor } from '@metorial/module-portal';
 import { productAssistantQueueProcessor } from '@metorial/module-product-assistant';
+import { registerAgentApiVersions } from '@metorial/metorial-api-tools';
 import { ensureSystemProfile } from '@metorial/db';
 import { checkEdition } from '@metorial/editions';
 import { skillQueueProcessor as cargoSkillQueueProcessor } from '@metorial/module-skill';
@@ -44,6 +45,8 @@ import { webQueueProcessor } from '@metorial/module-web';
 import { multiRegionQueueProcessor } from '@metorial/multi-region';
 
 process.env.TZ = 'UTC';
+
+registerAgentApiVersions(async () => (await import('@metorial/api-core/src/versions')).apiVersions);
 
 await ensureSystemProfile();
 

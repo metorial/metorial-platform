@@ -1,5 +1,6 @@
 import { subspaceAuditResources } from '@metorial/audit-resources-subspace';
 import { combineResourceSets, ResourceSetNames } from '../_lib/resource';
+import { assistantResources } from './assistant';
 import { coreResources } from './core';
 import { machineAccessResources } from './machine-access';
 import { organizationResources } from './organization';
@@ -10,6 +11,7 @@ import { storageResources } from './storage';
 import { workforceResources } from './workforce';
 
 export let auditResources = combineResourceSets({
+  ...assistantResources,
   ...coreResources,
   ...organizationResources,
   ...machineAccessResources,

@@ -53,6 +53,7 @@
     "@metorial/module-magic": "1.0.0",
     "@metorial/module-organization": "1.0.0",
     "@metorial/module-outpost": "1.0.0",
+    "@metorial/metorial-api-tools": "1.0.0",
     "@metorial/module-product-assistant": "1.0.0",
     "@metorial/module-networking": "1.0.0",
     "@metorial/module-sandbox": "1.0.0",
