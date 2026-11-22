@@ -4,6 +4,8 @@ import {
 } from '@metorial/util-endpoint';
 
 import {
+  mapDashboardInstanceConversationsMessagesApprovalsBody,
+  mapDashboardInstanceConversationsMessagesApprovalsOutput,
   mapDashboardInstanceConversationsMessagesCancelOutput,
   mapDashboardInstanceConversationsMessagesCreateBody,
   mapDashboardInstanceConversationsMessagesCreateOutput,
@@ -12,6 +14,8 @@ import {
   mapDashboardInstanceConversationsMessagesHandoffResponsesOutput,
   mapDashboardInstanceConversationsMessagesListOutput,
   mapDashboardInstanceConversationsMessagesListQuery,
+  type DashboardInstanceConversationsMessagesApprovalsBody,
+  type DashboardInstanceConversationsMessagesApprovalsOutput,
   type DashboardInstanceConversationsMessagesCancelOutput,
   type DashboardInstanceConversationsMessagesCreateBody,
   type DashboardInstanceConversationsMessagesCreateOutput,
@@ -181,6 +185,42 @@ export class MetorialManagementInstanceConversationsMessagesEndpoint {
 
     return this._post(request).transform(
       mapDashboardInstanceConversationsMessagesHandoffResponsesOutput
+    );
+  }
+
+  /**
+   * @name Respond to assistant approvals
+   * @description Approve or deny one or more actions the assistant is waiting to take. Remembering a choice only applies to actions that change something, never to destructive ones.
+   *
+   * @param `instanceId` - string
+   * @param `assistantConversationId` - string
+   * @param `assistantMessageId` - string
+   * @param `body` - DashboardInstanceConversationsMessagesApprovalsBody
+   * @param `opts` - { headers?: Record<string, string> }
+   * @returns DashboardInstanceConversationsMessagesApprovalsOutput
+   * @see https://metorial.com/api
+   * @see https://metorial.com/docs
+   */
+  approvals(
+    instanceId: string,
+    assistantConversationId: string,
+    assistantMessageId: string,
+    body: DashboardInstanceConversationsMessagesApprovalsBody,
+    opts?: { headers?: Record<string, string> }
+  ): Promise<DashboardInstanceConversationsMessagesApprovalsOutput> {
+    let path = `instances/${instanceId}/conversations/${assistantConversationId}/messages/${assistantMessageId}/approvals`;
+
+    let request = {
+      path,
+      body: mapDashboardInstanceConversationsMessagesApprovalsBody.transformTo(
+        body
+      ),
+
+      ...(opts?.headers ? { headers: opts.headers } : {})
+    } as any;
+
+    return this._post(request).transform(
+      mapDashboardInstanceConversationsMessagesApprovalsOutput
     );
   }
 

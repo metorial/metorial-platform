@@ -84,6 +84,7 @@ export type ManagementInstanceConversationsUpdateOutput = {
       | null;
   };
   rootMessageId: string;
+  writeApprovalGrant: 'ask' | 'allow_all' | null;
   assistant: {
     object: 'assistant';
     id: string;
@@ -210,6 +211,7 @@ export let mapManagementInstanceConversationsUpdateOutput =
         ]
       ],
       'root_message_id',
+      'write_approval_grant',
       [
         'assistant',
         0,

@@ -81,6 +81,7 @@ export type ConversationsGetOutput = {
       | null;
   };
   rootMessageId: string;
+  writeApprovalGrant: 'ask' | 'allow_all' | null;
   assistant: {
     object: 'assistant';
     id: string;
@@ -207,6 +208,7 @@ export let mapConversationsGetOutput =
         ]
       ],
       'root_message_id',
+      'write_approval_grant',
       [
         'assistant',
         0,

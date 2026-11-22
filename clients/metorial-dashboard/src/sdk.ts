@@ -9,6 +9,8 @@ import {
   MetorialDashboardInstanceAgentsEndpoint,
   MetorialDashboardInstanceAgentsInstancesEndpoint,
   MetorialDashboardInstanceAssistantsEndpoint,
+  MetorialDashboardInstanceAssistantsFilesEndpoint,
+  MetorialDashboardInstanceAssistantsPreferencesEndpoint,
   MetorialDashboardInstanceCallbackEventsEndpoint,
   MetorialDashboardInstanceCallbackTriggerSelectionOptionsEndpoint,
   MetorialDashboardInstanceCallbackInstancesEndpoint,
@@ -1078,7 +1080,10 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
   },
 
   assistant: {
-    assistants: new MetorialDashboardInstanceAssistantsEndpoint(manager),
+    assistants: Object.assign(new MetorialDashboardInstanceAssistantsEndpoint(manager), {
+      preferences: new MetorialDashboardInstanceAssistantsPreferencesEndpoint(manager),
+      files: new MetorialDashboardInstanceAssistantsFilesEndpoint(manager)
+    }),
     conversations: Object.assign(new MetorialDashboardInstanceConversationsEndpoint(manager), {
       messages: new MetorialDashboardInstanceConversationsMessagesEndpoint(manager)
     }),
