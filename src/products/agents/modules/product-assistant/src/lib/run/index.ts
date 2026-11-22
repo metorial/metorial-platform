@@ -16,6 +16,7 @@ import { Agent, DefaultCompactionStrategy, Session } from '../open-harness';
 import { getAgentRunExtensions } from './extension';
 import type { AgentRunResult, AgentRunStateOptions, AgentRunWireMessage } from './state';
 import { AgentRunState, getApprovalToolCalls } from './state';
+import type { SubagentRelay } from './subagentRelay';
 import { appendToolContent, buildApprovalResponseParts, repairMessages } from './repair';
 
 export * from './cost';
@@ -23,6 +24,7 @@ export * from './extension';
 export * from './partialJson';
 export * from './repair';
 export * from './state';
+export * from './subagentRelay';
 
 export type AgentRunOptions = AgentRunStateOptions & {
   onSnapshot?: (snapshot: AgentRunWireMessage) => void | Promise<void>;
@@ -75,18 +77,31 @@ let inputMessageToModelMessages = (input: { parts: MessagePart[] }): ModelMessag
   }
 ];
 
-let handoffResponsesToToolParts = (
+let clientToolResponsesToToolParts = (
   responses: Array<{ toolCallId: string; toolName: string; output: unknown }>
 ) =>
   responses.map(response => ({
     type: 'tool-result',
     toolCallId: response.toolCallId,
     toolName: response.toolName,
-    output: response.output
+    output: {
+      type: 'json' as const,
+      value: JSON.parse(JSON.stringify(response.output ?? null))
+    }
   }));
 
+export class AgentRunFailure extends Error {
+  constructor(
+    readonly cause: unknown,
+    readonly result: AgentRunResult
+  ) {
+    super(cause instanceof Error ? cause.message : 'Agent run failed');
+  }
+}
+
 export class AgentRun {
-  abortController = new AbortController();
+  private abortController = new AbortController();
+  private currentState: AgentRunState | null = null;
 
   constructor(
     private readonly agent: Agent,
@@ -95,8 +110,18 @@ export class AgentRun {
     private readonly instance: Instance,
     private readonly assistant: ProductAssistant,
     private readonly assistantImplementation: ProductAssistantImplementation,
-    private readonly implementation: Implementation
+    private readonly implementation: Implementation,
+    private readonly subagentRelay?: SubagentRelay
   ) {}
+
+  get aborted() {
+    return this.abortController.signal.aborted;
+  }
+
+  abort() {
+    this.currentState?.cancel();
+    this.abortController.abort();
+  }
 
   private async createSession() {
     let compaction = this.agent.compaction;
@@ -131,6 +156,9 @@ export class AgentRun {
       { ...d.delta, extensions: getAgentRunExtensions(this.agent) },
       d.initialState
     );
+    this.currentState = runState;
+    this.subagentRelay?.attach(runState);
+    if (this.aborted) runState.cancel();
     let snapshotInterval: ReturnType<typeof setInterval> | undefined;
     let snapshotInFlight = false;
     let writeSnapshot = async () => {
@@ -158,12 +186,19 @@ export class AgentRun {
         if (event.type == 'error') streamError ??= event.error;
         runState.pipe(event);
       }
+
+      if (this.aborted) {
+        runState.cancel();
+        return runState.result();
+      }
     } catch (error) {
-      runState.pipe({
-        type: 'error',
-        error
-      } as any);
-      throw error;
+      if (this.aborted) {
+        runState.cancel();
+        return runState.result();
+      }
+
+      runState.addError(error);
+      throw new AgentRunFailure(error, runState.result());
     } finally {
       if (snapshotInterval) clearInterval(snapshotInterval);
       await writeSnapshot();
@@ -234,7 +269,7 @@ export class AgentRun {
       ...(await hydrateAttachmentParts({
         messages: repairMessages(
           appendToolContent(messages, [
-            ...handoffResponsesToToolParts(d.responses ?? []),
+            ...clientToolResponsesToToolParts(d.responses ?? []),
             ...approvalParts
           ])
         ),

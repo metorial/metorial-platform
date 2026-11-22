@@ -1,40 +1,73 @@
 import { renderWithLoader } from '@metorial/data-hooks';
+import { Paths } from '@metorial/frontend-config';
 import {
   conversationsLoader,
   metorialAssistantSlug,
+  useAnswerAssistantQuestions,
   useAssistantConversationSkills,
   useAssistantPreference,
   useAttachAssistantSkill,
-  useDetachAssistantSkill,
+  useCancelAssistantMessage,
   useConversationHistory,
   useCurrentInstance,
   useCurrentOrganization,
-  useMetorialAssistantEnabled
+  useDetachAssistantSkill,
+  useMetorialAssistantEnabled,
+  useRegenerateAssistantMessage,
+  type AssistantConversationMessage,
+  type AssistantQueuedMessage,
+  type AssistantQuestionAnswers
 } from '@metorial/state';
-import { Button, Error, Text, theme } from '@metorial/ui';
-import { RiCloseLine, RiFolderLine } from '@remixicon/react';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Tooltip } from '@metorial/ui';
+import { RiFolderLine } from '@remixicon/react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import {
-  AssistantApprovalContext,
   AssistantAttachmentContext,
-  AssistantComposer,
   AssistantFilesPanel,
-  AssistantTranscript,
-  ConversationProjectBar,
+  AssistantHero,
+  ConversationProjectCrumb,
+  getConversationProjectMenuItems,
   getMessageAttachments,
-  getMessageText,
-  hasOpenApprovals,
-  type AssistantApprovalContextValue,
+  pendingApprovals,
+  AssistantTranscript,
+  buildTurns,
+  ConversationHeader,
+  Dock,
+  ErrorCallout,
+  getAgentShortName,
+  latestTodos,
+  pendingQuestion,
+  queuedMessageText,
+  ScrollArea,
+  Stage,
+  useAgentPreferences,
+  useDensity,
+  Column,
+  type AgentOrbState,
   type AssistantConversationNavigationState,
+  type ApprovalDecision,
   type AssistantModelOption,
   type AssistantPermissionControl,
   type AssistantSuggestion,
-  type AssistantTranscriptMessageMeta,
+  type PendingApproval,
   type PickedSkill,
-  type SkillChipItem
+  type SkillChipItem,
+  type ComposerMode,
+  type StateItemOf,
+  type TranscriptContextValue,
+  type Turn
 } from '../components';
+import type { ApprovalRemember } from '../components/dock/approval';
+import { IconButton } from '../components/primitives';
 import { getAssistantPageContext } from '../lib/pageContext';
 import type { AssistantProjectNavigation } from '../lib/projectNavigation';
 import { useAttachmentUploads } from '../lib/useAttachmentUploads';
@@ -45,84 +78,17 @@ type SubmittedAttachment = NonNullable<
 
 let noAttachments: SubmittedAttachment[] = [];
 
-let ConversationScrollContainer = styled.div`
-  height: 100%;
-  min-height: 0;
-  overflow: auto;
-`;
-
-let ConversationLayout = styled.div<{ 'data-layout': 'page' | 'embedded' }>`
+let TranscriptEnd = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 10px;
+  padding: 8px 0 24px;
+`;
+
+let HeroColumn = styled(Column)`
   min-height: 100%;
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: ${p =>
-    p['data-layout'] == 'embedded' ? '24px 20px 0px 20px' : '50px 20px 0px 20px'};
-  box-sizing: border-box;
-`;
-
-let TranscriptPanel = styled.div`
-  flex: 1;
-  min-height: 0;
-  padding-right: 4px;
-  padding-bottom: 20px;
-`;
-
-let ComposerDock = styled.div`
-  position: relative;
-  position: sticky;
-  bottom: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  background: ${theme.colors.background};
-  padding-bottom: 20px;
-`;
-
-let ComposerToolbar = styled.div`
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 8px;
-`;
-
-let FollowupCard = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, ${theme.colors.foreground} 10%, transparent);
-  background: ${theme.colors.background};
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.06),
-    0 8px 24px rgba(15, 23, 42, 0.08);
-`;
-
-let FollowupPreview = styled(Text)`
-  flex: 1;
-  min-width: 0;
-  color: ${theme.colors.foreground};
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-`;
-
-let ComposerDockSpacer = styled.div`
-  position: absolute;
-  top: -24px;
-  right: 0;
-  left: 0;
-  height: 24px;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    rgb(255 255 255 / 0%) 0%,
-    rgb(255 255 255 / 100%) 100%
-  );
 `;
 
 let defaultSuggestions: AssistantSuggestion[] = [
@@ -139,34 +105,14 @@ let defaultSuggestions: AssistantSuggestion[] = [
   {
     id: 'review',
     label: 'Review recent changes',
-    prompt: 'Review what changed recently and explain the most important differences.'
+    prompt: 'Review the relevant files and explain the most important changes.'
   }
 ];
 
-let getModelOptions = (
-  models:
-    | {
-        id: string;
-        name: string;
-        provider: { name: string };
-      }[]
-    | undefined
-) => {
-  return (
-    models?.map(
-      model =>
-        ({
-          id: model.id,
-          label: model.name,
-          description: model.provider.name
-        }) satisfies AssistantModelOption
-    ) ?? []
-  );
-};
+let defaultCapabilities = { todos: true, questions: true };
 
 let getComposerParentMessageId = (d: {
-  referenceMessage:
-    ReturnType<typeof useConversationHistory>['referenceMessage'] | null | undefined;
+  referenceMessage: AssistantConversationMessage | null | undefined;
   rootMessageId: string | null | undefined;
 }) => {
   if (!d.referenceMessage) return d.rootMessageId ?? null;
@@ -177,7 +123,7 @@ let getComposerParentMessageId = (d: {
   return null;
 };
 
-let AssistantConversationSceneInner = (p: {
+type AssistantConversationSceneProps = {
   enabled?: boolean;
   assistantConversationId?: string;
   initialPrompt?: string;
@@ -186,13 +132,13 @@ let AssistantConversationSceneInner = (p: {
   layout?: 'page' | 'embedded';
   suggestions?: AssistantSuggestion[];
   setRestrictHeight?: (enabled: boolean) => void;
+  onOpenConversation?: (conversationId: string) => void;
+  onOpenHistory?: () => void;
+  onNewConversation?: () => void;
   projectNavigation?: AssistantProjectNavigation;
-  renderHeader?: (d: {
-    title?: string | null;
-    assistantName?: string | null;
-    description: string;
-  }) => React.ReactNode;
-}) => {
+};
+
+let AssistantConversationSceneInner = (p: AssistantConversationSceneProps) => {
   let navigate = useNavigate();
   let location = useLocation();
   let { assistantConversationId: routeAssistantConversationId } = useParams();
@@ -203,33 +149,34 @@ let AssistantConversationSceneInner = (p: {
     organization.data?.id,
     instance.data?.id,
     assistantConversationId,
-    {
-      pollingIntervalMs: 3000
-    }
+    { pollingIntervalMs: 3000 }
   );
+  let preferences = useAgentPreferences();
+
+  let createQueued = history.queue.useCreateMutator();
+  let deleteQueued = history.queue.useDeleteMutator();
+  let sendQueuedNow = history.queue.useSendNowMutator();
+  let cancelMessage = useCancelAssistantMessage();
+  let answerQuestions = useAnswerAssistantQuestions();
+  let regenerateMessage = useRegenerateAssistantMessage();
 
   let [draft, setDraft] = useState('');
   let [selectedModelId, setSelectedModelId] = useState<string>();
-  let [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-  let [editingDraft, setEditingDraft] = useState('');
-  let [queuedFollowup, setQueuedFollowup] = useState<{
-    text: string;
-    attachments: SubmittedAttachment[];
-    modelId?: string;
-    pendingParentMessageId?: string | null;
-  } | null>(null);
-  let [isSubmittingComposer, setIsSubmittingComposer] = useState(false);
+  let [isSubmitting, setIsSubmitting] = useState(false);
   let [isFilesOpen, setIsFilesOpen] = useState(false);
+
+  let stageRef = useRef<HTMLDivElement | null>(null);
+  let scrollRef = useRef<HTMLDivElement | null>(null);
+  let composerRef = useRef<HTMLTextAreaElement | null>(null);
+  let stickRef = useRef(true);
   let didConsumeInitialPromptRef = useRef(false);
-  let scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  let shouldAutoScrollRef = useRef(true);
-  let autoScrollIgnoreUntilRef = useRef(0);
-  let autoScrollTargetTopRef = useRef(0);
-  let autoScrollResetTimeoutRef = useRef<number | null>(null);
-  let observedTitleRef = useRef<{
-    conversationId: string;
-    title: string | null;
-  } | null>(null);
+  let lastLiveRequestIdRef = useRef<string | null>(null);
+  let observedTitleRef = useRef<{ conversationId: string; title: string | null } | null>(null);
+
+  let density = useDensity(stageRef);
+
+  if (history.activeRequestId) lastLiveRequestIdRef.current = history.activeRequestId;
+
   let locationState = location.state as AssistantConversationNavigationState;
   let initialPrompt =
     typeof p.initialPrompt == 'string'
@@ -245,23 +192,101 @@ let AssistantConversationSceneInner = (p: {
         ? locationState.initialModelId
         : undefined;
 
-  let modelOptions = useMemo(
-    () => getModelOptions(history.conversation.data?.assistant.availableModels),
-    [history.conversation.data?.assistant.availableModels]
+  let assistant = history.conversation.data?.assistant;
+  let isDashboardAgent = assistant?.slug == metorialAssistantSlug;
+  let getMessageContext = () => (isDashboardAgent ? getAssistantPageContext() : undefined);
+  let agentName = assistant?.name ?? 'Assistant';
+  let agent = useMemo(
+    () => ({
+      name: agentName,
+      shortName: getAgentShortName(agentName),
+      slug: assistant?.slug ?? ''
+    }),
+    [agentName, assistant?.slug]
   );
+  let capabilities = useMemo(
+    () =>
+      assistant?.capabilities
+        ? {
+            todos: assistant.capabilities.todos,
+            questions: assistant.capabilities.questions
+          }
+        : defaultCapabilities,
+    [assistant?.capabilities]
+  );
+
+  let modelOptions = useMemo<AssistantModelOption[]>(
+    () =>
+      assistant?.availableModels.map(model => ({
+        id: model.id,
+        label: model.name,
+        description: model.provider.name
+      })) ?? [],
+    [assistant?.availableModels]
+  );
+
   let composerParentMessageId = getComposerParentMessageId({
     referenceMessage: history.referenceMessage,
     rootMessageId: history.conversation.data?.rootMessageId
   });
   let conversationTitle = history.conversation.data?.title?.trim() || null;
 
-  let assistant = history.conversation.data?.assistant;
-  let isDashboardAgent = assistant?.slug == metorialAssistantSlug;
-  let getMessageContext = () => (isDashboardAgent ? getAssistantPageContext() : undefined);
+  let turns = useMemo(
+    () =>
+      buildTurns({
+        messages: history.currentMessages,
+        liveItems: history.liveItems,
+        activeRequestId: history.activeRequestId,
+        liveRequestId: lastLiveRequestIdRef.current
+      }),
+    [history.currentMessages, history.liveItems, history.activeRequestId]
+  );
+
+  let lastTurn = turns[turns.length - 1] ?? null;
+  let question =
+    capabilities.questions && lastTurn?.status == 'waiting'
+      ? pendingQuestion(lastTurn.items)
+      : null;
+  let todos = capabilities.todos && lastTurn ? latestTodos(lastTurn.items) : null;
+  let approvals = useMemo(
+    () => (lastTurn?.status == 'waiting' ? pendingApprovals(lastTurn.items) : []),
+    [lastTurn]
+  );
+  let queue = history.queue.data?.items ?? [];
+
+  let running = !!history.activeRequestId || history.isCreatingMessage;
+  let asking = (!!question || approvals.length > 0) && !running;
+  let isBusy = running || asking || isSubmitting;
+
+  let orbState: AgentOrbState = running ? 'working' : asking ? 'listening' : 'idle';
+  let composerMode: ComposerMode = asking
+    ? 'asking'
+    : running
+      ? 'running'
+      : turns.length
+        ? 'idle'
+        : 'empty';
+
+  let scope = useMemo(
+    () =>
+      organization.data && instance.data && assistantConversationId
+        ? {
+            organizationId: organization.data.id,
+            instanceId: instance.data.id,
+            assistantConversationId
+          }
+        : null,
+    [organization.data?.id, instance.data?.id, assistantConversationId]
+  );
 
   let uploads = useAttachmentUploads({
     conversationId: isDashboardAgent ? assistantConversationId : null
   });
+  let attachmentScope = useMemo(
+    () => (assistantConversationId ? { conversationId: assistantConversationId } : null),
+    [assistantConversationId]
+  );
+
   let conversationSkills = useAssistantConversationSkills(
     organization.data?.id,
     instance.data?.id,
@@ -269,14 +294,6 @@ let AssistantConversationSceneInner = (p: {
   );
   let attachSkill = useAttachAssistantSkill();
   let detachSkill = useDetachAssistantSkill();
-  let skillScope =
-    organization.data && instance.data && assistantConversationId
-      ? {
-          organizationId: organization.data.id,
-          instanceId: instance.data.id,
-          assistantConversationId
-        }
-      : null;
   let skillChips = useMemo<SkillChipItem[]>(
     () =>
       (conversationSkills.data?.items ?? []).map(skill => ({
@@ -285,18 +302,6 @@ let AssistantConversationSceneInner = (p: {
         available: skill.available
       })),
     [conversationSkills.data]
-  );
-  let handlePickSkill = async (skill: PickedSkill) => {
-    if (!skillScope) return;
-    await attachSkill.mutate({ ...skillScope, skillId: skill.id });
-  };
-  let handleRemoveSkill = async (skillId: string) => {
-    if (!skillScope) return;
-    await detachSkill.mutate({ ...skillScope, skillId });
-  };
-  let attachmentScope = useMemo(
-    () => (assistantConversationId ? { conversationId: assistantConversationId } : null),
-    [assistantConversationId]
   );
 
   let preference = useAssistantPreference(
@@ -313,7 +318,7 @@ let AssistantConversationSceneInner = (p: {
             hasConversationGrant || preference.data.writeApproval == 'allow_all'
               ? 'allow_all'
               : 'ask',
-          disabled: preference.isLoading || updatePreference.isLoading,
+          disabled: preference.isLoading || updatePreference.isLoading || hasConversationGrant,
           hint: hasConversationGrant
             ? 'All writes are allowed in this conversation.'
             : 'Choose whether the agent asks before making changes.',
@@ -322,28 +327,6 @@ let AssistantConversationSceneInner = (p: {
             : writeApproval => void updatePreference.mutate({ writeApproval })
         }
       : undefined;
-
-  let approvalContext = useMemo<AssistantApprovalContextValue>(
-    () => ({
-      respond: async response => {
-        try {
-          await history.respondToApprovals({
-            messageId: response.messageId,
-            responses: [{ toolCallId: response.toolCallId, decision: response.decision }],
-            remember: response.remember
-          });
-          shouldAutoScrollRef.current = true;
-          return true;
-        } catch {
-          return false;
-        }
-      },
-      isResponding: history.isRespondingToApprovals,
-      RenderError: history.approvalsMutator.RenderError
-    }),
-    [history.respondToApprovals, history.isRespondingToApprovals, history.approvalsMutator]
-  );
-  let isAwaitingApproval = hasOpenApprovals(history.currentMessages);
 
   useEffect(() => {
     if (!assistantConversationId || !history.conversation.data) return;
@@ -354,8 +337,7 @@ let AssistantConversationSceneInner = (p: {
       title: conversationTitle
     };
 
-    if (!previous) return;
-    if (previous.conversationId != assistantConversationId) return;
+    if (!previous || previous.conversationId != assistantConversationId) return;
     if (previous.title || !conversationTitle) return;
 
     conversationsLoader.refetchAll();
@@ -363,434 +345,425 @@ let AssistantConversationSceneInner = (p: {
 
   useEffect(() => {
     p.setRestrictHeight?.(true);
-
-    return () => {
-      p.setRestrictHeight?.(false);
-    };
+    return () => p.setRestrictHeight?.(false);
   }, [p.setRestrictHeight]);
 
   useEffect(() => {
-    let defaultModelId = history.conversation.data?.assistant.defaultModel?.id;
-    if (!defaultModelId) return;
-    setSelectedModelId(current => current ?? defaultModelId);
-  }, [history.conversation.data?.assistant.defaultModel?.id]);
+    let defaultModelId = assistant?.defaultModel?.id;
+    if (defaultModelId) setSelectedModelId(current => current ?? defaultModelId);
+  }, [assistant?.defaultModel?.id]);
 
   useEffect(() => {
-    if (!initialModelId) return;
-    setSelectedModelId(current => current ?? initialModelId);
+    if (initialModelId) setSelectedModelId(current => current ?? initialModelId);
   }, [initialModelId]);
-
-  useEffect(() => {
-    if (!initialPrompt || didConsumeInitialPromptRef.current) return;
-    setDraft(current => current || initialPrompt);
-  }, [initialPrompt]);
 
   useEffect(() => {
     if (!initialPrompt && !initialAttachments.length) return;
     if (didConsumeInitialPromptRef.current) return;
-    if (!organization.data || !instance.data || !assistantConversationId) return;
-
-    let parentMessageId = composerParentMessageId;
-    if (!parentMessageId) return;
+    if (!scope || !composerParentMessageId) return;
 
     didConsumeInitialPromptRef.current = true;
-    if (p.onInitialPromptConsumed) {
-      p.onInitialPromptConsumed();
-    } else {
-      navigate(location.pathname, { replace: true, state: null });
-    }
+    if (p.onInitialPromptConsumed) p.onInitialPromptConsumed();
+    else navigate(location.pathname, { replace: true, state: null });
 
+    stickRef.current = true;
     void history
       .submitMessage({
         text: initialPrompt,
         attachments: initialAttachments,
-        parentMessageId,
+        parentMessageId: composerParentMessageId,
         modelId: initialModelId ?? selectedModelId,
         context: getMessageContext()
       })
-      .then(() => {
-        shouldAutoScrollRef.current = true;
-        setDraft('');
-      })
-      .catch(() => {});
+      .catch(() => setDraft(current => current || initialPrompt));
+  }, [composerParentMessageId, initialPrompt, scope]);
+
+  useLayoutEffect(() => {
+    let element = scrollRef.current;
+    if (!element || !stickRef.current) return;
+    element.scrollTop = element.scrollHeight;
   }, [
-    assistantConversationId,
-    composerParentMessageId,
-    history,
-    initialAttachments,
-    initialModelId,
-    initialPrompt,
-    instance.data,
-    location.pathname,
-    navigate,
-    p.onInitialPromptConsumed,
-    organization.data,
-    selectedModelId
+    turns,
+    history.liveSnapshotIndex,
+    queue.length,
+    question?.id,
+    approvals.length,
+    todos?.length
   ]);
 
-  useEffect(() => {
-    if (
-      !queuedFollowup ||
-      !history.isAssistantReady ||
-      history.isCreatingMessage ||
-      !composerParentMessageId ||
-      composerParentMessageId == queuedFollowup.pendingParentMessageId
-    ) {
+  let sendText = async (text: string, withAttachments = true) => {
+    let trimmed = text.trim();
+    let attachments = withAttachments && isDashboardAgent ? uploads.registered : noAttachments;
+    if ((!trimmed && !attachments.length) || !scope) return;
+
+    stickRef.current = true;
+
+    if (running || asking) {
+      setDraft('');
+      uploads.clear();
+      let [, error] = await createQueued.mutate({
+        message: {
+          parts: [
+            ...(trimmed ? [{ type: 'text' as const, text: trimmed }] : []),
+            ...attachments.map(attachment => ({
+              type: 'attachment' as const,
+              attachmentId: attachment.id
+            }))
+          ]
+        },
+        modelId: selectedModelId,
+        context: getMessageContext()
+      });
+      if (error) setDraft(current => current || trimmed);
       return;
     }
 
-    let didCancel = false;
-    let followup = queuedFollowup;
+    if (!composerParentMessageId) return;
 
-    setIsSubmittingComposer(true);
-    setQueuedFollowup(null);
-    shouldAutoScrollRef.current = true;
-
-    void history
-      .submitMessage({
-        text: followup.text,
-        attachments: followup.attachments,
-        parentMessageId: composerParentMessageId,
-        modelId: followup.modelId,
-        context: getMessageContext()
-      })
-      .catch(() => {
-        if (!didCancel) setQueuedFollowup(followup);
-      })
-      .finally(() => {
-        if (!didCancel) setIsSubmittingComposer(false);
-      });
-
-    return () => {
-      didCancel = true;
-    };
-  }, [
-    composerParentMessageId,
-    history.isAssistantReady,
-    history.isCreatingMessage,
-    history.submitMessage,
-    queuedFollowup
-  ]);
-
-  useEffect(() => {
-    if (!editingMessageId) return;
-    if (history.currentNodesById.has(editingMessageId)) return;
-
-    setEditingMessageId(null);
-    setEditingDraft('');
-  }, [editingMessageId, history.currentNodesById]);
-
-  let messageMetaById = useMemo(() => {
-    return new Map<string, AssistantTranscriptMessageMeta>(
-      history.currentPath.map(node => [
-        node.id,
-        {
-          node,
-          parent: node.parent,
-          previousSibling: node.previousSibling,
-          nextSibling: node.nextSibling,
-          siblingIndex: node.siblingIndex,
-          siblingCount: node.siblings.length
-        }
-      ])
-    );
-  }, [history.currentPath]);
-
-  let getIsNearBottom = () => {
-    let container = scrollContainerRef.current;
-    if (!container) return true;
-
-    let remaining = container.scrollHeight - container.scrollTop - container.clientHeight;
-    return remaining <= 48;
-  };
-
-  let scrollTranscriptToBottom = (behavior: ScrollBehavior = 'auto') => {
-    let container = scrollContainerRef.current;
-    if (!container) return;
-
-    autoScrollTargetTopRef.current = Math.max(
-      0,
-      container.scrollHeight - container.clientHeight
-    );
-    autoScrollIgnoreUntilRef.current = Date.now() + 200;
-    if (autoScrollResetTimeoutRef.current) {
-      window.clearTimeout(autoScrollResetTimeoutRef.current);
-    }
-    autoScrollResetTimeoutRef.current = window.setTimeout(() => {
-      autoScrollIgnoreUntilRef.current = 0;
-      autoScrollResetTimeoutRef.current = null;
-    }, 200);
-
-    container.scrollTo({
-      top: container.scrollHeight,
-      behavior
-    });
-  };
-
-  useEffect(() => {
-    if (!shouldAutoScrollRef.current) return;
-
-    let frame = window.requestAnimationFrame(() => {
-      scrollTranscriptToBottom();
-    });
-
-    return () => {
-      window.cancelAnimationFrame(frame);
-    };
-  }, [history.currentMessages.length, history.liveSnapshotIndex, history.liveItems.length]);
-
-  useEffect(() => {
-    return () => {
-      if (autoScrollResetTimeoutRef.current) {
-        window.clearTimeout(autoScrollResetTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  let isSubmitting = isSubmittingComposer || history.isCreatingMessage;
-  let isGeneratingResponse = !history.isAssistantReady || history.isWaitingForResponse;
-  let handleSubmit = async () => {
-    let nextAttachments = isDashboardAgent ? uploads.registered : noAttachments;
-    if (!draft.trim() && !nextAttachments.length) return;
-
-    let nextText = draft.trim();
     setDraft('');
-    shouldAutoScrollRef.current = true;
-
-    if (!history.isAssistantReady || !composerParentMessageId) {
-      uploads.clear();
-      setQueuedFollowup({
-        text: nextText,
-        attachments: nextAttachments,
-        modelId: selectedModelId,
-        pendingParentMessageId:
-          history.referenceMessage?.id ?? history.conversation.data?.rootMessageId ?? null
-      });
-      return;
-    }
-
-    setIsSubmittingComposer(true);
-
+    setIsSubmitting(true);
     try {
       await history.submitMessage({
-        text: nextText,
-        attachments: nextAttachments,
+        text: trimmed,
+        attachments,
         parentMessageId: composerParentMessageId,
         modelId: selectedModelId,
         context: getMessageContext()
       });
       uploads.clear();
     } catch {
-      setDraft(nextText);
+      setDraft(current => current || trimmed);
     } finally {
-      setIsSubmittingComposer(false);
+      setIsSubmitting(false);
     }
   };
 
-  let handleStartEdit = (message: (typeof history.currentMessages)[number]) => {
-    setEditingMessageId(message.id);
-    setEditingDraft(getMessageText(message));
-    history.setReferenceMessage(message.id);
-  };
+  let respondToApproval = async (
+    approval: PendingApproval,
+    decision: ApprovalDecision,
+    remember?: ApprovalRemember
+  ) => {
+    let message = lastTurn?.assistantMessage;
+    if (!message) return;
 
-  let handleCancelEdit = () => {
-    setEditingMessageId(null);
-    setEditingDraft('');
-  };
-
-  let handleSubmitEdit = async () => {
-    if (!editingMessageId) return;
-
-    let editingMessage =
-      history.nodesById.get(editingMessageId)?.message ??
-      history.flatMessages.find(message => message.id == editingMessageId);
-    let editingAttachments = editingMessage ? getMessageAttachments(editingMessage) : [];
-    if (!editingDraft.trim() && !editingAttachments.length) return;
-
-    let parentMessageId =
-      editingMessage?.parentMessageId ?? history.conversation.data?.rootMessageId;
-    if (!parentMessageId) return;
-
+    stickRef.current = true;
     try {
-      await history.submitMessage({
-        text: editingDraft,
-        attachments: editingAttachments,
-        parentMessageId,
-        modelId: selectedModelId,
-        context: getMessageContext()
+      await history.respondToApprovals({
+        messageId: message.id,
+        responses: [{ toolCallId: approval.call.id, decision }],
+        remember
       });
-    } catch {
-      return;
-    }
-
-    shouldAutoScrollRef.current = true;
-    setEditingMessageId(null);
-    setEditingDraft('');
+    } catch {}
   };
+
+  let pickSkill = async (skill: PickedSkill) => {
+    if (!scope) return;
+    await attachSkill.mutate({ ...scope, skillId: skill.id });
+  };
+
+  let removeSkill = async (skillId: string) => {
+    if (!scope) return;
+    await detachSkill.mutate({ ...scope, skillId });
+  };
+
+  let stop = async () => {
+    if (!scope || !lastTurn) return;
+    let messageId = lastTurn.userMessage?.id ?? lastTurn.assistantMessage?.id;
+    if (!messageId) return;
+    await cancelMessage.mutate({ ...scope, assistantMessageId: messageId });
+    history.refetch();
+  };
+
+  let answer = async (item: StateItemOf<'question'>, answers: AssistantQuestionAnswers) => {
+    let message = lastTurn?.assistantMessage;
+    if (!scope || !message) return;
+
+    stickRef.current = true;
+    let [result] = await answerQuestions.mutate({
+      ...scope,
+      assistantMessageId: message.id,
+      toolCallId: item.toolCallId,
+      answers
+    });
+
+    let requestId = result?.latestRequest?.id;
+    if (requestId && result?.latestRequest?.status == 'pending')
+      history.streamRequest(requestId);
+  };
+
+  let editQueued = async (message: AssistantQueuedMessage) => {
+    let text = queuedMessageText(message);
+    setDraft(current => (current.trim() ? `${current.trim()}\n${text}` : text));
+    await deleteQueued.mutate({ queuedMessageId: message.id });
+  };
+
+  let sendQueued = async (message: AssistantQueuedMessage) => {
+    stickRef.current = true;
+    await sendQueuedNow.mutate({ queuedMessageId: message.id });
+    history.refetch();
+  };
+
+  let removeQueued = (message: AssistantQueuedMessage) =>
+    deleteQueued.mutate({ queuedMessageId: message.id });
+
+  let regenerate = useCallback(
+    async (turn: Turn) => {
+      if (!scope || !turn.assistantMessage) return;
+
+      stickRef.current = true;
+      let [result] = await regenerateMessage.mutate({
+        ...scope,
+        assistantMessageId: turn.assistantMessage.id,
+        modelId: selectedModelId
+      });
+      if (!result) return;
+
+      if (turn.userMessage) history.setReferenceMessage(turn.userMessage.id);
+      let requestId = result.latestRequest?.id ?? result.request?.id;
+      if (requestId) history.streamRequest(requestId);
+    },
+    [scope, selectedModelId, history.setReferenceMessage, history.streamRequest]
+  );
+
+  let submitEdit = useCallback(
+    async (message: AssistantConversationMessage, text: string) => {
+      let parentMessageId =
+        message.parentMessageId ?? history.conversation.data?.rootMessageId;
+      if (!parentMessageId) return false;
+
+      stickRef.current = true;
+      try {
+        await history.submitMessage({
+          text,
+          attachments: getMessageAttachments(message),
+          parentMessageId,
+          modelId: selectedModelId,
+          context: getMessageContext()
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [
+      history.submitMessage,
+      history.conversation.data?.rootMessageId,
+      selectedModelId,
+      isDashboardAgent
+    ]
+  );
+
+  let openConversation = useCallback(
+    (conversationId: string) => {
+      if (p.onOpenConversation) {
+        p.onOpenConversation(conversationId);
+        return;
+      }
+      if (!organization.data || !instance.data) return;
+
+      navigate(
+        Paths.instance.assistantConversation(
+          organization.data,
+          instance.data.project,
+          instance.data,
+          conversationId
+        )
+      );
+    },
+    [p.onOpenConversation, organization.data, instance.data, navigate]
+  );
+
+  let transcriptContext = useMemo<TranscriptContextValue | null>(
+    () =>
+      scope
+        ? {
+            scope,
+            agent,
+            orbVariant: preferences.orbVariant,
+            verbosity: preferences.verbosity,
+            capabilities,
+            isBusy,
+            getNode: messageId => history.currentNodesById.get(messageId),
+            selectMessage: history.setReferenceMessage,
+            openConversation,
+            regenerate,
+            submitEdit
+          }
+        : null,
+    [
+      scope,
+      agent,
+      preferences.orbVariant,
+      preferences.verbosity,
+      capabilities,
+      isBusy,
+      history.currentNodesById,
+      history.setReferenceMessage,
+      openConversation,
+      regenerate,
+      submitEdit
+    ]
+  );
+
+  let errorMessage = history.submitError ?? history.streamError;
+  let showHero = !turns.length && !initialPrompt;
 
   return renderWithLoader(
-    {
-      organization,
-      instance,
-      conversation: history.conversation
-    },
-    {
-      spaceTop: 80
-    }
+    { organization, instance, conversation: history.conversation },
+    { spaceTop: 80 }
   )(() => (
-    <ConversationScrollContainer
-      ref={scrollContainerRef}
-      onScroll={() => {
-        let container = scrollContainerRef.current;
-        if (!container) return;
+    <Stage ref={stageRef}>
+      {(p.layout ?? 'page') == 'page' && (
+        <ConversationHeader
+          title={conversationTitle ?? 'New conversation'}
+          agentName={agent.name}
+          agentSlug={agent.slug}
+          orbVariant={preferences.orbVariant}
+          orbState={orbState}
+          onOpenHistory={p.onOpenHistory}
+          onNewConversation={p.onNewConversation}
+          crumb={
+            isDashboardAgent && (
+              <ConversationProjectCrumb
+                projectId={history.conversation.data?.assistantProjectId ?? null}
+                navigation={p.projectNavigation}
+              />
+            )
+          }
+          actions={
+            isDashboardAgent && (
+              <Tooltip content="Files">
+                <IconButton aria-label="Files" onClick={() => setIsFilesOpen(true)}>
+                  <RiFolderLine />
+                </IconButton>
+              </Tooltip>
+            )
+          }
+          menuItems={
+            isDashboardAgent && assistantConversationId
+              ? getConversationProjectMenuItems({
+                  conversationId: assistantConversationId,
+                  projectId: history.conversation.data?.assistantProjectId ?? null
+                })
+              : undefined
+          }
+        />
+      )}
 
-        let isNearBottom = getIsNearBottom();
-        if (isNearBottom) {
-          shouldAutoScrollRef.current = true;
-          return;
+      <ScrollArea
+        ref={scrollRef}
+        onScroll={() => {
+          let element = scrollRef.current;
+          if (!element) return;
+          stickRef.current =
+            element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+        }}
+      >
+        {showHero ? (
+          <HeroColumn $density={density}>
+            <AssistantHero
+              agentName={agent.name}
+              agentSlug={agent.slug}
+              orbVariant={preferences.orbVariant}
+              suggestions={p.suggestions ?? defaultSuggestions}
+              disabled={isBusy}
+              onSelectSuggestion={suggestion => void sendText(suggestion.prompt, false)}
+            />
+          </HeroColumn>
+        ) : (
+          <Column $density={density}>
+            {transcriptContext && (
+              <AssistantAttachmentContext.Provider value={attachmentScope}>
+                <AssistantTranscript turns={turns} context={transcriptContext} />
+              </AssistantAttachmentContext.Provider>
+            )}
+            {errorMessage && (
+              <TranscriptEnd>
+                <ErrorCallout message={errorMessage} />
+              </TranscriptEnd>
+            )}
+          </Column>
+        )}
+      </ScrollArea>
+
+      <Dock
+        ref={composerRef}
+        density={density}
+        agentName={agent.shortName}
+        agentSlug={agent.slug}
+        orbVariant={preferences.orbVariant}
+        orbState={orbState}
+        queue={queue}
+        onEditQueued={message => void editQueued(message)}
+        onSendNowQueued={sendQueued}
+        onRemoveQueued={removeQueued}
+        todos={todos}
+        turnId={lastTurn?.id ?? null}
+        turnStatus={lastTurn?.status ?? null}
+        question={asking ? question : null}
+        approvals={running ? [] : approvals}
+        approvalSubmitting={history.isRespondingToApprovals}
+        approvalError={<history.approvalsMutator.RenderError />}
+        onRespondApproval={(approval, decision, remember) =>
+          void respondToApproval(approval, decision, remember)
         }
+        questionSubmitting={answerQuestions.isLoading}
+        onAnswer={(item, answers) => void answer(item, answers)}
+        draft={draft}
+        onDraftChange={setDraft}
+        composerMode={composerMode}
+        submitting={isSubmitting || createQueued.isLoading}
+        stopping={cancelMessage.isLoading}
+        onSend={() => void sendText(draft)}
+        onStop={() => void stop()}
+        modelOptions={modelOptions}
+        selectedModelId={selectedModelId}
+        onSelectModel={setSelectedModelId}
+        modelSelectorDisabled={running}
+        permission={permission}
+        attachments={
+          isDashboardAgent
+            ? {
+                items: uploads.items,
+                errors: uploads.errors,
+                onAddFiles: uploads.addFiles,
+                onRemove: uploads.remove,
+                onDismissErrors: uploads.dismissErrors
+              }
+            : undefined
+        }
+        skills={
+          isDashboardAgent && scope
+            ? {
+                selected: skillChips,
+                onPick: skill => void pickSkill(skill),
+                onRemove: skillId => void removeSkill(skillId),
+                error: (
+                  <>
+                    <attachSkill.RenderError />
+                    <detachSkill.RenderError />
+                    <updatePreference.RenderError />
+                    <uploads.RenderRemoveError />
+                  </>
+                )
+              }
+            : undefined
+        }
+      />
 
-        let isProgrammaticScrollEvent =
-          Date.now() <= autoScrollIgnoreUntilRef.current &&
-          Math.abs(container.scrollTop - autoScrollTargetTopRef.current) <= 48;
-        if (isProgrammaticScrollEvent) return;
-
-        shouldAutoScrollRef.current = false;
-      }}
-    >
-      <ConversationLayout data-layout={p.layout ?? 'page'}>
-        {history.streamError && <Error>{history.streamError}</Error>}
-
-        {isDashboardAgent && assistantConversationId && (
-          <ConversationProjectBar
-            conversationId={assistantConversationId}
-            projectId={history.conversation.data?.assistantProjectId ?? null}
-            navigation={p.projectNavigation}
-          />
-        )}
-
-        <TranscriptPanel>
-          <AssistantAttachmentContext.Provider value={attachmentScope}>
-            <AssistantApprovalContext.Provider value={approvalContext}>
-              <AssistantTranscript
-                messages={history.currentMessages}
-                liveState={history.liveState}
-                isWaitingForResponse={history.isWaitingForResponse}
-                error={history.submitError}
-                messageMetaById={messageMetaById}
-                editingMessageId={editingMessageId}
-                editingValue={editingDraft}
-                isSubmittingEdit={history.isCreatingMessage}
-                onStartEdit={handleStartEdit}
-                onEditingChange={setEditingDraft}
-                onCancelEdit={handleCancelEdit}
-                onSubmitEdit={handleSubmitEdit}
-                onSelectReferenceMessage={history.setReferenceMessage}
-              />
-            </AssistantApprovalContext.Provider>
-          </AssistantAttachmentContext.Provider>
-        </TranscriptPanel>
-
-        <ComposerDock>
-          <ComposerDockSpacer />
-
-          {queuedFollowup && (
-            <FollowupCard>
-              <FollowupPreview size="1">
-                Follow-up: {queuedFollowup.text.slice(0, 100)}
-                {queuedFollowup.text.length > 100 ? '...' : ''}
-              </FollowupPreview>
-
-              <Button
-                type="button"
-                size="1"
-                variant="ghost"
-                iconLeft={<RiCloseLine />}
-                onClick={() => setQueuedFollowup(null)}
-              />
-            </FollowupCard>
-          )}
-
-          {isDashboardAgent && assistant && (
-            <ComposerToolbar>
-              <Button
-                type="button"
-                size="1"
-                variant="ghost"
-                iconLeft={<RiFolderLine />}
-                onClick={() => setIsFilesOpen(true)}
-              >
-                Files
-              </Button>
-            </ComposerToolbar>
-          )}
-
-          <updatePreference.RenderError />
-
-          <AssistantComposer
-            value={draft}
-            onChange={setDraft}
-            onSubmit={handleSubmit}
-            isSubmitting={isSubmitting}
-            disabled={false}
-            selectedModelId={selectedModelId}
-            modelOptions={modelOptions}
-            modelSelectorDisabled={isGeneratingResponse}
-            onSelectModel={setSelectedModelId}
-            suggestions={p.suggestions ?? defaultSuggestions}
-            onSelectSuggestion={suggestion => setDraft(suggestion.prompt)}
-            permission={permission}
-            attachments={
-              isDashboardAgent
-                ? {
-                    items: uploads.items,
-                    errors: uploads.errors,
-                    onAddFiles: uploads.addFiles,
-                    onRemove: uploads.remove,
-                    onDismissErrors: uploads.dismissErrors
-                  }
-                : undefined
-            }
-            skills={
-              isDashboardAgent && skillScope
-                ? {
-                    selected: skillChips,
-                    onPick: handlePickSkill,
-                    onRemove: handleRemoveSkill,
-                    error: (
-                      <>
-                        <attachSkill.RenderError />
-                        <detachSkill.RenderError />
-                        <uploads.RenderRemoveError />
-                      </>
-                    )
-                  }
-                : undefined
-            }
-            placeholder={
-              isAwaitingApproval
-                ? 'Approve or deny the action above, or send a message to deny it and continue'
-                : undefined
-            }
-          />
-        </ComposerDock>
-
-        {isDashboardAgent && assistant && (
-          <AssistantFilesPanel
-            isOpen={isFilesOpen}
-            onOpenChange={setIsFilesOpen}
-            conversationId={assistantConversationId}
-            projectId={history.conversation.data?.assistantProjectId ?? null}
-          />
-        )}
-      </ConversationLayout>
-    </ConversationScrollContainer>
+      {isDashboardAgent && (
+        <AssistantFilesPanel
+          isOpen={isFilesOpen}
+          onOpenChange={setIsFilesOpen}
+          conversationId={assistantConversationId}
+          projectId={history.conversation.data?.assistantProjectId ?? null}
+        />
+      )}
+    </Stage>
   ));
 };
 
-export let AssistantConversationScene = (
-  p: Parameters<typeof AssistantConversationSceneInner>[0]
-) => {
+export let AssistantConversationScene = (p: AssistantConversationSceneProps) => {
   let projectAssistantEnabled = useMetorialAssistantEnabled();
   if (!(p.enabled ?? projectAssistantEnabled)) return null;
 

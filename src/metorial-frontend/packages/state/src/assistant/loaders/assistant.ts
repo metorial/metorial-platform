@@ -13,8 +13,14 @@ import type {
   DashboardInstanceConversationsUpdateBody,
   DashboardInstanceConversationsMessagesApprovalsBody,
   DashboardInstanceConversationsMessagesCreateBody,
+  DashboardInstanceConversationsMessagesFeedbackSetBody,
   DashboardInstanceConversationsMessagesGetOutput,
-  DashboardInstanceConversationsMessagesListQuery
+  DashboardInstanceConversationsMessagesListQuery,
+  DashboardInstanceConversationsMessagesQuestionAnswersBody,
+  DashboardInstanceConversationsMessagesRegenerateBody,
+  DashboardInstanceConversationsQueueCreateBody,
+  DashboardInstanceConversationsQueueListOutput,
+  DashboardInstanceConversationsQueueUpdateBody
 } from '@metorial/dashboard-sdk';
 import { createLoader } from '@metorial/data-hooks';
 import { useEffect } from 'react';
@@ -30,6 +36,12 @@ export type AssistantLiveState = AssistantRunState;
 export type AssistantLiveStateItem = AssistantRunStateItem;
 export type AssistantPreference = DashboardInstanceAssistantsPreferencesGetOutput;
 export type AssistantWriteApproval = AssistantPreference['writeApproval'];
+export type AssistantQueuedMessage =
+  DashboardInstanceConversationsQueueListOutput['items'][number];
+export type AssistantMessageFeedback = NonNullable<AssistantConversationMessage['myFeedback']>;
+export type AssistantFeedbackReason = AssistantMessageFeedback['reasons'][number];
+export type AssistantQuestionAnswers =
+  DashboardInstanceConversationsMessagesQuestionAnswersBody['answers'];
 
 export let metorialAssistantSlug = 'dashboard';
 export let defaultAssistantSlug = metorialAssistantSlug;
@@ -41,6 +53,10 @@ type AssistantScope = {
 
 type ConversationScope = AssistantScope & {
   assistantConversationId: string;
+};
+
+type MessageScope = ConversationScope & {
+  assistantMessageId: string;
 };
 
 type PollingOptions = {
@@ -398,3 +414,136 @@ export let useAllConversationMessages = (
 
   return data;
 };
+
+export let conversationQueueLoader = createLoader({
+  name: 'assistantConversationQueue',
+  parents: [allConversationMessagesLoader],
+  fetch: (i: ConversationScope) =>
+    withAuth(sdk =>
+      sdk.assistant.conversations.queue.list(i.instanceId, i.assistantConversationId)
+    ),
+  mutators: {
+    create: (body: DashboardInstanceConversationsQueueCreateBody, { input }) =>
+      withAuth(sdk =>
+        sdk.assistant.conversations.queue.create(
+          input.instanceId,
+          input.assistantConversationId,
+          body
+        )
+      ),
+    update: (
+      i: DashboardInstanceConversationsQueueUpdateBody & { queuedMessageId: string },
+      { input }
+    ) => {
+      let { queuedMessageId, ...body } = i;
+
+      return withAuth(sdk =>
+        sdk.assistant.conversations.queue.update(
+          input.instanceId,
+          input.assistantConversationId,
+          queuedMessageId,
+          body
+        )
+      );
+    },
+    delete: (i: { queuedMessageId: string }, { input }) =>
+      withAuth(sdk =>
+        sdk.assistant.conversations.queue.delete(
+          input.instanceId,
+          input.assistantConversationId,
+          i.queuedMessageId
+        )
+      ),
+    sendNow: (i: { queuedMessageId: string }, { input }) =>
+      withAuth(sdk =>
+        sdk.assistant.conversations.queue.sendNow(
+          input.instanceId,
+          input.assistantConversationId,
+          i.queuedMessageId
+        )
+      )
+  }
+});
+
+export let useConversationQueue = (
+  organizationId: string | null | undefined,
+  instanceId: string | null | undefined,
+  assistantConversationId: string | null | undefined
+) => {
+  let data = conversationQueueLoader.use(
+    organizationId && instanceId && assistantConversationId
+      ? {
+          organizationId,
+          instanceId,
+          assistantConversationId
+        }
+      : null
+  );
+
+  return {
+    ...data,
+    useCreateMutator: data.useMutator('create'),
+    useUpdateMutator: data.useMutator('update'),
+    useDeleteMutator: data.useMutator('delete'),
+    useSendNowMutator: data.useMutator('sendNow')
+  };
+};
+
+export let useAnswerAssistantQuestions = allConversationMessagesLoader.createExternalMutator(
+  (i: MessageScope & DashboardInstanceConversationsMessagesQuestionAnswersBody) =>
+    withAuth(sdk =>
+      sdk.assistant.conversations.messages.questionAnswers(
+        i.instanceId,
+        i.assistantConversationId,
+        i.assistantMessageId,
+        { toolCallId: i.toolCallId, answers: i.answers }
+      )
+    )
+);
+
+export let useCancelAssistantMessage = allConversationMessagesLoader.createExternalMutator(
+  (i: MessageScope) =>
+    withAuth(sdk =>
+      sdk.assistant.conversations.messages.cancel(
+        i.instanceId,
+        i.assistantConversationId,
+        i.assistantMessageId
+      )
+    )
+);
+
+export let useRegenerateAssistantMessage = allConversationMessagesLoader.createExternalMutator(
+  (i: MessageScope & DashboardInstanceConversationsMessagesRegenerateBody) =>
+    withAuth(sdk =>
+      sdk.assistant.conversations.messages.regenerate(
+        i.instanceId,
+        i.assistantConversationId,
+        i.assistantMessageId,
+        { modelId: i.modelId }
+      )
+    )
+);
+
+export let useSetAssistantMessageFeedback =
+  allConversationMessagesLoader.createExternalMutator(
+    (i: MessageScope & DashboardInstanceConversationsMessagesFeedbackSetBody) =>
+      withAuth(sdk =>
+        sdk.assistant.conversations.messages.feedback.set(
+          i.instanceId,
+          i.assistantConversationId,
+          i.assistantMessageId,
+          { rating: i.rating, reasons: i.reasons, comment: i.comment }
+        )
+      )
+  );
+
+export let useDeleteAssistantMessageFeedback =
+  allConversationMessagesLoader.createExternalMutator((i: MessageScope) =>
+    withAuth(sdk =>
+      sdk.assistant.conversations.messages.feedback.delete(
+        i.instanceId,
+        i.assistantConversationId,
+        i.assistantMessageId
+      )
+    )
+  );

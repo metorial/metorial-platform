@@ -19,7 +19,7 @@ import {
   FileToolbar
 } from './fileList';
 import { SkillPicker } from './skillPicker';
-import { ToolMetaChip } from './tools/shared';
+import { MetaChip } from './meta';
 
 export let ProjectSkillsTab = (p: { projectId: string; readOnly?: boolean }) => {
   let organization = useCurrentOrganization();
@@ -71,9 +71,7 @@ export let ProjectSkillsTab = (p: { projectId: string; readOnly?: boolean }) => 
                   <FilePath>{item.skill.name}</FilePath>
 
                   <FileMeta>
-                    {!item.available && (
-                      <ToolMetaChip data-tone="warning">Unavailable</ToolMetaChip>
-                    )}
+                    {!item.available && <MetaChip data-tone="warning">Unavailable</MetaChip>}
                     {item.skill.description && <Text size="1">{item.skill.description}</Text>}
                     {!item.available && <Text size="1">{unavailableSkillHint}</Text>}
                   </FileMeta>

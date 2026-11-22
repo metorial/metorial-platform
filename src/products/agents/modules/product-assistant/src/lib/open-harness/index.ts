@@ -11,6 +11,7 @@ export {
   type StepModelSelector,
   type ApproveFn,
   type SubagentEventFn,
+  type SubagentPathEntry,
   type TokenUsage,
   type ToolCallInfo
 } from './agent';

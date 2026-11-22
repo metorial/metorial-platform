@@ -4,15 +4,16 @@ import type {
   FileWriteChange,
   ItemStatus,
   Message,
+  Question,
+  QuestionAnswer,
   State,
   StateItem,
+  Todo,
   ToolApprovalState,
-  ToolCallState,
-  WebOperation,
-  WebSearchResult
+  ToolCallState
 } from '../../types';
 import { dehydrateMessages } from '../attachments/model';
-import type { ClientHandoffToolMetadata } from '../definitions';
+import type { ClientToolMetadata } from '../definitions';
 import type {
   DeltaTransportSink,
   JsonValue,
@@ -21,10 +22,16 @@ import type {
   WireSnapshot
 } from '../delta';
 import { createServerState } from '../delta';
-import type { SessionEvent } from '../open-harness';
+import type { AgentEvent, SessionEvent, SubagentPathEntry } from '../open-harness';
 import type { AgentRunExtension, AgentRunStateWriter, AgentRunToolAdapter } from './extension';
 import { parsePartialJson } from './partialJson';
 import { dropLastTurn, trimMessagesAtCompaction } from './repair';
+import {
+  assistantToolNames,
+  fileExploreToolNames,
+  fileWriteToolNames,
+  webToolNames
+} from './toolNames';
 
 export type AgentRunWireMessage = WireMessage;
 
@@ -35,16 +42,12 @@ export type AgentRunStateOptions = {
   extensions?: AgentRunExtension[];
 };
 
-let fileExploreTools = ['readFile', 'listFiles', 'grep'];
-let fileWriteTools = ['writeFile', 'editFile', 'deleteFile'];
-let webTools = ['webSearch', 'getWebContent'];
-
 export let REFUSAL_MESSAGE = "I can't help with that request.";
 
 let toolSearchToolName = /tool[_-]?search/i;
 
 export type AgentRunResult = {
-  status: 'completed' | 'waiting_for_user';
+  status: 'completed' | 'waiting_for_user' | 'cancelled';
   state: State;
   serialized: PrismaJson.ProductAssistantMessageSerializedContent;
   snapshotIndex: number;
@@ -64,9 +67,36 @@ type UsageEvent = AgentRunUsage & {
   eventType: string;
 };
 
-export type HandoffToolCall = {
-  toolName: string;
-  call: Extract<StateItem, { type: 'tool' }>['calls'][number];
+type ToolItem = Extract<StateItem, { type: 'tool' }>;
+type QuestionItem = Extract<StateItem, { type: 'question' }>;
+type WebItem = Extract<StateItem, { type: 'web' }>;
+type ExploreItem = Extract<StateItem, { type: 'files/explore' }>;
+type AgentHandoffItem = Extract<StateItem, { type: 'agent_handoff' }>;
+type SubagentItem = Extract<StateItem, { type: 'subagent' }>;
+type ToolSearchItem = Extract<StateItem, { type: 'tool_search' }>;
+
+export type ClientToolCall =
+  | {
+      kind: 'tool';
+      toolName: string;
+      toolCallId: string;
+      status: ItemStatus;
+      call: ToolCallState;
+    }
+  | {
+      kind: 'question';
+      toolName: string;
+      toolCallId: string;
+      status: ItemStatus;
+      item: QuestionItem;
+    };
+
+export type QuestionResponse =
+  { answers: Record<string, QuestionAnswer> } | { dismissed: true };
+
+export type ClientToolResponse = {
+  toolCallId: string;
+  output: unknown;
 };
 
 let emptyUsage = (): AgentRunUsage => ({
@@ -74,6 +104,11 @@ let emptyUsage = (): AgentRunUsage => ({
   outputTokens: 0,
   totalTokens: 0
 });
+
+let now = () => new Date().toISOString();
+
+let isFinishedStatus = (status: ItemStatus) =>
+  status == 'completed' || status == 'failed' || status == 'cancelled';
 
 export let createItemId = () => generatePlainId(8);
 
@@ -90,33 +125,6 @@ let getBoolean = (value: unknown, key: string) => {
   if (!isRecord(value)) return undefined;
   let item = value[key];
   return typeof item == 'boolean' ? item : undefined;
-};
-
-let getWebSearchResults = (output: unknown): WebSearchResult[] => {
-  if (!Array.isArray(output)) return [];
-
-  return output
-    .filter(isRecord)
-    .map(result => ({
-      title: getString(result, 'title') ?? '',
-      url: getString(result, 'url') ?? '',
-      description: getString(result, 'description'),
-      category: getString(result, 'category')
-    }))
-    .filter(result => result.url);
-};
-
-let getToolSearchResults = (output: unknown): string[] => {
-  let references = Array.isArray(output)
-    ? output
-    : isRecord(output) && Array.isArray(output.value)
-      ? output.value
-      : [];
-
-  return references
-    .filter(isRecord)
-    .map(reference => getString(reference, 'toolName'))
-    .filter((name): name is string => !!name);
 };
 
 let getErrorMessage = (error: unknown) => {
@@ -196,16 +204,168 @@ let serializeMessages = (
   };
 };
 
-export let getHandoffToolCalls = (state: State) => {
-  let calls: HandoffToolCall[] = [];
+let getToolSearchResults = (output: unknown): string[] => {
+  let references = Array.isArray(output)
+    ? output
+    : isRecord(output) && Array.isArray(output.value)
+      ? output.value
+      : [];
+
+  return references
+    .filter(isRecord)
+    .map(reference => getString(reference, 'toolName'))
+    .filter((name): name is string => !!name);
+};
+
+export let normalizeQuestions = (input: unknown): Question[] => {
+  let questions = isRecord(input) && Array.isArray(input.questions) ? input.questions : [];
+
+  return questions.filter(isRecord).map((question, i) => {
+    let id = `q${i + 1}`;
+    let options = Array.isArray(question.options)
+      ? question.options.filter(isRecord).map((option, j) => ({
+          id: `${id}_o${j + 1}`,
+          label: getString(option, 'label') ?? '',
+          description: getString(option, 'description')
+        }))
+      : undefined;
+
+    return {
+      id,
+      title: getString(question, 'title') ?? getString(question, 'question') ?? '',
+      description: getString(question, 'description'),
+      options: options?.length ? options : undefined,
+      multiSelect: getBoolean(question, 'multiSelect') ?? false,
+      allowOther: getBoolean(question, 'allowOther') ?? !options?.length
+    };
+  });
+};
+
+export let validateQuestionAnswers = (
+  questions: Question[],
+  answers: Record<string, QuestionAnswer>
+) => {
+  let errors: string[] = [];
+
+  for (let key of Object.keys(answers)) {
+    if (!questions.some(question => question.id == key)) {
+      errors.push(`Unknown question ${key}`);
+    }
+  }
+
+  for (let question of questions) {
+    let answer = answers[question.id];
+    if (!answer) {
+      errors.push(`Missing answer for question ${question.id}`);
+      continue;
+    }
+    if ('skipped' in answer) continue;
+
+    let optionIds = new Set((question.options ?? []).map(option => option.id));
+    for (let optionId of answer.optionIds) {
+      if (!optionIds.has(optionId)) {
+        errors.push(`Unknown option ${optionId} for question ${question.id}`);
+      }
+    }
+
+    if (!question.multiSelect && answer.optionIds.length > 1) {
+      errors.push(`Question ${question.id} only accepts a single option`);
+    }
+
+    let other = answer.other?.trim();
+    if (other && !question.allowOther) {
+      errors.push(`Question ${question.id} does not accept a custom answer`);
+    }
+
+    if (!answer.optionIds.length && !other) {
+      errors.push(`Answer for question ${question.id} is empty`);
+    }
+  }
+
+  return errors;
+};
+
+export let buildQuestionToolOutput = (item: QuestionItem) => {
+  if (item.dismissed) {
+    return {
+      dismissed: true,
+      note: 'The user dismissed these questions and sent a new message instead.'
+    };
+  }
+
+  return {
+    answers: item.questions.map(question => {
+      let answer = item.answers?.[question.id];
+      if (!answer || 'skipped' in answer) {
+        return { question: question.title, skipped: true };
+      }
+
+      return {
+        question: question.title,
+        selected: answer.optionIds.map(
+          optionId =>
+            question.options?.find(option => option.id == optionId)?.label ?? optionId
+        ),
+        other: answer.other?.trim() || undefined
+      };
+    })
+  };
+};
+
+let extractTaskResult = (output: unknown) => {
+  if (typeof output != 'string') return undefined;
+  let match = output.match(/^<task_result[^>]*>\n?([\s\S]*?)\n?<\/task_result>$/);
+  return (match?.[1] ?? output).trim() || undefined;
+};
+
+let extractWebResults = (output: unknown) => {
+  let candidates = [
+    output,
+    isRecord(output) ? output.results : undefined,
+    isRecord(output) && isRecord(output.data) ? output.data.results : undefined,
+    isRecord(output) ? output.items : undefined
+  ];
+  let list = candidates.find(Array.isArray) as unknown[] | undefined;
+  if (!list) return undefined;
+
+  return list
+    .filter(isRecord)
+    .map(result => ({
+      title: getString(result, 'title') ?? getString(result, 'url') ?? '',
+      url: getString(result, 'url') ?? getString(result, 'link') ?? '',
+      description:
+        getString(result, 'description') ??
+        getString(result, 'snippet') ??
+        getString(result, 'content'),
+      category: getString(result, 'category')
+    }))
+    .filter(result => result.url);
+};
+
+export let getClientToolCalls = (state: State) => {
+  let calls: ClientToolCall[] = [];
 
   for (let item of state.items) {
+    if (item.type == 'question') {
+      calls.push({
+        kind: 'question',
+        toolName: item.toolName,
+        toolCallId: item.toolCallId,
+        status: item.status,
+        item
+      });
+      continue;
+    }
+
     if (item.type != 'tool') continue;
 
     for (let call of item.calls) {
       if (!call.handoff) continue;
       calls.push({
+        kind: 'tool',
         toolName: item.tool.key,
+        toolCallId: call.id,
+        status: call.status,
         call
       });
     }
@@ -214,53 +374,116 @@ export let getHandoffToolCalls = (state: State) => {
   return calls;
 };
 
-export let getWaitingHandoffToolCalls = (state: State) =>
-  getHandoffToolCalls(state).filter(({ call }) => call.status == 'waiting_for_user');
+export let getWaitingClientToolCalls = (state: State) =>
+  getClientToolCalls(state).filter(call => call.status == 'waiting_for_user');
 
-export let applyHandoffToolResponses = (
-  state: State,
-  responses: Array<{ toolCallId: string; output: unknown }>
-) => {
+export let getWaitingQuestion = (state: State) =>
+  getWaitingClientToolCalls(state).find(call => call.kind == 'question');
+
+let resolveClientToolCall = (target: ClientToolCall, output: unknown) => {
+  let completedAt = now();
+
+  if (target.kind == 'tool') {
+    target.call.output = output;
+    target.call.status = 'completed';
+    return output;
+  }
+
+  let response = output as QuestionResponse;
+  if (isRecord(response) && 'dismissed' in response) {
+    target.item.dismissed = true;
+    target.item.status = 'cancelled';
+  } else {
+    let answers = isRecord(response) && isRecord(response.answers) ? response.answers : {};
+    let errors = validateQuestionAnswers(
+      target.item.questions,
+      answers as Record<string, QuestionAnswer>
+    );
+    if (errors.length) throw new Error(errors.join('; '));
+
+    target.item.answers = answers as Record<string, QuestionAnswer>;
+    target.item.status = 'completed';
+  }
+
+  target.item.completedAt = completedAt;
+  return buildQuestionToolOutput(target.item);
+};
+
+export let applyClientToolResponses = (state: State, responses: ClientToolResponse[]) => {
   let nextState = structuredClone(state);
-  let handoffCalls = getHandoffToolCalls(nextState);
-  let handoffCallById = new Map(
-    handoffCalls.map(({ toolName, call }) => [call.id, { toolName, call }])
-  );
+  let callById = new Map(getClientToolCalls(nextState).map(call => [call.toolCallId, call]));
   let seen = new Set<string>();
+  let completed: Array<{ toolCallId: string; toolName: string; output: unknown }> = [];
 
   for (let response of responses) {
     if (seen.has(response.toolCallId)) {
-      throw new Error(`Duplicate handoff response for tool call ${response.toolCallId}`);
+      throw new Error(`Duplicate response for tool call ${response.toolCallId}`);
     }
     seen.add(response.toolCallId);
 
-    let handoff = handoffCallById.get(response.toolCallId);
-    if (!handoff) {
-      throw new Error(`No waiting handoff tool call found for ${response.toolCallId}`);
+    let target = callById.get(response.toolCallId);
+    if (!target) {
+      throw new Error(`No waiting client tool call found for ${response.toolCallId}`);
     }
-    if (handoff.call.status != 'waiting_for_user') {
-      throw new Error(
-        `Handoff tool call ${response.toolCallId} is not waiting for a response`
-      );
+    if (target.status != 'waiting_for_user') {
+      throw new Error(`Tool call ${response.toolCallId} is not waiting for a response`);
     }
 
-    handoff.call.output = response.output;
-    handoff.call.status = 'completed';
+    completed.push({
+      toolCallId: response.toolCallId,
+      toolName: target.toolName,
+      output: resolveClientToolCall(target, response.output)
+    });
   }
 
   return {
     state: nextState,
-    remaining: getWaitingHandoffToolCalls(nextState),
-    completed: responses.map(response => {
-      let handoff = handoffCallById.get(response.toolCallId)!;
-      return {
-        toolCallId: response.toolCallId,
-        toolName: handoff.toolName,
-        output: response.output
-      };
-    })
+    remaining: getWaitingClientToolCalls(nextState),
+    completed
   };
 };
+
+let serializedToolResultIds = (
+  serialized: PrismaJson.ProductAssistantMessageSerializedContent
+) => {
+  let ids = new Set<string>();
+
+  for (let [, message] of serialized.messages) {
+    if (!isRecord(message) || message.role != 'tool' || !Array.isArray(message.content)) {
+      continue;
+    }
+
+    for (let part of message.content) {
+      if (isRecord(part) && typeof part.toolCallId == 'string') ids.add(part.toolCallId);
+    }
+  }
+
+  return ids;
+};
+
+export let collectClientToolResults = (
+  state: State,
+  serialized: PrismaJson.ProductAssistantMessageSerializedContent
+) => {
+  let recorded = serializedToolResultIds(serialized);
+
+  return getClientToolCalls(state)
+    .filter(call => call.status != 'waiting_for_user' && !recorded.has(call.toolCallId))
+    .map(call => ({
+      toolCallId: call.toolCallId,
+      toolName: call.toolName,
+      output: call.kind == 'question' ? buildQuestionToolOutput(call.item) : call.call.output
+    }));
+};
+
+export let dismissWaitingClientToolCalls = (state: State) =>
+  applyClientToolResponses(
+    state,
+    getWaitingClientToolCalls(state).map(call => ({
+      toolCallId: call.toolCallId,
+      output: { dismissed: true }
+    }))
+  );
 
 export type ApprovalToolCall = {
   toolName: string;
@@ -353,15 +576,38 @@ export let denyOpenApprovals = (state: State, reason: string) => {
   return { state: nextState, denied: open.length };
 };
 
-let findLastItem = <T extends StateItem>(
-  state: State,
-  predicate: (item: StateItem) => item is T
-) => {
-  for (let i = state.items.length - 1; i >= 0; i--) {
-    let item = state.items[i];
-    if (!item) continue;
-    if (predicate(item)) return item;
+export let cancelUnfinishedItems = (state: { items: StateItem[] }) => {
+  let cancelledAt = now();
+
+  let cancel = <T extends { status: ItemStatus }>(target: T) => {
+    if (isFinishedStatus(target.status)) return false;
+    target.status = 'cancelled';
+    return true;
+  };
+
+  for (let item of state.items) {
+    if (item.type == 'subagent') cancelUnfinishedItems(item);
+
+    if (item.type == 'files/explore' || item.type == 'web') {
+      let changed = false;
+      for (let operation of item.operations) changed = cancel(operation) || changed;
+      if (changed) item.completedAt ??= cancelledAt;
+      continue;
+    }
+
+    if (item.type == 'tool') {
+      let changed = false;
+      for (let call of item.calls) changed = cancel(call) || changed;
+      if (changed) item.completedAt ??= cancelledAt;
+      continue;
+    }
+
+    if ('status' in item && cancel(item)) {
+      item.completedAt ??= cancelledAt;
+    }
   }
+
+  return state;
 };
 
 let appendTextPart = (message: Message, text: string) => {
@@ -381,6 +627,8 @@ export class AgentRunState {
   private usage = emptyUsage();
   private usageEvents: UsageEvent[] = [];
   private startedAt = new Date();
+  private cancelled = false;
+  private root: ItemsBuilder;
   private extensions: AgentRunExtension[];
   private toolInputText = new Map<string, string>();
   private costUsd = 0;
@@ -398,6 +646,7 @@ export class AgentRunState {
       deltaFormat: options.deltaFormat
     });
     this.state = this.delta.state as unknown as State;
+    this.root = new ItemsBuilder(this.state);
     this.serialized = serializeMessages(initialMessages);
     this.extensions = options.extensions ?? [];
 
@@ -478,6 +727,25 @@ export class AgentRunState {
     return true;
   }
 
+  pipeSubagent(path: SubagentPathEntry[], event: AgentEvent) {
+    this.delta.transact(() => {
+      this.applySubagentEvent(path, event);
+    });
+  }
+
+  cancel() {
+    this.cancelled = true;
+    this.delta.transact(() => {
+      cancelUnfinishedItems(this.state);
+    });
+  }
+
+  addError(error: unknown) {
+    this.delta.transact(() => {
+      this.root.addErrorItem(error);
+    });
+  }
+
   get version() {
     return this.delta.version;
   }
@@ -493,6 +761,119 @@ export class AgentRunState {
   private applyEvent(event: SessionEvent) {
     if (this.applyToolAdapterEvent(event)) return;
 
+    switch (event.type) {
+      case 'step.done':
+        this.addUsage(event);
+        this.addCost(event);
+        break;
+
+      case 'error':
+        if (!this.cancelled) this.root.addErrorItem(event.error);
+        break;
+
+      case 'done': {
+        let messages = event.messages;
+
+        if (event.result == 'refused') {
+          this.refused = true;
+          this.root.addRefusalItem();
+          messages = dropLastTurn(messages);
+        }
+
+        this.serialized = serializeMessages(trimMessagesAtCompaction(messages));
+        if (event.result == 'stopped') {
+          this.cancelled = true;
+          cancelUnfinishedItems(this.state);
+        }
+        if (event.result == 'error' && !this.cancelled) {
+          this.root.addErrorItem('Agent run failed');
+        }
+        break;
+      }
+
+      default:
+        this.root.apply(event);
+    }
+  }
+
+  private applySubagentEvent(path: SubagentPathEntry[], event: AgentEvent) {
+    if (this.cancelled || !path.length) return;
+
+    let builder = this.root;
+    for (let entry of path) builder = builder.subagent(entry);
+
+    switch (event.type) {
+      case 'step.done':
+        this.addUsage(event, 'subagent:step.done');
+        this.addCost(event);
+        break;
+
+      case 'error':
+      case 'done':
+        break;
+
+      default:
+        builder.apply(event);
+    }
+  }
+
+  result(): AgentRunResult {
+    let state = this.getSnapshot()[2] as unknown as State;
+
+    let waiting =
+      getWaitingClientToolCalls(state).length > 0 ||
+      getOpenApprovalToolCalls(state).length > 0;
+    let costUsd = this.hasCost ? this.costUsd : undefined;
+
+    return {
+      status: this.cancelled ? 'cancelled' : waiting ? 'waiting_for_user' : 'completed',
+      state,
+      serialized: this.serialized,
+      snapshotIndex: this.version,
+      usage: this.usage,
+      refused: this.refused,
+      costUsd,
+      metadata: {
+        startedAt: this.startedAt.toISOString(),
+        completedAt: new Date().toISOString(),
+        usage: this.usage,
+        usageEvents: this.usageEvents,
+        compactions: this.state.items.filter(item => item.type == 'compaction'),
+        ...(this.refused ? { refused: true } : {}),
+        ...(costUsd !== undefined ? { costUsd } : {})
+      }
+    };
+  }
+
+  private addCost(event: Extract<SessionEvent, { type: 'step.done' }>) {
+    if (typeof event.costUsd != 'number') return;
+
+    this.costUsd += event.costUsd;
+    this.hasCost = true;
+  }
+
+  private addUsage(event: SessionEvent, eventType: string = event.type) {
+    let usage = extractUsage(event);
+    if (!usage) return;
+
+    this.usage.inputTokens += usage.inputTokens;
+    this.usage.outputTokens += usage.outputTokens;
+    this.usage.totalTokens += usage.totalTokens;
+    this.usageEvents.push({
+      eventType,
+      ...usage
+    });
+  }
+}
+
+class ItemsBuilder {
+  constructor(private readonly target: { items: StateItem[] }) {}
+
+  private get items() {
+    return this.target.items;
+  }
+
+  apply(event: SessionEvent) {
     switch (event.type) {
       case 'text.delta':
         this.appendAssistantText(event.text, 'running');
@@ -511,52 +892,7 @@ export class AgentRunState {
         break;
 
       case 'tool.start':
-        if (event.providerExecuted && toolSearchToolName.test(event.toolName)) {
-          this.upsertToolSearchItem(event.toolCallId, event.input);
-          break;
-        }
-
-        if (fileExploreTools.includes(event.toolName)) {
-          this.upsertFileExploreOperation({
-            toolCallId: event.toolCallId,
-            toolName: event.toolName,
-            input: event.input
-          });
-          break;
-        }
-
-        if (webTools.includes(event.toolName)) {
-          this.upsertWebOperation({
-            toolCallId: event.toolCallId,
-            toolName: event.toolName,
-            input: event.input
-          });
-          break;
-        }
-
-        if (fileWriteTools.includes(event.toolName)) {
-          this.createFileWriteItem({
-            toolCallId: event.toolCallId,
-            toolName: event.toolName,
-            input: event.input
-          });
-          break;
-        }
-
-        if (event.toolName == 'bash') {
-          this.createShellItem({
-            toolCallId: event.toolCallId,
-            input: event.input
-          });
-          break;
-        }
-
-        this.upsertGenericToolCall({
-          toolCallId: event.toolCallId,
-          toolName: event.toolName,
-          input: event.input,
-          handoff: event.handoff
-        });
+        this.startTool(event);
         break;
 
       case 'tool.done':
@@ -601,22 +937,24 @@ export class AgentRunState {
       }
 
       case 'tool.denied': {
-        let call = this.findGenericToolCall(event.toolCallId);
-        if (!call) break;
+        let found = this.findGenericToolCall(event.toolCallId);
+        if (!found) break;
 
-        call.status = 'failed';
-        call.error ??= { message: call.approval?.reason || 'Denied by the user' };
-        if (call.approval) call.approval.decision = 'deny';
+        found.call.status = 'failed';
+        found.call.error ??= { message: found.call.approval?.reason || 'Denied by the user' };
+        if (found.call.approval) found.call.approval.decision = 'deny';
+        this.refreshCallsTiming(found.item);
         break;
       }
 
       case 'compaction.start':
-        this.state.items.push({
+        this.items.push({
           id: createItemId(),
           type: 'compaction',
           status: 'running',
           reason: event.reason,
-          tokensBefore: event.tokensBefore
+          tokensBefore: event.tokensBefore,
+          startedAt: now()
         });
         break;
 
@@ -641,177 +979,218 @@ export class AgentRunState {
           item.status = 'completed';
           item.tokensBefore = event.tokensBefore;
           item.tokensAfter = event.tokensAfter;
+          item.completedAt = now();
         }
         break;
       }
-
-      case 'step.done':
-        this.addUsage(event);
-
-        if (typeof event.costUsd == 'number') {
-          this.costUsd += event.costUsd;
-          this.hasCost = true;
-        }
-        break;
-
-      case 'error':
-        this.addErrorItem(event.error);
-        break;
-
-      case 'done': {
-        let messages = event.messages;
-
-        if (event.result == 'refused') {
-          this.refused = true;
-          this.addRefusalItem();
-          messages = dropLastTurn(messages);
-        }
-
-        this.serialized = serializeMessages(trimMessagesAtCompaction(messages));
-        if (event.result == 'error') this.addErrorItem('Agent run failed');
-        break;
-      }
-
-      case 'step.start':
-      case 'turn.start':
-      case 'turn.done':
-      case 'retry':
-      case 'tool.input.start':
-      case 'tool.input.delta':
-        break;
     }
   }
 
-  result(): AgentRunResult {
-    let state = this.getSnapshot()[2] as unknown as State;
+  subagent(entry: SubagentPathEntry) {
+    let item = this.findSubagentItem(entry.toolCallId);
 
-    let waiting =
-      getWaitingHandoffToolCalls(state).length > 0 ||
-      getOpenApprovalToolCalls(state).length > 0;
-    let costUsd = this.hasCost ? this.costUsd : undefined;
+    if (!item) {
+      this.items.push({
+        id: createItemId(),
+        type: 'subagent',
+        status: 'running',
+        toolCallId: entry.toolCallId,
+        agent: { name: entry.agent },
+        task: '',
+        items: [],
+        startedAt: now()
+      });
+      item = this.trailingItem() as SubagentItem;
+    }
 
-    return {
-      status: waiting ? 'waiting_for_user' : 'completed',
-      state,
-      serialized: this.serialized,
-      snapshotIndex: this.version,
-      usage: this.usage,
-      refused: this.refused,
-      costUsd,
-      metadata: {
-        startedAt: this.startedAt.toISOString(),
-        completedAt: new Date().toISOString(),
-        usage: this.usage,
-        usageEvents: this.usageEvents,
-        compactions: this.state.items.filter(item => item.type == 'compaction'),
-        ...(this.refused ? { refused: true } : {}),
-        ...(costUsd !== undefined ? { costUsd } : {})
-      }
-    };
+    return new ItemsBuilder(item);
   }
 
-  private addUsage(event: SessionEvent) {
-    let usage = extractUsage(event);
-    if (!usage) return;
+  private startSubagent(d: { toolCallId: string; input: unknown }) {
+    let existing = this.findSubagentItem(d.toolCallId);
+    let agent = getString(d.input, 'agent');
+    let task = getString(d.input, 'prompt') ?? '';
 
-    this.usage.inputTokens += usage.inputTokens;
-    this.usage.outputTokens += usage.outputTokens;
-    this.usage.totalTokens += usage.totalTokens;
-    this.usageEvents.push({
-      eventType: event.type,
-      ...usage
+    if (existing) {
+      if (agent) existing.agent = { name: agent };
+      existing.task = task;
+      return existing;
+    }
+
+    this.items.push({
+      id: createItemId(),
+      type: 'subagent',
+      status: 'running',
+      toolCallId: d.toolCallId,
+      agent: { name: agent ?? 'subagent' },
+      task,
+      items: [],
+      startedAt: now()
     });
+    return this.trailingItem() as SubagentItem;
+  }
+
+  private findSubagentItem(toolCallId: string) {
+    return this.items.find(
+      (item): item is SubagentItem => item.type == 'subagent' && item.toolCallId == toolCallId
+    );
+  }
+
+  private startTool(event: Extract<SessionEvent, { type: 'tool.start' }>) {
+    let d = {
+      toolCallId: event.toolCallId,
+      toolName: event.toolName,
+      input: event.input
+    };
+
+    if (event.providerExecuted && toolSearchToolName.test(d.toolName)) {
+      this.upsertToolSearchItem(d.toolCallId, d.input);
+      return;
+    }
+
+    if (fileExploreToolNames.includes(d.toolName)) {
+      this.upsertFileExploreOperation(d);
+      return;
+    }
+
+    if (fileWriteToolNames.includes(d.toolName)) {
+      this.createFileWriteItem(d);
+      return;
+    }
+
+    if (d.toolName == 'bash') {
+      this.createShellItem(d);
+      return;
+    }
+
+    if (webToolNames.includes(d.toolName)) {
+      this.upsertWebOperation(d);
+      return;
+    }
+
+    if (d.toolName == assistantToolNames.updateTodos) return;
+
+    if (d.toolName == assistantToolNames.askUser && event.handoff) {
+      this.createQuestionItem(d);
+      return;
+    }
+
+    if (d.toolName == assistantToolNames.handoffToAssistant) {
+      this.createAgentHandoffItem(d);
+      return;
+    }
+
+    if (d.toolName == assistantToolNames.task) {
+      this.startSubagent(d);
+      return;
+    }
+
+    this.upsertGenericToolCall({ ...d, title: event.title, handoff: event.handoff });
+  }
+
+  private trailingItem() {
+    return this.items[this.items.length - 1];
   }
 
   private appendAssistantText(text: string, status: ItemStatus) {
-    let item = this.findLastItem(
-      (item): item is Extract<StateItem, { type: 'message' }> =>
-        item.type == 'message' && item.message.role == 'assistant'
-    );
+    let item = this.trailingItem();
 
-    if (!item || item.status == 'completed') {
-      item = {
+    if (
+      item?.type != 'message' ||
+      item.message.role != 'assistant' ||
+      item.status == 'completed'
+    ) {
+      this.items.push({
         id: createItemId(),
         type: 'message',
         status,
         message: {
           role: 'assistant',
           parts: [{ type: 'text', text }]
-        }
-      };
-      this.state.items.push(item);
+        },
+        startedAt: now(),
+        completedAt: isFinishedStatus(status) ? now() : undefined
+      });
       return;
     }
 
     appendTextPart(item.message, text);
     item.status = status;
+    if (isFinishedStatus(status)) item.completedAt = now();
   }
 
   private setAssistantText(text: string) {
-    let item = this.findLastItem(
-      (item): item is Extract<StateItem, { type: 'message' }> =>
-        item.type == 'message' && item.message.role == 'assistant'
-    );
+    let item = this.trailingItem();
 
-    if (!item) {
+    if (
+      item?.type != 'message' ||
+      item.message.role != 'assistant' ||
+      item.status == 'completed'
+    ) {
       this.appendAssistantText(text, 'completed');
       return;
     }
 
     item.message.parts = [{ type: 'text', text }];
     item.status = 'completed';
+    item.completedAt = now();
   }
 
   private appendReasoning(text: string, status: ItemStatus) {
-    let item = this.findLastItem(
-      (item): item is Extract<StateItem, { type: 'reasoning' }> => item.type == 'reasoning'
-    );
+    let item = this.trailingItem();
 
-    if (!item || item.status == 'completed') {
-      item = {
+    if (item?.type != 'reasoning' || item.status == 'completed') {
+      this.items.push({
         id: createItemId(),
         type: 'reasoning',
         status,
-        text
-      };
-      this.state.items.push(item);
+        text,
+        startedAt: now(),
+        completedAt: isFinishedStatus(status) ? now() : undefined
+      });
       return;
     }
 
     item.text += text;
     item.status = status;
+    if (isFinishedStatus(status)) item.completedAt = now();
   }
 
   private setReasoning(text: string) {
-    let item = this.findLastItem(
-      (item): item is Extract<StateItem, { type: 'reasoning' }> => item.type == 'reasoning'
-    );
+    let item = this.trailingItem();
 
-    if (!item) {
+    if (item?.type != 'reasoning' || item.status == 'completed') {
       this.appendReasoning(text, 'completed');
       return;
     }
 
     item.text = text;
     item.status = 'completed';
+    item.completedAt = now();
+  }
+
+  private refreshOperationsTiming(item: ExploreItem | WebItem) {
+    let done = item.operations.every(operation => isFinishedStatus(operation.status));
+    item.completedAt = done ? now() : undefined;
+  }
+
+  private refreshCallsTiming(item: ToolItem) {
+    let done = item.calls.every(call => isFinishedStatus(call.status));
+    item.completedAt = done ? now() : undefined;
   }
 
   private filesExploreItem() {
-    let item = this.state.items.find(
-      (item): item is Extract<StateItem, { type: 'files/explore' }> =>
-        item.type == 'files/explore'
-    );
+    let item = this.trailingItem();
+    if (item?.type == 'files/explore') return item;
 
-    if (!item) {
-      item = {
-        id: createItemId(),
-        type: 'files/explore',
-        operations: []
-      };
-      this.state.items.push(item);
-    }
-
-    return item;
+    let created: ExploreItem = {
+      id: createItemId(),
+      type: 'files/explore',
+      operations: [],
+      startedAt: now()
+    };
+    this.items.push(created);
+    return this.trailingItem() as typeof created;
   }
 
   private upsertFileExploreOperation(d: {
@@ -819,8 +1198,9 @@ export class AgentRunState {
     toolName: string;
     input: unknown;
   }) {
-    let item = this.filesExploreItem();
-    let operation = item.operations.find(operation => operation.id == d.toolCallId);
+    let existing = this.findFileExploreOperation(d.toolCallId);
+    let item = existing?.item ?? this.filesExploreItem();
+    let operation = existing?.operation;
 
     if (!operation) {
       operation =
@@ -846,47 +1226,41 @@ export class AgentRunState {
 
     operation.input = d.input;
     operation.status = 'running';
+    item.completedAt = undefined;
 
     return operation;
   }
 
   private findFileExploreOperation(toolCallId: string) {
-    for (let item of this.state.items) {
+    for (let item of this.items) {
       if (item.type != 'files/explore') continue;
 
       let operation = item.operations.find(operation => operation.id == toolCallId);
-      if (operation) return operation;
+      if (operation) return { item, operation };
     }
   }
 
   private webItem() {
-    let item = this.findLastItem(
-      (item): item is Extract<StateItem, { type: 'web' }> => item.type == 'web'
-    );
+    let item = this.trailingItem();
+    if (item?.type == 'web') return item;
 
-    if (!item || item != this.state.items[this.state.items.length - 1]) {
-      item = {
-        id: createItemId(),
-        type: 'web',
-        operations: []
-      };
-      this.state.items.push(item);
-    }
-
-    return item;
+    let created: WebItem = {
+      id: createItemId(),
+      type: 'web',
+      operations: [],
+      startedAt: now()
+    };
+    this.items.push(created);
+    return this.trailingItem() as typeof created;
   }
 
   private upsertWebOperation(d: { toolCallId: string; toolName: string; input: unknown }) {
     let existing = this.findWebOperation(d.toolCallId);
-    if (existing) {
-      existing.input = d.input;
-      existing.status = 'running';
-      return existing;
-    }
+    if (existing) return existing.operation;
 
     let item = this.webItem();
-    let operation: WebOperation =
-      d.toolName == 'webSearch'
+    let operation: WebItem['operations'][number] =
+      d.toolName == assistantToolNames.webSearch
         ? {
             id: d.toolCallId,
             type: 'search',
@@ -905,20 +1279,21 @@ export class AgentRunState {
           };
 
     item.operations.push(operation);
-    return item.operations[item.operations.length - 1]!;
+    item.completedAt = undefined;
+    return operation;
   }
 
   private findWebOperation(toolCallId: string) {
-    for (let item of this.state.items) {
+    for (let item of this.items) {
       if (item.type != 'web') continue;
 
       let operation = item.operations.find(operation => operation.id == toolCallId);
-      if (operation) return operation;
+      if (operation) return { item, operation };
     }
   }
 
   private createFileWriteItem(d: { toolCallId: string; toolName: string; input: unknown }) {
-    let existing = this.state.items.find(
+    let existing = this.items.find(
       (item): item is Extract<StateItem, { type: 'files/write' }> =>
         item.type == 'files/write' && item.toolCallId == d.toolCallId
     );
@@ -952,15 +1327,16 @@ export class AgentRunState {
       operation,
       path,
       input: d.input,
-      changes
+      changes,
+      startedAt: now()
     };
 
-    this.state.items.push(item);
+    this.items.push(item);
     return item;
   }
 
   private createShellItem(d: { toolCallId: string; input: unknown }) {
-    let existing = this.state.items.find(
+    let existing = this.items.find(
       (item): item is Extract<StateItem, { type: 'shell' }> =>
         item.type == 'shell' && item.toolCallId == d.toolCallId
     );
@@ -975,108 +1351,165 @@ export class AgentRunState {
       stdout: '',
       stderr: '',
       exitCode: null,
-      input: d.input
+      input: d.input,
+      startedAt: now()
     };
 
-    this.state.items.push(item);
+    this.items.push(item);
     return item;
+  }
+
+  private createQuestionItem(d: { toolCallId: string; toolName: string; input: unknown }) {
+    let existing = this.findQuestionItem(d.toolCallId);
+    if (existing) return existing;
+
+    let item: QuestionItem = {
+      id: createItemId(),
+      type: 'question',
+      status: 'waiting_for_user',
+      toolCallId: d.toolCallId,
+      toolName: d.toolName,
+      questions: normalizeQuestions(d.input),
+      startedAt: now()
+    };
+
+    this.items.push(item);
+    return item;
+  }
+
+  private findQuestionItem(toolCallId: string) {
+    return this.items.find(
+      (item): item is QuestionItem => item.type == 'question' && item.toolCallId == toolCallId
+    );
+  }
+
+  private createAgentHandoffItem(d: { toolCallId: string; input: unknown }) {
+    let existing = this.findAgentHandoffItem(d.toolCallId);
+    if (existing) return existing;
+
+    let slug = getString(d.input, 'assistant') ?? '';
+    let item: AgentHandoffItem = {
+      id: createItemId(),
+      type: 'agent_handoff',
+      status: 'running',
+      toolCallId: d.toolCallId,
+      assistant: { slug, name: slug },
+      title: getString(d.input, 'title') ?? '',
+      description: getString(d.input, 'task'),
+      startedAt: now()
+    };
+
+    this.items.push(item);
+    return item;
+  }
+
+  private findAgentHandoffItem(toolCallId: string) {
+    return this.items.find(
+      (item): item is AgentHandoffItem =>
+        item.type == 'agent_handoff' && item.toolCallId == toolCallId
+    );
   }
 
   private upsertGenericToolCall(d: {
     toolCallId: string;
     toolName: string;
     input: unknown;
-    handoff?: ClientHandoffToolMetadata;
+    title?: string;
+    handoff?: ClientToolMetadata;
   }) {
-    let item = this.state.items.find(
-      (item): item is Extract<StateItem, { type: 'tool' }> =>
-        item.type == 'tool' && item.tool.key == d.toolName
-    );
+    let status: ItemStatus = d.handoff ? 'waiting_for_user' : 'running';
+    let existing = this.findGenericToolCall(d.toolCallId);
 
-    if (!item) {
-      let call: ToolCallState = {
-        id: d.toolCallId,
-        input: d.input,
-        status: d.handoff ? 'waiting_for_user' : 'running',
-        handoff: d.handoff
-      };
+    if (existing) {
+      existing.call.input = d.input;
+      existing.call.status = status;
+      existing.call.handoff = d.handoff;
+      this.refreshCallsTiming(existing.item);
+      return existing.call;
+    }
 
-      item = {
-        id: createItemId(),
-        type: 'tool',
-        tool: {
-          key: d.toolName,
-          name: d.toolName
-        },
-        calls: [call]
-      };
-      this.state.items.push(item);
+    let call: ToolCallState = {
+      id: d.toolCallId,
+      input: d.input,
+      status,
+      handoff: d.handoff
+    };
+
+    let trailing = this.trailingItem();
+    if (trailing?.type == 'tool' && trailing.tool.key == d.toolName) {
+      trailing.calls.push(call);
+      trailing.completedAt = undefined;
       return call;
     }
 
-    let call = item.calls.find(call => call.id == d.toolCallId);
-    if (!call) {
-      call = {
-        id: d.toolCallId,
-        input: d.input,
-        status: d.handoff ? 'waiting_for_user' : 'running',
-        handoff: d.handoff
-      };
-      item.calls.push(call);
-    }
-
-    call.input = d.input;
-    call.status = d.handoff ? 'waiting_for_user' : 'running';
-    call.handoff = d.handoff;
-
+    this.items.push({
+      id: createItemId(),
+      type: 'tool',
+      tool: {
+        key: d.toolName,
+        name: d.title ?? d.handoff?.title ?? d.toolName
+      },
+      calls: [call],
+      startedAt: now()
+    });
     return call;
   }
 
   private findGenericToolCall(toolCallId: string) {
-    for (let item of this.state.items) {
+    for (let item of this.items) {
       if (item.type != 'tool') continue;
 
       let call = item.calls.find(call => call.id == toolCallId);
-      if (call) return call;
+      if (call) return { item, call };
     }
   }
 
   private updateToolDone(d: { toolCallId: string; toolName: string; output: unknown }) {
-    if (fileExploreTools.includes(d.toolName)) {
-      let operation = this.findFileExploreOperation(d.toolCallId);
-      if (operation) {
-        operation.output = d.output;
-        operation.status = 'completed';
+    if (fileExploreToolNames.includes(d.toolName)) {
+      let found = this.findFileExploreOperation(d.toolCallId);
+      if (found) {
+        found.operation.output = d.output;
+        found.operation.status = 'completed';
+        this.refreshOperationsTiming(found.item);
         return;
       }
     }
 
-    if (webTools.includes(d.toolName)) {
-      let operation = this.findWebOperation(d.toolCallId);
-      if (operation) {
-        operation.output = d.output;
-        operation.status = 'completed';
-
-        if (operation.type == 'search') operation.results = getWebSearchResults(d.output);
-        if (operation.type == 'fetch') operation.content = getString(d.output, 'markdown');
+    if (webToolNames.includes(d.toolName)) {
+      let found = this.findWebOperation(d.toolCallId);
+      if (found) {
+        found.operation.output = d.output;
+        found.operation.status = 'completed';
+        if (found.operation.type == 'search') {
+          found.operation.results = extractWebResults(d.output);
+        } else {
+          found.operation.title =
+            getString(d.output, 'title') ??
+            (isRecord(d.output) && isRecord(d.output.metadata)
+              ? getString(d.output.metadata, 'title')
+              : undefined);
+          found.operation.content = getString(d.output, 'markdown');
+        }
+        this.refreshOperationsTiming(found.item);
         return;
       }
     }
 
-    if (fileWriteTools.includes(d.toolName)) {
-      let item = this.state.items.find(
+    if (fileWriteToolNames.includes(d.toolName)) {
+      let item = this.items.find(
         (item): item is Extract<StateItem, { type: 'files/write' }> =>
           item.type == 'files/write' && item.toolCallId == d.toolCallId
       );
       if (item) {
         item.output = d.output;
         item.status = 'completed';
+        item.completedAt = now();
         return;
       }
     }
 
     if (d.toolName == 'bash') {
-      let item = this.state.items.find(
+      let item = this.items.find(
         (item): item is Extract<StateItem, { type: 'shell' }> =>
           item.type == 'shell' && item.toolCallId == d.toolCallId
       );
@@ -1089,52 +1522,98 @@ export class AgentRunState {
           isRecord(d.output) && typeof d.output.exitCode == 'number'
             ? d.output.exitCode
             : null;
+        item.completedAt = now();
         return;
       }
     }
 
-    let call = this.findGenericToolCall(d.toolCallId);
-    if (call) {
-      call.output = d.output;
-      call.status = 'completed';
+    if (d.toolName == assistantToolNames.updateTodos) {
+      let todos = isRecord(d.output) && Array.isArray(d.output.todos) ? d.output.todos : [];
+      let timestamp = now();
+      this.items.push({
+        id: createItemId(),
+        type: 'todos',
+        toolCallId: d.toolCallId,
+        todos: todos as Todo[],
+        startedAt: timestamp,
+        completedAt: timestamp
+      });
+      return;
+    }
+
+    if (d.toolName == assistantToolNames.task) {
+      let item = this.findSubagentItem(d.toolCallId);
+      if (item) {
+        item.result = extractTaskResult(d.output);
+        item.status = 'completed';
+        item.completedAt = now();
+        return;
+      }
+    }
+
+    if (d.toolName == assistantToolNames.handoffToAssistant) {
+      let item = this.findAgentHandoffItem(d.toolCallId);
+      if (item) {
+        item.status = 'completed';
+        item.conversationId = getString(d.output, 'conversationId');
+        let assistant = isRecord(d.output) ? d.output.assistant : undefined;
+        if (isRecord(assistant)) {
+          item.assistant = {
+            slug: getString(assistant, 'slug') ?? item.assistant.slug,
+            name: getString(assistant, 'name') ?? item.assistant.name
+          };
+        }
+        item.completedAt = now();
+        return;
+      }
+    }
+
+    let found = this.findGenericToolCall(d.toolCallId);
+    if (found) {
+      found.call.output = d.output;
+      found.call.status = 'completed';
+      this.refreshCallsTiming(found.item);
     }
   }
 
   private updateToolError(d: { toolCallId: string; toolName: string; error: string }) {
     let error = { message: d.error };
 
-    if (fileExploreTools.includes(d.toolName)) {
-      let operation = this.findFileExploreOperation(d.toolCallId);
-      if (operation) {
-        operation.error = error;
-        operation.status = 'failed';
+    if (fileExploreToolNames.includes(d.toolName)) {
+      let found = this.findFileExploreOperation(d.toolCallId);
+      if (found) {
+        found.operation.error = error;
+        found.operation.status = 'failed';
+        this.refreshOperationsTiming(found.item);
         return;
       }
     }
 
-    if (webTools.includes(d.toolName)) {
-      let operation = this.findWebOperation(d.toolCallId);
-      if (operation) {
-        operation.error = error;
-        operation.status = 'failed';
+    if (webToolNames.includes(d.toolName)) {
+      let found = this.findWebOperation(d.toolCallId);
+      if (found) {
+        found.operation.error = error;
+        found.operation.status = 'failed';
+        this.refreshOperationsTiming(found.item);
         return;
       }
     }
 
-    if (fileWriteTools.includes(d.toolName)) {
-      let item = this.state.items.find(
+    if (fileWriteToolNames.includes(d.toolName)) {
+      let item = this.items.find(
         (item): item is Extract<StateItem, { type: 'files/write' }> =>
           item.type == 'files/write' && item.toolCallId == d.toolCallId
       );
       if (item) {
         item.error = error;
         item.status = 'failed';
+        item.completedAt = now();
         return;
       }
     }
 
     if (d.toolName == 'bash') {
-      let item = this.state.items.find(
+      let item = this.items.find(
         (item): item is Extract<StateItem, { type: 'shell' }> =>
           item.type == 'shell' && item.toolCallId == d.toolCallId
       );
@@ -1143,14 +1622,38 @@ export class AgentRunState {
         item.status = 'failed';
         item.stderr = d.error;
         item.exitCode = 1;
+        item.completedAt = now();
         return;
       }
     }
 
-    let call = this.findGenericToolCall(d.toolCallId);
-    if (call) {
-      call.error = error;
-      call.status = 'failed';
+    if (d.toolName == assistantToolNames.updateTodos) return;
+
+    if (d.toolName == assistantToolNames.task) {
+      let item = this.findSubagentItem(d.toolCallId);
+      if (item) {
+        item.status = 'failed';
+        item.error = error;
+        item.completedAt = now();
+        return;
+      }
+    }
+
+    if (d.toolName == assistantToolNames.handoffToAssistant) {
+      let item = this.findAgentHandoffItem(d.toolCallId);
+      if (item) {
+        item.status = 'failed';
+        item.error = error;
+        item.completedAt = now();
+        return;
+      }
+    }
+
+    let found = this.findGenericToolCall(d.toolCallId);
+    if (found) {
+      found.call.error = error;
+      found.call.status = 'failed';
+      this.refreshCallsTiming(found.item);
     }
   }
 
@@ -1164,22 +1667,21 @@ export class AgentRunState {
       return existing;
     }
 
-    let item: StateItem = {
+    this.items.push({
       id: createItemId(),
       type: 'tool_search',
       toolCallId,
       status: 'running',
       query,
-      results: []
-    };
-    this.state.items.push(item);
-
-    return item;
+      results: [],
+      startedAt: now()
+    });
+    return this.trailingItem() as ToolSearchItem;
   }
 
   private findToolSearchItem(toolCallId: string) {
-    return this.state.items.find(
-      (item): item is Extract<StateItem, { type: 'tool_search' }> =>
+    return this.items.find(
+      (item): item is ToolSearchItem =>
         item.type == 'tool_search' && item.toolCallId == toolCallId
     );
   }
@@ -1190,6 +1692,7 @@ export class AgentRunState {
 
     item.results = getToolSearchResults(output);
     item.status = 'completed';
+    item.completedAt = now();
     return true;
   }
 
@@ -1198,38 +1701,42 @@ export class AgentRunState {
     if (!item) return false;
 
     item.status = 'failed';
+    item.completedAt = now();
     return true;
   }
 
-  private addRefusalItem() {
-    this.state.items.push({
+  addRefusalItem() {
+    let timestamp = now();
+    this.items.push({
       id: createItemId(),
       type: 'message',
       status: 'completed',
       message: {
         role: 'assistant',
         parts: [{ type: 'text', text: REFUSAL_MESSAGE }]
-      }
+      },
+      startedAt: timestamp,
+      completedAt: timestamp
     });
   }
 
-  private addErrorItem(error: unknown) {
-    this.state.items.push({
+  addErrorItem(error: unknown) {
+    let timestamp = now();
+    this.items.push({
       id: createItemId(),
       type: 'error',
       error: {
         message: getErrorMessage(error)
-      }
+      },
+      startedAt: timestamp,
+      completedAt: timestamp
     });
   }
 
   private latestCompactionItem() {
-    return this.findLastItem(
-      (item): item is Extract<StateItem, { type: 'compaction' }> => item.type == 'compaction'
-    );
-  }
-
-  private findLastItem<T extends StateItem>(predicate: (item: StateItem) => item is T) {
-    return findLastItem(this.state, predicate);
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      let item = this.items[i];
+      if (item?.type == 'compaction') return item;
+    }
   }
 }

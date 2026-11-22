@@ -23,7 +23,7 @@ import {
   FileRow,
   FileToolbar
 } from './fileList';
-import { getCodeLanguage, JsonBlock, ToolMetaChip } from './tools/shared';
+import { getCodeLanguage, JsonBlock, MetaChip } from './meta';
 
 let scopedFilePageSize = 25;
 
@@ -115,7 +115,7 @@ export let ScopedFileDetailView = (p: {
       </Button>
 
       <FileMeta>
-        <ToolMetaChip>{p.areaLabel}</ToolMetaChip>
+        <MetaChip>{p.areaLabel}</MetaChip>
         <Text size="1">{formatBytes(p.file.size)}</Text>
       </FileMeta>
     </FileToolbar>

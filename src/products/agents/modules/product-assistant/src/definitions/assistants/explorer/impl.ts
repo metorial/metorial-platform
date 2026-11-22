@@ -1,5 +1,6 @@
 import { v } from '@lowerdeck/validation';
-import { implementation } from '../../../lib/definitions';
+import { agentTools } from '../../../lib/agentTools';
+import { implementation, type AgentCapabilities } from '../../../lib/definitions';
 import { detag } from '../../../lib/detag';
 import { Agent, DefaultCompactionStrategy } from '../../../lib/open-harness';
 import {
@@ -55,6 +56,16 @@ You are not a general assistant and should not attempt to answer non-integration
 </behavior>
 `;
 
+let capabilities: AgentCapabilities = {
+  todos: false,
+  questions: true,
+  handoffTargets: [],
+  subagents: {
+    name: 'explore',
+    description: 'Investigates one question across the connected integrations and reports back'
+  }
+};
+
 export let explorerAssistantImplementation = implementation({
   defaultModel: claudeSonnet46,
   availableModels: [
@@ -78,6 +89,7 @@ export let explorerAssistantImplementation = implementation({
   ],
   slug: 'explorer',
   name: 'Explorer Assistant',
+  capabilities,
 
   input: v.object({
     sessionId: v.string()
@@ -92,10 +104,13 @@ export let explorerAssistantImplementation = implementation({
   },
 
   async getAgent(d) {
+    let extras = agentTools({ capabilities, context: d });
+
     return new Agent({
       name: 'Explorer Assistant',
       model: d.model.model,
-      systemPrompt,
+      systemPrompt: [systemPrompt, extras.systemPrompt].filter(Boolean).join('\n\n'),
+      tools: extras.tools,
       mcpServers: {
         metorial: await subspaceAssistant.createMcpServerConfig({
           project: d.project,
@@ -118,7 +133,8 @@ export let explorerAssistantImplementation = implementation({
           summaryModel: (await summaryModel).model,
           summaryPrompt: explorerCompactionPrompt
         })
-      }
+      },
+      ...extras.agent
     });
   }
 });

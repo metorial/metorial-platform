@@ -6,7 +6,9 @@ import { db, ID, Prisma } from '@metorial/db';
 import { assistants } from '../definitions/assistants';
 import { assertAiChatAllowed } from '../lib/reducedSubprocessors';
 import {
+  defaultAgentCapabilities,
   implementationModelInclude,
+  type AgentCapabilities,
   type ImplementationModelWithProvider
 } from '../lib/definitions';
 
@@ -25,6 +27,7 @@ export type ProductAssistantWithRelations = Prisma.ProductAssistantGetPayload<{
 export type AvailableProductAssistant = ProductAssistantWithRelations & {
   defaultModel: ProductAssistantModelWithProvider | null;
   availableModels: ProductAssistantModelWithProvider[];
+  capabilities: AgentCapabilities;
 };
 
 export let productAssistantInstanceInclude = {
@@ -74,7 +77,9 @@ class ProductAssistantServiceImpl {
       return {
         ...assistant,
         defaultModel: implementation?.defaultModel ?? null,
-        availableModels: implementation?.availableModels ?? []
+        availableModels: implementation?.availableModels ?? [],
+        capabilities:
+          implementation?.definition.implementation.capabilities ?? defaultAgentCapabilities
       };
     });
   }

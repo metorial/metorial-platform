@@ -24,7 +24,7 @@ import {
   FileRow,
   FileToolbar
 } from './fileList';
-import { ToolMetaChip } from './tools/shared';
+import { MetaChip } from './meta';
 
 let projectFilePageSize = 50;
 
@@ -198,7 +198,7 @@ let ProjectFilesListing = (p: {
                   <FilePath>{file.name}</FilePath>
 
                   <FileMeta>
-                    <ToolMetaChip>{file.kind == 'image' ? 'Image' : 'Text'}</ToolMetaChip>
+                    <MetaChip>{file.kind == 'image' ? 'Image' : 'Text'}</MetaChip>
                     <Text size="1">{formatBytes(file.size)}</Text>
                     <Text size="1">Added {file.createdAt.toLocaleString()}</Text>
                   </FileMeta>

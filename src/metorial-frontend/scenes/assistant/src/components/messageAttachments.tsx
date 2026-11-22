@@ -25,21 +25,29 @@ let FileChip = styled.button`
   align-items: center;
   gap: 8px;
   max-width: 100%;
-  padding: 7px 12px;
+  height: 34px;
+  padding: 0 12px 0 10px;
   border-radius: 10px;
-  border: 1px solid color-mix(in srgb, ${theme.colors.foreground} 12%, transparent);
-  background: color-mix(in srgb, ${theme.colors.foreground} 3%, transparent);
-  color: ${theme.colors.foreground};
-  font-size: 12px;
+  border: 1px solid ${theme.colors.gray350};
+  background: ${theme.colors.background};
+  color: ${theme.colors.gray900};
+  font: inherit;
+  font-size: 12.5px;
   font-weight: 500;
   text-align: left;
+  transition: background 0.12s;
+
+  svg {
+    color: ${theme.colors.gray600};
+    flex: none;
+  }
 
   &:not(:disabled) {
     cursor: pointer;
   }
 
   &:not(:disabled):hover {
-    background: color-mix(in srgb, ${theme.colors.foreground} 7%, transparent);
+    background: ${theme.colors.gray150};
   }
 `;
 
@@ -52,15 +60,17 @@ let FileChipName = styled.span`
 
 let FileChipSize = styled.span`
   flex: 0 0 auto;
-  color: color-mix(in srgb, ${theme.colors.foreground} 52%, transparent);
+  font-weight: 400;
+  font-size: 11.5px;
+  color: ${theme.colors.gray600};
 `;
 
 let Thumbnail = styled.button`
   display: block;
   padding: 0;
-  border: 1px solid color-mix(in srgb, ${theme.colors.foreground} 12%, transparent);
+  border: 1px solid ${theme.colors.gray350};
   border-radius: 12px;
-  background: color-mix(in srgb, ${theme.colors.foreground} 4%, transparent);
+  background: ${theme.colors.gray150};
   overflow: hidden;
   cursor: pointer;
 
@@ -76,7 +86,7 @@ let ThumbnailPlaceholder = styled.div`
   width: 160px;
   height: 110px;
   border-radius: 12px;
-  background: color-mix(in srgb, ${theme.colors.foreground} 5%, transparent);
+  background: ${theme.colors.gray200};
 `;
 
 let useIsInView = () => {

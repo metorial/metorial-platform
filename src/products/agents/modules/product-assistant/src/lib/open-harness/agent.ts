@@ -9,8 +9,8 @@ import {
   type ProviderMetadata,
   type ToolSet
 } from 'ai';
-import type { ClientHandoffToolMetadata } from '../definitions/handoffTool';
-import { getHandoffToolMetadata } from '../definitions/handoffTool';
+import type { ClientToolMetadata } from '../definitions/clientTool';
+import { getClientToolMetadata } from '../definitions/clientTool';
 import type { AgentOperationApprovalMetadata } from '../definitions/operationApproval';
 import { getAgentOperationMetadata } from '../definitions/operationApproval';
 import { z } from 'zod';
@@ -71,7 +71,8 @@ export type AgentEvent =
       toolCallId: string;
       toolName: string;
       input: unknown;
-      handoff?: ClientHandoffToolMetadata;
+      title?: string;
+      handoff?: ClientToolMetadata;
       providerExecuted?: boolean;
     }
   | {
@@ -135,11 +136,13 @@ export type ApproveFn = (toolCall: ToolCallInfo) => boolean | Promise<boolean>;
 /**
  * Called for every event emitted by a subagent during a task tool call.
  *
- * `path` is the ancestry chain from outermost to innermost agent, e.g.
- * `["explore"]` for a direct subagent, or `["explore", "search"]` when
- * a subagent spawns its own subagent.
+ * `path` is the ancestry chain from outermost to innermost agent. Each entry
+ * names the agent and the `task` tool call that started it, so parallel runs
+ * of the same agent stay distinguishable.
  */
-export type SubagentEventFn = (path: string[], event: AgentEvent) => void;
+export type SubagentPathEntry = { agent: string; toolCallId: string };
+
+export type SubagentEventFn = (path: SubagentPathEntry[], event: AgentEvent) => void;
 
 export interface AgentCompaction {
   contextWindow: number;
@@ -235,7 +238,7 @@ export class Agent {
   readonly filesystem?: FsProvider;
 
   /** MCP server configs — connected lazily on first run. */
-  private mcpServerConfigs?: Record<string, MCPServerConfig>;
+  readonly mcpServerConfigs?: Record<string, MCPServerConfig>;
   private mcpConnection: MCPConnection | null = null;
 
   /** Skills config — discovered lazily on first run. */
@@ -732,8 +735,9 @@ export class Agent {
               toolCallId: part.toolCallId,
               toolName: part.toolName,
               input: part.input,
+              title: tools?.[part.toolName]?.title,
               handoff: tools?.[part.toolName]
-                ? getHandoffToolMetadata(tools[part.toolName])
+                ? getClientToolMetadata(tools[part.toolName])
                 : undefined,
               ...(part.providerExecuted ? { providerExecuted: true } : {})
             };
@@ -930,11 +934,13 @@ async function createSubagentTools(
 function createChildFromTemplate(
   template: Agent,
   remainingDepth: number,
+  toolCallId: string,
   onSubagentEvent?: SubagentEventFn
 ): Agent {
   const nextDepth = remainingDepth - 1;
   const childOnSubagentEvent: SubagentEventFn | undefined = onSubagentEvent
-    ? (childPath, event) => onSubagentEvent([template.name, ...childPath], event)
+    ? (childPath, event) =>
+        onSubagentEvent([{ agent: template.name, toolCallId }, ...childPath], event)
     : undefined;
 
   return new Agent({
@@ -944,6 +950,7 @@ function createChildFromTemplate(
     selectStepModel: template.selectStepModel,
     systemPrompt: template.systemPrompt,
     tools: template.tools,
+    mcpServers: template.mcpServerConfigs,
     filesystem: template.filesystem,
     maxSteps: template.maxSteps,
     temperature: template.temperature,
@@ -1043,7 +1050,7 @@ async function createTaskTool(
     inputSchema,
     execute: async (
       rawInput: z.infer<typeof inputSchema>,
-      { abortSignal }: { abortSignal?: AbortSignal }
+      { abortSignal, toolCallId }: { abortSignal?: AbortSignal; toolCallId: string }
     ) => {
       const { agent: agentName, prompt } = rawInput;
       const background = 'background' in rawInput ? rawInput.background : undefined;
@@ -1060,21 +1067,30 @@ async function createTaskTool(
             agentName,
             template,
             remainingDepth,
+            toolCallId,
             onSubagentEvent,
             sessionConfig,
             session
           })
         : {
-            child: createChildFromTemplate(template, remainingDepth, onSubagentEvent),
+            child: createChildFromTemplate(
+              template,
+              remainingDepth,
+              toolCallId,
+              onSubagentEvent
+            ),
             sessionId: undefined
           };
 
       const { child, sessionId } = prepared;
+      const self: SubagentPathEntry = { agent: agentName, toolCallId };
 
       if (background && registry) {
         const id = registry.spawn(agentName, child, prompt, {
           signal: abortSignal,
-          onEvent: onSubagentEvent,
+          onEvent: onSubagentEvent
+            ? (_path, event) => onSubagentEvent([self], event)
+            : undefined,
           sessionId
         });
         return formatBackgroundSpawn(agentName, id, sessionId);
@@ -1083,7 +1099,7 @@ async function createTaskTool(
       let lastText = '';
       try {
         for await (const event of child.run([], prompt, { signal: abortSignal })) {
-          onSubagentEvent?.([agentName], event);
+          onSubagentEvent?.([self], event);
           if (event.type === 'text.done') {
             lastText = event.text;
           }
@@ -1221,13 +1237,21 @@ async function prepareSubagentChild(params: {
   agentName: string;
   template: Agent;
   remainingDepth: number;
+  toolCallId: string;
   onSubagentEvent?: SubagentEventFn;
   sessionConfig: SubagentSessionsConfig;
   session?: TaskSessionInput;
 }): Promise<{ child: Agent; sessionId?: string }> {
-  const { agentName, template, remainingDepth, onSubagentEvent, sessionConfig, session } =
-    params;
-  const child = createChildFromTemplate(template, remainingDepth, onSubagentEvent);
+  const {
+    agentName,
+    template,
+    remainingDepth,
+    toolCallId,
+    onSubagentEvent,
+    sessionConfig,
+    session
+  } = params;
+  const child = createChildFromTemplate(template, remainingDepth, toolCallId, onSubagentEvent);
   const mode = session?.mode ?? sessionConfig.defaultMode ?? 'stateless';
   if (mode === 'stateless') {
     return { child };

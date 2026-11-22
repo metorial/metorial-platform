@@ -35,7 +35,8 @@ let writeClientDescriptionTool = 'write_client_description';
 
 let upsertToolCall = (writer: AgentRunStateWriter, toolCallId: string) => {
   let item = writer.items.find(
-    (item): item is ToolItem => item.type == 'tool' && item.tool.key == writeClientDescriptionTool
+    (item): item is ToolItem =>
+      item.type == 'tool' && item.tool.key == writeClientDescriptionTool
   );
 
   if (!item) {

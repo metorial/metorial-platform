@@ -10,7 +10,7 @@ import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { filterVisibleProjects } from '../lib/projectRules';
 import type { AssistantProjectNavigation } from '../lib/projectNavigation';
-import { ToolMetaChip } from './tools/shared';
+import { MetaChip } from './meta';
 
 let conversationPageSize = 25;
 let projectLookupLimit = 50;
@@ -96,9 +96,9 @@ export let ConversationList = (p: {
               </RowText>
 
               {p.showProject && conversation.assistantProjectId ? (
-                <ToolMetaChip>
+                <MetaChip>
                   {projectNames.get(conversation.assistantProjectId) ?? 'Project'}
-                </ToolMetaChip>
+                </MetaChip>
               ) : null}
             </Row>
           ))}

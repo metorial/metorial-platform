@@ -1,13 +1,15 @@
-import { badRequestError, notFoundError, ServiceError } from '@lowerdeck/error';
+import { badRequestError, conflictError, notFoundError, ServiceError } from '@lowerdeck/error';
 import { Service } from '@lowerdeck/service';
 import type {
   Instance,
   ProductAssistantConversation,
+  ProductAssistantMessage,
   ProductAssistantModel as PersistedModel,
   Project,
   ResourceActor
 } from '@metorial/db';
 import { db, ID, Prisma, withTransaction } from '@metorial/db';
+import { drainConversationQueue } from '../internal/drainQueue';
 import { attachmentReferencePart } from '../lib/attachments/model';
 import type { AssistantAccess, Implementation } from '../lib/definitions';
 import { getAssistantDefinition } from '../lib/definitions/assistantDefinition';
@@ -16,20 +18,27 @@ import { requestAssistantRunCancel } from '../lib/run/cancel';
 import { assertAiChatAllowed } from '../lib/reducedSubprocessors';
 import {
   applyApprovalToolResponses,
-  applyHandoffToolResponses,
+  applyClientToolResponses,
+  collectClientToolResults,
   denyOpenApprovals,
+  dismissWaitingClientToolCalls,
   getApprovalToolCalls,
-  getHandoffToolCalls,
   getOpenApprovalToolCalls,
-  getWaitingHandoffToolCalls,
+  getWaitingClientToolCalls,
   NEW_MESSAGE_DENIAL_REASON,
-  type ApprovalToolResponse
+  type ApprovalToolResponse,
+  type ClientToolResponse
 } from '../lib/run';
 import { listenToAssistantRunDeltas } from '../lib/run/redisDeltas';
 import { createItemId, type AgentRunWireMessage } from '../lib/run/state';
 import { generateAssistantConversationTitleQueue } from '../queues/generateConversationTitle';
 import { processAssistantRequestQueue } from '../queues/processRequest';
-import { type InputMessage, type MessagePart, type State } from '../types';
+import {
+  type InputMessage,
+  type MessagePart,
+  type QuestionAnswer,
+  type State
+} from '../types';
 import { productAssistantConversationAttachmentService } from './attachment';
 import {
   productAssistantConversationItemInclude,
@@ -38,6 +47,8 @@ import {
 import { productAssistantConversationParticipantService } from './participant';
 
 let dashboardAssistantSlug = 'dashboard';
+
+let activeRequestStatuses = ['pending', 'waiting_for_user'] as const;
 
 let serializeInputMessage = (input: {
   parts: MessagePart[];
@@ -70,8 +81,10 @@ let serializeInputMessage = (input: {
   ]
 });
 
-let inputMessageState = (input: { parts: MessagePart[] }) =>
-  ({
+let inputMessageState = (input: { parts: MessagePart[] }) => {
+  let timestamp = new Date().toISOString();
+
+  return {
     items: [
       {
         id: createItemId(),
@@ -80,10 +93,44 @@ let inputMessageState = (input: { parts: MessagePart[] }) =>
         message: {
           role: 'user',
           parts: input.parts
-        }
+        },
+        startedAt: timestamp,
+        completedAt: timestamp
       }
     ]
-  }) satisfies State;
+  } satisfies State;
+};
+
+let appendToolResults = (
+  serialized: PrismaJson.ProductAssistantMessageSerializedContent,
+  results: Array<{ toolCallId: string; toolName: string; output: unknown }>
+): PrismaJson.ProductAssistantMessageSerializedContent => {
+  if (!results.length) return serialized;
+
+  let lastTimestamp = serialized.messages.reduce((max, [ts]) => Math.max(max, ts), 0);
+
+  return {
+    ...serialized,
+    messages: [
+      ...serialized.messages,
+      [
+        Math.max(Date.now(), lastTimestamp + 1),
+        {
+          role: 'tool',
+          content: results.map(result => ({
+            type: 'tool-result',
+            toolCallId: result.toolCallId,
+            toolName: result.toolName,
+            output: {
+              type: 'json',
+              value: JSON.parse(JSON.stringify(result.output ?? null))
+            }
+          }))
+        }
+      ]
+    ]
+  };
+};
 
 export let productAssistantRequestInclude = {
   resourceActor: true,
@@ -259,6 +306,82 @@ class ProductAssistantRequestServiceImpl {
     };
   }
 
+  private async getImplementation(conversation: ProductAssistantConversation) {
+    let assistant = await db.productAssistant.findUnique({
+      where: {
+        oid: conversation.assistantOid
+      },
+      include: {
+        implementation: true
+      }
+    });
+    if (!assistant) {
+      throw new ServiceError(notFoundError('assistant', conversation.assistantOid.toString()));
+    }
+
+    let definition = await getAssistantDefinition(assistant.implementation.slug);
+    return definition.implementation;
+  }
+
+  async getActiveAssistantRequest(d: {
+    conversation: ProductAssistantConversation;
+    client?: typeof db | Prisma.TransactionClient;
+  }) {
+    let client = d.client ?? db;
+
+    return await client.productAssistantRequest.findFirst({
+      where: {
+        conversationOid: d.conversation.oid,
+        status: { in: [...activeRequestStatuses] }
+      },
+      include: productAssistantRequestInclude,
+      orderBy: {
+        oid: 'desc'
+      }
+    });
+  }
+
+  private async assertNoRunningRequest(d: {
+    conversation: ProductAssistantConversation;
+    client?: typeof db | Prisma.TransactionClient;
+  }) {
+    let active = await this.getActiveAssistantRequest(d);
+    if (active?.status != 'pending') return;
+
+    throw new ServiceError(
+      conflictError({
+        message: 'The assistant is still working on a response. Queue your message instead.'
+      })
+    );
+  }
+
+  private async createRequestForMessage(d: {
+    tx: Prisma.TransactionClient;
+    conversation: ProductAssistantConversation;
+    actor: ResourceActor;
+    userMessage: ProductAssistantMessage;
+    model: PersistedModel;
+    requestInput?: unknown;
+  }) {
+    return await d.tx.productAssistantRequest.create({
+      data: {
+        id: await ID.generateId('productAssistantRequest'),
+        status: 'pending',
+        conversationOid: d.conversation.oid,
+        assistantOid: d.conversation.assistantOid,
+        assistantInstanceOid: d.conversation.assistantInstanceOid,
+        modelOid: d.model.oid,
+        messageOid: d.userMessage.oid,
+        historySize: 100,
+        input:
+          d.requestInput === undefined || d.requestInput === null
+            ? undefined
+            : (d.requestInput as Prisma.InputJsonValue),
+        resourceActorOid: d.actor.oid
+      }
+    });
+  }
+
   async getAssistantRequestById(d: { requestId: string }) {
     let request = await db.productAssistantRequest.findFirst({
       where: {
@@ -432,7 +555,8 @@ class ProductAssistantRequestServiceImpl {
       });
 
       await this.assertProjectNotDeleting({ conversation: d.conversation });
-      await this.denyOpenApprovalsOfParent(tx, parentMessage);
+      await this.assertNoRunningRequest({ conversation: d.conversation, client: tx });
+      await this.dismissWaitingRequestsOfConversation(tx, d.conversation);
 
       let userMessage = await tx.productAssistantMessage.create({
         data: {
@@ -447,20 +571,13 @@ class ProductAssistantRequestServiceImpl {
         }
       });
 
-      let request = await tx.productAssistantRequest.create({
-        data: {
-          id: await ID.generateId('productAssistantRequest'),
-          status: 'pending',
-          conversationOid: d.conversation.oid,
-          assistantOid: d.conversation.assistantOid,
-          assistantInstanceOid: d.conversation.assistantInstanceOid,
-          modelOid: model.oid,
-          messageOid: userMessage.oid,
-          historySize: 100,
-          input:
-            requestInput === undefined ? undefined : (requestInput as Prisma.InputJsonValue),
-          resourceActorOid: d.actor.oid
-        }
+      let request = await this.createRequestForMessage({
+        tx,
+        conversation: d.conversation,
+        actor: d.actor,
+        userMessage,
+        model,
+        requestInput
       });
 
       userMessage = await tx.productAssistantMessage.update({
@@ -515,46 +632,98 @@ class ProductAssistantRequestServiceImpl {
     return result;
   }
 
-  private async denyOpenApprovalsOfParent(
-    tx: Pick<
-      typeof db,
-      'productAssistantMessage' | 'productAssistantRequest' | 'productAssistantModelRun'
-    >,
-    parentMessage: Awaited<
-      ReturnType<ProductAssistantRequestServiceImpl['resolveParentMessage']>
-    >
+  private async dismissWaitingRequestsOfConversation(
+    tx: Prisma.TransactionClient,
+    conversation: ProductAssistantConversation
   ) {
-    if (parentMessage.type != 'assistant' || parentMessage.status != 'waiting_for_user')
-      return;
-
-    let denied = denyOpenApprovals(parentMessage.state as State, NEW_MESSAGE_DENIAL_REASON);
-    if (!denied.denied) return;
-
-    let stillWaiting = getWaitingHandoffToolCalls(denied.state).length > 0;
-
-    await tx.productAssistantMessage.update({
-      where: { oid: parentMessage.oid },
-      data: {
-        state: denied.state,
-        ...(stillWaiting ? {} : { status: 'completed' as const })
-      }
+    let waiting = await tx.productAssistantRequest.findMany({
+      where: {
+        conversationOid: conversation.oid,
+        status: 'waiting_for_user'
+      },
+      select: { oid: true }
     });
 
-    if (stillWaiting) return;
+    for (let request of waiting) {
+      await this.dismissWaitingRequest({ requestOid: request.oid, client: tx });
+    }
+  }
 
-    if (parentMessage.requestOid) {
-      await tx.productAssistantRequest.update({
-        where: { oid: parentMessage.requestOid },
-        data: { status: 'completed' }
-      });
+  async regenerateAssistantMessage(d: {
+    project: Project;
+    instance: Instance;
+    actor: ResourceActor;
+    conversation: ProductAssistantConversation;
+    input: {
+      messageId: string;
+      modelId?: string;
+    };
+  }) {
+    assertAiChatAllowed(d.project);
+    await this.assertProjectNotDeleting({ conversation: d.conversation });
+
+    let item = await db.productAssistantConversationItem.findFirst({
+      where: {
+        conversationOid: d.conversation.oid,
+        message: { id: d.input.messageId }
+      },
+      include: {
+        message: {
+          include: {
+            parentMessage: {
+              include: { request: true }
+            }
+          }
+        }
+      }
+    });
+    if (!item) throw new ServiceError(notFoundError('assistant_message', d.input.messageId));
+
+    let userMessage = item.message.parentMessage;
+    if (item.message.type != 'assistant' || userMessage?.type != 'user') {
+      throw new ServiceError(
+        badRequestError({ message: 'Only assistant replies can be regenerated.' })
+      );
     }
 
-    if (parentMessage.runOid) {
-      await tx.productAssistantModelRun.update({
-        where: { oid: parentMessage.runOid },
-        data: { status: 'completed' }
+    let model = chooseModel({
+      implementation: await this.getImplementation(d.conversation),
+      modelId: d.input.modelId
+    });
+
+    let request = await withTransaction(async tx => {
+      this.ensureScope({
+        project: d.project,
+        instance: d.instance,
+        actor: d.actor,
+        conversation: d.conversation
       });
-    }
+      await this.assertNoRunningRequest({ conversation: d.conversation, client: tx });
+      await this.dismissWaitingRequestsOfConversation(tx, d.conversation);
+
+      return await this.createRequestForMessage({
+        tx,
+        conversation: d.conversation,
+        actor: d.actor,
+        userMessage,
+        model,
+        requestInput: userMessage.request?.input
+      });
+    });
+
+    await processAssistantRequestQueue.add({
+      assistantRequestId: request.id
+    });
+
+    let userItem = await db.productAssistantConversationItem.findFirstOrThrow({
+      where: {
+        conversationOid: d.conversation.oid,
+        messageOid: userMessage.oid
+      },
+      include: productAssistantConversationItemInclude
+    });
+
+    return { request, item: userItem };
   }
 
   async respondToApprovals(d: {
@@ -622,7 +791,7 @@ class ProductAssistantRequestServiceImpl {
     }
 
     let shouldResume =
-      applied.remaining.length == 0 && getWaitingHandoffToolCalls(applied.state).length == 0;
+      applied.remaining.length == 0 && getWaitingClientToolCalls(applied.state).length == 0;
 
     let updatedItem = await this.persistWaitingState({
       item,
@@ -633,6 +802,7 @@ class ProductAssistantRequestServiceImpl {
     if (shouldResume) {
       await processAssistantRequestQueue.add({
         assistantRequestId: message.request.id,
+        handoffResponses: collectClientToolResults(applied.state, message.serialized),
         approvalResponses: getApprovalDecisionResponses(applied.state)
       });
     }
@@ -673,101 +843,76 @@ class ProductAssistantRequestServiceImpl {
     });
   }
 
-  async respondToAssistantHandoffs(d: {
+  private async findWaitingMessage(d: {
     project: Project;
     instance: Instance;
     actor: ResourceActor;
     conversation: ProductAssistantConversation;
-    input: {
-      messageId: string;
-      responses: Array<{
-        toolCallId: string;
-        output: unknown;
-      }>;
-    };
+    messageId: string;
   }) {
-    assertAiChatAllowed(d.project);
-
-    if (!d.input.responses.length) {
-      throw new ServiceError(
-        badRequestError({
-          message: 'At least one handoff response is required.'
-        })
-      );
-    }
-
     let item = await db.productAssistantConversationItem.findFirst({
       where: {
         conversationOid: d.conversation.oid,
         message: {
-          id: d.input.messageId
+          id: d.messageId
         }
       },
       include: productAssistantConversationItemInclude
     });
-    if (!item) throw new ServiceError(notFoundError('assistant_message', d.input.messageId));
+    if (!item) throw new ServiceError(notFoundError('assistant_message', d.messageId));
 
-    this.ensureScope({
-      project: d.project,
-      instance: d.instance,
-      actor: d.actor,
-      conversation: d.conversation
-    });
+    this.ensureScope(d);
 
     let message = item.message;
-    if (!message.request || message.status != 'waiting_for_user') {
+    if (
+      !message.request ||
+      message.status != 'waiting_for_user' ||
+      message.request.status != 'waiting_for_user'
+    ) {
       throw new ServiceError(
         badRequestError({
-          message: 'Assistant message is not waiting for handoff responses.'
+          message: 'Assistant message is not waiting for a response.'
         })
       );
     }
-    if (message.request.status != 'waiting_for_user') {
-      throw new ServiceError(
-        badRequestError({
-          message: 'Assistant request is not waiting for handoff responses.'
-        })
-      );
-    }
+
+    return { item, message, request: message.request };
+  }
+
+  private async resolveClientTools(d: {
+    project: Project;
+    instance: Instance;
+    actor: ResourceActor;
+    conversation: ProductAssistantConversation;
+    messageId: string;
+    responses: ClientToolResponse[];
+  }) {
+    assertAiChatAllowed(d.project);
+
+    let { item, message, request } = await this.findWaitingMessage(d);
 
     let currentState = message.state as State;
-    let waitingBefore = getWaitingHandoffToolCalls(currentState);
-    if (!waitingBefore.length) {
+    if (!getWaitingClientToolCalls(currentState).length) {
       throw new ServiceError(
         badRequestError({
-          message: 'Assistant message has no waiting handoff tool calls.'
+          message: 'Assistant message has no tool calls waiting for a response.'
         })
       );
     }
 
-    let applied: ReturnType<typeof applyHandoffToolResponses>;
+    let applied: ReturnType<typeof applyClientToolResponses>;
     try {
-      applied = applyHandoffToolResponses(currentState, d.input.responses);
+      applied = applyClientToolResponses(currentState, d.responses);
     } catch (error) {
       throw new ServiceError(
         badRequestError({
-          message: error instanceof Error ? error.message : 'Invalid handoff response.'
+          message: error instanceof Error ? error.message : 'Invalid tool response.'
         })
       );
     }
 
     let shouldResume =
       applied.remaining.length == 0 && getOpenApprovalToolCalls(applied.state).length == 0;
-    let waitingBeforeIds = new Set(waitingBefore.map(({ call }) => call.id));
-    let handoffById = new Map(
-      getHandoffToolCalls(applied.state).map(({ toolName, call }) => [
-        call.id,
-        { toolName, call }
-      ])
-    );
-    let resumeResponses = [...waitingBeforeIds].map(toolCallId => {
-      let handoff = handoffById.get(toolCallId)!;
-      return {
-        toolCallId,
-        toolName: handoff.toolName,
-        output: handoff.call.output
-      };
-    });
 
     let updatedItem = await this.persistWaitingState({
       item,
@@ -777,13 +922,72 @@ class ProductAssistantRequestServiceImpl {
 
     if (shouldResume) {
       await processAssistantRequestQueue.add({
-        assistantRequestId: message.request.id,
-        handoffResponses: resumeResponses,
+        assistantRequestId: request.id,
+        handoffResponses: collectClientToolResults(applied.state, message.serialized),
         approvalResponses: getApprovalDecisionResponses(applied.state)
       });
     }
 
     return updatedItem;
+  }
+
+  async respondToAssistantHandoffs(d: {
+    project: Project;
+    instance: Instance;
+    actor: ResourceActor;
+    conversation: ProductAssistantConversation;
+    input: {
+      messageId: string;
+      responses: ClientToolResponse[];
+    };
+  }) {
+    if (!d.input.responses.length) {
+      throw new ServiceError(
+        badRequestError({
+          message: 'At least one handoff response is required.'
+        })
+      );
+    }
+
+    return await this.resolveClientTools({
+      ...d,
+      messageId: d.input.messageId,
+      responses: d.input.responses
+    });
+  }
+
+  async answerAssistantQuestions(d: {
+    project: Project;
+    instance: Instance;
+    actor: ResourceActor;
+    conversation: ProductAssistantConversation;
+    input: {
+      messageId: string;
+      toolCallId?: string;
+      answers: Record<string, QuestionAnswer>;
+    };
+  }) {
+    let { message } = await this.findWaitingMessage({
+      ...d,
+      messageId: d.input.messageId
+    });
+
+    let question = getWaitingClientToolCalls(message.state as State).find(
+      call =>
+        call.kind == 'question' &&
+        (!d.input.toolCallId || call.toolCallId == d.input.toolCallId)
+    );
+    if (!question) {
+      throw new ServiceError(
+        badRequestError({ message: 'Assistant message has no question waiting for answers.' })
+      );
+    }
+
+    return await this.resolveClientTools({
+      ...d,
+      messageId: d.input.messageId,
+      responses: [{ toolCallId: question.toolCallId, output: { answers: d.input.answers } }]
+    });
   }
 
   async cancelAssistantRequest(d: {
@@ -795,39 +999,165 @@ class ProductAssistantRequestServiceImpl {
       messageId: string;
     };
   }) {
-    this.ensureScope({
-      project: d.project,
-      instance: d.instance,
-      actor: d.actor,
-      conversation: d.conversation
-    });
+    this.ensureScope(d);
 
     let item = await db.productAssistantConversationItem.findFirst({
       where: {
         conversationOid: d.conversation.oid,
-        message: {
-          id: d.input.messageId
-        }
+        message: { id: d.input.messageId }
       },
-      include: productAssistantConversationItemInclude
+      include: {
+        message: {
+          include: {
+            request: true,
+            childRequests: { orderBy: { oid: 'desc' }, take: 1 }
+          }
+        }
+      }
     });
     if (!item) throw new ServiceError(notFoundError('assistant_message', d.input.messageId));
 
     let request =
-      item.message.request ??
-      (await db.productAssistantRequest.findFirst({
-        where: {
-          messageOid: item.message.oid
-        }
-      }));
-    if (!request)
+      item.message.type == 'user'
+        ? (item.message.childRequests[0] ?? item.message.request)
+        : item.message.request;
+    if (!request) {
       throw new ServiceError(notFoundError('assistant_request', d.input.messageId));
-
-    if (request.status == 'pending') {
-      await requestAssistantRunCancel({ requestId: request.id });
     }
 
-    return item;
+    if (request.status == 'waiting_for_user') {
+      await withTransaction(
+        async tx => await this.dismissWaitingRequest({ requestOid: request.oid, client: tx })
+      );
+      await drainConversationQueue({ conversationOid: d.conversation.oid });
+    } else if (request.status == 'pending') {
+      await this.cancelPendingRequest({ requestOid: request.oid });
+    }
+
+    return await db.productAssistantConversationItem.findUniqueOrThrow({
+      where: { oid: item.oid },
+      include: productAssistantConversationItemInclude
+    });
+  }
+
+  async cancelActiveAssistantRequest(d: { conversation: ProductAssistantConversation }) {
+    let active = await this.getActiveAssistantRequest({ conversation: d.conversation });
+    if (!active) return null;
+
+    if (active.status == 'waiting_for_user') {
+      await withTransaction(
+        async tx => await this.dismissWaitingRequest({ requestOid: active.oid, client: tx })
+      );
+      return { status: 'dismissed' as const };
+    }
+
+    await this.cancelPendingRequest({ requestOid: active.oid });
+    return { status: 'cancelling' as const };
+  }
+
+  private async cancelPendingRequest(d: { requestOid: bigint }) {
+    let cancelled = await db.productAssistantRequest.updateMany({
+      where: { oid: d.requestOid, status: 'pending' },
+      data: { status: 'cancelled' }
+    });
+
+    let request = await db.productAssistantRequest.findUniqueOrThrow({
+      where: { oid: d.requestOid },
+      include: { runs: { orderBy: { oid: 'desc' }, take: 1 } }
+    });
+
+    if (!cancelled.count) {
+      await drainConversationQueue({ conversationOid: request.conversationOid });
+      return;
+    }
+
+    await requestAssistantRunCancel({ requestId: request.id });
+    if (request.runs.length) return;
+
+    let conversation = await db.productAssistantConversation.findUniqueOrThrow({
+      where: { oid: request.conversationOid }
+    });
+
+    await withTransaction(async tx => {
+      let message = await tx.productAssistantMessage.create({
+        data: {
+          id: await ID.generateId('productAssistantMessage'),
+          type: 'assistant',
+          status: 'cancelled',
+          requestOid: request.oid,
+          assistantOid: conversation.assistantOid,
+          assistantInstanceOid: conversation.assistantInstanceOid,
+          parentMessageOid: request.messageOid,
+          modelOid: request.modelOid,
+          state: { items: [] } satisfies State,
+          serialized: { b: 'ai-sdk-1', messages: [] }
+        }
+      });
+
+      await tx.productAssistantConversationItem.create({
+        data: {
+          id: await ID.generateId('productAssistantConversationItem'),
+          conversationOid: conversation.oid,
+          messageOid: message.oid
+        }
+      });
+    });
+
+    await drainConversationQueue({ conversationOid: conversation.oid });
+  }
+
+  private async dismissWaitingRequest(d: {
+    requestOid: bigint;
+    client: Prisma.TransactionClient;
+  }) {
+    let message = await d.client.productAssistantMessage.findFirst({
+      where: {
+        requestOid: d.requestOid,
+        type: 'assistant'
+      },
+      include: { run: true },
+      orderBy: { oid: 'desc' }
+    });
+    if (!message) {
+      await d.client.productAssistantRequest.update({
+        where: { oid: d.requestOid },
+        data: { status: 'cancelled' }
+      });
+      return;
+    }
+
+    let denied = denyOpenApprovals(message.state as State, NEW_MESSAGE_DENIAL_REASON);
+    let dismissed = dismissWaitingClientToolCalls(denied.state);
+    let nextState = dismissed.state;
+    let results = collectClientToolResults(nextState, message.serialized);
+    let cancelledAt = new Date().toISOString();
+
+    await d.client.productAssistantMessage.update({
+      where: { oid: message.oid },
+      data: {
+        status: 'cancelled',
+        state: nextState,
+        serialized: appendToolResults(message.serialized, results)
+      }
+    });
+
+    await d.client.productAssistantRequest.update({
+      where: { oid: d.requestOid },
+      data: { status: 'cancelled' }
+    });
+
+    if (message.run) {
+      await d.client.productAssistantModelRun.update({
+        where: { oid: message.run.oid },
+        data: {
+          status: 'cancelled',
+          metadata: {
+            ...message.run.metadata,
+            cancelledAt
+          }
+        }
+      });
+    }
   }
 
   async listenToAssistantRequestDeltas(d: {

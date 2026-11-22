@@ -3,93 +3,84 @@ import {
   useCurrentInstance,
   useCurrentOrganization
 } from '@metorial/state';
-import { Button, Text, theme } from '@metorial/ui';
-import { RiFolder3Line } from '@remixicon/react';
+import { theme, type MenuProps } from '@metorial/ui';
+import { RiFolder3Line, RiFolderTransferLine } from '@remixicon/react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import type { AssistantProjectNavigation } from '../lib/projectNavigation';
 import { showMoveConversationModal } from './moveConversationDialog';
 
-let Bar = styled.div`
-  display: flex;
+let Crumb = styled.span`
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 12px;
-  background: ${theme.colors.gray200};
-  border: 1px solid ${theme.colors.gray400};
-  border-radius: 10px;
-`;
-
-let ProjectLabel = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  color: ${theme.colors.foreground};
+  flex: 0 1 auto;
+  font-size: 13px;
+  color: ${theme.colors.gray700};
 
   svg {
-    flex: 0 0 auto;
-    width: 16px;
-    height: 16px;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    color: ${theme.colors.gray600};
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  a:hover {
+    color: ${theme.colors.foreground};
   }
 `;
 
-let ProjectLink = styled(Link)`
-  font-size: 13px;
-  font-weight: 600;
-  color: ${theme.colors.foreground};
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-
-  &:hover {
-    text-decoration: underline;
-  }
+let Separator = styled.span`
+  color: ${theme.colors.gray500};
 `;
 
-export let ConversationProjectBar = (p: {
-  conversationId: string;
+export let ConversationProjectCrumb = (p: {
   projectId: string | null;
   navigation?: AssistantProjectNavigation;
 }) => {
   let organization = useCurrentOrganization();
   let instance = useCurrentInstance();
   let project = useAssistantProject(organization.data?.id, instance.data?.id, p.projectId);
-  let projectName = project.data?.name ?? 'Project';
+  if (!p.projectId) return null;
+
+  let name = project.data?.name ?? 'Project';
 
   return (
-    <Bar>
-      <ProjectLabel>
+    <>
+      <Crumb>
         <RiFolder3Line />
-
-        {p.projectId ? (
-          p.navigation ? (
-            <ProjectLink to={p.navigation.getProjectHref(p.projectId)}>
-              {projectName}
-            </ProjectLink>
-          ) : (
-            <Text size="2">{projectName}</Text>
-          )
+        {p.navigation ? (
+          <Link to={p.navigation.getProjectHref(p.projectId)}>{name}</Link>
         ) : (
-          <Text size="2">Not in a project</Text>
+          <span>{name}</span>
         )}
-      </ProjectLabel>
-
-      <Button
-        type="button"
-        size="1"
-        variant="outline"
-        onClick={() =>
-          showMoveConversationModal({
-            conversationId: p.conversationId,
-            currentProjectId: p.projectId
-          })
-        }
-      >
-        {p.projectId ? 'Move Conversation' : 'Add To Project'}
-      </Button>
-    </Bar>
+      </Crumb>
+      <Separator>/</Separator>
+    </>
   );
 };
+
+export let getConversationProjectMenuItems = (p: {
+  conversationId: string;
+  projectId: string | null;
+}): MenuProps['items'] => [
+  {
+    id: 'move_project',
+    label: p.projectId ? 'Move to Project' : 'Add to Project',
+    icon: <RiFolderTransferLine size={14} />,
+    onClick: () =>
+      showMoveConversationModal({
+        conversationId: p.conversationId,
+        currentProjectId: p.projectId
+      })
+  }
+];

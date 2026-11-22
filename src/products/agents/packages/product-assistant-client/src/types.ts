@@ -26,7 +26,45 @@ export type InputMessage = {
   parts: InputMessagePart[];
 };
 
-export type ItemStatus = 'pending' | 'running' | 'waiting_for_user' | 'completed' | 'failed';
+export type ItemStatus =
+  'pending' | 'running' | 'waiting_for_user' | 'completed' | 'failed' | 'cancelled';
+
+export type ItemTiming = {
+  startedAt?: string;
+  completedAt?: string;
+};
+
+export type TodoStatus = 'pending' | 'in_progress' | 'completed' | 'cancelled';
+
+export type Todo = {
+  id: string;
+  content: string;
+  status: TodoStatus;
+};
+
+export type QuestionOption = {
+  id: string;
+  label: string;
+  description?: string;
+};
+
+export type Question = {
+  id: string;
+  title: string;
+  description?: string;
+  options?: QuestionOption[];
+  multiSelect: boolean;
+  allowOther: boolean;
+};
+
+export type QuestionAnswer =
+  | {
+      optionIds: string[];
+      other?: string;
+    }
+  | {
+      skipped: true;
+    };
 
 export type Message = {
   role: 'user' | 'assistant' | 'system';
@@ -113,6 +151,7 @@ export type WebOperation = (
   | {
       type: 'fetch';
       url: string;
+      title?: string;
       content?: string;
     }
 ) & {
@@ -151,91 +190,126 @@ export type SkillWorkspaceChange = {
 
 export type StateItem = {
   id: string;
-} & (
-  | {
-      type: 'tool';
-      tool: { key: string; name: string };
-      calls: ToolCallState[];
-    }
-  | {
-      type: 'files/explore';
-      operations: FileExploreOperation[];
-    }
-  | {
-      type: 'files/write';
-      status: ItemStatus;
-      toolCallId: string;
-      operation: 'write' | 'edit' | 'delete';
-      path: string;
-      input: unknown;
-      output?: unknown;
-      error?: { message: string };
-      changes: FileWriteChange;
-    }
-  | {
-      type: 'shell';
-      status: ItemStatus;
-      toolCallId: string;
-      command: string;
-      stdout: string;
-      stderr: string;
-      exitCode: number | null;
-      input: unknown;
-      output?: unknown;
-      error?: { message: string };
-    }
-  | {
-      type: 'web';
-      operations: WebOperation[];
-    }
-  | {
-      type: 'message';
-      status: ItemStatus;
-      message: Message;
-    }
-  | {
-      type: 'reasoning';
-      status: ItemStatus;
-      text: string;
-    }
-  | {
-      type: 'compaction';
-      status: ItemStatus;
-      reason?: 'overflow' | 'manual';
-      summary?: string;
-      tokensBefore?: number;
-      tokensAfter?: number;
-      tokensRemoved?: number;
-      messagesRemoved?: number;
-    }
-  | {
-      type: 'tool_search';
-      toolCallId: string;
-      status: ItemStatus;
-      query: string;
-      results: string[];
-    }
-  | {
-      type: 'document/edit';
-      toolCallId: string;
-      documentId: string;
-      status: ItemStatus;
-      review: DocumentEditReview;
-      operations: DocumentEditOperation[];
-      output?: unknown;
-      error?: { message: string };
-    }
-  | {
-      type: 'skill/changes';
-      changes: SkillWorkspaceChange[];
-    }
-  | {
-      type: 'error';
-      error: {
-        message: string;
-      };
-    }
-);
+} & ItemTiming &
+  (
+    | {
+        type: 'tool';
+        tool: { key: string; name: string; provider?: string };
+        calls: ToolCallState[];
+      }
+    | {
+        type: 'files/explore';
+        operations: FileExploreOperation[];
+      }
+    | {
+        type: 'files/write';
+        status: ItemStatus;
+        toolCallId: string;
+        operation: 'write' | 'edit' | 'delete';
+        path: string;
+        input: unknown;
+        output?: unknown;
+        error?: { message: string };
+        changes: FileWriteChange;
+      }
+    | {
+        type: 'shell';
+        status: ItemStatus;
+        toolCallId: string;
+        command: string;
+        stdout: string;
+        stderr: string;
+        exitCode: number | null;
+        input: unknown;
+        output?: unknown;
+        error?: { message: string };
+      }
+    | {
+        type: 'web';
+        operations: WebOperation[];
+      }
+    | {
+        type: 'message';
+        status: ItemStatus;
+        message: Message;
+      }
+    | {
+        type: 'reasoning';
+        status: ItemStatus;
+        text: string;
+      }
+    | {
+        type: 'compaction';
+        status: ItemStatus;
+        reason?: 'overflow' | 'manual';
+        summary?: string;
+        tokensBefore?: number;
+        tokensAfter?: number;
+        tokensRemoved?: number;
+        messagesRemoved?: number;
+      }
+    | {
+        type: 'todos';
+        toolCallId: string;
+        todos: Todo[];
+      }
+    | {
+        type: 'question';
+        status: ItemStatus;
+        toolCallId: string;
+        toolName: string;
+        questions: Question[];
+        answers?: Record<string, QuestionAnswer>;
+        dismissed?: boolean;
+      }
+    | {
+        type: 'agent_handoff';
+        status: ItemStatus;
+        toolCallId: string;
+        assistant: { slug: string; name: string };
+        conversationId?: string;
+        title: string;
+        description?: string;
+        error?: { message: string };
+      }
+    | {
+        type: 'subagent';
+        status: ItemStatus;
+        toolCallId: string;
+        agent: { name: string };
+        task: string;
+        items: StateItem[];
+        result?: string;
+        error?: { message: string };
+      }
+    | {
+        type: 'tool_search';
+        toolCallId: string;
+        status: ItemStatus;
+        query: string;
+        results: string[];
+      }
+    | {
+        type: 'document/edit';
+        toolCallId: string;
+        documentId: string;
+        status: ItemStatus;
+        review: DocumentEditReview;
+        operations: DocumentEditOperation[];
+        output?: unknown;
+        error?: { message: string };
+      }
+    | {
+        type: 'skill/changes';
+        changes: SkillWorkspaceChange[];
+      }
+    | {
+        type: 'error';
+        error: {
+          message: string;
+        };
+      }
+  );
 
 export interface State {
   items: StateItem[];
@@ -264,6 +338,8 @@ export type RunMetadata = {
   completedAt?: string;
   failedAt?: string;
   durationMs?: number;
+  activeDurationMs?: number;
+  cancelledAt?: string;
   finalSnapshotIndex?: number;
   usage?: RunUsage;
   usageEvents?: ({ eventType: string } & RunUsage)[];

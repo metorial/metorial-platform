@@ -16,6 +16,7 @@ import type { AssistantConversationAttachment } from './loaders/attachments';
 import {
   useAllConversationMessages,
   useConversation,
+  useConversationQueue,
   useCreateConversationMessage,
   useRespondToConversationApprovals
 } from './loaders/assistant';
@@ -66,12 +67,37 @@ let usePollingRefetch = (
   }, [enabled, pollingIntervalMs, refetch]);
 };
 
-let getPendingRequest = (
-  messages: AssistantConversationMessage[]
-): AssistantConversationMessage['request'] | null => {
+type AssistantRequestSummary = Pick<
+  AssistantConversationMessage['request'],
+  'id' | 'status' | 'createdAt' | 'updatedAt'
+>;
+
+let getMessageRequests = (
+  message: AssistantConversationMessage
+): AssistantRequestSummary[] => {
+  let requests: (AssistantRequestSummary | null | undefined)[] = [
+    message.latestRequest,
+    message.request
+  ];
+  return requests.filter((request): request is AssistantRequestSummary => !!request);
+};
+
+let findRequestWithStatus = (
+  messages: AssistantConversationMessage[],
+  status: AssistantRequestSummary['status']
+) => {
   for (let i = messages.length - 1; i >= 0; i--) {
-    let request = messages[i]?.request;
-    if (request?.status == 'pending') return request;
+    let request = getMessageRequests(messages[i]!).find(request => request.status == status);
+    if (request) return request;
+  }
+
+  return null;
+};
+
+let findRequestStatus = (messages: AssistantConversationMessage[], requestId: string) => {
+  for (let message of messages) {
+    let request = getMessageRequests(message).find(request => request.id == requestId);
+    if (request) return request.status;
   }
 
   return null;
@@ -98,7 +124,11 @@ let isLiveItemRunning = (item: AssistantLiveStateItem) => {
     case 'message':
     case 'reasoning':
     case 'compaction':
+    case 'agent_handoff':
+    case 'subagent':
       return item.status == 'running';
+    case 'question':
+    case 'todos':
     case 'error':
     case 'skill/changes':
       return false;
@@ -134,6 +164,17 @@ let createOptimisticMessage = (d: {
     }
   ];
 
+  let request = {
+    object: 'assistant.request',
+    id: `optimistic-request:${d.id}`,
+    status: 'completed',
+    actor: null,
+    actorId: null,
+    context: null,
+    createdAt: d.createdAt,
+    updatedAt: d.createdAt
+  } as const;
+
   return {
     object: 'assistant.message',
     id: d.id,
@@ -143,16 +184,10 @@ let createOptimisticMessage = (d: {
     assistantId: null,
     parentMessageId: d.parentMessageId,
     model: null,
-    request: {
-      object: 'assistant.request',
-      id: `optimistic-request:${d.id}`,
-      status: 'completed',
-      actor: null,
-      actorId: null,
-      context: null,
-      createdAt: d.createdAt,
-      updatedAt: d.createdAt
-    },
+    request,
+    latestRequest: request,
+    run: null,
+    myFeedback: null,
     items,
     createdAt: d.createdAt
   } as AssistantConversationMessage;
@@ -261,7 +296,8 @@ let buildHistoryTree = (d: {
     rootNode,
     latestNode,
     latestMessage: latestNode?.message ?? null,
-    pendingRequest: getPendingRequest(flatMessages)
+    pendingRequest: findRequestWithStatus(flatMessages, 'pending'),
+    waitingRequest: findRequestWithStatus(flatMessages, 'waiting_for_user')
   };
 };
 
@@ -316,6 +352,7 @@ export let useConversationHistory = (
   );
   let createMessage = useCreateConversationMessage();
   let respondToApprovals = useRespondToConversationApprovals();
+  let queue = useConversationQueue(organizationId, instanceId, assistantConversationId);
 
   usePollingRefetch(
     conversation.refetch,
@@ -325,8 +362,10 @@ export let useConversationHistory = (
 
   let conversationRefetchRef = useRef(conversation.refetch);
   let messagesRefetchRef = useRef(allMessages.refetch);
+  let queueRefetchRef = useRef(queue.refetch);
   conversationRefetchRef.current = conversation.refetch;
   messagesRefetchRef.current = allMessages.refetch;
+  queueRefetchRef.current = queue.refetch;
 
   let [localMessages, setLocalMessages] = useState<AssistantConversationMessage[]>([]);
   let [referenceMessageId, setReferenceMessageId] = useState<string | null>(null);
@@ -451,9 +490,7 @@ export let useConversationHistory = (
       return;
     }
 
-    let requestStatus = history.flatMessages.find(
-      message => message.request?.id == localStreamRequestId
-    )?.request.status;
+    let requestStatus = findRequestStatus(history.flatMessages, localStreamRequestId);
 
     if (requestStatus && requestStatus != 'pending') {
       setLocalStreamRequestId(null);
@@ -525,6 +562,14 @@ export let useConversationHistory = (
           if (disposed || !Array.isArray(event.data)) return;
           replica.receive(event.data as WireMessage<JsonValue>);
         },
+        onQueue: async () => {
+          if (disposed) return;
+          queueRefetchRef.current();
+        },
+        onDone: async () => {
+          if (disposed) return;
+          queueRefetchRef.current();
+        },
         onError: async event => {
           if (disposed) return;
           setStreamStatus('error');
@@ -537,6 +582,7 @@ export let useConversationHistory = (
           setStreamStatus('idle');
           conversationRefetchRef.current();
           messagesRefetchRef.current();
+          queueRefetchRef.current();
         }
       });
 
@@ -652,6 +698,11 @@ export let useConversationHistory = (
     ]
   );
 
+  let streamRequest = useCallback((requestId: string) => {
+    setSettledRequestId(null);
+    setLocalStreamRequestId(requestId);
+  }, []);
+
   let respondToApprovalsMessage = useCallback(
     async (input: {
       messageId: string;
@@ -675,17 +726,14 @@ export let useConversationHistory = (
         throw new Error(error?.data.message ?? 'Unable to respond to approval.');
       }
 
-      if (response.request?.status == 'pending') {
-        setSettledRequestId(null);
-        setLocalStreamRequestId(response.request.id);
-      }
+      if (response.request?.status == 'pending') streamRequest(response.request.id);
 
       conversationRefetchRef.current?.();
       messagesRefetchRef.current?.();
 
       return response;
     },
-    [assistantConversationId, instanceId, organizationId, respondToApprovals]
+    [assistantConversationId, instanceId, organizationId, respondToApprovals, streamRequest]
   );
 
   let liveItems = liveState?.items ?? [];
@@ -693,7 +741,8 @@ export let useConversationHistory = (
   let isWaitingForResponse = !!activeRequestId && liveItems.length === 0;
   let isAssistantBusy =
     isWaitingForResponse || streamStatus == 'connecting' || hasRunningLiveItems;
-  let isAssistantReady = !isAssistantBusy;
+  let isWaitingForUser = !activeRequestId && !!history.waitingRequest;
+  let isAssistantReady = !isAssistantBusy && !isWaitingForUser;
 
   return {
     conversation,
@@ -705,7 +754,9 @@ export let useConversationHistory = (
     rootNode: history.rootNode,
     latestMessage: history.latestMessage,
     pendingRequest,
+    waitingRequest: history.waitingRequest,
     activeRequestId,
+    queue,
     nodesById: history.nodesById,
     currentNodesById,
     currentPath,
@@ -718,6 +769,7 @@ export let useConversationHistory = (
     respondToApprovals: respondToApprovalsMessage,
     approvalsMutator: respondToApprovals,
     isRespondingToApprovals: respondToApprovals.isLoading,
+    streamRequest,
     isCreatingMessage,
     submitError,
     liveState,
@@ -726,11 +778,13 @@ export let useConversationHistory = (
     streamStatus,
     streamError,
     isWaitingForResponse,
+    isWaitingForUser,
     isAssistantBusy,
     isAssistantReady,
     refetch: () => {
       conversation.refetch();
       allMessages.refetch();
+      queue.refetch();
     },
     error: conversation.error ?? allMessages.error,
     isLoading: conversation.isLoading || allMessages.isLoading

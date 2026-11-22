@@ -1,10 +1,20 @@
 import { notFoundError, ServiceError } from '@lowerdeck/error';
-import { db, ID, withTransaction, type ProductAssistantMessageStatus } from '@metorial/db';
+import { db, ID, withTransaction } from '@metorial/db';
 import { createQueue, QueueRetryError, type IQueue } from '@metorial/queue';
+import { drainConversationQueue } from '../internal/drainQueue';
+import { persistRunResult, type RunOutcome, zeroCost } from '../internal/runPersistence';
+import type { Model } from '../lib/definitions';
 import { getAssistantDefinition } from '../lib/definitions/assistantDefinition';
 import { getConversationHistory } from '../lib/history/getHistory';
 import type { Agent } from '../lib/open-harness';
-import { AgentRun, addCosts, calculateCost, getAgentRunExtensions } from '../lib/run';
+import {
+  AgentRun,
+  AgentRunFailure,
+  calculateCost,
+  createItemId,
+  createSubagentRelay,
+  getAgentRunExtensions
+} from '../lib/run';
 import { assertAiChatAllowed } from '../lib/reducedSubprocessors';
 import { watchAssistantRunCancel } from '../lib/run/cancel';
 import { createAssistantRunDeltaPublisher } from '../lib/run/redisDeltas';
@@ -41,15 +51,6 @@ let errorMessage = (error: unknown) => {
   return 'Unknown error';
 };
 
-let zeroCost = {
-  inputTokens: 0,
-  outputTokens: 0,
-  totalTokens: 0,
-  inputCost: 0,
-  outputCost: 0,
-  totalCost: 0
-} satisfies PrismaJson.ProductAssistantRunCost;
-
 let getInputMessage = (state: unknown): { parts: MessagePart[] } => {
   let parsed = state as unknown as State;
   let item = parsed.items?.find(item => item.type == 'message' && item.message.role == 'user');
@@ -63,30 +64,38 @@ let getInputMessage = (state: unknown): { parts: MessagePart[] } => {
   };
 };
 
-let addMetadata = (
-  previous: PrismaJson.ProductAssistantRunMetadata,
-  next: PrismaJson.ProductAssistantRunMetadata
-): PrismaJson.ProductAssistantRunMetadata => {
-  let usage = previous.usage
-    ? {
-        inputTokens: previous.usage.inputTokens + (next.usage?.inputTokens ?? 0),
-        outputTokens: previous.usage.outputTokens + (next.usage?.outputTokens ?? 0),
-        totalTokens: previous.usage.totalTokens + (next.usage?.totalTokens ?? 0)
-      }
-    : next.usage;
-  let costUsd =
-    previous.costUsd !== undefined || next.costUsd !== undefined
-      ? (previous.costUsd ?? 0) + (next.costUsd ?? 0)
-      : undefined;
+let failedOutcome = (d: {
+  error: unknown;
+  previousState?: State;
+  previousSerialized?: PrismaJson.ProductAssistantMessageSerializedContent;
+}): RunOutcome => {
+  if (d.error instanceof AgentRunFailure) {
+    return {
+      ...d.error.result,
+      status: 'failed',
+      error: { message: errorMessage(d.error.cause) }
+    };
+  }
+
+  let message = errorMessage(d.error);
+  let timestamp = new Date().toISOString();
 
   return {
-    ...next,
-    startedAt: previous.startedAt ?? next.startedAt,
-    usage,
-    usageEvents: [...(previous.usageEvents ?? []), ...(next.usageEvents ?? [])],
-    compactions: [...(previous.compactions ?? []), ...(next.compactions ?? [])],
-    ...(costUsd !== undefined ? { costUsd } : {}),
-    ...(previous.refused || next.refused ? { refused: true } : {})
+    status: 'failed',
+    state: {
+      items: [
+        ...(d.previousState?.items ?? []),
+        {
+          id: createItemId(),
+          type: 'error',
+          error: { message },
+          startedAt: timestamp,
+          completedAt: timestamp
+        }
+      ]
+    },
+    serialized: d.previousSerialized ?? { b: 'ai-sdk-1', messages: [] },
+    error: { message }
   };
 };
 
@@ -134,7 +143,8 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
     let requestModel = request.model;
     let parentMessage = request.message.parentMessage;
     let historySize = request.historySize ?? 100;
-    let startedAt = new Date();
+    let segmentStartedAt = new Date();
+
     let existingAssistantMessage = await db.productAssistantMessage.findFirst({
       where: {
         requestOid: request.oid,
@@ -144,6 +154,7 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
         oid: 'desc'
       }
     });
+
     let run = await withTransaction(async tx => {
       let existingRun = await tx.productAssistantModelRun.findFirst({
         where: {
@@ -153,7 +164,12 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
           oid: 'desc'
         }
       });
-      if (existingRun) return existingRun;
+      if (existingRun) {
+        return await tx.productAssistantModelRun.update({
+          where: { oid: existingRun.oid },
+          data: { status: 'running' }
+        });
+      }
 
       let run = await tx.productAssistantModelRun.create({
         data: {
@@ -167,7 +183,7 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
           modelOid: request.modelOid,
           cost: zeroCost,
           metadata: {
-            startedAt: startedAt.toISOString()
+            startedAt: segmentStartedAt.toISOString()
           } satisfies PrismaJson.ProductAssistantRunMetadata
         }
       });
@@ -183,38 +199,62 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
 
       return run;
     });
-    let previousCost = run.cost as PrismaJson.ProductAssistantRunCost;
-    let previousMetadata = run.metadata as PrismaJson.ProductAssistantRunMetadata;
-    let runStartedAt = previousMetadata.startedAt ?? startedAt.toISOString();
+
     let publisher = await createAssistantRunDeltaPublisher({ runId: run.id });
-
-    await db.productAssistantModelRun.update({
-      where: {
-        oid: run.oid
-      },
-      data: {
-        status: 'running',
-        metadata: {
-          ...previousMetadata,
-          startedAt: runStartedAt
-        } satisfies PrismaJson.ProductAssistantRunMetadata
-      }
-    });
-
     let agent: Agent | null = null;
+    let runner: AgentRun | null = null;
+    let cancelRequested = false;
     let cancelWatcher: Awaited<ReturnType<typeof watchAssistantRunCancel>> | null = null;
+    let model: Model | undefined;
+
+    let persist = async (outcome: RunOutcome, cost: PrismaJson.ProductAssistantRunCost) => {
+      await persistRunResult({
+        run,
+        requestOid: request.oid,
+        conversation,
+        inputMessageOid: inputMessage.oid,
+        modelOid: request.modelOid,
+        existingAssistantMessageOid: existingAssistantMessage?.oid,
+        outcome,
+        cost,
+        segmentStartedAt
+      });
+
+      if (outcome.status != 'waiting_for_user') {
+        await drainConversationQueue({ conversationOid: conversation.oid }).catch(error =>
+          console.error('Failed to drain assistant conversation queue', error)
+        );
+      }
+
+      await publisher.markDone({ status: outcome.status });
+    };
 
     try {
+      cancelWatcher = await watchAssistantRunCancel({
+        requestId: request.id,
+        onCancel: () => {
+          cancelRequested = true;
+          runner?.abort();
+        }
+      });
+
+      let current = await db.productAssistantRequest.findUniqueOrThrow({
+        where: { oid: request.oid },
+        select: { status: true }
+      });
+      if (current.status == 'cancelled') cancelRequested = true;
+
       assertAiChatAllowed(conversation.project);
 
       let definition = await getAssistantDefinition(
         conversation.assistant.implementation.slug
       );
       let assistantImplementation = definition.implementation;
-      let model = assistantImplementation.availableModels.find(
+      let requestedModel = assistantImplementation.availableModels.find(
         model => model._persisted.oid == request.modelOid
       );
-      if (!model) throw new ServiceError(notFoundError('model', requestModel.id));
+      if (!requestedModel) throw new ServiceError(notFoundError('model', requestModel.id));
+      model = requestedModel;
 
       let getAgent = assistantImplementation.getAgent as (
         d: Parameters<typeof assistantImplementation.getAgent>[0] & { input: unknown }
@@ -226,7 +266,7 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
         size: historySize
       });
 
-      agent = await getAgent({
+      let agentContext = {
         messageChainIds: [...messageChain.map(message => message.id), inputMessage.id],
         input: assistantImplementation.input ? conversation.input : undefined,
         requestInput: assistantImplementation.requestInput ? request.input : undefined,
@@ -238,21 +278,30 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
         assistant: conversation.assistant,
         assistantInstance: conversation.assistantInstance,
         assistantImplementation: assistantImplementation._persisted
+      };
+
+      let subagentRelay = createSubagentRelay();
+      let subagentTemplates = assistantImplementation.capabilities.subagents
+        ? [await getAgent({ ...agentContext, role: 'subagent' })]
+        : [];
+
+      agent = await getAgent({
+        ...agentContext,
+        role: 'main',
+        subagents: { templates: subagentTemplates, onEvent: subagentRelay.emit }
       });
 
-      let runner = new AgentRun(
+      runner = new AgentRun(
         agent,
         model,
         conversation.project,
         conversation.instance,
         conversation.assistant,
         assistantImplementation._persisted,
-        assistantImplementation
+        assistantImplementation,
+        subagentRelay
       );
-      cancelWatcher = await watchAssistantRunCancel({
-        requestId: request.id,
-        onCancel: () => runner.abortController.abort()
-      });
+      if (cancelRequested) runner.abort();
 
       let isResume =
         !!(data.handoffResponses?.length || data.approvalResponses?.length) &&
@@ -274,122 +323,33 @@ export let processAssistantRequestQueueProcessor = processAssistantRequestQueue.
               historySize,
               delta: publisher.delta
             });
-      let completedAt = new Date();
-      let cost = addCosts(previousCost, calculateCost(result.usage, model, result.costUsd));
-      let requestStatus: 'completed' | 'waiting_for_user' | 'cancelled' =
-        cancelWatcher.cancelled ? 'cancelled' : result.status;
 
-      await withTransaction(async tx => {
-        let messageStatus: ProductAssistantMessageStatus =
-          requestStatus == 'waiting_for_user' ? 'waiting_for_user' : 'completed';
-        let assistantMessage = existingAssistantMessage
-          ? await tx.productAssistantMessage.update({
-              where: {
-                oid: existingAssistantMessage.oid
-              },
-              data: {
-                status: messageStatus,
-                state: result.state,
-                serialized: result.serialized
-              }
-            })
-          : await tx.productAssistantMessage.create({
-              data: {
-                id: await ID.generateId('productAssistantMessage'),
-                type: 'assistant',
-                status: messageStatus,
-                runOid: run.oid,
-                requestOid: request.oid,
-                assistantOid: conversation.assistantOid,
-                assistantInstanceOid: conversation.assistantInstanceOid,
-                parentMessageOid: inputMessage.oid,
-                modelOid: model._persisted.oid,
-                state: result.state,
-                serialized: result.serialized
-              }
-            });
-
-        if (!existingAssistantMessage) {
-          await tx.productAssistantConversationItem.create({
-            data: {
-              id: await ID.generateId('productAssistantConversationItem'),
-              conversationOid: conversation.oid,
-              messageOid: assistantMessage.oid
-            }
-          });
-        }
-
-        await tx.productAssistantRequest.update({
-          where: {
-            oid: request.oid
-          },
-          data: {
-            status: requestStatus
-          }
-        });
-
-        await tx.productAssistantModelRun.update({
-          where: {
-            oid: run.oid
-          },
-          data: {
-            status: requestStatus,
-            cost,
-            metadata: {
-              ...addMetadata(previousMetadata, result.metadata),
-              ...(requestStatus != 'waiting_for_user'
-                ? { completedAt: completedAt.toISOString() }
-                : {}),
-              durationMs:
-                (previousMetadata.durationMs ?? 0) +
-                completedAt.getTime() -
-                startedAt.getTime(),
-              finalSnapshotIndex: result.snapshotIndex
-            } satisfies PrismaJson.ProductAssistantRunMetadata
-          }
-        });
-      });
-      await publisher.markDone({
-        status: requestStatus
-      });
+      await persist(
+        {
+          status: result.status,
+          state: result.state,
+          serialized: result.serialized,
+          snapshotIndex: result.snapshotIndex,
+          usage: result.usage,
+          metadata: result.metadata
+        },
+        calculateCost(result.usage, model, result.costUsd)
+      );
     } catch (error) {
       if (error instanceof QueueRetryError) throw error;
 
-      let failedStatus: 'failed' | 'cancelled' = cancelWatcher?.cancelled
-        ? 'cancelled'
-        : 'failed';
-
-      await withTransaction(async tx => {
-        await tx.productAssistantRequest.update({
-          where: {
-            oid: request.oid
-          },
-          data: {
-            status: failedStatus
-          }
-        });
-
-        await tx.productAssistantModelRun.update({
-          where: {
-            oid: run.oid
-          },
-          data: {
-            status: failedStatus,
-            cost: previousCost,
-            metadata: {
-              ...previousMetadata,
-              startedAt: runStartedAt,
-              failedAt: new Date().toISOString(),
-              error: {
-                message: errorMessage(error)
-              }
-            }
-          }
-        });
+      let outcome = failedOutcome({
+        error,
+        previousState: existingAssistantMessage?.state as State | undefined,
+        previousSerialized: existingAssistantMessage?.serialized
       });
-      await publisher.markDone({
-        status: failedStatus
-      });
+
+      await persist(
+        outcome,
+        error instanceof AgentRunFailure && model
+          ? calculateCost(error.result.usage, model, error.result.costUsd)
+          : zeroCost
+      );
     } finally {
       await cancelWatcher?.close();
 

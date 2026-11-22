@@ -158,7 +158,7 @@ export class AgentRegistry {
       try {
         let lastText = '';
         for await (const event of child.run([], prompt, { signal: controller.signal })) {
-          opts.onEvent?.([name], event);
+          opts.onEvent?.([{ agent: name, toolCallId: id }], event);
           if (event.type === 'text.done') {
             lastText = event.text;
           }

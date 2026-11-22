@@ -23,31 +23,39 @@ export let Chip = styled.div<{ 'data-tone'?: 'default' | 'error' | 'muted' }>`
   align-items: center;
   gap: 6px;
   max-width: 240px;
-  min-height: 28px;
-  padding: 0 4px 0 9px;
+  height: 26px;
+  padding: 0 3px 0 8px;
   box-sizing: border-box;
-  border-radius: 999px;
+  border-radius: 7px;
   border: 1px solid
     ${p =>
       p['data-tone'] == 'error'
-        ? `color-mix(in srgb, ${theme.colors.red800} 45%, transparent)`
-        : `color-mix(in srgb, ${theme.colors.foreground} 12%, transparent)`};
-  background: color-mix(in srgb, ${theme.colors.foreground} 3%, transparent);
+        ? `color-mix(in srgb, ${theme.colors.red900} 35%, transparent)`
+        : theme.colors.gray350};
+  background: ${p =>
+    p['data-tone'] == 'error'
+      ? `color-mix(in srgb, ${theme.colors.red900} 4%, white)`
+      : theme.colors.gray150};
   color: ${p =>
     p['data-tone'] == 'error'
-      ? theme.colors.red800
+      ? theme.colors.red900
       : p['data-tone'] == 'muted'
-        ? `color-mix(in srgb, ${theme.colors.foreground} 48%, transparent)`
-        : theme.colors.foreground};
-  font-size: 12px;
+        ? theme.colors.gray600
+        : theme.colors.gray800};
+  font-size: 12.5px;
   font-weight: 500;
-  opacity: ${p => (p['data-tone'] == 'muted' ? 0.75 : 1)};
 `;
 
 let ChipIcon = styled.span`
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
+  color: ${theme.colors.gray600};
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
 `;
 
 let ChipLabel = styled.span`
@@ -59,7 +67,9 @@ let ChipLabel = styled.span`
 
 let ChipMeta = styled.span`
   flex: 0 0 auto;
-  color: color-mix(in srgb, ${theme.colors.foreground} 52%, transparent);
+  font-size: 11.5px;
+  font-weight: 400;
+  color: ${theme.colors.gray600};
   font-variant-numeric: tabular-nums;
 `;
 
@@ -70,16 +80,16 @@ let ChipRemove = styled.button`
   flex: 0 0 auto;
   width: 20px;
   height: 20px;
+  padding: 0;
   border: none;
-  border-radius: 999px;
+  border-radius: 5px;
   background: transparent;
-  color: inherit;
+  color: ${theme.colors.gray600};
   cursor: pointer;
-  opacity: 0.6;
 
   &:hover {
-    opacity: 1;
-    background: color-mix(in srgb, ${theme.colors.foreground} 8%, transparent);
+    color: ${theme.colors.foreground};
+    background: ${theme.colors.gray250};
   }
 
   &:disabled {

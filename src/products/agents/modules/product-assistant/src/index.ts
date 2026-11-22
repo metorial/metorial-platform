@@ -10,6 +10,7 @@ export * from './types';
 export { assistants } from './definitions/assistants';
 export { getAssistantDefinition } from './lib/definitions/assistantDefinition';
 export type { AssistantAccess } from './lib/definitions/implementation';
+export { listenToConversationQueue } from './lib/run/queueEvents';
 export { listenToAssistantRunDeltas } from './lib/run/redisDeltas';
 export * from './lib/attachments';
 export * from './lib/userSkills';

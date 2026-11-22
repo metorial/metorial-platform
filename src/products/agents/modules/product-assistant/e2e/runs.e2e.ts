@@ -305,7 +305,10 @@ describe('module-product-assistant: runs', () => {
 
       let failed = await sendAndSettle(fixture, conversation, text);
       expect(failed.request.status).toBe('failed');
-      expect(failed.reply).toBeNull();
+      expect(failed.reply).toMatchObject({
+        status: 'failed',
+        state: { items: [{ type: 'error', error: { message: e2eModelFailureMessage } }] }
+      });
       expect(failed.request.runs).toHaveLength(1);
       expect(failed.request.runs[0]).toMatchObject({
         status: 'failed',
@@ -315,14 +318,14 @@ describe('module-product-assistant: runs', () => {
       expect(failed.request.runs[0]!.metadata.failedAt).toEqual(expect.any(String));
 
       let items = await conversationItems(conversation);
-      expect(items.map(item => item.message.type)).toEqual(['root', 'user']);
+      expect(items.map(item => item.message.type)).toEqual(['root', 'user', 'assistant']);
 
       let retryText = uniqueId('retry');
       let recovered = await sendAndSettle(fixture, conversation, retryText);
       expect(recovered.request.status).toBe('completed');
-      expect(recovered.userMessage.parentMessageOid).toBe(failed.userMessage.oid);
+      expect(recovered.userMessage.parentMessageOid).toBe(failed.reply!.oid);
       expect(assistantText(recovered.reply!.state)).toBe(
-        echoReply(defaultModelSlug, retryText, [text, retryText])
+        echoReply(defaultModelSlug, retryText, [retryText])
       );
     },
     runTestTimeoutMs
@@ -438,7 +441,12 @@ describe('module-product-assistant: runs with reduced subprocessors', () => {
 
       let queued = await sendAndSettle(fixture, conversation, uniqueId('queued'));
       expect(queued.request.status).toBe('failed');
-      expect(queued.reply).toBeNull();
+      expect(queued.reply).toMatchObject({
+        status: 'failed',
+        state: {
+          items: [{ type: 'error', error: { message: reducedSubprocessorsErrorMessage } }]
+        }
+      });
       expect(queued.request.runs[0]).toMatchObject({
         status: 'failed',
         metadata: { error: { message: reducedSubprocessorsErrorMessage } }

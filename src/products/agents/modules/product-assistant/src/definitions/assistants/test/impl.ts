@@ -1,4 +1,9 @@
-import { createSandbox, implementation } from '../../../lib/definitions';
+import { agentTools } from '../../../lib/agentTools';
+import {
+  createSandbox,
+  implementation,
+  type AgentCapabilities
+} from '../../../lib/definitions';
 import { detag } from '../../../lib/detag';
 import { Agent } from '../../../lib/open-harness';
 import { baseSystemPrompt } from '../../implementations/_systemPrompt';
@@ -84,6 +89,16 @@ Don't focus on individual commands/tools you used, instead focus on the overall 
 </response>
 `;
 
+let capabilities: AgentCapabilities = {
+  todos: true,
+  questions: true,
+  handoffTargets: [],
+  subagents: {
+    name: 'worker',
+    description: 'Completes one self-contained task in its own sandbox and reports back'
+  }
+};
+
 export let testAssistantImplementation = implementation({
   defaultModel: claudeSonnet46,
   availableModels: [
@@ -150,6 +165,7 @@ export let testAssistantImplementation = implementation({
     xaiGrok43
   ],
   slug: 'test',
+  capabilities,
   name: 'Test Assistant',
 
   async getAgent(d) {
@@ -158,17 +174,20 @@ export let testAssistantImplementation = implementation({
     }
 
     let sandbox = await createSandbox();
+    let extras = agentTools({ capabilities, context: d });
 
     return new Agent({
       name: 'Test Assistant',
       model: d.model.model,
-      systemPrompt: systemPrompt(),
+      systemPrompt: [systemPrompt(), extras.systemPrompt].filter(Boolean).join('\n\n'),
       filesystem: sandbox.fs,
       tools: {
         ...sandbox.tools,
-        ...webSearchTools
+        ...webSearchTools,
+        ...extras.tools
       },
-      maxSteps: 1024
+      maxSteps: 1024,
+      ...extras.agent
     });
   }
 });

@@ -17,13 +17,13 @@ export type PickedSkill = {
 
 export let skillSearchLimit = 25;
 
-export let SkillPicker = (p: {
+export let SkillSearch = (p: {
   selectedSkillIds: string[];
   disabled?: boolean;
   onSelect: (skill: PickedSkill) => void;
+  onClose: () => void;
 }) => {
   let instance = useCurrentInstance();
-  let [isOpen, setIsOpen] = useState(false);
 
   let skillProvider = ({ searchQuery }: { searchQuery?: string }) => {
     let skills = useSkills(instance.data?.id, {
@@ -46,39 +46,56 @@ export let SkillPicker = (p: {
   };
 
   return (
+    <Combobox
+      size="1"
+      label="Attach Skill"
+      hideLabel
+      autoFocus
+      placeholder="Search skills to attach"
+      value={null}
+      disabled={p.disabled}
+      provider={({ searchQuery }) => skillProvider({ searchQuery })}
+      onKeyDown={event => {
+        if (event.key == 'Escape') p.onClose();
+      }}
+      onChange={(value, item) => {
+        if (!value || !item?.data) return;
+
+        let skill = item.data as PickedSkill;
+        p.onSelect({ id: skill.id, name: skill.name, description: skill.description });
+        p.onClose();
+      }}
+    />
+  );
+};
+
+export let SkillPicker = (p: {
+  selectedSkillIds: string[];
+  disabled?: boolean;
+  onSelect: (skill: PickedSkill) => void;
+}) => {
+  let [isOpen, setIsOpen] = useState(false);
+
+  return (
     <>
       <Button
         type="button"
         size="1"
-        variant="ghost"
+        variant="outline"
         disabled={p.disabled}
         iconLeft={<RiSparkling2Line />}
         onClick={() => setIsOpen(current => !current)}
       >
-        Skills
+        Add Skill
       </Button>
 
       {isOpen && (
         <PickerWrap>
-          <Combobox
-            size="1"
-            label="Attach Skill"
-            hideLabel
-            autoFocus
-            placeholder="Search skills to attach"
-            value={null}
+          <SkillSearch
+            selectedSkillIds={p.selectedSkillIds}
             disabled={p.disabled}
-            provider={({ searchQuery }) => skillProvider({ searchQuery })}
-            onKeyDown={event => {
-              if (event.key == 'Escape') setIsOpen(false);
-            }}
-            onChange={(value, item) => {
-              if (!value || !item?.data) return;
-
-              let skill = item.data as PickedSkill;
-              p.onSelect({ id: skill.id, name: skill.name, description: skill.description });
-              setIsOpen(false);
-            }}
+            onSelect={p.onSelect}
+            onClose={() => setIsOpen(false)}
           />
         </PickerWrap>
       )}

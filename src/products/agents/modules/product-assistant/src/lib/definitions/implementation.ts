@@ -11,7 +11,7 @@ import type {
 } from '@metorial/db';
 import { db, ID, retryOnUniqueViolation, Prisma } from '@metorial/db';
 import type { AnyAccessTagSelector, ResourceAuthorization } from '@metorial/module-access';
-import { Agent } from '../open-harness';
+import { Agent, type SubagentEventFn } from '../open-harness';
 import type { Model } from './model';
 
 export type AssistantStorePermission = 'content_read' | 'content_write';
@@ -34,11 +34,38 @@ export type ImplementationModelWithProvider = Prisma.ProductAssistantModelGetPay
 
 type MaybePromise<T> = T | Promise<T>;
 
+export type SubagentCapability = {
+  name: string;
+  description: string;
+};
+
+export type AgentCapabilities = {
+  todos: boolean;
+  questions: boolean;
+  handoffTargets: string[];
+  subagents: false | SubagentCapability;
+};
+
+export let defaultAgentCapabilities: AgentCapabilities = {
+  todos: false,
+  questions: false,
+  handoffTargets: [],
+  subagents: false
+};
+
+export type AgentRole = 'main' | 'subagent';
+
+export type SubagentWiring = {
+  templates: Agent[];
+  onEvent: SubagentEventFn;
+};
+
 type ImplementationBase = {
   defaultModel: Promise<Model>;
   availableModels: Promise<Model>[];
   slug: string;
   name: string;
+  capabilities?: Partial<AgentCapabilities>;
 };
 
 export type ImplementationHandleInputContext<Input> = {
@@ -76,6 +103,8 @@ export type ImplementationGetAgentContext<Input, RequestInput = unknown> = {
   assistant: ProductAssistant;
   assistantInstance: ProductAssistantInstance;
   assistantImplementation: ProductAssistantImplementation;
+  role: AgentRole;
+  subagents?: SubagentWiring;
 };
 
 type ImplementationWithoutInput = ImplementationBase & {
@@ -114,8 +143,9 @@ export type ImplementationDefinition<
 
 type PersistedImplementationBase = Omit<
   ImplementationBase,
-  'defaultModel' | 'availableModels'
+  'defaultModel' | 'availableModels' | 'capabilities'
 > & {
+  capabilities: AgentCapabilities;
   _persisted: ProductAssistantImplementation;
   persistedDefaultModel: ImplementationModelWithProvider | null;
   persistedAvailableModels: ImplementationModelWithProvider[];
@@ -124,7 +154,7 @@ type PersistedImplementationBase = Omit<
 };
 
 export type ImplementationWithoutInputResult = PersistedImplementationBase &
-  Omit<ImplementationWithoutInput, 'defaultModel' | 'availableModels'>;
+  Omit<ImplementationWithoutInput, 'defaultModel' | 'availableModels' | 'capabilities'>;
 
 export type ImplementationWithInputResult<
   Input,
@@ -134,12 +164,11 @@ export type ImplementationWithInputResult<
 > = PersistedImplementationBase &
   Omit<
     ImplementationWithInput<Input, HandledInput, RequestInput, HandledRequestInput>,
-    'defaultModel' | 'availableModels'
+    'defaultModel' | 'availableModels' | 'capabilities'
   >;
 
 export type Implementation =
-  | ImplementationWithoutInputResult
-  | ImplementationWithInputResult<any, any, any, any>;
+  ImplementationWithoutInputResult | ImplementationWithInputResult<any, any, any, any>;
 
 type ImplementationFactory = {
   (d: ImplementationWithoutInput): Promise<ImplementationWithoutInputResult>;
@@ -195,6 +224,7 @@ let buildImplementation = async (
       .map(m => persistedModelByOid.get(m._persisted.oid.toString()))
       .filter((m): m is ImplementationModelWithProvider => !!m),
     ...d,
+    capabilities: { ...defaultAgentCapabilities, ...d.capabilities },
     defaultModel,
     availableModels
   };

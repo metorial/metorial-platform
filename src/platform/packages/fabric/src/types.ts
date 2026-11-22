@@ -857,6 +857,16 @@ export type AuditSandboxImageBuild = {
   status: string;
 };
 
+export type AuditAssistantMessageFeedback = {
+  id: string;
+  messageId: string;
+  conversationId: string;
+  assistantId: string;
+  rating: 'positive' | 'negative';
+  reasons: string[];
+  commentByteSize: number;
+};
+
 export type SandboxMachineLifecycleAction = 'start' | 'pause' | 'hibernate' | 'restart';
 export type SandboxMachineAccessKind = 'shell' | 'files' | 'port';
 export type SandboxMachineExecOutcome = 'exited' | 'deadline' | 'disconnected' | 'rejected';
@@ -1036,6 +1046,8 @@ export type MagicMcpServerMembershipFabricChange = {
 // prettier-ignore
 export interface FabricEvents {
   'sandbox.tenant.created:after': { tenant: SandboxTenant };
+
+  'assistant_message.feedback:after': { auditScope: AuditScope; feedback: AuditAssistantMessageFeedback; action: 'set' | 'delete' };
 
   'sandbox.machine.created:after': { auditScope: AuditScope; machine: AuditSandboxMachine };
   'sandbox.machine.updated:after': { auditScope: AuditScope; machine: AuditSandboxMachine; previousMachine: AuditSandboxMachine };

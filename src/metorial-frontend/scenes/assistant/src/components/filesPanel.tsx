@@ -41,7 +41,7 @@ import {
   scopedAreaLabels,
   type FileRowData
 } from './scopedFiles';
-import { ToolMetaChip } from './tools/shared';
+import { MetaChip } from './meta';
 
 let personalFilePageSize = 25;
 
@@ -250,9 +250,7 @@ let AttachmentsListing = (p: {
                   <FilePath>{attachment.name}</FilePath>
 
                   <FileMeta>
-                    <ToolMetaChip>
-                      {attachment.kind == 'image' ? 'Image' : 'Text'}
-                    </ToolMetaChip>
+                    <MetaChip>{attachment.kind == 'image' ? 'Image' : 'Text'}</MetaChip>
                     <Text size="1">{formatBytes(attachment.size)}</Text>
                     <Text size="1">Added {attachment.createdAt.toLocaleString()}</Text>
                   </FileMeta>
@@ -354,9 +352,7 @@ let SkillsListing = (p: { conversationId: string }) => {
                   <FilePath>{skill.name}</FilePath>
 
                   <FileMeta>
-                    {!skill.available && (
-                      <ToolMetaChip data-tone="warning">Unavailable</ToolMetaChip>
-                    )}
+                    {!skill.available && <MetaChip data-tone="warning">Unavailable</MetaChip>}
                     {skill.description && <Text size="1">{skill.description}</Text>}
                     {!skill.available && <Text size="1">{unavailableSkillHint}</Text>}
                   </FileMeta>

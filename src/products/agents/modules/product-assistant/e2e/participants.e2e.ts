@@ -229,9 +229,7 @@ describe('module-product-assistant: participants', () => {
         conversation.rootMessage.id
       ]) {
         let notWaiting = await expectServiceError(respond(messageId), 'bad_request');
-        expect(notWaiting.message).toBe(
-          'Assistant message is not waiting for handoff responses.'
-        );
+        expect(notWaiting.message).toBe('Assistant message is not waiting for a response.');
       }
 
       await expectServiceError(respond(sent.reply!.id, { actor: outsider }), 'not_found');

@@ -1,29 +1,10 @@
 import { AssistantConversationScene, AssistantStartScene } from '@metorial/scene-assistant';
-import { Button, Text, theme } from '@metorial/ui';
+import { Button, theme } from '@metorial/ui';
 import { RiFileList3Line } from '@remixicon/react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import styled from 'styled-components';
 import { BreathingIndicator } from './breathing';
-
-let Header = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-`;
-
-let HeaderTitle = styled(Text).attrs({
-  size: '3',
-  weight: 'strong',
-  color: 'gray900'
-})``;
-
-let HeaderDescription = styled(Text).attrs({
-  size: '2',
-  color: 'gray600'
-})`
-  max-width: 720px;
-`;
 
 let Wrapper = styled.div`
   height: 100%;
@@ -131,12 +112,7 @@ export let ExplorerAssistantFrame = (p: {
             layout="embedded"
             suggestions={suggestions}
             setRestrictHeight={p.setRestrictHeight}
-            renderHeader={({ title, description }) => (
-              <Header>
-                <HeaderTitle>{title ?? 'Explorer Assistant'}</HeaderTitle>
-                <HeaderDescription>{description}</HeaderDescription>
-              </Header>
-            )}
+            onOpenConversation={p.onAssistantConversationIdChange}
           />
         ) : (
           <AssistantStartScene
@@ -145,7 +121,6 @@ export let ExplorerAssistantFrame = (p: {
             title="Explore with Metorial Assistant"
             description="Ask Metorial Assistant to inspect available tools, explain capabilities, and invoke the integration for you."
             suggestions={suggestions}
-            layout="embedded"
             onOpenConversation={(conversationId, state) => {
               setInitialMessage({
                 prompt: state?.initialPrompt,

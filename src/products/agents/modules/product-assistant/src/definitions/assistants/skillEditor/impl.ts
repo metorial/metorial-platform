@@ -1,7 +1,9 @@
+import { agentTools } from '../../../lib/agentTools';
 import {
   createStepModelSelector,
   implementation,
-  restoreAssistantAccess
+  restoreAssistantAccess,
+  type AgentCapabilities
 } from '../../../lib/definitions';
 import { Agent } from '../../../lib/open-harness';
 import { attachAgentRunExtension } from '../../../lib/run/extension';
@@ -25,15 +27,70 @@ import { createSkillEditorTools } from './tools';
 
 let modeSettings: Record<
   SkillEditorMode,
-  { maxSteps: number; workspace: boolean; web: boolean; writableWorkspace: boolean }
+  {
+    maxSteps: number;
+    workspace: boolean;
+    web: boolean;
+    writableWorkspace: boolean;
+    interactive: boolean;
+  }
 > = {
-  block: { maxSteps: 24, workspace: true, web: true, writableWorkspace: false },
-  rewrite: { maxSteps: 4, workspace: false, web: true, writableWorkspace: false },
-  summarize: { maxSteps: 8, workspace: false, web: false, writableWorkspace: false },
-  document: { maxSteps: 256, workspace: true, web: true, writableWorkspace: true },
-  skill: { maxSteps: 256, workspace: true, web: true, writableWorkspace: true },
-  metadata: { maxSteps: 24, workspace: true, web: false, writableWorkspace: false },
-  ask: { maxSteps: 64, workspace: true, web: true, writableWorkspace: false }
+  block: {
+    maxSteps: 24,
+    workspace: true,
+    web: true,
+    writableWorkspace: false,
+    interactive: false
+  },
+  rewrite: {
+    maxSteps: 4,
+    workspace: false,
+    web: true,
+    writableWorkspace: false,
+    interactive: false
+  },
+  summarize: {
+    maxSteps: 8,
+    workspace: false,
+    web: false,
+    writableWorkspace: false,
+    interactive: false
+  },
+  document: {
+    maxSteps: 256,
+    workspace: true,
+    web: true,
+    writableWorkspace: true,
+    interactive: true
+  },
+  skill: {
+    maxSteps: 256,
+    workspace: true,
+    web: true,
+    writableWorkspace: true,
+    interactive: true
+  },
+  metadata: {
+    maxSteps: 24,
+    workspace: true,
+    web: false,
+    writableWorkspace: false,
+    interactive: false
+  },
+  ask: {
+    maxSteps: 64,
+    workspace: true,
+    web: true,
+    writableWorkspace: false,
+    interactive: true
+  }
+};
+
+let capabilities: AgentCapabilities = {
+  todos: true,
+  questions: true,
+  handoffTargets: [],
+  subagents: false
 };
 
 let readOnlyReason = (request: SkillEditorRequest) =>
@@ -48,6 +105,7 @@ export let skillEditorAssistantImplementation = implementation({
   availableModels: [defaultSkillsModel, claudeSonnet46, claudeHaiku45],
   slug: 'skills',
   name: 'Skills Assistant',
+  capabilities,
 
   input: skillEditorConversationInput,
 
@@ -128,6 +186,10 @@ export let skillEditorAssistantImplementation = implementation({
       access
     });
     let web = settings.web ? webSearchTools : {};
+    let extras = agentTools({
+      capabilities: settings.interactive ? capabilities : {},
+      context: d
+    });
 
     let agent = new Agent({
       name: 'Skills Assistant',
@@ -135,21 +197,27 @@ export let skillEditorAssistantImplementation = implementation({
       selectStepModel: d.model.routed
         ? createStepModelSelector({ model: d.model.routed, agentName: 'Skills Assistant' })
         : undefined,
-      systemPrompt: skillEditorSystemPrompt({
-        request,
-        blockAlias: request.blockRef
-          ? workspace.view?.aliasForRef(request.blockRef)
-          : undefined,
-        writable: settings.writableWorkspace,
-        hasWeb: Object.keys(web).length > 0
-      }),
+      systemPrompt: [
+        skillEditorSystemPrompt({
+          request,
+          blockAlias: request.blockRef
+            ? workspace.view?.aliasForRef(request.blockRef)
+            : undefined,
+          writable: settings.writableWorkspace,
+          hasWeb: Object.keys(web).length > 0
+        }),
+        extras.systemPrompt
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
       filesystem: workspace.sandbox.fs,
       instructions: false,
       tools: {
         ...(settings.workspace ? workspace.tools : {}),
         ...editorTools.tools,
         ...metadataTools,
-        ...web
+        ...web,
+        ...extras.tools
       },
       maxSteps: settings.maxSteps
     });

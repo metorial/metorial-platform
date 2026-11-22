@@ -6,7 +6,7 @@ import {
 } from '@metorial/state';
 import { Text } from '@metorial/ui';
 import styled from 'styled-components';
-import { getCodeLanguage, JsonBlock } from './tools/shared';
+import { getCodeLanguage, JsonBlock } from './meta';
 
 let PreviewImage = styled.img`
   display: block;

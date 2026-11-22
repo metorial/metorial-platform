@@ -4,6 +4,7 @@ import { Service } from '@lowerdeck/service';
 import type {
   Instance,
   ProductAssistantConversation,
+  ProductAssistantMessageFeedback,
   Project,
   ResourceActor
 } from '@metorial/db';
@@ -24,6 +25,12 @@ export let productAssistantMessageInclude = {
     }
   },
   parentMessage: true,
+  childRequests: {
+    orderBy: {
+      oid: 'desc'
+    },
+    take: 1
+  },
   request: {
     include: {
       resourceActor: {
@@ -48,7 +55,34 @@ export let productAssistantConversationItemInclude = {
 export type ProductAssistantConversationItemWithMessage =
   Prisma.ProductAssistantConversationItemGetPayload<{
     include: typeof productAssistantConversationItemInclude;
-  }>;
+  }> & {
+    myFeedback?: ProductAssistantMessageFeedback | null;
+  };
+
+export let attachMyFeedback = async <T extends ProductAssistantConversationItemWithMessage>(
+  items: T[],
+  actor?: ResourceActor | null
+): Promise<T[]> => {
+  if (!actor) return items;
+
+  let assistantMessageOids = items
+    .filter(item => item.message.type == 'assistant')
+    .map(item => item.message.oid);
+  if (!assistantMessageOids.length) return items;
+
+  let feedback = await db.productAssistantMessageFeedback.findMany({
+    where: {
+      messageOid: { in: assistantMessageOids },
+      resourceActorOid: actor.oid
+    }
+  });
+  let feedbackByMessage = new Map(feedback.map(entry => [entry.messageOid, entry]));
+
+  return items.map(item => ({
+    ...item,
+    myFeedback: feedbackByMessage.get(item.message.oid) ?? null
+  }));
+};
 
 class ProductAssistantMessageServiceImpl {
   private async ensureScope(d: {
@@ -102,7 +136,8 @@ class ProductAssistantMessageServiceImpl {
     });
     if (!item) throw new ServiceError(notFoundError('assistant_message', d.messageId));
 
-    return item;
+    let [withFeedback] = await attachMyFeedback([item], d.actor);
+    return withFeedback!;
   }
 
   async listAssistantMessages(d: {
@@ -116,14 +151,17 @@ class ProductAssistantMessageServiceImpl {
     return Paginator.create(({ prisma }) =>
       prisma(
         async opts =>
-          await db.productAssistantConversationItem.findMany({
-            ...opts,
-            where: this.conversationItemWhere(d),
-            include: productAssistantConversationItemInclude,
-            orderBy: {
-              createdAt: 'asc'
-            }
-          })
+          await attachMyFeedback(
+            await db.productAssistantConversationItem.findMany({
+              ...opts,
+              where: this.conversationItemWhere(d),
+              include: productAssistantConversationItemInclude,
+              orderBy: {
+                createdAt: 'asc'
+              }
+            }),
+            d.actor
+          )
       )
     );
   }

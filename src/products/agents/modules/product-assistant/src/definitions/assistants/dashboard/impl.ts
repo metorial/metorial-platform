@@ -11,10 +11,12 @@ import {
   getAgentApiCatalog
 } from '@metorial/metorial-api-tools';
 import { db } from '@metorial/db';
+import { agentTools } from '../../../lib/agentTools';
 import {
   implementation,
   restoreAssistantAccess,
-  serializeAssistantAccess
+  serializeAssistantAccess,
+  type AgentCapabilities
 } from '../../../lib/definitions';
 import { createActorWorkspace } from '../../../lib/actorWorkspace';
 import { Agent } from '../../../lib/open-harness';
@@ -122,11 +124,19 @@ let createTokenProvider = (d: {
   };
 };
 
+let capabilities: AgentCapabilities = {
+  todos: true,
+  questions: true,
+  handoffTargets: [],
+  subagents: false
+};
+
 export let dashboardAssistantImplementation = implementation({
   defaultModel: claudeSonnet55,
   availableModels: [claudeSonnet55, claudeHaiku55],
   slug: 'dashboard',
   name: 'Metorial Agent',
+  capabilities,
 
   input: dashboardConversationInput,
 
@@ -303,29 +313,37 @@ export let dashboardAssistantImplementation = implementation({
       coreToolKeys: []
     });
 
+    let extras = agentTools({ capabilities, context: d });
+
     let agent = new Agent({
       name: 'Metorial Agent',
       model: d.model.model,
-      systemPrompt: renderSystemPrompt({
-        surface: request.surface,
-        page: request.page,
-        memoryIndex: await workspace.readMemoryIndex(),
-        project: projectContext
-          ? {
-              name: projectContext.project.name,
-              instructions: projectContext.project.instructions,
-              memoryIndex: await workspace.readProjectMemoryIndex()
-            }
-          : null,
-        writeApproval
-      }),
+      systemPrompt: [
+        renderSystemPrompt({
+          surface: request.surface,
+          page: request.page,
+          memoryIndex: await workspace.readMemoryIndex(),
+          project: projectContext
+            ? {
+                name: projectContext.project.name,
+                instructions: projectContext.project.instructions,
+                memoryIndex: await workspace.readProjectMemoryIndex()
+              }
+            : null,
+          writeApproval
+        }),
+        extras.systemPrompt
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
       filesystem: dashboardSandbox.sandbox.fs,
       instructions: false,
       tools: {
         tool_search: anthropic.tools.toolSearchBm25_20251119() as unknown as ToolSet[string],
         ...dashboardSandbox.sandbox.tools,
         [viewAttachmentToolName]: viewAttachment as unknown as ToolSet[string],
-        ...apiTools
+        ...apiTools,
+        ...extras.tools
       },
       maxSteps: MAX_STEPS,
       wrapUpSteps: WRAP_UP_STEPS,

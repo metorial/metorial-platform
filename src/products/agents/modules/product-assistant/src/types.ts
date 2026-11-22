@@ -16,6 +16,11 @@ export type DocumentEditReview = ProductAssistantTypes.DocumentEditReview;
 export type SkillWorkspaceChange = ProductAssistantTypes.SkillWorkspaceChange;
 export type StateItem = ProductAssistantTypes.StateItem;
 export type State = ProductAssistantTypes.State;
+export type Todo = ProductAssistantTypes.Todo;
+export type TodoStatus = ProductAssistantTypes.TodoStatus;
+export type Question = ProductAssistantTypes.Question;
+export type QuestionOption = ProductAssistantTypes.QuestionOption;
+export type QuestionAnswer = ProductAssistantTypes.QuestionAnswer;
 
 export type AssistantMessageSerializedContent = ProductAssistantTypes.MessageSerializedContent;
 export type AssistantRunUsage = ProductAssistantTypes.RunUsage;
@@ -24,8 +29,4 @@ export type AssistantRunMetadata = ProductAssistantTypes.RunMetadata;
 export type SubspaceMcpToolList = ProductAssistantTypes.SubspaceMcpToolList;
 
 export type AssistantRequestStatus =
-  | 'pending'
-  | 'waiting_for_user'
-  | 'completed'
-  | 'cancelled'
-  | 'failed';
+  'pending' | 'waiting_for_user' | 'completed' | 'cancelled' | 'failed';

@@ -1,5 +1,7 @@
 import {
+  useAnswerAssistantQuestions,
   useMetorialAssistantEnabled,
+  useRegenerateAssistantMessage,
   clearSkillAssistantReviewPending,
   hasSkillAssistantReviewPending,
   takeQueuedSkillAssistantPrompt,
@@ -8,23 +10,36 @@ import {
   useSkillAssistantWorkspace,
   useSkillSecurityReview,
   useSkillSecurityReviewsEnabled,
+  type AssistantConversationMessage,
+  type AssistantQuestionAnswers,
   type SkillAssistantRequestContext
 } from '@metorial/state';
-import { floatingTokens, Menu, Text, theme, Tooltip } from '@metorial/ui';
+import { floatingTokens, Menu, theme, Tooltip } from '@metorial/ui';
 import {
   RiAddLine,
   RiArrowDownSLine,
-  RiArrowUpLine,
   RiChatHistoryLine,
   RiEditLine,
-  RiEyeLine,
-  RiSparkling2Line,
-  RiStopFill
+  RiEyeLine
 } from '@remixicon/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import TextareaAutosize from 'react-textarea-autosize';
 import styled, { css, keyframes } from 'styled-components';
-import { AssistantTranscript } from './transcript';
+import { AgentOrb } from './agentOrb';
+import { Composer } from './dock/composer';
+import { QuestionCard, useQuestionState } from './dock/question';
+import { TodoTray } from './dock/tray';
+import { getAgentShortName } from './layout';
+import { useAgentPreferences } from './preferences';
+import { Collapse, IconButton } from './primitives';
+import {
+  AssistantTranscript,
+  buildTurns,
+  latestTodos,
+  pendingQuestion,
+  type StateItemOf,
+  type TranscriptContextValue,
+  type Turn
+} from './transcript';
 
 type StoredConversation = { id: string; title: string; createdAt: number };
 
@@ -147,6 +162,15 @@ let PanelTitle = styled.div`
   align-items: center;
   gap: 8px;
   min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: ${theme.colors.gray900};
+
+  span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 `;
 
 let PanelActions = styled.div`
@@ -159,37 +183,24 @@ let PanelScroll = styled.div`
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 12px 14px 0;
-`;
-
-let ComposerCard = styled.div`
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  padding: 8px 8px 8px 12px;
-  border: 1px solid ${floatingTokens.border};
-  border-radius: 14px;
-  background: ${theme.colors.background};
-  box-shadow: ${floatingTokens.shadow};
-`;
-
-let ComposerInput = styled(TextareaAutosize)`
-  flex: 1;
-  min-width: 0;
-  max-height: 160px;
-  padding: 6px 0;
-  border: none;
-  outline: none;
-  resize: none;
-  background: transparent;
-  color: ${theme.colors.foreground};
-  font: inherit;
+  padding: 0 16px 12px;
   font-size: 14px;
-  line-height: 1.5;
+  color: ${theme.colors.foreground};
+`;
 
-  &::placeholder {
-    color: ${theme.colors.gray600};
+let DockStack = styled.div`
+  --bleed: 12px;
+  display: flex;
+  flex-direction: column;
+
+  & > * + * {
+    margin-top: 0;
   }
+`;
+
+let FloatingSurface = styled.div`
+  border-radius: 14px;
+  box-shadow: ${floatingTokens.shadow};
 `;
 
 let ModeChip = styled.span<{ 'data-mode': 'edit' | 'read' }>`
@@ -198,44 +209,18 @@ let ModeChip = styled.span<{ 'data-mode': 'edit' | 'read' }>`
   gap: 4px;
   flex: 0 0 auto;
   height: 22px;
-  padding: 0 8px;
-  margin-bottom: 6px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
   background: ${p =>
     p['data-mode'] == 'edit'
-      ? `color-mix(in srgb, ${theme.colors.blue800} 10%, transparent)`
-      : theme.colors.gray200};
+      ? `color-mix(in srgb, ${theme.colors.blue800} 9%, white)`
+      : theme.colors.gray250};
   color: ${p => (p['data-mode'] == 'edit' ? theme.colors.blue800 : theme.colors.gray700)};
 `;
 
-let IconButton = styled.button<{ 'data-variant'?: 'primary' }>`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: ${p =>
-    p['data-variant'] == 'primary' ? theme.colors.foreground : 'transparent'};
-  color: ${p =>
-    p['data-variant'] == 'primary' ? theme.colors.background : theme.colors.gray700};
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    background: ${p =>
-      p['data-variant'] == 'primary' ? theme.colors.foreground : theme.colors.gray200};
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-`;
+let skillCapabilities = { todos: true, questions: true };
 
 let SkillAssistantDockInner = () => {
   let workspace = useSkillAssistantWorkspace();
@@ -287,6 +272,45 @@ let SkillAssistantDockInner = () => {
   });
 
   let canEdit = !!workspace?.canWrite && (document ? document.canWrite : true);
+  let preferences = useAgentPreferences();
+  let answerQuestions = useAnswerAssistantQuestions();
+  let regenerateMessage = useRegenerateAssistantMessage();
+  let history = assistant.history;
+  let lastLiveRequestIdRef = useRef<string | null>(null);
+  if (history.activeRequestId) lastLiveRequestIdRef.current = history.activeRequestId;
+
+  let turns = useMemo(
+    () =>
+      buildTurns({
+        messages: history.currentMessages,
+        liveItems: history.liveItems,
+        activeRequestId: history.activeRequestId,
+        liveRequestId: lastLiveRequestIdRef.current
+      }),
+    [history.currentMessages, history.liveItems, history.activeRequestId]
+  );
+  let lastTurn = turns[turns.length - 1] ?? null;
+  let question = lastTurn?.status == 'waiting' ? pendingQuestion(lastTurn.items) : null;
+  let todos = lastTurn ? latestTodos(lastTurn.items) : null;
+  let [composing, setComposing] = useState(false);
+  let [questionState, setQuestionState] = useQuestionState(question);
+
+  useEffect(() => setComposing(false), [question?.id]);
+
+  let agentName = history.conversation.data?.assistant.name ?? 'Skills Assistant';
+  let agent = useMemo(
+    () => ({ name: agentName, shortName: getAgentShortName(agentName), slug: 'skills' }),
+    [agentName]
+  );
+  let scope = useMemo(() => {
+    let organizationId = workspace?.organizationId ?? workspace?.instanceId;
+    if (!organizationId || !workspace?.instanceId || !assistant.conversationId) return null;
+    return {
+      organizationId,
+      instanceId: workspace.instanceId,
+      assistantConversationId: assistant.conversationId
+    };
+  }, [workspace?.organizationId, workspace?.instanceId, assistant.conversationId]);
 
   useEffect(() => {
     if (document && assistant.documentEdits.length)
@@ -300,7 +324,7 @@ let SkillAssistantDockInner = () => {
   useEffect(() => {
     let element = scrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [assistant.history.liveState, messageCount, expanded]);
+  }, [turns, history.liveSnapshotIndex, messageCount, expanded, question?.id]);
 
   let composerRef = useRef<HTMLDivElement | null>(null);
   let reportDockHeight = workspace?.reportDockHeight;
@@ -325,14 +349,7 @@ let SkillAssistantDockInner = () => {
   let sendText = async (text: string): Promise<boolean> => {
     if (!text || assistant.isBusy || !workspace) return false;
 
-    let context: SkillAssistantRequestContext = document
-      ? {
-          mode: 'document',
-          documentId: document.documentId,
-          placement: 'chat',
-          ...document.getRequestContext()
-        }
-      : { mode: 'skill', placement: 'chat' };
+    let context = requestContext();
 
     pendingTitleRef.current = text;
     setDraft('');
@@ -348,6 +365,95 @@ let SkillAssistantDockInner = () => {
   };
 
   let submit = () => void sendText(draft.trim());
+
+  let requestContext = (): SkillAssistantRequestContext =>
+    document
+      ? {
+          mode: 'document',
+          documentId: document.documentId,
+          placement: 'chat',
+          ...document.getRequestContext()
+        }
+      : { mode: 'skill', placement: 'chat' };
+
+  let answer = async (item: StateItemOf<'question'>, answers: AssistantQuestionAnswers) => {
+    let message = lastTurn?.assistantMessage;
+    if (!scope || !message) return;
+
+    let [result] = await answerQuestions.mutate({
+      ...scope,
+      assistantMessageId: message.id,
+      toolCallId: item.toolCallId,
+      answers
+    });
+
+    let requestId = result?.latestRequest?.id;
+    if (requestId && result?.latestRequest?.status == 'pending')
+      history.streamRequest(requestId);
+  };
+
+  let regenerate = useCallback(
+    async (turn: Turn) => {
+      if (!scope || !turn.assistantMessage) return;
+
+      let [result] = await regenerateMessage.mutate({
+        ...scope,
+        assistantMessageId: turn.assistantMessage.id
+      });
+      if (!result) return;
+
+      if (turn.userMessage) history.setReferenceMessage(turn.userMessage.id);
+      let requestId = result.latestRequest?.id ?? result.request?.id;
+      if (requestId) history.streamRequest(requestId);
+    },
+    [scope, history.setReferenceMessage, history.streamRequest]
+  );
+
+  let submitEdit = useCallback(
+    async (message: AssistantConversationMessage, text: string) => {
+      let parentMessageId =
+        message.parentMessageId ?? history.conversation.data?.rootMessageId;
+      if (!parentMessageId || !text) return false;
+
+      try {
+        await assistant.send({ text, context: requestContext(), parentMessageId });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [assistant.send, history.conversation.data?.rootMessageId, document]
+  );
+
+  let transcriptContext = useMemo<TranscriptContextValue | null>(
+    () =>
+      scope
+        ? {
+            scope,
+            agent,
+            orbVariant: preferences.orbVariant,
+            verbosity: preferences.verbosity,
+            capabilities: skillCapabilities,
+            isBusy: assistant.isBusy,
+            getNode: messageId => history.currentNodesById.get(messageId),
+            selectMessage: history.setReferenceMessage,
+            openConversation: () => {},
+            regenerate,
+            submitEdit
+          }
+        : null,
+    [
+      scope,
+      agent,
+      preferences.orbVariant,
+      preferences.verbosity,
+      assistant.isBusy,
+      history.currentNodesById,
+      history.setReferenceMessage,
+      regenerate,
+      submitEdit
+    ]
+  );
 
   let sendTextRef = useRef(sendText);
   sendTextRef.current = sendText;
@@ -455,16 +561,21 @@ let SkillAssistantDockInner = () => {
       ? 'Ask the assistant to work on this skill…'
       : 'Ask a question about this skill…';
 
+  let asking = !!question && !assistant.isBusy;
+
   return (
     <DockRoot $large={isInitialGeneration}>
       {panelMounted && (
         <Panel $large={isInitialGeneration} $closing={!panelOpen}>
           <PanelHeader>
             <PanelTitle>
-              <RiSparkling2Line size={15} />
-              <Text size="2" weight="medium">
-                {assistant.history.conversation.data?.title?.trim() || 'Metorial Assistant'}
-              </Text>
+              <AgentOrb
+                size={16}
+                state={assistant.isBusy ? 'working' : asking ? 'listening' : 'idle'}
+                variant={preferences.orbVariant}
+                assistantSlug={agent.slug}
+              />
+              <span>{history.conversation.data?.title?.trim() || agent.name}</span>
             </PanelTitle>
             <PanelActions>
               {historyItems.length > 1 && (
@@ -475,14 +586,14 @@ let SkillAssistantDockInner = () => {
                     setConversationId(id);
                   }}
                 >
-                  <IconButton type="button" aria-label="Previous chats" title="Previous chats">
-                    <RiChatHistoryLine size={16} />
+                  <IconButton type="button" aria-label="Previous Chats">
+                    <RiChatHistoryLine />
                   </IconButton>
                 </Menu>
               )}
-              <Tooltip content="New chat">
-                <IconButton type="button" aria-label="New chat" onClick={startNewChat}>
-                  <RiAddLine size={16} />
+              <Tooltip content="New Chat">
+                <IconButton type="button" aria-label="New Chat" onClick={startNewChat}>
+                  <RiAddLine />
                 </IconButton>
               </Tooltip>
               <Tooltip content="Collapse">
@@ -491,73 +602,85 @@ let SkillAssistantDockInner = () => {
                   aria-label="Collapse"
                   onClick={() => setExpanded(false)}
                 >
-                  <RiArrowDownSLine size={16} />
+                  <RiArrowDownSLine />
                 </IconButton>
               </Tooltip>
             </PanelActions>
           </PanelHeader>
           <PanelScroll ref={scrollRef}>
-            <AssistantTranscript
-              messages={assistant.history.currentMessages}
-              liveState={assistant.history.liveState}
-              isWaitingForResponse={assistant.history.isWaitingForResponse}
-              error={assistant.error}
-            />
+            {transcriptContext && (
+              <AssistantTranscript turns={turns} context={transcriptContext} />
+            )}
           </PanelScroll>
         </Panel>
       )}
 
-      <ComposerCard
+      <DockStack
         ref={composerRef}
         onFocus={() => conversationId && messageCount > 0 && setExpanded(true)}
       >
-        <ModeChip
-          data-mode={canEdit ? 'edit' : 'read'}
-          title={
-            canEdit
-              ? 'The assistant can edit this skill'
-              : 'You have read-only access, so the assistant can only answer questions'
-          }
-        >
-          {canEdit ? <RiEditLine size={12} /> : <RiEyeLine size={12} />}
-          {canEdit ? 'Edit' : 'Read-only'}
-        </ModeChip>
-        <ComposerInput
-          value={draft}
-          minRows={1}
-          placeholder={placeholder}
-          onChange={event => setDraft(event.currentTarget.value)}
-          onKeyDown={event => {
-            if (event.key == 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              void submit();
-            }
-          }}
-        />
-        {assistant.isBusy ? (
-          <IconButton
-            type="button"
-            data-variant="primary"
-            aria-label="Stop"
-            title="Stop"
-            disabled={assistant.isCancelling || assistant.status == 'sending'}
-            onClick={() => void assistant.cancel()}
-          >
-            <RiStopFill size={14} />
-          </IconButton>
+        <Collapse open={!!todos?.length} duration={0.34}>
+          {todos && (
+            <TodoTray
+              todos={todos}
+              turnId={lastTurn?.id ?? null}
+              turnStatus={lastTurn?.status ?? null}
+              asking={asking}
+            />
+          )}
+        </Collapse>
+
+        {asking && question && !composing ? (
+          <FloatingSurface>
+            <QuestionCard
+              item={question}
+              state={questionState}
+              onStateChange={state => setQuestionState(current => ({ ...current, ...state }))}
+              agentName={agent.shortName}
+              agentSlug={agent.slug}
+              orbVariant={preferences.orbVariant}
+              compact
+              submitting={answerQuestions.isLoading}
+              onSubmit={answers => void answer(question, answers)}
+              onCompose={() => setComposing(true)}
+            />
+          </FloatingSurface>
         ) : (
-          <IconButton
-            type="button"
-            data-variant="primary"
-            aria-label="Send"
-            title="Send"
-            disabled={!draft.trim()}
-            onClick={() => void submit()}
-          >
-            <RiArrowUpLine size={16} />
-          </IconButton>
+          <FloatingSurface>
+            <Composer
+              value={draft}
+              onChange={setDraft}
+              mode={assistant.isBusy ? 'running' : turns.length ? 'idle' : 'empty'}
+              submitting={assistant.status == 'sending'}
+              stopping={assistant.isCancelling || assistant.status == 'sending'}
+              onSend={submit}
+              onStop={() => void assistant.cancel()}
+              agentName={agent.shortName}
+              agentSlug={agent.slug}
+              orbVariant={preferences.orbVariant}
+              orbState={assistant.isBusy ? 'working' : 'idle'}
+              modelOptions={[]}
+              onSelectModel={() => {}}
+              placeholder={placeholder}
+              allowQueue={false}
+              footerExtra={
+                <Tooltip
+                  content={
+                    canEdit
+                      ? 'The assistant can edit this skill'
+                      : 'You have read-only access, so the assistant can only answer questions'
+                  }
+                >
+                  <ModeChip data-mode={canEdit ? 'edit' : 'read'}>
+                    {canEdit ? <RiEditLine size={12} /> : <RiEyeLine size={12} />}
+                    {canEdit ? 'Can edit' : 'Read-only'}
+                  </ModeChip>
+                </Tooltip>
+              }
+            />
+          </FloatingSurface>
         )}
-      </ComposerCard>
+      </DockStack>
     </DockRoot>
   );
 };
