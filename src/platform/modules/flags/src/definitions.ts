@@ -23,6 +23,7 @@ export type Flags = {
   'portals-access': FlagValue;
   'skills-enabled': FlagValue;
   'assistant-enabled': FlagValue;
+  'dashboard-agent': FlagValue;
   'ai-available': FlagValue;
   'advanced-security-management-enabled': FlagValue;
   'key-providers-gcp-kms-enabled': FlagValue;
@@ -91,6 +92,7 @@ export let defaultFlags: Flags = {
   'identity-management': false,
   'skills-enabled': false,
   'assistant-enabled': false,
+  'dashboard-agent': false,
   'ai-available': false,
   'advanced-security-management-enabled': false,
   'key-providers-gcp-kms-enabled': false,
@@ -173,7 +175,7 @@ export let isAiAvailable = () => !!process.env.AI_GATEWAY_API_KEY?.trim();
 export let aiAvailabilityUnavailableReason =
   'AI features are not available because AI_GATEWAY_API_KEY is not configured';
 
-let aiDependentFlags = ['assistant-enabled'] as const satisfies readonly (keyof Flags)[];
+let aiDependentFlags = ['assistant-enabled', 'dashboard-agent'] as const satisfies readonly (keyof Flags)[];
 
 export let applyAiAvailability = (flags: Flags, available: boolean): Flags => {
   if (available) return { ...flags, 'ai-available': true };

@@ -1,4 +1,4 @@
-import { MAX_RATE_LIMIT_INTERVAL_SECONDS, MIN_RATE_LIMIT_INTERVAL_SECONDS } from './catalog';
+import { MIN_RATE_LIMIT_INTERVAL_SECONDS, RATE_LIMIT_INTERVAL_CEILING_SECONDS } from './catalog';
 
 let unitSeconds = {
   s: 1,
@@ -26,10 +26,10 @@ export let parseRateLimitInterval = (interval: RateLimitInterval) => {
   if (
     !Number.isInteger(seconds) ||
     seconds < MIN_RATE_LIMIT_INTERVAL_SECONDS ||
-    seconds > MAX_RATE_LIMIT_INTERVAL_SECONDS
+    seconds > RATE_LIMIT_INTERVAL_CEILING_SECONDS
   ) {
     throw new Error(
-      `Rate limit interval must be between ${MIN_RATE_LIMIT_INTERVAL_SECONDS}s and ${MAX_RATE_LIMIT_INTERVAL_SECONDS}s, got ${interval}`
+      `Rate limit interval must be between ${MIN_RATE_LIMIT_INTERVAL_SECONDS}s and ${RATE_LIMIT_INTERVAL_CEILING_SECONDS}s, got ${interval}`
     );
   }
 

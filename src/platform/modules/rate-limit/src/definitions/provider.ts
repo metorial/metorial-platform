@@ -31,12 +31,14 @@ export interface RateLimitProvider {
   consume: (d: RateLimitProviderParams) => Promise<RateLimitResult>;
   check: (d: RateLimitProviderParams) => Promise<RateLimitResult>;
   refund: (d: RateLimitProviderParams) => Promise<void>;
+  debit: (d: RateLimitProviderParams) => Promise<void>;
 }
 
 export let allowAllRateLimitProvider: RateLimitProvider = {
   consume: async () => ({ allowed: true }),
   check: async () => ({ allowed: true }),
-  refund: async () => {}
+  refund: async () => {},
+  debit: async () => {}
 };
 
 let rateLimitProviderRef = { current: allowAllRateLimitProvider };

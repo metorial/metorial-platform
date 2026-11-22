@@ -88,9 +88,14 @@ import {
   OutpostInstanceService,
   OutpostTokenKeyPair,
   Portal,
+  ProductAssistant,
+  ProductAssistantActorFile,
+  ProductAssistantActorPreference,
+  ProductAssistantWriteApproval,
   Project,
   ProjectBrand,
   ProviderTemplate,
+  ResourceActor,
   Sandbox,
   SandboxTenant,
   ServiceAccount,
@@ -873,6 +878,15 @@ export type SkillStoreFabricOwner = {
 export type AuditConsumerSurface = ConsumerSurface & {
   portal?: { id: string } | null;
 };
+
+export type AuditProductAssistantActorFile = Omit<ProductAssistantActorFile, 'content'> & {
+  assistant: ProductAssistant;
+};
+
+export type AuditProductAssistantActorPreference = ProductAssistantActorPreference & {
+  assistant: ProductAssistant;
+};
+
 
 export type AuditConsumerProfile = ConsumerProfile & {
   consumer: { id: string; email: string };
@@ -1870,6 +1884,11 @@ export interface FabricEvents {
   'instance.network.network_policy.rule.updated:after': ProviderEventBase & { networkPolicy: AuditSubspaceNetworkPolicy; previousNetworkPolicy: AuditSubspaceNetworkPolicy; rule: PrismaJson.NetworkPolicyRule };
   'instance.network.network_policy.rule.deleted:before': ProviderEventBase;
   'instance.network.network_policy.rule.deleted:after': ProviderEventBase & { networkPolicy: AuditSubspaceNetworkPolicy; previousNetworkPolicy: AuditSubspaceNetworkPolicy; ruleId: string };
+
+  'assistant.preference.updated:before': { assistant: ProductAssistant; actor: ResourceActor; input: { writeApproval: ProductAssistantWriteApproval }; auditScope: AuditScope };
+  'assistant.preference.updated:after': { assistant: ProductAssistant; actor: ResourceActor; preference: AuditProductAssistantActorPreference; previousWriteApproval: ProductAssistantWriteApproval; auditScope: AuditScope };
+  'assistant.file.deleted:before': { assistant: ProductAssistant; actor: ResourceActor; file: AuditProductAssistantActorFile; auditScope: AuditScope };
+  'assistant.file.deleted:after': { assistant: ProductAssistant; actor: ResourceActor; file: AuditProductAssistantActorFile; auditScope: AuditScope };
 
   'networking.firewall.changed:after': { firewallId: string };
   'networking.firewall.mirrored:after': { firewallId: string };

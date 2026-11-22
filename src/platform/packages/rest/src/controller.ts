@@ -32,6 +32,8 @@ export type EndpointDescriptor = {
   deprecated?: boolean;
   confidential?: boolean;
 
+  agentAccess?: 'deny' | 'dashboard_allowlisted';
+
   /** HTTP-only aliases; registered on the server but excluded from introspect allPaths */
   legacyPaths?: string[];
 };
@@ -420,6 +422,7 @@ export class Handler<
       description: this.descriptor.description,
       hideInDocs: this.descriptor.hideInDocs,
       confidential: this.descriptor.confidential,
+      agentAccess: this.descriptor.agentAccess,
       body: this._validationBody
         ? {
             name: 'Body',

@@ -1,5 +1,6 @@
 export let MIN_RATE_LIMIT_INTERVAL_SECONDS = 1;
 export let MAX_RATE_LIMIT_INTERVAL_SECONDS = 60 * 60 * 24;
+export let RATE_LIMIT_INTERVAL_CEILING_SECONDS = 60 * 60 * 24 * 31;
 
 export type RateLimitKind = 'rate' | 'quota' | 'value';
 
@@ -147,6 +148,21 @@ export let rateLimitCatalog = {
         name: 'Security reviews',
         description: 'Security reviews generated for custom providers and skills.',
         unit: 'reviews'
+      })
+    }
+  }),
+
+  agents: resourceGroup({
+    name: 'Agents',
+    description: 'Limits for the Metorial Agent.',
+    usageTypes: {
+      spend: usageType({
+        kind: 'rate',
+        enforcement: 'local',
+        name: 'Agent spend',
+        description: 'Model spend of the Metorial Agent, in millionths of a US dollar.',
+        unit: 'microdollars',
+        maxIntervalSeconds: RATE_LIMIT_INTERVAL_CEILING_SECONDS
       })
     }
   }),

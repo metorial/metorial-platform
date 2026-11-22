@@ -34,12 +34,13 @@ describe('parseRateLimitInterval', () => {
     expect(parseRateLimitInterval('10m')).toBe(600);
     expect(parseRateLimitInterval('1h')).toBe(3600);
     expect(parseRateLimitInterval('1d')).toBe(86400);
+    expect(parseRateLimitInterval('30d')).toBe(30 * 86400);
     expect(parseRateLimitInterval(30)).toBe(30);
   });
 
-  it('rejects intervals outside of 1s to 1d', () => {
+  it('rejects intervals outside of 1s to 31d', () => {
     expect(() => parseRateLimitInterval('0s')).toThrow();
-    expect(() => parseRateLimitInterval('2d')).toThrow();
+    expect(() => parseRateLimitInterval('32d')).toThrow();
     expect(() => parseRateLimitInterval(1.5)).toThrow();
     expect(() => parseRateLimitInterval('1w' as any)).toThrow();
   });

@@ -75,6 +75,7 @@ export let introspectApi = (version: {
           description: out.description,
           hideInDocs: !!out.hideInDocs,
           confidential: !!out.confidential,
+          agentAccess: out.agentAccess,
 
           bodyId: out.body
             ? ensureType({

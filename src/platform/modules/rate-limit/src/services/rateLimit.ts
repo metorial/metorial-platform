@@ -109,6 +109,12 @@ class RateLimitServiceImpl {
 
     await getRateLimitProvider().refund(await resolveParams(d));
   }
+
+  async debit(d: RateLimitServiceParams) {
+    if (!isActive(d)) return;
+
+    await getRateLimitProvider().debit(await resolveParams(d));
+  }
 }
 
 export let rateLimitService = Service.create(
