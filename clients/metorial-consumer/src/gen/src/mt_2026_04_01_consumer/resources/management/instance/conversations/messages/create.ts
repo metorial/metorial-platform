@@ -231,6 +231,7 @@ export type ManagementInstanceConversationsMessagesCreateBody = {
           mediaType: string;
           filename?: string | undefined;
         }
+      | { type: 'attachment'; attachmentId: string }
     )[];
   };
   parentMessageId?: string | undefined;
@@ -240,7 +241,7 @@ export type ManagementInstanceConversationsMessagesCreateBody = {
 
 export let mapManagementInstanceConversationsMessagesCreateBody =
   /* @__PURE__ */ mapObject<ManagementInstanceConversationsMessagesCreateBody>([
-    ['message', 0, [1, [['parts', 0, [2, [3, [[0, [1, ['media_type']]]]]]]]]],
+    ['message', 0, [1, [['parts', 0, [2, [3, [[0, [1, ['media_type', 'attachment_id']]]]]]]]]],
     'parent_message_id',
     'model_id'
   ]);

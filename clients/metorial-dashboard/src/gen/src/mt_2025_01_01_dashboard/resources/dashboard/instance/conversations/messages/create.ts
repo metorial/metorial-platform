@@ -231,6 +231,7 @@ export type DashboardInstanceConversationsMessagesCreateBody = {
           mediaType: string;
           filename?: string | undefined;
         }
+      | { type: 'attachment'; attachmentId: string }
     )[];
   };
   parentMessageId?: string | undefined;
@@ -240,7 +241,7 @@ export type DashboardInstanceConversationsMessagesCreateBody = {
 
 export let mapDashboardInstanceConversationsMessagesCreateBody =
   /* @__PURE__ */ mapObject<DashboardInstanceConversationsMessagesCreateBody>([
-    ['message', 0, [1, [['parts', 0, [2, [3, [[0, [1, ['media_type']]]]]]]]]],
+    ['message', 0, [1, [['parts', 0, [2, [3, [[0, [1, ['media_type', 'attachment_id']]]]]]]]]],
     'parent_message_id',
     'model_id'
   ]);

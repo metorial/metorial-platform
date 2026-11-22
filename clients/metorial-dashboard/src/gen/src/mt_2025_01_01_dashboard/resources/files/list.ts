@@ -215,6 +215,7 @@ export type FilesListQuery = {
     | 'skill_export'
     | 'generic'
     | 'chat_message_attachment'
+    | 'assistant_attachment'
     | 'sandbox_image_build_context'
     | (
         | 'user_image'
@@ -224,6 +225,7 @@ export type FilesListQuery = {
         | 'skill_export'
         | 'generic'
         | 'chat_message_attachment'
+        | 'assistant_attachment'
         | 'sandbox_image_build_context'
       )[]
     | undefined;

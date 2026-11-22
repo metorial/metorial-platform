@@ -31,7 +31,9 @@ import {
   MetorialDashboardInstanceConsumersProfilesEndpoint,
   MetorialDashboardInstanceConsumerSurfacesEndpoint,
   MetorialDashboardInstanceConversationsEndpoint,
+  MetorialDashboardInstanceConversationsAttachmentsEndpoint,
   MetorialDashboardInstanceConversationsMessagesEndpoint,
+  MetorialDashboardInstanceConversationsSkillsEndpoint,
   MetorialDashboardInstanceCustomProvidersCodeEndpoint,
   MetorialDashboardInstanceCustomProvidersCommitsEndpoint,
   MetorialDashboardInstanceCustomProvidersDeploymentsEndpoint,
@@ -1085,7 +1087,9 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
       files: new MetorialDashboardInstanceAssistantsFilesEndpoint(manager)
     }),
     conversations: Object.assign(new MetorialDashboardInstanceConversationsEndpoint(manager), {
-      messages: new MetorialDashboardInstanceConversationsMessagesEndpoint(manager)
+      messages: new MetorialDashboardInstanceConversationsMessagesEndpoint(manager),
+      attachments: new MetorialDashboardInstanceConversationsAttachmentsEndpoint(manager),
+      skills: new MetorialDashboardInstanceConversationsSkillsEndpoint(manager)
     }),
     connectRequestDeltas: (
       assistantRequestId: string,
