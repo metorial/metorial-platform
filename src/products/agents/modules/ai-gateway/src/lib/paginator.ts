@@ -1,4 +1,3 @@
-import { badRequestError, ServiceError } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 
 type GatewayPageInput = {
@@ -15,8 +14,7 @@ type GatewayPage<T> = {
 
 type GatewayLogPage<T> = {
   items: T[];
-  hasMore: boolean;
-  nextCursor: string | null;
+  cursors: { before: string | null; after: string | null };
 };
 
 // Gateway lists are Prisma-paginated by item id, so the edge items are the cursors.
@@ -45,23 +43,30 @@ export let createGatewayPaginator = <T extends { id: string }>(
     })
   );
 
-// Inference logs are always newest first and can only be paged towards older entries.
+// Inference logs are always newest first: `after` pages towards older logs, `before` towards newer
+// ones. The gateway's cursors encode the log's position, not its id.
 export let createGatewayLogPaginator = <T>(
-  fetch: (page: { limit: number; before?: string }) => Promise<GatewayLogPage<T>>
+  fetch: (page: {
+    limit: number;
+    after?: string;
+    before?: string;
+  }) => Promise<GatewayLogPage<T>>
 ) =>
   Paginator.create<T>(({ externalCursor }) =>
     externalCursor(async page => {
-      if (page.direction == 'backward') {
-        throw new ServiceError(
-          badRequestError({ message: 'Inference logs can only be paged forward.' })
-        );
-      }
-
-      let result = await fetch({ limit: page.limit, before: page.cursor });
+      let result = await fetch({
+        limit: page.limit,
+        ...(page.cursor
+          ? page.direction == 'forward'
+            ? { after: page.cursor }
+            : { before: page.cursor }
+          : {})
+      });
 
       return {
         items: result.items,
-        nextCursor: result.hasMore ? (result.nextCursor ?? undefined) : undefined
+        nextCursor: result.cursors.after ?? undefined,
+        prevCursor: result.cursors.before ?? undefined
       };
     })
   );

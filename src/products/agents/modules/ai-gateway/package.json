@@ -18,9 +18,14 @@
     "@metorial/db": "^1.0.0",
     "@metorial/fabric": "^1.0.0",
     "@metorial/module-consumer-core": "^1.0.0",
+    "@metorial/module-event-delivery": "^1.0.0",
+    "@metorial/module-organization": "^1.0.0",
+    "@metorial/module-file": "^1.0.0",
+    "@metorial/module-flags": "^1.0.0",
     "@metorial/queue": "^1.0.0",
     "@metorial/settings": "workspace:*",
-    "@mtsrc/ai-gateway-client-internal": "workspace:*"
+    "@mtsrc/ai-gateway-client-internal": "workspace:*",
+    "@mtsrc/ai-gateway-spec": "workspace:*"
   },
   "devDependencies": {
     "@metorial/tsconfig": "^1.0.0",

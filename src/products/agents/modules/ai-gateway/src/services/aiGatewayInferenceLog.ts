@@ -1,29 +1,28 @@
 import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { Service } from '@lowerdeck/service';
-import type { AiGatewayInferenceLog } from '../lib/client';
+import type { LogFilter } from '@mtsrc/ai-gateway-spec';
 import { createGatewayLogPaginator } from '../lib/paginator';
 import type { ScopedInstance } from '../lib/scope';
+import { aiGatewayConsumerService } from './aiGatewayConsumer';
 import { aiGatewayTenantService } from './aiGatewayTenant';
 
+export type AiGatewayLogFilter = Omit<LogFilter, 'consumerRefs'> & { consumerIds?: string[] };
+
 class AiGatewayInferenceLogServiceImpl {
-  list(d: {
-    instance: ScopedInstance;
-    gatewayTokenId?: string;
-    consumerRef?: string;
-    modelSlug?: string;
-    virtualModelId?: string;
-    status?: AiGatewayInferenceLog['status'];
-  }) {
+  list(d: { instance: ScopedInstance; filter?: AiGatewayLogFilter; requestId?: string }) {
     return createGatewayLogPaginator(async page => {
       let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
+      let { consumerIds, ...filter } = d.filter ?? {};
+      let consumerRefs = await aiGatewayConsumerService.resolveRefs({
+        instance: d.instance,
+        consumerIds
+      });
+
       return await gateway.inferenceLog.list({
         ...scope,
-        gatewayTokenId: d.gatewayTokenId,
-        consumerRef: d.consumerRef,
-        modelSlug: d.modelSlug,
-        virtualModelId: d.virtualModelId,
-        status: d.status,
+        filter: { ...filter, consumerRefs },
+        requestId: d.requestId,
         ...page
       });
     });

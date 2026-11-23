@@ -19,6 +19,14 @@ class AiGatewayConsumerServiceImpl {
     return consumer.id;
   }
 
+  async resolveRefs(d: { instance: ScopedInstance; consumerIds: string[] | undefined }) {
+    if (!d.consumerIds) return undefined;
+
+    return await Promise.all(
+      d.consumerIds.map(consumerId => this.resolveRef({ instance: d.instance, consumerId }))
+    );
+  }
+
   async findForRefs(d: { instance: ScopedInstance; refs: (string | null | undefined)[] }) {
     let refs = [...new Set(d.refs.filter((ref): ref is string => !!ref))];
     let consumers = await consumerService.findConsumersById({

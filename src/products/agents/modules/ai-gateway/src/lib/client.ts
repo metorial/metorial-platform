@@ -27,7 +27,9 @@ export type AiGatewayVirtualModel = Output<AiGateway['virtualModel']['get']>;
 
 export type AiGatewayVirtualModelVersion = Output<AiGateway['virtualModel']['getVersion']>;
 
-export type AiGatewayVirtualModelTemplate = PageItem<AiGateway['virtualModel']['listTemplates']>;
+export type AiGatewayVirtualModelTemplate = PageItem<
+  AiGateway['virtualModel']['listTemplates']
+>;
 
 export type AiGatewayInferenceLog = Output<AiGateway['inferenceLog']['get']>;
 
@@ -38,6 +40,26 @@ export type AiGatewayCatalogProvider = PageItem<AiGateway['catalog']['listProvid
 export type AiGatewayModel = Output<AiGateway['catalog']['getModel']>;
 
 export type AiGatewayModelOffering = PageItem<AiGateway['catalog']['listOfferings']>;
+
+export type AiGatewayLimitUsageRead = Output<AiGateway['limits']['usage']>;
+
+export type AiGatewayLimitUsage = AiGatewayLimitUsageRead['instance'][number];
+
+export type AiGatewayConsumerLimits = Output<AiGateway['consumerLimits']['get']>;
+
+export type AiGatewaySpendAlert = Output<AiGateway['spendAlert']['get']>;
+
+export type AiGatewaySpendAlertTrigger = Output<
+  AiGateway['spendAlert']['pendingTriggers']
+>[number];
+
+export type AiGatewayLogDrain = Output<AiGateway['logDrain']['get']>;
+
+export type AiGatewayGuardrailPolicy = NonNullable<
+  AiGatewayInstance['settings']['guardrails']
+>;
+
+export type AiGatewayGuardrailTest = Output<AiGateway['guardrail']['test']>;
 
 let client: AiGateway | undefined;
 
