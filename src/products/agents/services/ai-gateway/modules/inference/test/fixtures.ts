@@ -52,11 +52,14 @@ export let principalWith = (
 ): GatewayPrincipal => ({
   token: {
     id: 'agtk_1',
+    kind: 'standard',
     consumerRef: 'consumer_1',
     allowedModels: [],
     limits: [],
-    metadata: {}
+    metadata: {},
+    playground: null
   },
+  consumer: { ref: 'consumer_1', limits: [] },
   organization: { id: 'agor_1', ref: 'org' },
   project: {
     id: 'agpr_1',
@@ -72,9 +75,11 @@ export let principalWith = (
     limits: [],
     settings: {
       contentLogging: { enabled: false, retentionDays: 7 },
-      metorialProviderEnabled: true,
+      metorialModelsEnabled: true,
       fallbacksEnabled: true,
       zdrRequired: false,
+      caching: { enabled: false, ttlSeconds: 3600, scope: 'token' },
+      guardrails: null,
       ...settings
     }
   }
@@ -257,6 +262,7 @@ export let setupRunner = (d: {
   prepareOptions?: InferenceRunnerDependencies['prepareOptions'];
   maxAttempts?: number;
   recordLog?: InferenceRunnerDependencies['recordLog'];
+  cache?: InferenceRunnerDependencies['cache'];
 }) => {
   let logs: InferenceLogRecord[] = [];
   let time = 1_700_000_000_000;
@@ -284,7 +290,8 @@ export let setupRunner = (d: {
     limiter: d.limiter ?? unlimitedLimiter,
     chargeBilledUsage: vi.fn(),
     now: () => new Date((time += 5)),
-    maxAttempts: d.maxAttempts
+    maxAttempts: d.maxAttempts,
+    cache: d.cache
   } satisfies InferenceRunnerDependencies;
 
   let runner = createInferenceRunner(deps);
