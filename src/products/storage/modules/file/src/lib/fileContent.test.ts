@@ -65,3 +65,43 @@ describe('delegated file redirects', () => {
     expect(mocks.presignObjectDownload).not.toHaveBeenCalled();
   });
 });
+
+describe('delegated file streams', () => {
+  let file = { oid: 1n, id: 'fil_1', storeId: '', delegatorOid: 2n, fileType: 'text/csv' };
+  let link = { expiresAt: new Date(Date.now() + 60_000) };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getFileByDownloadKey.mockResolvedValue({ file, link });
+  });
+
+  it('leaves streamed content to the API instead of presigning an empty key', async () => {
+    let cancel = vi.fn();
+    mocks.resolveDelegatedFileContent.mockResolvedValue({
+      type: 'stream',
+      mimeType: 'text/csv',
+      stream: new ReadableStream({ cancel })
+    });
+
+    expect(await getCargoFileSignedDownload({ fileId: file.id, key: 'key' })).toBeNull();
+    expect(mocks.presignObjectDownload).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it('streams delegated content with its mime type', async () => {
+    let stream = new ReadableStream();
+    mocks.resolveDelegatedFileContent.mockResolvedValue({
+      type: 'stream',
+      mimeType: 'text/csv',
+      stream
+    });
+
+    expect(await getCargoFileContent({ fileId: file.id, key: 'key' })).toEqual({
+      type: 'content',
+      file,
+      link,
+      content: stream,
+      metadata: { contentType: 'text/csv', size: undefined, source: 'delegate' }
+    });
+  });
+});

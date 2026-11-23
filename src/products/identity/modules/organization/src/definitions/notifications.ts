@@ -13,6 +13,13 @@ export let OrganizationNotificationTypes = {
     name: 'Billing Alert',
     severity: 'alert',
     sendEmail: true
+  })),
+
+  ai_gateway_spend_alert: ensureOrganizationNotificationType(() => ({
+    identifier: 'ai_gateway_spend_alert',
+    name: 'AI Gateway Spend Alert',
+    severity: 'alert',
+    sendEmail: true
   }))
 };
 

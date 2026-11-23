@@ -864,6 +864,7 @@ export type AuditAiGatewayToken = {
   name: string;
   consumerRef: string | null;
   allowedModels: string[];
+  guardrails: Record<string, unknown> | null;
   expiresAt: Date | null;
   revokedAt: Date | null;
 };
@@ -882,6 +883,45 @@ export type AuditAiGatewayVirtualModel = {
   name: string;
   versionId: string | null;
   versionNumber: number | null;
+};
+
+export type AuditAiGatewayConsumerLimits = {
+  consumerId: string;
+  limits: unknown[];
+};
+
+export type AuditAiGatewaySpendAlert = {
+  id: string;
+  scope: 'instance' | 'token' | 'consumer';
+  limitId: string;
+  tokenId: string | null;
+  consumerId: string | null;
+  thresholds: number[];
+  notifyAdmins: boolean;
+  memberIds: string[];
+  enabled: boolean;
+};
+
+export type AuditAiGatewayExport = {
+  id: string;
+  kind: 'logs' | 'usage';
+  format: 'csv' | 'jsonl';
+  from: Date;
+  to: Date;
+  query: Record<string, unknown>;
+  includeContent: boolean;
+  expiresAt: Date;
+};
+
+export type AuditAiGatewayLogDrain = {
+  id: string;
+  name: string;
+  provider: string;
+  config: Record<string, unknown>;
+  secretHint: string | null;
+  filter: Record<string, unknown>;
+  includeContent: boolean;
+  status: string;
 };
 
 export type SandboxMachineLifecycleAction = 'start' | 'pause' | 'hibernate' | 'restart';
@@ -949,7 +989,11 @@ export type AgentTrackingOrganizationSettingsValues = {
 export type AgentTrackingProjectSettingsValues = {
   organizationId: string;
   projectId: string;
-  retention: { recordDays: number | null; contentDays: number | null; usageDays: number | null };
+  retention: {
+    recordDays: number | null;
+    contentDays: number | null;
+    usageDays: number | null;
+  };
 };
 
 export type AgentTrackingInstanceSettingsValues = {
@@ -1035,15 +1079,29 @@ export interface FabricEvents {
 
   'ai_gateway.project.created:after': { organization: Organization; project: Project; gatewayProjectId: string };
   'ai_gateway.config.updated:after': { auditScope: AuditScope; instance: Instance; config: AuditAiGatewayConfig; previousConfig: AuditAiGatewayConfig };
+  'ai_gateway.cache.purged:after': { auditScope: AuditScope; instance: Instance; tokenId: string | null; purged: number };
   'ai_gateway.token.created:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken };
   'ai_gateway.token.updated:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken; previousToken: AuditAiGatewayToken };
   'ai_gateway.token.revoked:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken };
+  'ai_gateway.consumer_limits.updated:after': { auditScope: AuditScope; instance: Instance; consumerLimits: AuditAiGatewayConsumerLimits; previousConsumerLimits: AuditAiGatewayConsumerLimits };
+  'ai_gateway.spend_alert.created:after': { auditScope: AuditScope; instance: Instance; spendAlert: AuditAiGatewaySpendAlert };
+  'ai_gateway.spend_alert.updated:after': { auditScope: AuditScope; instance: Instance; spendAlert: AuditAiGatewaySpendAlert; previousSpendAlert: AuditAiGatewaySpendAlert };
+  'ai_gateway.spend_alert.deleted:after': { auditScope: AuditScope; instance: Instance; spendAlert: AuditAiGatewaySpendAlert };
   'ai_gateway.provider_connection.created:after': { auditScope: AuditScope; instance: Instance; connection: AuditAiGatewayProviderConnection };
   'ai_gateway.provider_connection.updated:after': { auditScope: AuditScope; instance: Instance; connection: AuditAiGatewayProviderConnection; previousConnection: AuditAiGatewayProviderConnection };
   'ai_gateway.provider_connection.archived:after': { auditScope: AuditScope; instance: Instance; connection: AuditAiGatewayProviderConnection };
   'ai_gateway.virtual_model.created:after': { auditScope: AuditScope; instance: Instance; virtualModel: AuditAiGatewayVirtualModel };
   'ai_gateway.virtual_model.updated:after': { auditScope: AuditScope; instance: Instance; virtualModel: AuditAiGatewayVirtualModel; previousVirtualModel: AuditAiGatewayVirtualModel };
   'ai_gateway.virtual_model.archived:after': { auditScope: AuditScope; instance: Instance; virtualModel: AuditAiGatewayVirtualModel };
+  'ai_gateway.export.created:after': {
+    auditScope: AuditScope;
+    instance: Instance;
+    export: AuditAiGatewayExport;
+  };
+  'ai_gateway.log_drain.created:after': { auditScope: AuditScope; instance: Instance; logDrain: AuditAiGatewayLogDrain };
+  'ai_gateway.log_drain.updated:after': { auditScope: AuditScope; instance: Instance; logDrain: AuditAiGatewayLogDrain; previousLogDrain: AuditAiGatewayLogDrain };
+  'ai_gateway.log_drain.secret_rotated:after': { auditScope: AuditScope; instance: Instance; logDrain: AuditAiGatewayLogDrain };
+  'ai_gateway.log_drain.deleted:after': { auditScope: AuditScope; instance: Instance; logDrain: AuditAiGatewayLogDrain };
 
   'sandbox.machine.created:after': { auditScope: AuditScope; machine: AuditSandboxMachine };
   'sandbox.machine.updated:after': { auditScope: AuditScope; machine: AuditSandboxMachine; previousMachine: AuditSandboxMachine };
