@@ -631,7 +631,7 @@ describe('settle', () => {
     await limiter.settle({
       principal,
       usage: {
-        input: { total: 5, noCache: 5, cacheRead: 0, cacheWrite: 0 },
+        input: { total: 5, noCache: 5, cacheRead: 0, cacheWrite: { total: 0, byTtl: [] } },
         output: { total: 0, text: 0, reasoning: 0 }
       },
       billedCostUsd: 0,

@@ -65,6 +65,8 @@ export type UsageRow = {
 
   cacheHits: number;
   savedUsd: number;
+  servedInputTokens: number;
+  servedOutputTokens: number;
   guardrailBlocked: number;
   guardrailFlagged: number;
 
@@ -125,6 +127,8 @@ let counterKeys = [
   'decisionCostUsd',
   'cacheHits',
   'savedUsd',
+  'servedInputTokens',
+  'servedOutputTokens',
   'guardrailBlocked',
   'guardrailFlagged',
   'latencySumMs',
@@ -274,7 +278,7 @@ let counterAccumulators = {
   inputTokens: { $sum: orZero('$usage.input.total') },
   outputTokens: { $sum: orZero('$usage.output.total') },
   cacheReadTokens: { $sum: orZero('$usage.input.cacheRead') },
-  cacheWriteTokens: { $sum: orZero('$usage.input.cacheWrite') },
+  cacheWriteTokens: { $sum: orZero('$usage.input.cacheWrite.total') },
   reasoningTokens: { $sum: orZero('$usage.output.reasoning') },
 
   costUsd: { $sum: orZero('$cost.totalUsd') },
@@ -284,6 +288,8 @@ let counterAccumulators = {
 
   cacheHits: sumIf({ $eq: ['$cache.hit', true] }),
   savedUsd: { $sum: orZero('$cache.savedUsd') },
+  servedInputTokens: { $sum: orZero('$cache.servedUsage.input.total') },
+  servedOutputTokens: { $sum: orZero('$cache.servedUsage.output.total') },
   guardrailBlocked: sumIf({ $eq: ['$guardrails.blocked', true] }),
   guardrailFlagged: sumIf({
     $in: ['flag', { $ifNull: ['$guardrails.matches.action', []] }]

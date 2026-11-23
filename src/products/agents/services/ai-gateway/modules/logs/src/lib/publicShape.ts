@@ -1,4 +1,8 @@
-import { metorialProviderSlug } from '@mtsrc/ai-gateway-spec';
+import {
+  metorialProviderSlug,
+  type GatewayCostComponent,
+  type GatewayUsage
+} from '@mtsrc/ai-gateway-spec';
 import type {
   ConnectionRef,
   InferenceAttempt,
@@ -78,9 +82,40 @@ let presentVirtualModel = (virtualModel: InferenceVirtualModelLog) => ({
     : null
 });
 
+let publicCostComponents = {
+  input: 'input',
+  cacheRead: 'cache_read',
+  cacheWrite: 'cache_write',
+  output: 'output',
+  reasoning: 'reasoning'
+} as const satisfies Record<GatewayCostComponent, string>;
+
+let presentUsage = (usage: GatewayUsage) => ({
+  input: {
+    total: usage.input.total,
+    no_cache: usage.input.noCache,
+    cache_read: usage.input.cacheRead,
+    cache_write: {
+      total: usage.input.cacheWrite.total,
+      by_ttl: usage.input.cacheWrite.byTtl.map(write => ({
+        ttl: write.ttl,
+        tokens: write.tokens
+      }))
+    }
+  },
+  output: {
+    total: usage.output.total,
+    text: usage.output.text,
+    reasoning: usage.output.reasoning
+  }
+});
+
 let presentBilledCost = (cost: NonNullable<InferenceLogDocument['billedCost']>) => ({
   currency: cost.currency,
   priced: cost.priced,
+  unpriced_components: (cost.unpricedComponents ?? []).map(
+    component => publicCostComponents[component]
+  ),
   total_usd: cost.totalUsd,
   components: {
     input: cost.components.input,
@@ -131,21 +166,7 @@ export let toPublicInferenceLog = (
   finish_reason: log.finishReason ?? null,
   error: log.error ? presentError(log.error) : null,
 
-  usage: log.usage
-    ? {
-        input: {
-          total: log.usage.input.total,
-          no_cache: log.usage.input.noCache,
-          cache_read: log.usage.input.cacheRead,
-          cache_write: log.usage.input.cacheWrite
-        },
-        output: {
-          total: log.usage.output.total,
-          text: log.usage.output.text,
-          reasoning: log.usage.output.reasoning
-        }
-      }
-    : null,
+  usage: log.usage ? presentUsage(log.usage) : null,
   cost: {
     total_usd: log.cost?.totalUsd ?? 0,
     customer_usd: log.cost?.customerUsd ?? 0,
@@ -158,7 +179,8 @@ export let toPublicInferenceLog = (
         hit: log.cache.hit,
         source_log_id: log.cache.sourceLogId,
         age_ms: log.cache.ageMs,
-        saved_usd: log.cache.savedUsd
+        saved_usd: log.cache.savedUsd,
+        served_usage: presentUsage(log.cache.servedUsage)
       }
     : null,
   guardrails: log.guardrails

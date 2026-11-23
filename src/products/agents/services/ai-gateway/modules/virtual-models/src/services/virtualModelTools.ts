@@ -6,6 +6,7 @@ import { routeService } from '@mtsrc/ai-gateway-module-routing';
 import { summarizeRequest, type RequestDialect } from '@mtsrc/ai-gateway-request-features';
 import {
   emptyUsage,
+  type CacheWriteTokens,
   type ForcedSignals,
   type Pricing,
   type RequestMetadata,
@@ -203,7 +204,7 @@ class VirtualModelToolsServiceImpl {
             useCaches: false,
             resolveCandidates: false,
             presetSignals: reusable,
-            random: () => 0.5,
+            draw: () => 0.5,
             now: log.timing.receivedAt
           });
           let replayed = route.virtualModel!;
@@ -269,7 +270,7 @@ class VirtualModelToolsServiceImpl {
       'timing.receivedAt': { $gte: since }
     };
 
-    let [routes, decisions, usage] = await Promise.all([
+    let [routes, decisions, usage, cacheWrites] = await Promise.all([
       store.inferenceLogs.aggregate<{
         _id: { ruleId: string | null; model: string | null };
         requests: number;
@@ -323,7 +324,6 @@ class VirtualModelToolsServiceImpl {
         _id: null;
         noCache: number;
         cacheRead: number;
-        cacheWrite: number;
         text: number;
         reasoning: number;
       }>([
@@ -333,9 +333,19 @@ class VirtualModelToolsServiceImpl {
             _id: null,
             noCache: { $sum: '$usage.input.noCache' },
             cacheRead: { $sum: '$usage.input.cacheRead' },
-            cacheWrite: { $sum: '$usage.input.cacheWrite' },
             text: { $sum: '$usage.output.text' },
             reasoning: { $sum: '$usage.output.reasoning' }
+          }
+        }
+      ]),
+
+      store.inferenceLogs.aggregate<{ _id: string | null; tokens: number }>([
+        { $match: { ...match, status: 'succeeded', usage: { $type: 'object' } } },
+        { $unwind: '$usage.input.cacheWrite.byTtl' },
+        {
+          $group: {
+            _id: '$usage.input.cacheWrite.byTtl.ttl',
+            tokens: { $sum: '$usage.input.cacheWrite.byTtl.tokens' }
           }
         }
       ])
@@ -375,6 +385,7 @@ class VirtualModelToolsServiceImpl {
         ? await this.savingsAgainst({
             baselineModel: d.baselineModel,
             usage: usage[0],
+            cacheWrites: cacheWrites.map(write => ({ ttl: write._id, tokens: write.tokens })),
             spentUsd: billedUsd + decision.costUsd
           })
         : null
@@ -388,10 +399,10 @@ class VirtualModelToolsServiceImpl {
     usage?: {
       noCache: number;
       cacheRead: number;
-      cacheWrite: number;
       text: number;
       reasoning: number;
     };
+    cacheWrites: CacheWriteTokens[];
     spentUsd: number;
   }) {
     let resolved = await routeService.resolveModel({ model: d.baselineModel });
@@ -409,7 +420,10 @@ class VirtualModelToolsServiceImpl {
     let usage = emptyUsage();
     usage.input.noCache = d.usage?.noCache ?? 0;
     usage.input.cacheRead = d.usage?.cacheRead ?? 0;
-    usage.input.cacheWrite = d.usage?.cacheWrite ?? 0;
+    usage.input.cacheWrite = {
+      total: d.cacheWrites.reduce((sum, write) => sum + write.tokens, 0),
+      byTtl: d.cacheWrites
+    };
     usage.output.text = d.usage?.text ?? 0;
     usage.output.reasoning = d.usage?.reasoning ?? 0;
 

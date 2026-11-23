@@ -89,6 +89,23 @@ let settingsValidator = v.object(
       }),
       { description: 'Response caching' }
     ),
+    prompt_caching: v.optional(
+      v.object({
+        mode: v.optional(
+          v.enumOf(['off', 'auto'], {
+            description:
+              "`auto` turns on the provider's prompt caching for requests that don't set it themselves: a cache breakpoint for Anthropic, a prompt cache key for OpenAI and Azure. Cache writes cost more than uncached input and reads much less, so it pays off for prompts that repeat. Defaults to `off`. Requests can override it with the `x-metorial-prompt-cache` header."
+          })
+        ),
+        affinity: v.optional(
+          v.enumOf(['instance', 'token', 'off'], {
+            description:
+              'Which requests are sent to the same upstream account so they can reuse its prompt cache. `instance` groups conversations with the same opening across all tokens in the instance, `token` only within one token, and `off` routes every request independently. Defaults to `instance`.'
+          })
+        )
+      }),
+      { description: 'Provider prompt caching' }
+    ),
     guardrails: v.optional(
       v.nullable(guardrailPolicyValidator, {
         description:
@@ -166,6 +183,10 @@ export let aiGatewayConfigController = Controller.create(
                 enabled: settings.caching.enabled,
                 ttlSeconds: settings.caching.ttl_seconds,
                 scope: settings.caching.scope
+              },
+              promptCaching: settings.prompt_caching && {
+                mode: settings.prompt_caching.mode,
+                affinity: settings.prompt_caching.affinity
               },
               guardrails: settings.guardrails && toGuardrailPolicy(settings.guardrails)
             },

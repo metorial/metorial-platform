@@ -35,6 +35,7 @@ let principal: GatewayPrincipal = {
       fallbacksEnabled: true,
       zdrRequired: false,
       caching: { enabled: false, ttlSeconds: 3600, scope: 'token' },
+      promptCaching: { mode: 'off', affinity: 'instance' },
       guardrails: null
     }
   }

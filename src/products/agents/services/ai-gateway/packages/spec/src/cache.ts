@@ -1,8 +1,12 @@
+import type { PromptCachingMode } from './settings';
+
 export let cacheHeader = 'x-metorial-cache';
 
 export let cacheTtlHeader = 'x-metorial-cache-ttl';
 
 export let cacheAgeHeader = 'x-metorial-cache-age';
+
+export let promptCacheHeader = 'x-metorial-prompt-cache';
 
 export type CacheMode = 'default' | 'skip' | 'refresh';
 
@@ -28,4 +32,15 @@ export let parseCacheControl = (headers: {
       ...(ttl ? { ttlSeconds: Number(ttl) } : {})
     }
   };
+};
+
+export let parsePromptCacheMode = (
+  header: string | undefined
+): { mode: PromptCachingMode | undefined } | { error: string } => {
+  let mode = header?.trim().toLowerCase() || undefined;
+  if (mode && mode != 'auto' && mode != 'off') {
+    return { error: `The ${promptCacheHeader} header must be "auto" or "off".` };
+  }
+
+  return { mode: mode as PromptCachingMode | undefined };
 };

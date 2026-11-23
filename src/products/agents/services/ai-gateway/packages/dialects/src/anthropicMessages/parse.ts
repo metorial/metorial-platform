@@ -6,6 +6,7 @@ import type {
   LanguageModelV4ToolResultOutput,
   SharedV4ProviderOptions
 } from '@ai-sdk/provider';
+import { readCacheControl, readCacheControlValue } from '../lib/cacheControl';
 import { reasoningOptionsFromSignature } from '../lib/envelope';
 import { invalidParam, unsupportedParam } from '../lib/errors';
 import { filePartFromBase64, filePartFromUrl } from '../lib/media';
@@ -46,21 +47,9 @@ let unsupported: Record<string, string> = {
   context_management: 'Context management is not supported by the gateway.'
 };
 
-let cacheOptions = (block: JsonObject, path: string): SharedV4ProviderOptions | undefined => {
-  if (block.cache_control === undefined || block.cache_control === null) return undefined;
-
-  let cache = readObject(block.cache_control, at(path, 'cache_control'));
-  readEnum(cache.type, at(path, 'cache_control.type'), ['ephemeral']);
-  let ttl = optional(cache.ttl, value =>
-    readEnum(value, at(path, 'cache_control.ttl'), ['5m', '1h'])
-  );
-
-  return { anthropic: { cacheControl: { type: 'ephemeral', ...(ttl ? { ttl } : {}) } } };
-};
-
 let readImage = (block: JsonObject, path: string): LanguageModelV4FilePart => {
   let source = readObject(block.source, at(path, 'source'));
-  let providerOptions = cacheOptions(block, path);
+  let providerOptions = readCacheControl(block, path);
 
   if (source.type == 'base64') {
     return filePartFromBase64({
@@ -90,7 +79,7 @@ let readDocument = (block: JsonObject, path: string): LanguageModelV4FilePart =>
   let filename = optional(block.title, value => readString(value, at(path, 'title')));
   let citations = optional(block.citations, value => readObject(value, at(path, 'citations')));
   let providerOptions = mergeProviderOptions(
-    cacheOptions(block, path),
+    readCacheControl(block, path),
     citations
       ? { anthropic: { citations: { enabled: citations.enabled === true } } }
       : undefined
@@ -184,7 +173,7 @@ let anthropicNativeSignature = (signature: string): SharedV4ProviderOptions => (
 });
 
 let readAssistantBlock = (block: JsonObject, path: string): AssistantPart => {
-  let providerOptions = cacheOptions(block, path);
+  let providerOptions = readCacheControl(block, path);
 
   if (block.type == 'text') {
     return { type: 'text', text: readString(block.text, at(path, 'text')), providerOptions };
@@ -249,7 +238,7 @@ let readTools = (value: unknown): LanguageModelV4FunctionTool[] | undefined => {
       ),
       schema: readJsonSchema(tool.input_schema, at(path, 'input_schema')),
       strict: optional(tool.strict, value => readBoolean(value, at(path, 'strict'))),
-      providerOptions: cacheOptions(tool, path)
+      providerOptions: readCacheControl(tool, path)
     });
   });
 
@@ -355,7 +344,7 @@ export let parseAnthropicMessagesRequest = (
       if (block.type != 'text')
         throw invalidParam(at(path, 'type'), 'System blocks must be text blocks.');
 
-      builder.system(readString(block.text, at(path, 'text')), cacheOptions(block, path));
+      builder.system(readString(block.text, at(path, 'text')), readCacheControl(block, path));
     });
   }
 
@@ -395,7 +384,7 @@ export let parseAnthropicMessagesRequest = (
             type: 'tool-result',
             toolCallId: readString(block.tool_use_id, at(blockPath, 'tool_use_id')),
             output: readToolResultOutput(block, blockPath),
-            providerOptions: cacheOptions(block, blockPath)
+            providerOptions: readCacheControl(block, blockPath)
           },
           at(blockPath, 'tool_use_id')
         );
@@ -406,7 +395,7 @@ export let parseAnthropicMessagesRequest = (
         userParts.push({
           type: 'text',
           text: readString(block.text, at(blockPath, 'text')),
-          providerOptions: cacheOptions(block, blockPath)
+          providerOptions: readCacheControl(block, blockPath)
         });
         return;
       }
@@ -463,7 +452,10 @@ export let parseAnthropicMessagesRequest = (
         anthropic: {
           thinking: thinking.thinking,
           effort: outputConfig.effort,
-          disableParallelToolUse: toolChoice.disableParallel
+          disableParallelToolUse: toolChoice.disableParallel,
+          cacheControl: optional(body.cache_control, value =>
+            readCacheControlValue(value, 'cache_control')
+          )
         }
       },
       toolChoice.disableParallel ? { openai: { parallelToolCalls: false } } : undefined

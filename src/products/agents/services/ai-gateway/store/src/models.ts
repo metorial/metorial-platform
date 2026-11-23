@@ -86,6 +86,7 @@ export type InferenceCacheLog = {
   sourceLogId: string;
   ageMs: number;
   savedUsd: number;
+  servedUsage: GatewayUsage;
 };
 
 export type InferenceLogDocument = {
@@ -129,8 +130,8 @@ export type InferenceLogDocument = {
   providerCost?: GatewayCost;
   cost: InferenceLogCost;
 
-  // Set on cache hits only. `usage` is then the source request's, `cost` is zero and `savedUsd`
-  // is what the source request was billed.
+  // Set on cache hits only. No provider was called, so `usage` is empty and `cost` is zero;
+  // `servedUsage` is the source request's usage and `savedUsd` what the source request was billed.
   cache?: InferenceCacheLog;
 
   // Counts only: matched values are never stored, not even hashed.

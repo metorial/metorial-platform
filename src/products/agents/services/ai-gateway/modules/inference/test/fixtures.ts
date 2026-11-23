@@ -4,6 +4,7 @@ import type {
   LanguageModelV4StreamPart
 } from '@ai-sdk/provider';
 import type { Dialect, SseEvent } from '@mtsrc/ai-gateway-dialects';
+import { providerPromptCaching } from '@mtsrc/ai-gateway-providers';
 import type {
   GatewayRoute,
   GatewayRouteCandidate
@@ -79,6 +80,7 @@ export let principalWith = (
       fallbacksEnabled: true,
       zdrRequired: false,
       caching: { enabled: false, ttlSeconds: 3600, scope: 'token' },
+      promptCaching: { mode: 'off', affinity: 'instance' },
       guardrails: null,
       ...settings
     }
@@ -260,6 +262,7 @@ export let setupRunner = (d: {
   countTokens?: InferenceRunnerDependencies['countTokens'];
   resolveConnection?: InferenceRunnerDependencies['resolveConnection'];
   prepareOptions?: InferenceRunnerDependencies['prepareOptions'];
+  promptCaching?: InferenceRunnerDependencies['promptCaching'];
   maxAttempts?: number;
   recordLog?: InferenceRunnerDependencies['recordLog'];
   cache?: InferenceRunnerDependencies['cache'];
@@ -283,6 +286,7 @@ export let setupRunner = (d: {
       return typeof model == 'function' ? model() : model;
     }),
     prepareOptions: vi.fn(d.prepareOptions ?? (({ options }) => options)),
+    promptCaching: vi.fn(d.promptCaching ?? providerPromptCaching),
     countTokens: vi.fn(d.countTokens ?? (async () => null)),
     reportAuthFailure: vi.fn(),
     recordLog: vi.fn(d.recordLog ?? ((record: InferenceLogRecord) => void logs.push(record))),

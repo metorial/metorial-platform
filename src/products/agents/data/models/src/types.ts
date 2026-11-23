@@ -330,6 +330,7 @@ export interface ContextTier {
   input: number | null;
   output: number | null;
   cacheRead: number | null;
+  cacheWrite: CacheWriteRate[];
 }
 
 export interface UnitPrice {

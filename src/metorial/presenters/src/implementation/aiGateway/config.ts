@@ -38,6 +38,10 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
         ttl_seconds: instance.settings.caching.ttlSeconds,
         scope: instance.settings.caching.scope
       },
+      prompt_caching: {
+        mode: instance.settings.promptCaching.mode,
+        affinity: instance.settings.promptCaching.affinity
+      },
       guardrails: presentAiGatewayGuardrailPolicy(instance.settings.guardrails)
     },
     limits: instance.limits.map(limit => presentAiGatewayLimit(limit, limitUsage.instance)),
@@ -127,6 +131,19 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
               })
             },
             { description: 'Response caching' }
+          ),
+          prompt_caching: v.object(
+            {
+              mode: v.enumOf(['off', 'auto'], {
+                description:
+                  "`auto` turns on the provider's prompt caching for requests that don't set it themselves. `off` leaves it to each request."
+              }),
+              affinity: v.enumOf(['instance', 'token', 'off'], {
+                description:
+                  'Which requests are sent to the same upstream account so they can reuse its prompt cache: conversations with the same opening across the `instance`, within one `token`, or none when `off`.'
+              })
+            },
+            { description: 'Provider prompt caching' }
           ),
           guardrails: aiGatewayGuardrailPolicySchema(
             'Guardrails for every request in the instance, unless the token has its own. `null` when off.'

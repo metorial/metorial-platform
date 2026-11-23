@@ -22,12 +22,22 @@ export let instanceSettingsSchema = v.object({
       scope: v.optional(v.enumOf(['token', 'instance']))
     })
   ),
+  promptCaching: v.optional(
+    v.object({
+      mode: v.optional(v.enumOf(['off', 'auto'])),
+      affinity: v.optional(v.enumOf(['instance', 'token', 'off']))
+    })
+  ),
   guardrails: v.optional(v.nullable(guardrailPolicySchema))
 });
 
 export type InstanceSettings = ValidationTypeValue<typeof instanceSettingsSchema>;
 
 export type CacheScope = 'token' | 'instance';
+
+export type PromptCachingMode = 'off' | 'auto';
+
+export type PromptCacheAffinity = 'instance' | 'token' | 'off';
 
 export let defaultContentRetentionDays = 7;
 
@@ -45,6 +55,10 @@ export let resolveInstanceSettings = (settings: InstanceSettings) => ({
     enabled: settings.caching?.enabled ?? false,
     ttlSeconds: settings.caching?.ttlSeconds ?? defaultCacheTtlSeconds,
     scope: settings.caching?.scope ?? ('token' as CacheScope)
+  },
+  promptCaching: {
+    mode: settings.promptCaching?.mode ?? ('off' as PromptCachingMode),
+    affinity: settings.promptCaching?.affinity ?? ('instance' as PromptCacheAffinity)
   },
   guardrails: settings.guardrails ?? null
 });

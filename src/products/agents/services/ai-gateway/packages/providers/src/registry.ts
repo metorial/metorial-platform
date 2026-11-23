@@ -184,6 +184,9 @@ export let createProviderLanguageModel = (d: {
 export let providerCountsTokens = (providerSlug: string) =>
   !!getProviderDefinition(providerSlug).countTokens;
 
+export let providerPromptCaching = (providerSlug: string) =>
+  bySlug.get(providerSlug)?.promptCaching ?? null;
+
 export let countProviderTokens = async (d: {
   providerSlug: string;
   credentials: ProviderCredentials;

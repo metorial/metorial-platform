@@ -5,17 +5,20 @@ import type {
   LanguageModelV4ToolResultOutput,
   SharedV4ProviderOptions
 } from '@ai-sdk/provider';
+import { promptCacheRetentions, readCacheControl } from '../lib/cacheControl';
 import { decodeProviderMetadata } from '../lib/envelope';
 import { invalidParam, unsupportedParam } from '../lib/errors';
 import { filePartFromBase64, filePartFromUrl, parseDataUrl } from '../lib/media';
 import {
+  addSystemText,
   assertKnownTool,
   assertUniqueToolNames,
   functionTool,
   mergeProviderOptions,
   readJsonSchema,
   readToolName,
-  reasoningEfforts
+  reasoningEfforts,
+  type CachedText
 } from '../lib/options';
 import { createPromptBuilder } from '../lib/prompt';
 import {
@@ -65,6 +68,7 @@ let echoedFields = [
   'truncation',
   'metadata',
   'prompt_cache_key',
+  'prompt_cache_retention',
   'safety_identifier',
   'service_tier',
   'user'
@@ -72,6 +76,7 @@ let echoedFields = [
 
 let readFile = (part: JsonObject, path: string) => {
   let filename = optional(part.filename, value => readString(value, at(path, 'filename')));
+  let providerOptions = readCacheControl(part, path);
 
   if (part.file_id !== undefined && part.file_id !== null) {
     throw unsupportedParam(
@@ -85,7 +90,8 @@ let readFile = (part: JsonObject, path: string) => {
       url: readString(part.file_url, at(path, 'file_url')),
       path: at(path, 'file_url'),
       fallbackMediaType: 'application/pdf',
-      filename
+      filename,
+      providerOptions
     });
   }
 
@@ -93,8 +99,13 @@ let readFile = (part: JsonObject, path: string) => {
   let dataUrl = parseDataUrl(data);
 
   return dataUrl
-    ? filePartFromBase64({ data: dataUrl.data, mediaType: dataUrl.mediaType, filename })
-    : filePartFromBase64({ data, mediaType: 'application/pdf', filename });
+    ? filePartFromBase64({
+        data: dataUrl.data,
+        mediaType: dataUrl.mediaType,
+        filename,
+        providerOptions
+      })
+    : filePartFromBase64({ data, mediaType: 'application/pdf', filename, providerOptions });
 };
 
 let readImage = (part: JsonObject, path: string) => {
@@ -112,7 +123,10 @@ let readImage = (part: JsonObject, path: string) => {
     url: readString(part.image_url, at(path, 'image_url')),
     path: at(path, 'image_url'),
     fallbackMediaType: 'image',
-    providerOptions: detail ? { openai: { imageDetail: detail } } : undefined
+    providerOptions: mergeProviderOptions(
+      detail ? { openai: { imageDetail: detail } } : undefined,
+      readCacheControl(part, path)
+    )
   });
 };
 
@@ -124,7 +138,11 @@ let readInputParts = (value: unknown, path: string): UserPart[] => {
     let part = readObject(raw, partPath);
 
     if (part.type == 'input_text')
-      return { type: 'text', text: readString(part.text, at(partPath, 'text')) };
+      return {
+        type: 'text',
+        text: readString(part.text, at(partPath, 'text')),
+        providerOptions: readCacheControl(part, partPath)
+      };
     if (part.type == 'input_image') return readImage(part, partPath);
     if (part.type == 'input_file') return readFile(part, partPath);
 
@@ -135,18 +153,16 @@ let readInputParts = (value: unknown, path: string): UserPart[] => {
   });
 };
 
-let readSystemText = (value: unknown, path: string) =>
-  readInputParts(value, path)
-    .map((part, position) => {
-      if (part.type != 'text') {
-        throw invalidParam(
-          index(path, position),
-          'System and developer messages may only contain text.'
-        );
-      }
-      return part.text;
-    })
-    .join('\n\n');
+let readSystemText = (value: unknown, path: string): CachedText[] =>
+  readInputParts(value, path).map((part, position) => {
+    if (part.type != 'text') {
+      throw invalidParam(
+        index(path, position),
+        'System and developer messages may only contain text.'
+      );
+    }
+    return { text: part.text, providerOptions: part.providerOptions };
+  });
 
 let readAssistantMessage = (value: unknown, path: string): AssistantPart[] => {
   if (typeof value == 'string') return [{ type: 'text', text: value }];
@@ -156,7 +172,11 @@ let readAssistantMessage = (value: unknown, path: string): AssistantPart[] => {
     let part = readObject(raw, partPath);
 
     if (part.type == 'output_text')
-      return { type: 'text', text: readString(part.text, at(partPath, 'text')) };
+      return {
+        type: 'text',
+        text: readString(part.text, at(partPath, 'text')),
+        providerOptions: readCacheControl(part, partPath)
+      };
     if (part.type == 'refusal')
       return { type: 'text', text: readString(part.refusal, at(partPath, 'refusal')) };
 
@@ -210,29 +230,40 @@ let readReasoning = (item: JsonObject, path: string): AssistantPart[] => {
   }));
 };
 
-let readToolOutput = (value: unknown, path: string): LanguageModelV4ToolResultOutput => {
-  if (typeof value == 'string') return { type: 'text', value };
+let readToolOutput = (
+  value: unknown,
+  path: string
+): { output: LanguageModelV4ToolResultOutput; providerOptions?: SharedV4ProviderOptions } => {
+  if (typeof value == 'string') return { output: { type: 'text', value } };
 
   let parts = readInputParts(value, path);
+  let providerOptions = parts.findLast(part => part.providerOptions)?.providerOptions;
+
   if (parts.every(part => part.type == 'text')) {
     return {
-      type: 'text',
-      value: parts.map(part => (part.type == 'text' ? part.text : '')).join('\n\n')
+      output: {
+        type: 'text',
+        value: parts.map(part => (part.type == 'text' ? part.text : '')).join('\n\n')
+      },
+      providerOptions
     };
   }
 
   return {
-    type: 'content',
-    value: parts.map(part =>
-      part.type == 'text'
-        ? { type: 'text' as const, text: part.text }
-        : {
-            type: 'file' as const,
-            data: part.data,
-            mediaType: part.mediaType,
-            filename: part.filename
-          }
-    )
+    output: {
+      type: 'content',
+      value: parts.map(part =>
+        part.type == 'text'
+          ? { type: 'text' as const, text: part.text }
+          : {
+              type: 'file' as const,
+              data: part.data,
+              mediaType: part.mediaType,
+              filename: part.filename
+            }
+      )
+    },
+    providerOptions
   };
 };
 
@@ -255,7 +286,8 @@ let readTools = (value: unknown): LanguageModelV4FunctionTool[] | undefined => {
         readString(value, at(path, 'description'))
       ),
       schema: readJsonSchema(tool.parameters, at(path, 'parameters')),
-      strict: optional(tool.strict, value => readBoolean(value, at(path, 'strict')))
+      strict: optional(tool.strict, value => readBoolean(value, at(path, 'strict'))),
+      providerOptions: readCacheControl(tool, path)
     });
   });
 
@@ -379,7 +411,7 @@ export let parseOpenResponsesRequest = (raw: unknown): ParsedRequest => {
         if (role == 'user') builder.user(readInputParts(item.content, contentPath));
         else if (role == 'assistant')
           builder.assistant(readAssistantMessage(item.content, contentPath), { merge: true });
-        else builder.system(readSystemText(item.content, contentPath));
+        else addSystemText(builder, readSystemText(item.content, contentPath));
         return;
       }
 
@@ -405,7 +437,7 @@ export let parseOpenResponsesRequest = (raw: unknown): ParsedRequest => {
           {
             type: 'tool-result',
             toolCallId: readString(item.call_id, at(path, 'call_id')),
-            output: readToolOutput(item.output, at(path, 'output'))
+            ...readToolOutput(item.output, at(path, 'output'))
           },
           at(path, 'call_id')
         );
@@ -473,6 +505,9 @@ export let parseOpenResponsesRequest = (raw: unknown): ParsedRequest => {
           textVerbosity: text.verbosity,
           promptCacheKey: optional(body.prompt_cache_key, value =>
             readString(value, 'prompt_cache_key')
+          ),
+          promptCacheRetention: optional(body.prompt_cache_retention, value =>
+            readEnum(value, 'prompt_cache_retention', promptCacheRetentions)
           ),
           safetyIdentifier: optional(body.safety_identifier, value =>
             readString(value, 'safety_identifier')

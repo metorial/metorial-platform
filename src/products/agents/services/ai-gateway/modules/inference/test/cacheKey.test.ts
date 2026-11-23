@@ -81,6 +81,58 @@ describe('responseCacheKey', () => {
     );
   });
 
+  it('ignores prompt caching breakpoints and retention wherever they are set', () => {
+    let breakpoint = { anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } } };
+
+    expect(
+      keyOf({
+        options: options({
+          prompt: [
+            { role: 'system', content: 'Be brief.', providerOptions: breakpoint },
+            {
+              role: 'user',
+              content: [{ type: 'text', text: 'Hello there', providerOptions: breakpoint }]
+            }
+          ],
+          tools: [
+            {
+              type: 'function',
+              name: 'lookup',
+              inputSchema: { type: 'object' },
+              providerOptions: breakpoint
+            }
+          ],
+          providerOptions: {
+            anthropic: { cacheControl: { type: 'ephemeral' } },
+            openai: { promptCacheRetention: '24h' }
+          }
+        })
+      })
+    ).toBe(
+      keyOf({
+        options: options({
+          prompt: [
+            { role: 'system', content: 'Be brief.' },
+            { role: 'user', content: [{ type: 'text', text: 'Hello there' }] }
+          ],
+          tools: [{ type: 'function', name: 'lookup', inputSchema: { type: 'object' } }]
+        })
+      })
+    );
+  });
+
+  it('keeps other options that sit next to a breakpoint', () => {
+    let withThinking = (cacheControl?: { type: string }) =>
+      keyOf({
+        options: options({
+          providerOptions: { anthropic: { cacheControl, thinking: { type: 'enabled' } } }
+        })
+      });
+
+    expect(withThinking({ type: 'ephemeral' })).toBe(withThinking());
+    expect(withThinking()).not.toBe(keyOf());
+  });
+
   it('hashes inline file bytes by content', () => {
     let withFile = (data: Uint8Array) =>
       options({

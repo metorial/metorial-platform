@@ -47,6 +47,49 @@ let errorSchema = v.object(
 let ms = (description: string) =>
   v.nullable(v.number({ description: `${description}, in ms` }));
 
+let usageSchema = (description: string) =>
+  v.object(
+    {
+      input: v.object(
+        {
+          total: v.number({ description: 'All input tokens.' }),
+          no_cache: v.number({ description: 'Input tokens not read from the cache.' }),
+          cache_read: v.number({ description: 'Input tokens read from the prompt cache.' }),
+          cache_write: v.object(
+            {
+              total: v.number({
+                description: 'All input tokens written to the prompt cache.'
+              }),
+              by_ttl: v.array(
+                v.object({
+                  ttl: v.nullable(
+                    v.string({
+                      description:
+                        "How long the provider keeps the cached tokens, for example `5m` or `1h`. `null` when the provider didn't say; those tokens are priced at the provider's default lifetime."
+                    })
+                  ),
+                  tokens: v.number({ description: 'Tokens written with this lifetime.' })
+                }),
+                { description: 'Cache writes split by cache lifetime. Sums to `total`.' }
+              )
+            },
+            { description: 'Input tokens written to the prompt cache.' }
+          )
+        },
+        { description: 'Input token counts.' }
+      ),
+      output: v.object(
+        {
+          total: v.number({ description: 'All output tokens.' }),
+          text: v.number({ description: 'Output tokens of generated text.' }),
+          reasoning: v.number({ description: 'Output tokens used for reasoning.' })
+        },
+        { description: 'Output token counts.' }
+      )
+    },
+    { description }
+  );
+
 let costComponent = (description: string) =>
   v.number({ description: `USD for ${description}` });
 
@@ -231,31 +274,8 @@ export let v1AiGatewayInferenceLogPresenter = Presenter.create(aiGatewayInferenc
       error: v.nullable(errorSchema),
 
       usage: v.nullable(
-        v.object(
-          {
-            input: v.object(
-              {
-                total: v.number({ description: 'All input tokens' }),
-                no_cache: v.number({ description: 'Input tokens not read from the cache' }),
-                cache_read: v.number({
-                  description: 'Input tokens read from the prompt cache'
-                }),
-                cache_write: v.number({
-                  description: 'Input tokens written to the prompt cache'
-                })
-              },
-              { description: 'Input token counts' }
-            ),
-            output: v.object(
-              {
-                total: v.number({ description: 'All output tokens' }),
-                text: v.number({ description: 'Output tokens of generated text' }),
-                reasoning: v.number({ description: 'Output tokens used for reasoning' })
-              },
-              { description: 'Output token counts' }
-            )
-          },
-          { description: 'Token usage. Null if the request never reached a provider.' }
+        usageSchema(
+          'Tokens the provider processed. Null if the request never reached a provider. All zero for response cache hits.'
         )
       ),
       cost: v.object(
@@ -286,6 +306,13 @@ export let v1AiGatewayInferenceLogPresenter = Presenter.create(aiGatewayInferenc
               description:
                 'Whether every part of the request could be priced. Parts without a known price count as 0.'
             }),
+            unpriced_components: v.array(
+              v.enumOf(['input', 'cache_read', 'cache_write', 'output', 'reasoning']),
+              {
+                description:
+                  'Token types that had tokens but no known price, so they count as 0. Empty when `priced` is `true`.'
+              }
+            ),
             total_usd: v.number({ description: 'What the request cost, in USD' }),
             components: v.object(
               {
@@ -324,11 +351,14 @@ export let v1AiGatewayInferenceLogPresenter = Presenter.create(aiGatewayInferenc
             saved_usd: v.number({
               description:
                 'What the request would have cost without the cache: what the source request cost, in USD'
-            })
+            }),
+            served_usage: usageSchema(
+              'Tokens of the stored response, as the source request used them. No provider processed them for this request.'
+            )
           },
           {
             description:
-              "Set when the response came from the response cache. Usage is then the source request's, and the request itself costs nothing. Null otherwise."
+              'Set when the response came from the response cache. No provider was called, so `usage` is all zero and the request costs nothing. Null otherwise.'
           }
         )
       ),

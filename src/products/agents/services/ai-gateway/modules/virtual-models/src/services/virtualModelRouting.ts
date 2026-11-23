@@ -12,8 +12,10 @@ import { billingService } from '@mtsrc/ai-gateway-module-billing';
 import {
   isModelAllowed,
   modelNotAllowedError,
+  routeDraw,
   routeService,
-  type RouteCandidate
+  type RouteCandidate,
+  type RouteDraw
 } from '@mtsrc/ai-gateway-module-routing';
 import {
   summarizeRequest,
@@ -150,8 +152,10 @@ class VirtualModelRoutingServiceImpl {
     dialect: RequestDialect;
     body: unknown;
     metadata: RequestMetadata;
-    random?: () => number;
+    affinityKey?: string | null;
+    draw?: RouteDraw;
   }): Promise<GatewayRoute> {
+    let draw = d.draw ?? routeDraw(d.affinityKey);
     let playground = d.principal.token.playground;
     let metadata = { ...playground?.metadata, ...d.metadata };
 
@@ -172,6 +176,7 @@ class VirtualModelRoutingServiceImpl {
     if (virtualModel) {
       return await this.routeVirtual({
         ...d,
+        draw,
         metadata,
         virtualModel,
         summary: summarizeRequest(d.dialect, d.body),
@@ -183,7 +188,7 @@ class VirtualModelRoutingServiceImpl {
     let routed = await routeService.route({
       principal: d.principal,
       model: d.model,
-      random: d.random
+      draw
     });
 
     return {
@@ -207,11 +212,11 @@ class VirtualModelRoutingServiceImpl {
     resolveCandidates?: boolean;
     presetSignals?: SignalValues;
     forcedSignals?: ForcedSignals;
-    random?: () => number;
+    draw?: RouteDraw;
     now?: Date;
   }): Promise<GatewayRoute> {
     let { virtualModel, principal } = d;
-    let random = d.random ?? Math.random;
+    let draw = d.draw ?? routeDraw(null);
 
     let forced = resolveForcedSignals({
       definition: virtualModel.definition,
@@ -386,7 +391,7 @@ class VirtualModelRoutingServiceImpl {
         targets: chosen.models,
         profiles,
         summary: d.summary,
-        random
+        draw
       });
 
       return {
@@ -404,7 +409,7 @@ class VirtualModelRoutingServiceImpl {
       select,
       targetsOf,
       profiles,
-      random
+      draw
     });
 
     let routeLog = (unavailable: { model: string; reason: 'unavailable' }[]) => ({
@@ -437,7 +442,7 @@ class VirtualModelRoutingServiceImpl {
           .route({
             principal,
             model: target.model,
-            random,
+            draw,
             allowedModelsChecked: true
           })
           .then(result => ({ target, result }))
@@ -494,7 +499,7 @@ class VirtualModelRoutingServiceImpl {
       overrides: ParameterOverrides | null;
     } | null;
     profiles: Map<string, TargetProfile>;
-    random: () => number;
+    draw: RouteDraw;
   }): Promise<Selection> {
     let stickiness = d.virtualModel.definition.stickiness;
     let stickyValue = stickiness ? d.metadata[stickiness.metadataKey] : undefined;
@@ -530,7 +535,7 @@ class VirtualModelRoutingServiceImpl {
       targets: chosen.models,
       profiles: d.profiles,
       summary: d.summary,
-      random: d.random
+      draw: d.draw
     });
 
     let pinnedTarget = ordered.ordered.find(target => target.model == pinned.model);

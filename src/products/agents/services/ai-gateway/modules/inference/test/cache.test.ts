@@ -6,7 +6,7 @@ import {
   isStoredPart
 } from '@mtsrc/ai-gateway-module-cache/src/lib/codec';
 import { isModelAllowed } from '@mtsrc/ai-gateway-module-routing/src/lib/allowedModels';
-import type { ResolvedInstanceSettings } from '@mtsrc/ai-gateway-spec';
+import { emptyUsage, type ResolvedInstanceSettings } from '@mtsrc/ai-gateway-spec';
 import { createMockModel } from '@mtsrc/ai-gateway-testing';
 import { describe, expect, it, vi } from 'vitest';
 import type { InferenceResponseCache } from '../src/lib/cache';
@@ -165,8 +165,16 @@ describe('response caching', () => {
       status: 'succeeded',
       finishReason: 'stop',
       model: { slug: 'openai/gpt-test' },
-      usage: logs[0]!.log.usage,
-      cache: { hit: true, sourceLogId: 'aglg_1' }
+      usage: emptyUsage(),
+      cache: { hit: true, sourceLogId: 'aglg_1', servedUsage: logs[0]!.log.usage }
+    });
+    expect(second.body).toMatchObject({
+      usage: {
+        prompt_tokens: 12,
+        completion_tokens: 7,
+        prompt_tokens_details: { cached_tokens: 12 },
+        cost: 0
+      }
     });
     expect(hit.cache!.ageMs).toBeGreaterThan(0);
     expect(hit.cache!.savedUsd).toBeGreaterThan(0);

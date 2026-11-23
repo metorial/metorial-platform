@@ -14,11 +14,8 @@ let modalities = ['text', 'image', 'audio', 'video'] as const;
 let rate = (description: string) =>
   v.optional(v.nullable(v.number({ description, modifiers: [v.minValue(0)] })));
 
-let tokenRatesFields = {
-  input: rate('USD per million input tokens'),
-  output: rate('USD per million output tokens'),
-  cache_read: rate('USD per million input tokens read from the prompt cache'),
-  cache_write: v.optional(
+let cacheWriteRates = (description: string) =>
+  v.optional(
     v.array(
       v.object({
         ttl: v.optional(
@@ -34,12 +31,17 @@ let tokenRatesFields = {
           modifiers: [v.minValue(0)]
         })
       }),
-      {
-        description: 'Prompt cache write rates, by cache lifetime',
-        modifiers: [v.maxLength(10)]
-      }
+      { description, modifiers: [v.maxLength(10)] }
     )
-  ),
+  );
+
+type CacheWriteRatesInput = ValidationTypeValue<ReturnType<typeof cacheWriteRates>>;
+
+let tokenRatesFields = {
+  input: rate('USD per million input tokens'),
+  output: rate('USD per million output tokens'),
+  cache_read: rate('USD per million input tokens read from the prompt cache'),
+  cache_write: cacheWriteRates('Prompt cache write rates, by cache lifetime'),
   reasoning: rate(
     'USD per million reasoning tokens. Omit or pass null to bill reasoning as output.'
   )
@@ -70,7 +72,10 @@ let pricingValidator = v.object(
           }),
           input: rate('USD per million input tokens in this tier'),
           output: rate('USD per million output tokens in this tier'),
-          cache_read: rate('USD per million cached input tokens in this tier')
+          cache_read: rate('USD per million cached input tokens in this tier'),
+          cache_write: cacheWriteRates(
+            'Prompt cache write rates in this tier, by cache lifetime. Omit to use the text rates.'
+          )
         }),
         {
           description: 'Rates that replace the text rates for long prompts',
@@ -134,6 +139,9 @@ type PricingInput = ValidationTypeValue<typeof pricingValidator>;
 
 type PricingOverrideInput = NonNullable<ValidationTypeValue<typeof pricingOverrideValidator>>;
 
+let toGatewayCacheWrites = (rates: CacheWriteRatesInput) =>
+  (rates ?? []).map(cacheRate => ({ ttl: cacheRate.ttl ?? null, price: cacheRate.price }));
+
 let toGatewayTokenRates = (
   rates: TokenRatesInput | null | undefined
 ): GatewayTokenRates | null =>
@@ -142,10 +150,7 @@ let toGatewayTokenRates = (
         input: rates.input ?? null,
         output: rates.output ?? null,
         cacheRead: rates.cache_read ?? null,
-        cacheWrite: (rates.cache_write ?? []).map(cacheRate => ({
-          ttl: cacheRate.ttl ?? null,
-          price: cacheRate.price
-        })),
+        cacheWrite: toGatewayCacheWrites(rates.cache_write),
         reasoning: rates.reasoning ?? null
       }
     : null;
@@ -160,7 +165,8 @@ let toGatewayPricing = (pricing: PricingInput): GatewayPricing => ({
     minInputTokens: tier.min_input_tokens,
     input: tier.input ?? null,
     output: tier.output ?? null,
-    cacheRead: tier.cache_read ?? null
+    cacheRead: tier.cache_read ?? null,
+    cacheWrite: toGatewayCacheWrites(tier.cache_write)
   })),
   units: (pricing.units ?? []).map(unit => ({
     modality: unit.modality,

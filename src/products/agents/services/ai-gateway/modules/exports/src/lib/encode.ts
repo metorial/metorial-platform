@@ -32,11 +32,17 @@ export let logCsvColumns = [
   'input_tokens',
   'output_tokens',
   'cache_read_tokens',
+  'cache_write_tokens',
+  'cache_write_5m_tokens',
+  'cache_write_1h_tokens',
+  'cache_write_30m_tokens',
+  'cache_write_12h_tokens',
   'reasoning_tokens',
   'cost_usd',
   'metorial_cost_usd',
   'customer_cost_usd',
   'decision_cost_usd',
+  'priced',
   'cache_hit',
   'guardrail_blocked',
   'total_ms',
@@ -64,6 +70,8 @@ export let breakdownCsvColumns = [
   'decision_cost_usd',
   'cache_hits',
   'saved_usd',
+  'served_input_tokens',
+  'served_output_tokens',
   'guardrail_blocked',
   'guardrail_flagged',
   'latency_p50_ms',
@@ -136,6 +144,11 @@ export let truncationLine = (d: { format: ExportFormat; rows: number }) => {
 let iso = (value: Date | string | null | undefined) =>
   value ? new Date(value).toISOString() : null;
 
+let cacheWriteTokens = (log: PublicInferenceLog, ttl: string) =>
+  log.usage?.input.cache_write.by_ttl
+    .filter(write => write.ttl == ttl)
+    .reduce((sum, write) => sum + write.tokens, 0);
+
 export let logToRecord = (d: {
   log: PublicInferenceLog;
   tokenNames: Record<string, string>;
@@ -170,11 +183,17 @@ export let logToRecord = (d: {
     input_tokens: log.usage?.input.total,
     output_tokens: log.usage?.output.total,
     cache_read_tokens: log.usage?.input.cache_read,
+    cache_write_tokens: log.usage?.input.cache_write.total,
+    cache_write_5m_tokens: cacheWriteTokens(log, '5m'),
+    cache_write_1h_tokens: cacheWriteTokens(log, '1h'),
+    cache_write_30m_tokens: cacheWriteTokens(log, '30m'),
+    cache_write_12h_tokens: cacheWriteTokens(log, '12h'),
     reasoning_tokens: log.usage?.output.reasoning,
     cost_usd: log.cost.total_usd,
     metorial_cost_usd: log.cost.metorial_usd,
     customer_cost_usd: log.cost.customer_usd,
     decision_cost_usd: log.cost.decision_usd,
+    priced: log.billed_cost?.priced,
     cache_hit: log.cache?.hit ?? false,
     guardrail_blocked: log.guardrails?.blocked ?? false,
     total_ms: log.timing.total_ms,
@@ -236,6 +255,8 @@ export let breakdownRowToRecord = (
   decision_cost_usd: row.decisionCostUsd,
   cache_hits: row.cacheHits,
   saved_usd: row.savedUsd,
+  served_input_tokens: row.servedInputTokens,
+  served_output_tokens: row.servedOutputTokens,
   guardrail_blocked: row.guardrailBlocked,
   guardrail_flagged: row.guardrailFlagged,
   latency_p50_ms: row.latencyMs.p50,

@@ -14,6 +14,7 @@ import { isModelAllowed } from '../lib/allowedModels';
 import {
   selectCandidates,
   type ConnectionStatus,
+  type RouteDraw,
   type RouteTarget,
   type RoutingRuleOption
 } from '../lib/candidates';
@@ -89,7 +90,7 @@ class RouteServiceImpl {
     principal: GatewayPrincipal;
     model: string;
     requiredFeatures?: ProviderFeature[];
-    random?: () => number;
+    draw?: RouteDraw;
     allowedModelsChecked?: boolean;
   }) {
     let { request, model, via } = await this.resolveModel({ model: d.model });
@@ -160,7 +161,7 @@ class RouteServiceImpl {
       target,
       metorialEnabled: d.principal.instance.settings.metorialModelsEnabled,
       requiredFeatures,
-      random: d.random,
+      draw: d.draw,
 
       offerings: offerings.map(offering => ({
         id: offering.id,

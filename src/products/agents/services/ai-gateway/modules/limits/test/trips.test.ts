@@ -55,7 +55,7 @@ describe('limit trips', () => {
     await limiter.settle({
       principal,
       usage: {
-        input: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+        input: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: { total: 0, byTtl: [] } },
         output: { total: 1, text: 1, reasoning: 0 }
       },
       billedCostUsd: 0.6,

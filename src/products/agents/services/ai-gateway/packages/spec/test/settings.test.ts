@@ -49,3 +49,24 @@ describe('mergeSettings', () => {
     ).toBe(null);
   });
 });
+
+describe('prompt caching settings', () => {
+  it('defaults to no automatic caching and instance affinity', () => {
+    expect(resolveInstanceSettings({}).promptCaching).toEqual({
+      mode: 'off',
+      affinity: 'instance'
+    });
+  });
+
+  it('changes one field without resetting the other', () => {
+    let merged = mergeSettings(
+      { promptCaching: { mode: 'auto', affinity: 'token' } },
+      { promptCaching: { affinity: 'off' } }
+    );
+
+    expect(resolveInstanceSettings(merged).promptCaching).toEqual({
+      mode: 'auto',
+      affinity: 'off'
+    });
+  });
+});

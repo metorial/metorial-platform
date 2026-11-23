@@ -1,5 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type { Dialect } from '@mtsrc/ai-gateway-dialects';
+import type OpenAI from 'openai';
 import { describe, expect, it } from 'vitest';
 import { model } from './clients';
 import {
@@ -608,6 +609,79 @@ describe('sampling parameters', () => {
     let body = lastUpstreamBody(gateway);
     expect(body.system[0].cache_control).toEqual({ type: 'ephemeral', ttl: '1h' });
     expect(body.messages[0].content[0].cache_control).toEqual({ type: 'ephemeral' });
+  });
+
+  it('sends breakpoints from an OpenAI-format request on to Anthropic', async () => {
+    let gateway = createGateway({
+      providers: ['anthropic'],
+      upstream: { steps: [{ type: 'text', text: 'ok' }] }
+    });
+    await gateway.openai.chat.completions.create({
+      model,
+      messages: [
+        {
+          role: 'system',
+          content: [
+            {
+              type: 'text',
+              text: 'Long context',
+              cache_control: { type: 'ephemeral', ttl: '1h' }
+            } as OpenAI.ChatCompletionContentPartText
+          ]
+        },
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'text',
+              text: 'Question',
+              cache_control: { type: 'ephemeral' }
+            } as OpenAI.ChatCompletionContentPartText
+          ]
+        }
+      ]
+    });
+
+    let body = lastUpstreamBody(gateway);
+    expect(body.system[0].cache_control).toEqual({ type: 'ephemeral', ttl: '1h' });
+    expect(body.messages[0].content[0].cache_control).toEqual({ type: 'ephemeral' });
+  });
+
+  it('bills cache writes per lifetime as Anthropic reports them', async () => {
+    let gateway = createGateway({
+      providers: ['anthropic'],
+      upstream: {
+        steps: [{ type: 'text', text: 'ok' }],
+        usage: {
+          input: 10,
+          output: 5,
+          cacheWrite: 3000,
+          cacheWriteTtls: { '5m': 1000, '1h': 2000 }
+        }
+      }
+    });
+    let response = await gateway.anthropic.messages.create({
+      model,
+      max_tokens: 100,
+      messages: [{ role: 'user', content: 'hi' }]
+    });
+
+    let log = gateway.logs[0]!.log;
+    expect(log.usage!.input.cacheWrite).toEqual({
+      total: 3000,
+      byTtl: [
+        { ttl: '5m', tokens: 1000 },
+        { ttl: '1h', tokens: 2000 }
+      ]
+    });
+    expect(log.billedCost!.components.cacheWrite).toBeCloseTo(
+      (1000 * 3.75 + 2000 * 6) / 1e6,
+      12
+    );
+    expect(response.usage).toMatchObject({
+      cache_creation_input_tokens: 3000,
+      cache_creation: { ephemeral_5m_input_tokens: 1000, ephemeral_1h_input_tokens: 2000 }
+    });
   });
 
   it('uses the vendor model id of the route, not the requested name', async () => {

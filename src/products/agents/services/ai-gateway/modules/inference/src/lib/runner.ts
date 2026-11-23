@@ -14,6 +14,7 @@ import {
   type SseEvent
 } from '@mtsrc/ai-gateway-dialects';
 import { guardrailService } from '@mtsrc/ai-gateway-module-guardrails';
+import type { ProviderPromptCaching } from '@mtsrc/ai-gateway-providers';
 import type {
   GatewayRoute,
   GatewayRouteCandidate
@@ -21,11 +22,13 @@ import type {
 import { summarizeRequest } from '@mtsrc/ai-gateway-request-features';
 import {
   emptyUsage,
+  inputOnlyUsage,
   metorialProviderSlug,
   type CacheControl,
   type GatewayPrincipal,
   type GatewayUsage,
   type GuardrailLog,
+  type PromptCachingMode,
   type ProviderConnectionConfig,
   type ProviderCredentials,
   type RequestMetadata
@@ -41,6 +44,7 @@ import type {
   InferenceStatus,
   InferenceVirtualModelLog
 } from '@mtsrc/ai-gateway-store';
+import { promptAffinityKey } from './affinity';
 import {
   cacheHitHeaders,
   cacheHitLog,
@@ -61,7 +65,7 @@ import {
   type UpstreamFailure
 } from './errors';
 import type { InferenceLimiter, LimitDecision } from './limiter';
-import { applyOverrides, cacheWriteTtlOf, promptStats } from './options';
+import { applyOverrides, applyPromptCaching, promptStats } from './options';
 
 let defaultMaxAttempts = 4;
 
@@ -83,6 +87,7 @@ export type InferenceRunnerDependencies = {
     dialect: Dialect;
     body: unknown;
     metadata: RequestMetadata;
+    affinityKey: string | null;
   }) => Promise<GatewayRoute>;
   resolveConnection: (candidate: GatewayRouteCandidate) => Promise<ResolvedConnection>;
   createModel: (d: {
@@ -90,6 +95,7 @@ export type InferenceRunnerDependencies = {
     connection: ResolvedConnection;
   }) => LanguageModelV4;
   prepareOptions: (d: { providerSlug: string; options: CallOptions }) => CallOptions;
+  promptCaching: (providerSlug: string) => ProviderPromptCaching | null;
   countTokens: (d: {
     candidate: GatewayRouteCandidate;
     connection: ResolvedConnection;
@@ -113,6 +119,7 @@ export type InferenceRequest = {
   metadata: RequestMetadata;
   countTokens?: boolean;
   cache?: CacheControl;
+  promptCache?: PromptCachingMode;
   requestId?: string;
   userAgent?: string;
   signal?: AbortSignal;
@@ -415,20 +422,31 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
       ...(error ? { error } : {})
     });
 
-    let costsOf = (
-      candidate: GatewayRouteCandidate,
-      usage: GatewayUsage,
-      options: CallOptions
-    ) => {
-      let cacheWriteTtl = cacheWriteTtlOf(options);
+    let costsOf = (candidate: GatewayRouteCandidate, usage: GatewayUsage) => {
+      let promptCaching = deps.promptCaching(candidate.providerSlug)?.pricing;
 
       return {
         billedCost: {
-          ...computeCost({ pricing: candidate.billedPricing, usage, cacheWriteTtl }),
+          ...computeCost({ pricing: candidate.billedPricing, usage, promptCaching }),
           pricingSource: candidate.billedPricingSource
         },
-        providerCost: computeCost({ pricing: candidate.providerPricing, usage, cacheWriteTtl })
+        providerCost: computeCost({ pricing: candidate.providerPricing, usage, promptCaching })
       };
+    };
+
+    // What the customer pays Metorial for this response, matching the log's `metorialUsd`. Upstream
+    // cost never leaves the gateway, so the margin on Metorial-billed models stays private.
+    let metorialPriceOf = (
+      route: GatewayRoute,
+      candidate: GatewayRouteCandidate,
+      usage: GatewayUsage
+    ) => {
+      let decision = route.virtualModel?.decision;
+      let decisionUsd = decision?.source == 'platform' ? decision.costUsd : 0;
+      if (candidate.connectionOwner != 'platform') return decisionUsd;
+
+      let billed = costsOf(candidate, usage).billedCost;
+      return billed.priced ? billed.totalUsd + decisionUsd : null;
     };
 
     let settle = (
@@ -507,7 +525,7 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
         hit,
         adapter,
         parsed,
-        context: { id: logId, model: hit.model.slug, createdAt: receivedAt },
+        context: { id: logId, model: hit.model.slug, createdAt: receivedAt, costOf: () => 0 },
         clientClosedError,
         onDone: outcome => {
           if (outcome.status == 'succeeded') {
@@ -526,7 +544,7 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
             status: outcome.status,
             parsed,
             model: hit.model,
-            usage: hit.usage,
+            usage: emptyUsage(),
             finishReason: effectiveFinish(outcome.collected),
             ...(outcome.error ? { error: logError(outcome.error, 'internal') } : {}),
             response: outcome.response,
@@ -544,6 +562,12 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
       headers['x-metorial-cache'] = 'miss';
     }
 
+    let affinityKey = promptAffinityKey({
+      options: parsed.options,
+      principal,
+      scope: settings.promptCaching.affinity
+    });
+
     let route: GatewayRoute;
     try {
       route = await deps.route({
@@ -551,7 +575,8 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
         model: parsed.model,
         dialect: request.dialect,
         body: request.body,
-        metadata: request.metadata
+        metadata: request.metadata,
+        affinityKey
       });
     } catch (error) {
       let gatewayError = toGatewayError(error);
@@ -616,10 +641,7 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
         parsed,
         route,
         candidate,
-        usage: {
-          input: { total: inputTokens, noCache: inputTokens, cacheRead: 0, cacheWrite: 0 },
-          output: { total: 0, text: 0, reasoning: 0 }
-        },
+        usage: inputOnlyUsage(inputTokens),
         upstreamStartedAt,
         response
       });
@@ -632,10 +654,17 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
     let upstreamStartedAt: Date | undefined;
     let committed: { candidate: GatewayRouteCandidate; success: AttemptSuccess } | null = null;
 
+    let promptCacheMode = request.promptCache ?? settings.promptCaching.mode;
+
     for (let candidate of candidates) {
       let result = await attempt({
         candidate,
-        options,
+        options: applyPromptCaching({
+          options,
+          caching: deps.promptCaching(candidate.providerSlug),
+          mode: promptCacheMode,
+          affinityKey
+        }),
         stream: parsed.stream,
         signal: request.signal
       });
@@ -689,7 +718,8 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
     let context: ResponseContext = {
       id: logId,
       model: candidate.model.slug,
-      createdAt: receivedAt
+      createdAt: receivedAt,
+      costOf: usage => metorialPriceOf(route, candidate, usage)
     };
 
     headers['x-metorial-model'] = candidate.model.slug;
@@ -705,8 +735,17 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
         log: guardrailLog
       });
 
-      let costs = costsOf(candidate, collected.usage, options);
+      let costs = costsOf(candidate, collected.usage);
       settle(candidate, collected.usage, costs.billedCost.totalUsd);
+
+      if (candidate.connectionOwner == 'platform' && !costs.billedCost.priced) {
+        console.warn('[ai-gateway] Metorial-billed request has unpriced usage', {
+          logId,
+          offeringId: candidate.offeringId,
+          routingRuleSlug: candidate.routingRuleSlug,
+          unpricedComponents: costs.billedCost.unpricedComponents ?? []
+        });
+      }
 
       if (candidate.connectionOwner == 'platform') {
         try {

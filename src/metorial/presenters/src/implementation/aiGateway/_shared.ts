@@ -21,11 +21,14 @@ export type AiGatewayLimit = AiGatewayToken['limits'][number];
 
 let modalities = ['text', 'image', 'audio', 'video'] as const;
 
+let presentCacheWrites = (rates: TokenRates['cacheWrite']) =>
+  rates.map(rate => ({ ttl: rate.ttl, price: rate.price }));
+
 let presentTokenRates = (rates: TokenRates) => ({
   input: rates.input,
   output: rates.output,
   cache_read: rates.cacheRead,
-  cache_write: rates.cacheWrite.map(rate => ({ ttl: rate.ttl, price: rate.price })),
+  cache_write: presentCacheWrites(rates.cacheWrite),
   reasoning: rates.reasoning
 });
 
@@ -42,7 +45,8 @@ export let presentAiGatewayPricing = (pricing: Pricing) => ({
     min_input_tokens: tier.minInputTokens,
     input: tier.input,
     output: tier.output,
-    cache_read: tier.cacheRead
+    cache_read: tier.cacheRead,
+    cache_write: presentCacheWrites(tier.cacheWrite)
   })),
   units: pricing.units.map(unit => ({
     modality: unit.modality,
@@ -61,19 +65,22 @@ export let presentAiGatewayPricing = (pricing: Pricing) => ({
 
 let rate = (description: string) => v.nullable(v.number({ description }));
 
-let tokenRatesFields = {
-  input: rate('USD per million input tokens'),
-  output: rate('USD per million output tokens'),
-  cache_read: rate('USD per million input tokens read from the prompt cache'),
-  cache_write: v.array(
+let cacheWriteRates = (description: string) =>
+  v.array(
     v.object({
       ttl: v.nullable(
         v.string({ description: 'The cache lifetime this rate applies to, e.g. 5m or 1h' })
       ),
       price: v.number({ description: 'USD per million tokens written to the prompt cache' })
     }),
-    { description: 'Prompt cache write rates, by cache lifetime' }
-  ),
+    { description }
+  );
+
+let tokenRatesFields = {
+  input: rate('USD per million input tokens'),
+  output: rate('USD per million output tokens'),
+  cache_read: rate('USD per million input tokens read from the prompt cache'),
+  cache_write: cacheWriteRates('Prompt cache write rates, by cache lifetime'),
   reasoning: rate('USD per million reasoning tokens. Null when reasoning is billed as output.')
 };
 
@@ -100,7 +107,10 @@ export let aiGatewayPricingSchema = v.object(
         }),
         input: rate('USD per million input tokens in this tier'),
         output: rate('USD per million output tokens in this tier'),
-        cache_read: rate('USD per million cached input tokens in this tier')
+        cache_read: rate('USD per million cached input tokens in this tier'),
+        cache_write: cacheWriteRates(
+          'Prompt cache write rates in this tier, by cache lifetime. Empty when the text rates apply.'
+        )
       }),
       { description: 'Rates that replace the text rates for long prompts' }
     ),

@@ -16,7 +16,8 @@ import {
   countProviderTokens,
   createProviderLanguageModel,
   prepareProviderCallOptions,
-  providerCountsTokens
+  providerCountsTokens,
+  providerPromptCaching
 } from '@mtsrc/ai-gateway-providers';
 import { unlimitedLimiter, type InferenceLimiter } from '../lib/limiter';
 import {
@@ -56,6 +57,8 @@ export let createProductionRunner = (d: {
 
     prepareOptions: ({ providerSlug, options }) =>
       prepareProviderCallOptions({ providerSlug, options }) as CallOptions,
+
+    promptCaching: providerPromptCaching,
 
     countTokens: async ({ candidate, connection, body, signal }) =>
       providerCountsTokens(candidate.providerSlug)

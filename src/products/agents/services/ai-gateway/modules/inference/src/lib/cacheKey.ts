@@ -1,12 +1,28 @@
 import type { CallOptions } from '@mtsrc/ai-gateway-dialects';
 import { createHash } from 'crypto';
 
-let keyVersion = 1;
+let keyVersion = 2;
 
 // Provider options that identify the caller or steer provider-side caching but never change
-// what the model answers.
+// what the model answers. Anthropic breakpoints sit on prompt parts and tools as well as on the
+// request, so they are dropped wherever provider options appear.
 let ignoredProviderOptions: Record<string, string[]> = {
-  openai: ['user', 'safetyIdentifier', 'promptCacheKey']
+  openai: ['user', 'safetyIdentifier', 'promptCacheKey', 'promptCacheRetention'],
+  anthropic: ['cacheControl']
+};
+
+let relevantProviderOptions = (providerOptions: CallOptions['providerOptions']) => {
+  if (!providerOptions) return undefined;
+
+  let relevant = Object.entries(providerOptions).flatMap(([namespace, options]) => {
+    let ignored = ignoredProviderOptions[namespace] ?? [];
+    let kept = Object.entries(options).filter(
+      ([key, value]) => !ignored.includes(key) && value !== undefined
+    );
+    return kept.length ? [[namespace, Object.fromEntries(kept)]] : [];
+  });
+
+  return relevant.length ? Object.fromEntries(relevant) : undefined;
 };
 
 let canonical = (value: unknown): unknown => {
@@ -20,24 +36,23 @@ let canonical = (value: unknown): unknown => {
     return Object.fromEntries(
       Object.keys(record)
         .sort()
-        .flatMap(key => (record[key] === undefined ? [] : [[key, canonical(record[key])]]))
+        .flatMap(key => {
+          let entry =
+            key == 'providerOptions'
+              ? relevantProviderOptions(record[key] as CallOptions['providerOptions'])
+              : record[key];
+          return entry === undefined ? [] : [[key, canonical(entry)]];
+        })
     );
   }
 
   return value;
 };
 
-let relevantProviderOptions = (providerOptions: CallOptions['providerOptions']) => {
-  if (!providerOptions) return undefined;
-
-  let relevant = Object.entries(providerOptions).flatMap(([namespace, options]) => {
-    let ignored = ignoredProviderOptions[namespace] ?? [];
-    let kept = Object.entries(options).filter(([key]) => !ignored.includes(key));
-    return kept.length ? [[namespace, Object.fromEntries(kept)]] : [];
-  });
-
-  return relevant.length ? Object.fromEntries(relevant) : undefined;
-};
+export let stableHash = (value: unknown) =>
+  createHash('sha256')
+    .update(JSON.stringify(canonical(value)))
+    .digest('hex');
 
 let containsUrl = (value: unknown): boolean => {
   if (value instanceof URL) return true;
@@ -55,17 +70,12 @@ export let responseCacheKey = (d: {
   requestedModel: string;
   virtualModelVersionId: string | null;
   options: CallOptions;
-}) => {
-  let { providerOptions, ...options } = d.options;
-
-  let material = canonical({
+}) =>
+  stableHash({
     version: keyVersion,
     instanceId: d.instanceId,
     tokenId: d.tokenId,
     requestedModel: d.requestedModel,
     virtualModelVersionId: d.virtualModelVersionId,
-    options: { ...options, providerOptions: relevantProviderOptions(providerOptions) }
+    options: d.options
   });
-
-  return createHash('sha256').update(JSON.stringify(material)).digest('hex');
-};

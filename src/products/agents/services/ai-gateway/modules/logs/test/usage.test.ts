@@ -37,6 +37,8 @@ let group = (
   decisionCostUsd: 0,
   cacheHits: 0,
   savedUsd: 0,
+  servedInputTokens: 0,
+  servedOutputTokens: 0,
   guardrailBlocked: 0,
   guardrailFlagged: 0,
   latencySumMs: 0,

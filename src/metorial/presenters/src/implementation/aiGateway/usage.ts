@@ -56,6 +56,8 @@ let presentUsageRow = (row: UsageRow) => ({
 
   cache_hits: row.cacheHits,
   saved_usd: row.savedUsd,
+  served_input_tokens: row.servedInputTokens,
+  served_output_tokens: row.servedOutputTokens,
   guardrail_blocked: row.guardrailBlocked,
   guardrail_flagged: row.guardrailFlagged,
 
@@ -100,6 +102,12 @@ let usageRowFields = {
 
   cache_hits: count('Requests served from the response cache'),
   saved_usd: usd('What requests served from the response cache would have cost'),
+  served_input_tokens: count(
+    'Input tokens of responses served from the response cache. No provider processed them, so input_tokens leaves them out'
+  ),
+  served_output_tokens: count(
+    'Output tokens of responses served from the response cache. No provider generated them, so output_tokens leaves them out'
+  ),
   guardrail_blocked: count('Requests a guardrail rejected'),
   guardrail_flagged: count('Requests where a guardrail matched without rejecting them'),
 

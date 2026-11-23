@@ -5,10 +5,13 @@ import {
   cacheHeader,
   cacheTtlHeader,
   parseCacheControl,
+  parsePromptCacheMode,
   parseRequestMetadata,
+  promptCacheHeader,
   requestMetadataHeader,
   type CacheControl,
   type GatewayPrincipal,
+  type PromptCachingMode,
   type RequestMetadata
 } from '@mtsrc/ai-gateway-spec';
 import type { Context } from 'hono';
@@ -62,7 +65,8 @@ export let createInferenceApp = (deps: InferenceDependencies) => {
         'OpenAI-Project',
         requestMetadataHeader,
         cacheHeader,
-        cacheTtlHeader
+        cacheTtlHeader,
+        promptCacheHeader
       ],
       exposeHeaders: [cacheHeader, cacheAgeHeader],
       maxAge: 86400
@@ -100,7 +104,13 @@ export let createInferenceApp = (deps: InferenceDependencies) => {
   let readRequest = async (
     c: Context<{ Variables: Variables }>
   ): Promise<
-    { body: unknown; metadata: RequestMetadata; cache: CacheControl } | { error: GatewayError }
+    | {
+        body: unknown;
+        metadata: RequestMetadata;
+        cache: CacheControl;
+        promptCache: PromptCachingMode | undefined;
+      }
+    | { error: GatewayError }
   > => {
     let metadata = parseRequestMetadata(c.req.header(requestMetadataHeader));
     if ('error' in metadata) {
@@ -113,6 +123,13 @@ export let createInferenceApp = (deps: InferenceDependencies) => {
     });
     if ('error' in cache) {
       return { error: { status: 400, code: 'invalid_cache_header', message: cache.error } };
+    }
+
+    let promptCache = parsePromptCacheMode(c.req.header(promptCacheHeader));
+    if ('error' in promptCache) {
+      return {
+        error: { status: 400, code: 'invalid_cache_header', message: promptCache.error }
+      };
     }
 
     let declared = Number(c.req.header('content-length') ?? 0);
@@ -139,7 +156,12 @@ export let createInferenceApp = (deps: InferenceDependencies) => {
       };
     }
 
-    return { body, metadata: metadata.metadata, cache: cache.control };
+    return {
+      body,
+      metadata: metadata.metadata,
+      cache: cache.control,
+      promptCache: promptCache.mode
+    };
   };
 
   let inference =
@@ -156,6 +178,7 @@ export let createInferenceApp = (deps: InferenceDependencies) => {
         body: request.body,
         metadata: request.metadata,
         cache: request.cache,
+        promptCache: request.promptCache,
         countTokens: d.countTokens,
         requestId: c.req.header('x-request-id'),
         userAgent: c.req.header('user-agent'),

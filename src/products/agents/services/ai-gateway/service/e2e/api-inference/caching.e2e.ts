@@ -82,7 +82,7 @@ describe('ai-gateway response caching', () => {
     expect(upstream.requests).toHaveLength(upstreamCalls);
   });
 
-  it('logs hits with the source request and no cost', async () => {
+  it('logs hits with the source request, no provider usage and no cost', async () => {
     let tenant = await createTenant(cachingOn());
     let token = await createToken(tenant);
     upstream.respond({
@@ -106,7 +106,9 @@ describe('ai-gateway response caching', () => {
     expect(source.cache).toBeNull();
     expect(hit.cache.age_ms).toBeGreaterThanOrEqual(0);
     expect(hit.status).toBe('succeeded');
-    expect(hit.usage).toEqual(source.usage);
+    expect(hit.cache.served_usage).toEqual(source.usage);
+    expect(hit.usage.input.total).toBe(0);
+    expect(hit.usage.output.total).toBe(0);
     expect(hit.attempts).toEqual([]);
   });
 

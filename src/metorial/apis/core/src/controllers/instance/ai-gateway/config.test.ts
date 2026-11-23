@@ -82,7 +82,8 @@ let config = {
       metorialModelsEnabled: true,
       fallbacksEnabled: false,
       zdrRequired: true,
-      caching: { enabled: false, ttlSeconds: 3600, scope: 'token' as const }
+      caching: { enabled: false, ttlSeconds: 3600, scope: 'token' as const },
+      promptCaching: { mode: 'off' as const, affinity: 'instance' as const }
     },
     limits: [
       { id: 'budget', metric: 'spend_usd', amount: 50, interval: '1d', mode: 'monitor' }
@@ -167,6 +168,7 @@ describe('ai gateway config', () => {
         fallbacks: { enabled: false },
         zero_data_retention: { required: true },
         caching: { enabled: false, ttl_seconds: 3600, scope: 'token' },
+        prompt_caching: { mode: 'off', affinity: 'instance' },
         guardrails: null
       },
       limits: [
@@ -254,6 +256,30 @@ describe('ai gateway config', () => {
         })
       })
     );
+  });
+
+  it('maps prompt caching settings and rejects unknown values', async () => {
+    await configHandler('update').run(
+      request({ body: { settings: { prompt_caching: { mode: 'auto', affinity: 'token' } } } }),
+      context
+    );
+
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          settings: expect.objectContaining({
+            promptCaching: { mode: 'auto', affinity: 'token' }
+          })
+        })
+      })
+    );
+
+    await expect(
+      configHandler('update').run(
+        request({ body: { settings: { prompt_caching: { mode: 'always' } } } }),
+        context
+      )
+    ).rejects.toThrow();
   });
 
   it('rejects a cache ttl outside 60 seconds to 7 days', async () => {

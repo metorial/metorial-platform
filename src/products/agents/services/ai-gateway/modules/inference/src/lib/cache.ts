@@ -13,6 +13,7 @@ import type { CacheHit, CacheWriter } from '@mtsrc/ai-gateway-module-cache';
 import {
   cacheAgeHeader,
   cacheHeader,
+  servedFromCacheUsage,
   type CacheControl,
   type GatewayPrincipal
 } from '@mtsrc/ai-gateway-spec';
@@ -114,7 +115,8 @@ export let cacheHitLog = (hit: CacheHit, now: Date): InferenceCacheLog => ({
   hit: true,
   sourceLogId: hit.sourceLogId,
   ageMs: Math.max(0, now.getTime() - hit.storedAt.getTime()),
-  savedUsd: hit.billedCostUsd
+  savedUsd: hit.billedCostUsd,
+  servedUsage: hit.usage
 });
 
 export let cacheHitHeaders = (hit: CacheHit, now: Date) => ({
@@ -158,6 +160,30 @@ export type CachedOutcome = {
   error?: GatewayError;
 };
 
+// No provider read or wrote a prompt cache for a hit, so the client sees all input as served
+// from cache.
+let servedFromCache = (
+  part: LanguageModelV4StreamPart,
+  hit: CacheHit
+): LanguageModelV4StreamPart => {
+  if (part.type != 'finish') return part;
+
+  let served = servedFromCacheUsage(hit.usage);
+
+  return {
+    ...part,
+    usage: {
+      inputTokens: {
+        total: served.input.total,
+        noCache: 0,
+        cacheRead: served.input.cacheRead,
+        cacheWrite: 0
+      },
+      outputTokens: { ...served.output }
+    }
+  };
+};
+
 // Replays stored stream parts through the caller's dialect, so a response cached through one
 // API can be served to another. Returns null when the stored body cannot be read; the caller
 // then serves the request as a miss.
@@ -181,7 +207,7 @@ export let replayCachedResponse = async (d: {
 
   if (!d.parsed.stream) {
     try {
-      for await (let part of d.hit.parts) collector.push(part);
+      for await (let part of d.hit.parts) collector.push(servedFromCache(part, d.hit));
     } catch (error) {
       console.warn('[ai-gateway] Could not read a cached response', error);
       return null;
@@ -206,7 +232,8 @@ export let replayCachedResponse = async (d: {
   let encoder = d.adapter.createStreamEncoder({ context: d.context, request: d.parsed });
   let settled = false;
 
-  let push = (part: LanguageModelV4StreamPart, emit: (event: SseEvent) => void) => {
+  let push = (stored: LanguageModelV4StreamPart, emit: (event: SseEvent) => void) => {
+    let part = servedFromCache(stored, d.hit);
     collector.push(part);
     encoder.push(part).forEach(emit);
     if (part.type != 'finish') return false;

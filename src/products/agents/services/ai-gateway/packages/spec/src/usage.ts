@@ -1,5 +1,9 @@
 import { v, type ValidationTypeValue } from '@lowerdeck/validation';
 
+// `ttl: null` holds written tokens the provider reported without saying which lifetime they got;
+// they are priced at the provider's default lifetime.
+export type CacheWriteTokens = { ttl: string | null; tokens: number };
+
 // Mirrors the AI SDK LanguageModelV4 usage shape, with missing counts already filled in, so the
 // gateway logs and prices one normalized form regardless of which provider reported it.
 export type GatewayUsage = {
@@ -7,7 +11,10 @@ export type GatewayUsage = {
     total: number;
     noCache: number;
     cacheRead: number;
-    cacheWrite: number;
+    cacheWrite: {
+      total: number;
+      byTtl: CacheWriteTokens[];
+    };
   };
   output: {
     total: number;
@@ -24,11 +31,29 @@ export type GatewayCost = {
   priced: boolean;
   components: Record<GatewayCostComponent, number>;
   totalUsd: number;
+  unpricedComponents?: GatewayCostComponent[];
 };
 
 export let emptyUsage = (): GatewayUsage => ({
-  input: { total: 0, noCache: 0, cacheRead: 0, cacheWrite: 0 },
+  input: { total: 0, noCache: 0, cacheRead: 0, cacheWrite: { total: 0, byTtl: [] } },
   output: { total: 0, text: 0, reasoning: 0 }
+});
+
+export let inputOnlyUsage = (inputTokens: number): GatewayUsage => ({
+  ...emptyUsage(),
+  input: { ...emptyUsage().input, total: inputTokens, noCache: inputTokens }
+});
+
+// What a response-cache hit reports to the client: the same token totals, so context-window
+// tracking keeps working, with all input served from cache.
+export let servedFromCacheUsage = (usage: GatewayUsage): GatewayUsage => ({
+  input: {
+    total: usage.input.total,
+    noCache: 0,
+    cacheRead: usage.input.total,
+    cacheWrite: { total: 0, byTtl: [] }
+  },
+  output: { ...usage.output }
 });
 
 export let inferenceStatuses = ['succeeded', 'failed', 'cancelled', 'rejected'] as const;

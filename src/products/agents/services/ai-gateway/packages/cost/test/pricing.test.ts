@@ -1,6 +1,6 @@
 import type { Pricing } from '@mtsrc/ai-gateway-spec';
 import { describe, expect, it } from 'vitest';
-import { applyConnectionPricing, scalePricing } from '../src/pricing';
+import { applyConnectionPricing, scalePricing, withBaseCacheRates } from '../src/pricing';
 
 let pricing: Pricing = {
   currency: 'USD',
@@ -14,7 +14,15 @@ let pricing: Pricing = {
   image: null,
   audio: null,
   video: null,
-  contextTiers: [{ minInputTokens: 200_000, input: 4, output: 20, cacheRead: null }],
+  contextTiers: [
+    {
+      minInputTokens: 200_000,
+      input: 4,
+      output: 20,
+      cacheRead: null,
+      cacheWrite: [{ ttl: '5m', price: 5 }]
+    }
+  ],
   units: [{ modality: 'image', direction: 'output', unit: 'image', price: 0.04 }],
   webSearchPer1k: 10,
   conditions: [
@@ -40,7 +48,13 @@ describe('scalePricing', () => {
     });
     expect(scaled.image).toBeNull();
     expect(scaled.contextTiers).toEqual([
-      { minInputTokens: 200_000, input: 2, output: 10, cacheRead: null }
+      {
+        minInputTokens: 200_000,
+        input: 2,
+        output: 10,
+        cacheRead: null,
+        cacheWrite: [{ ttl: '5m', price: 2.5 }]
+      }
     ]);
     expect(scaled.units[0]!.price).toBe(0.02);
     expect(scaled.webSearchPer1k).toBe(5);
@@ -83,5 +97,38 @@ describe('applyConnectionPricing', () => {
     expect(
       applyConnectionPricing({ override: { multiplier: 0.5 }, modelSlug: 'm', pricing: null })
     ).toEqual({ pricing: null, overridden: false });
+  });
+
+  it('keeps cache rates an exact price leaves out, scaled like its input price', () => {
+    let inputOnly: Pricing = {
+      ...pricing,
+      text: { input: 1, output: 4, cacheRead: null, cacheWrite: [], reasoning: null }
+    };
+
+    let result = applyConnectionPricing({
+      override: { models: { m: inputOnly } },
+      modelSlug: 'm',
+      pricing
+    });
+
+    expect(result.pricing!.text).toEqual({
+      input: 1,
+      output: 4,
+      cacheRead: 0.1,
+      cacheWrite: [{ ttl: '5m', price: 1.25 }],
+      reasoning: null
+    });
+  });
+});
+
+describe('withBaseCacheRates', () => {
+  it('keeps cache rates the override sets itself', () => {
+    expect(withBaseCacheRates(pricing, scalePricing(pricing, 2))).toEqual(pricing);
+  });
+
+  it('leaves the override alone without a base input price', () => {
+    let override = { ...pricing, text: { ...pricing.text!, cacheRead: null } };
+
+    expect(withBaseCacheRates(override, null)).toEqual(override);
   });
 });

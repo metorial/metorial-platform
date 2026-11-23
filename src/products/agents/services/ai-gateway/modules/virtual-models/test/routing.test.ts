@@ -101,6 +101,7 @@ let principal = (allowedModels: string[] = []): GatewayPrincipal => ({
       fallbacksEnabled: true,
       zdrRequired: false,
       caching: { enabled: false, ttlSeconds: 3600, scope: 'token' },
+      promptCaching: { mode: 'off', affinity: 'instance' },
       guardrails: null
     }
   }
@@ -223,7 +224,7 @@ describe('routeVirtual', () => {
       summary: textRequest,
       metadata: {},
       useCaches: true,
-      random: () => 0.5
+      draw: () => 0.5
     });
 
     expect(route.virtualModel).toMatchObject({
@@ -340,7 +341,7 @@ describe('routeVirtual', () => {
       summary: imageRequest,
       metadata: {},
       useCaches: true,
-      random: () => 0.5
+      draw: () => 0.5
     });
 
     expect(route.candidates.map(candidate => candidate.model.slug)).toEqual(['lab/vision']);
@@ -381,7 +382,7 @@ describe('forced signals', () => {
       summary: textRequest,
       metadata: {},
       useCaches: true,
-      random: () => 0.5,
+      draw: () => 0.5,
       forcedSignals: { complexity: { type: 'score', level: 'Hard' } }
     });
 
@@ -437,7 +438,7 @@ describe('playground sessions', () => {
       dialect: 'openai_chat',
       body: { messages: [{ role: 'user', content: 'hi' }] },
       metadata: {},
-      random: () => 0.5
+      draw: () => 0.5
     });
 
     expect(lookup.findActiveVirtualModel).not.toHaveBeenCalled();
@@ -456,7 +457,7 @@ describe('playground sessions', () => {
       dialect: 'openai_chat',
       body: { messages: [{ role: 'user', content: 'hi' }] },
       metadata: {},
-      random: () => 0.5
+      draw: () => 0.5
     });
 
     expect(route.virtualModel).toBeNull();

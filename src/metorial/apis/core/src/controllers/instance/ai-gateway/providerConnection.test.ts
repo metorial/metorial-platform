@@ -93,7 +93,15 @@ let gatewayPricing = {
   image: null,
   audio: null,
   video: null,
-  contextTiers: [{ minInputTokens: 200000, input: 5, output: 15, cacheRead: null }],
+  contextTiers: [
+    {
+      minInputTokens: 200000,
+      input: 5,
+      output: 15,
+      cacheRead: null,
+      cacheWrite: [{ ttl: '1h', price: 9 }]
+    }
+  ],
   units: [{ modality: 'image', direction: 'output', unit: 'image', price: 0.04 }],
   webSearchPer1k: 10
 };
@@ -134,7 +142,15 @@ let publicPricing = {
   image: null,
   audio: null,
   video: null,
-  context_tiers: [{ min_input_tokens: 200000, input: 5, output: 15, cache_read: null }],
+  context_tiers: [
+    {
+      min_input_tokens: 200000,
+      input: 5,
+      output: 15,
+      cache_read: null,
+      cache_write: [{ ttl: '1h', price: 9 }]
+    }
+  ],
   units: [{ modality: 'image', direction: 'output', unit: 'image', price: 0.04 }],
   web_search_per_1k: 10
 };

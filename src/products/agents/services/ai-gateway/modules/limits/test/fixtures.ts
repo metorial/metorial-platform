@@ -78,7 +78,7 @@ export let principalWith = (
 });
 
 export let usageOf = (input: number, output: number): GatewayUsage => ({
-  input: { total: input, noCache: input, cacheRead: 0, cacheWrite: 0 },
+  input: { total: input, noCache: input, cacheRead: 0, cacheWrite: { total: 0, byTtl: [] } },
   output: { total: output, text: output, reasoning: 0 }
 });
 
