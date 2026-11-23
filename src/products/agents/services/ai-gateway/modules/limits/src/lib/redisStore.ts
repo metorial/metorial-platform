@@ -50,8 +50,12 @@ let updateArgs = (updates: BucketUpdate[]) =>
   updates.flatMap(update => [update.op, update.field, String(Math.round(update.value))]);
 
 export let createRedisLimitStore = (redis: RedisCommander): LimitStore => ({
-  read: async keys =>
-    Promise.all(keys.map(async key => toNumber(await redis.send('GET', [key])))),
+  read: async keys => {
+    if (!keys.length) return [];
+
+    let values = (await redis.send('MGET', keys)) as unknown[];
+    return keys.map((_, i) => toNumber(values[i]));
+  },
 
   increment: async increments =>
     Promise.all(
@@ -67,6 +71,9 @@ export let createRedisLimitStore = (redis: RedisCommander): LimitStore => ({
         )
       )
     ),
+
+  claim: async ({ key, expiresAt }) =>
+    (await redis.send('SET', [key, '1', 'NX', 'PXAT', String(Math.round(expiresAt))])) != null,
 
   updateBucket: async d => {
     await redis.send('EVAL', [

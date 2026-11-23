@@ -120,7 +120,7 @@ class RouteServiceImpl {
           : { kind: 'any' };
 
     let rules =
-      d.principal.instance.settings.metorialProviderEnabled && target.kind != 'provider'
+      d.principal.instance.settings.metorialModelsEnabled && target.kind != 'provider'
         ? platformRules()
         : [];
 
@@ -158,7 +158,7 @@ class RouteServiceImpl {
     let candidates = selectCandidates({
       model,
       target,
-      metorialEnabled: d.principal.instance.settings.metorialProviderEnabled,
+      metorialEnabled: d.principal.instance.settings.metorialModelsEnabled,
       requiredFeatures,
       random: d.random,
 
@@ -209,7 +209,7 @@ class RouteServiceImpl {
       select: { features: true, provider: { select: { slug: true } } }
     });
 
-    let rules = d.principal.instance.settings.metorialProviderEnabled
+    let rules = d.principal.instance.settings.metorialModelsEnabled
       ? platformRules().filter(
           rule =>
             usableConnectionStatuses.includes(rule.connection.status) &&

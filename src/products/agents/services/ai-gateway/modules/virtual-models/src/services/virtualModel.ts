@@ -24,8 +24,19 @@ import { findCustomerDecisionConnection } from '../lib/decisionBackend';
 import { definitionTargets, invalidDefinition, parseDefinition } from '../lib/definition';
 import { virtualModelSlugTakenError } from '../lib/errors';
 import { forgetInstanceVirtualModels } from '../lib/lookup';
+import { instancePrincipal } from '../lib/principal';
+import { firstFreeSlug, slugFromName } from '../lib/slug';
+import { resolveSuggestedModel, type ResolvedSuggestion } from '../lib/suggestions';
+import { virtualModelTemplates } from '../definitions/templates';
 
 export type VirtualModelScope = { organization: Organization; instance: Instance };
+
+export type VirtualModelWarning = {
+  code: 'slug_shadows_model' | 'model_unavailable';
+  message: string;
+  parameter?: string;
+  model?: string;
+};
 
 export let virtualModelInclude = {
   currentVersion: true,
@@ -43,22 +54,60 @@ let scopeWhere = (scope: VirtualModelScope): Prisma.VirtualModelWhereInput => ({
 
 let normalizeSlug = (slug: string) => slug.trim().toLowerCase();
 
+export let unavailableWarnings = (
+  suggestions: Record<string, ResolvedSuggestion>
+): VirtualModelWarning[] =>
+  Object.entries(suggestions)
+    .filter(([, suggestion]) => !suggestion.available)
+    .map(([parameter, suggestion]) => ({
+      code: 'model_unavailable' as const,
+      message: `${suggestion.model} is not available in this instance yet. Connect a provider for it or pick another model.`,
+      parameter,
+      model: suggestion.model
+    }));
+
 class VirtualModelServiceImpl {
+  // Without a slug one is derived from the name, with `-2`, `-3`, ... if it is taken. Without a
+  // definition the virtual model starts on the standard model of the complexity-tiers template.
   async createVirtualModel(d: {
     scope: VirtualModelScope;
-    input: { slug: string; name: string; description?: string | null; definition: unknown };
+    input: { slug?: string; name: string; description?: string | null; definition?: unknown };
   }) {
-    let slug = normalizeSlug(d.input.slug);
-    this.assertSlugFormat(slug);
-    await this.assertSlugAvailable({ scope: d.scope, slug });
+    let requestedSlug = d.input.slug === undefined ? undefined : normalizeSlug(d.input.slug);
+    if (requestedSlug !== undefined) {
+      this.assertSlugFormat(requestedSlug);
+      await this.assertSlugAvailable({ scope: d.scope, slug: requestedSlug });
+    }
+
+    let baseSlug = requestedSlug ?? slugFromName(d.input.name);
+    let defaulted =
+      d.input.definition === undefined ? await this.defaultDefinition(d.scope) : undefined;
 
     let validated = await this.validateDefinition({
       scope: d.scope,
-      definition: d.input.definition,
-      slug
+      definition: defaulted?.definition ?? d.input.definition,
+      slug: baseSlug
     });
 
     let virtualModel = await withTransaction(async tdb => {
+      let slug =
+        requestedSlug ??
+        firstFreeSlug(
+          baseSlug,
+          new Set(
+            (
+              await tdb.virtualModel.findMany({
+                where: {
+                  ...scopeWhere(d.scope),
+                  archivedAt: null,
+                  slug: { startsWith: baseSlug }
+                },
+                select: { slug: true }
+              })
+            ).map(virtualModel => virtualModel.slug)
+          )
+        );
+
       let created = await tdb.virtualModel.create({
         data: {
           ...getId('virtualModel'),
@@ -89,7 +138,10 @@ class VirtualModelServiceImpl {
 
     await this.fireChanged(virtualModel, 'upserted');
 
-    return { virtualModel, warnings: validated.warnings };
+    return {
+      virtualModel,
+      warnings: [...(defaulted?.warnings ?? []), ...validated.warnings]
+    };
   }
 
   async getVirtualModelById(d: {
@@ -244,13 +296,15 @@ class VirtualModelServiceImpl {
 
     await this.validateDecision({ scope: d.scope, definition });
 
-    let warnings: string[] = [];
+    let warnings: VirtualModelWarning[] = [];
     if (d.slug) {
       let shadowed = await routeService.resolveModel({ model: d.slug }).catch(() => null);
       if (shadowed) {
-        warnings.push(
-          `"${d.slug}" also names the catalog model ${shadowed.model.slug}. Requests for "${d.slug}" in this instance use the virtual model.`
-        );
+        warnings.push({
+          code: 'slug_shadows_model',
+          message: `"${d.slug}" also names the catalog model ${shadowed.model.slug}. Requests for "${d.slug}" in this instance use the virtual model.`,
+          model: shadowed.model.slug
+        });
       }
     }
 
@@ -314,6 +368,23 @@ class VirtualModelServiceImpl {
         virtualModelOid: d.virtualModel.oid
       }
     });
+  }
+
+  private async defaultDefinition(scope: VirtualModelScope) {
+    let parameter = virtualModelTemplates.complexityTiers.parameters.find(
+      parameter => parameter.key == 'standard'
+    )!;
+    let suggestion = await resolveSuggestedModel({
+      principal: await instancePrincipal({ scope }),
+      parameter
+    });
+
+    let definition: VirtualModelDefinition = {
+      rules: [],
+      default: { models: [{ model: suggestion.model }] }
+    };
+
+    return { definition, warnings: unavailableWarnings({ standard: suggestion }) };
   }
 
   private assertSlugFormat(slug: string) {

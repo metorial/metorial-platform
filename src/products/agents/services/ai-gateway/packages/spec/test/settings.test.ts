@@ -29,9 +29,23 @@ describe('mergeSettings', () => {
   it('ignores undefined changes', () => {
     let merged = mergeSettings(
       { zeroDataRetention: { required: true } },
-      { zeroDataRetention: { required: undefined }, metorialProvider: undefined }
+      { zeroDataRetention: { required: undefined }, metorialModels: undefined }
     );
 
     expect(merged).toEqual({ zeroDataRetention: { required: true } });
+  });
+
+  it('replaces the guardrail policy as a whole and clears it with null', () => {
+    let current = {
+      guardrails: { pii: { input: 'redact' as const }, secrets: { input: 'block' as const } }
+    };
+
+    expect(mergeSettings(current, { guardrails: { secrets: { input: 'flag' } } })).toEqual({
+      guardrails: { secrets: { input: 'flag' } }
+    });
+    expect(mergeSettings(current, { guardrails: null })).toEqual({ guardrails: null });
+    expect(
+      resolveInstanceSettings(mergeSettings(current, { guardrails: null })).guardrails
+    ).toBe(null);
   });
 });

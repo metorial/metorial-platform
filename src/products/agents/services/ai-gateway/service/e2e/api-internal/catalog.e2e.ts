@@ -46,6 +46,7 @@ describe('ai-gateway catalog api', () => {
     let providers = await gateway.catalog.listProviders({});
     let anthropic = providers.items.find(provider => provider.slug == 'anthropic');
     expect(anthropic).toMatchObject({ supported: true });
+    expect(anthropic!.modelCount).toBeGreaterThan(0);
     expect(anthropic!.features).toContain('zdr');
     expect(providers.items.map(provider => provider.slug)).toEqual(
       expect.arrayContaining([...catalogProviders])

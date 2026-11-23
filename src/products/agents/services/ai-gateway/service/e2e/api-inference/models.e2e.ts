@@ -68,7 +68,7 @@ describe('ai-gateway models endpoint', () => {
   });
 
   it('lists nothing when the Metorial provider is off and no connection exists', async () => {
-    let tenant = await createTenant({ settings: { metorialProvider: { enabled: false } } });
+    let tenant = await createTenant({ settings: { metorialModels: { enabled: false } } });
     let token = await createToken(tenant);
 
     let page = await openaiClient(token.secret).models.list();
@@ -77,7 +77,7 @@ describe('ai-gateway models endpoint', () => {
   });
 
   it('lists only the models of the connected providers', async () => {
-    let tenant = await createTenant({ settings: { metorialProvider: { enabled: false } } });
+    let tenant = await createTenant({ settings: { metorialModels: { enabled: false } } });
     await createConnection(tenant, { providerSlug: 'openai' });
     let token = await createToken(tenant);
 

@@ -1,4 +1,11 @@
-import type { GatewayToken, Instance, Organization, Project } from '@mtsrc/ai-gateway-db';
+import type {
+  ConsumerLimits,
+  GatewayToken,
+  Instance,
+  Organization,
+  Project
+} from '@mtsrc/ai-gateway-db';
+import { resolveGuardrailPolicy } from '@mtsrc/ai-gateway-module-guardrails';
 import { resolveInstanceSettings, type GatewayPrincipal } from '@mtsrc/ai-gateway-spec';
 
 export type GatewayTokenForPrincipal = GatewayToken & {
@@ -21,14 +28,25 @@ export let projectRestrictions = (
     : null
 });
 
-export let tokenPrincipal = (gatewayToken: GatewayTokenForPrincipal): GatewayPrincipal => ({
+export let tokenPrincipal = (
+  gatewayToken: GatewayTokenForPrincipal,
+  consumerLimits: ConsumerLimits | null = null
+): GatewayPrincipal => ({
   token: {
     id: gatewayToken.id,
+    kind: gatewayToken.kind,
     consumerRef: gatewayToken.consumerRef,
     allowedModels: gatewayToken.allowedModels,
     limits: gatewayToken.limits,
-    metadata: gatewayToken.metadata
+    metadata: gatewayToken.metadata,
+    playground:
+      gatewayToken.kind == 'playground'
+        ? { ...gatewayToken.playground, actorRef: gatewayToken.createdByRef }
+        : null
   },
+  consumer: gatewayToken.consumerRef
+    ? { ref: gatewayToken.consumerRef, limits: consumerLimits?.limits ?? [] }
+    : null,
 
   organization: { id: gatewayToken.organization.id, ref: gatewayToken.organization.ref },
   project: {
@@ -43,5 +61,10 @@ export let tokenPrincipal = (gatewayToken: GatewayTokenForPrincipal): GatewayPri
     logRetentionDays: gatewayToken.instance.logRetentionDays,
     settings: resolveInstanceSettings(gatewayToken.instance.settings),
     limits: gatewayToken.instance.limits
-  }
+  },
+
+  guardrails: resolveGuardrailPolicy({
+    token: gatewayToken.guardrails,
+    instance: gatewayToken.instance.settings.guardrails ?? null
+  })
 });

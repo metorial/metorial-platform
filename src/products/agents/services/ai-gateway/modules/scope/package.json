@@ -16,6 +16,8 @@
     "@lowerdeck/service": "workspace:2.0.0",
     "@mtsrc/ai-gateway-db": "workspace:*",
     "@mtsrc/ai-gateway-events": "workspace:*",
+    "@mtsrc/ai-gateway-module-cache": "workspace:*",
+    "@mtsrc/ai-gateway-module-guardrails": "workspace:*",
     "@mtsrc/ai-gateway-spec": "workspace:*"
   },
   "devDependencies": {

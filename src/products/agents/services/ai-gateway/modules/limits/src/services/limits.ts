@@ -1,21 +1,12 @@
 import { Service } from '@lowerdeck/service';
+import { gatewayEventService } from '@mtsrc/ai-gateway-module-drains';
 import type { InferenceLimiter } from '@mtsrc/ai-gateway-module-inference';
-import { env } from '../env';
+import { getLimitStore } from '../internal/store';
 import { createLimitEventRecorder, type LimitEventRecorder } from '../lib/events';
 import { createGatewayLimiter } from '../lib/limiter';
-import { createRedisLimitStore } from '../lib/redisStore';
-import type { LimitStore } from '../lib/store';
-
-let createRedisClient = () => {
-  let url = env.service.REDIS_URL;
-
-  return new Bun.RedisClient(url?.replace('rediss://', 'redis://'), {
-    tls: url?.startsWith('rediss://')
-  });
-};
+import { createLimitTripRecorder } from '../lib/trips';
 
 class LimitsServiceImpl implements InferenceLimiter {
-  private store: LimitStore | undefined;
   private events: LimitEventRecorder | undefined;
   private limiter: InferenceLimiter | undefined;
 
@@ -31,18 +22,24 @@ class LimitsServiceImpl implements InferenceLimiter {
     await this.eventRecorder().ack(d);
   }
 
-  private limitStore() {
-    return (this.store ??= createRedisLimitStore(createRedisClient()));
-  }
-
   private eventRecorder() {
-    return (this.events ??= createLimitEventRecorder({ store: this.limitStore() }));
+    return (this.events ??= createLimitEventRecorder({ store: getLimitStore() }));
   }
 
   private gatewayLimiter() {
     return (this.limiter ??= createGatewayLimiter({
-      store: this.limitStore(),
-      events: this.eventRecorder()
+      store: getLimitStore(),
+      events: this.eventRecorder(),
+      trips: createLimitTripRecorder({
+        store: getLimitStore(),
+        record: async trip => {
+          await gatewayEventService.recordEvent({
+            instance: { id: trip.instanceId },
+            type: 'ai_gateway.limit.tripped',
+            payload: trip.payload
+          });
+        }
+      })
     }));
   }
 }

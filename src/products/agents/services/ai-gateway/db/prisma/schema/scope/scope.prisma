@@ -16,6 +16,7 @@ model Organization {
   gatewayTokens       GatewayToken[]
   providerConnections ProviderConnection[]
   virtualModels       VirtualModel[]
+  logDrains           LogDrain[]
 }
 
 model Project {
@@ -73,9 +74,14 @@ model Instance {
   projectOid BigInt
   project    Project @relation(fields: [projectOid], references: [oid])
 
-  gatewayTokens       GatewayToken[]
-  providerConnections ProviderConnection[]
-  virtualModels       VirtualModel[]
+  gatewayTokens        GatewayToken[]
+  providerConnections  ProviderConnection[]
+  virtualModels        VirtualModel[]
+  consumerLimits       ConsumerLimits[]
+  spendAlerts          SpendAlert[]
+  responseCacheEntries ResponseCacheEntry[]
+  logDrains            LogDrain[]
+  gatewayEvents        GatewayEventOutbox[]
 
   @@index([organizationOid])
   @@index([projectOid])

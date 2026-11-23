@@ -22,20 +22,25 @@ import {
 } from '@mtsrc/ai-gateway-request-features';
 import type {
   DecisionModelSlug,
+  ForcedSignals,
   GatewayPrincipal,
   ParameterOverrides,
+  PlaygroundSession,
   ProviderFeature,
   RequestMetadata,
   SignalValues,
   VirtualModelTarget
 } from '@mtsrc/ai-gateway-spec';
+import { createHash } from 'node:crypto';
 import { evaluateRules, type RuleTrace } from '../lib/cel';
 import { compiledDefinitionFor } from '../lib/compiledCache';
 import { resolveDecisionBackend } from '../lib/decisionBackend';
 import { definitionTargets } from '../lib/definition';
 import { decisionFailedError, noCompatibleTargetError } from '../lib/errors';
+import { coversAllSignals, resolveForcedSignals } from '../lib/forcedSignals';
 import {
   findActiveVirtualModel,
+  findVirtualModelVersion,
   getTargetProfiles,
   loadTargetProfiles,
   type ActiveVirtualModel
@@ -76,6 +81,7 @@ export type DecisionLog = {
   inputTokens: number;
   costUsd: number;
   signals: SignalValues | null;
+  forced?: string[];
   error: { code: DecisionErrorCode; message: string } | null;
 };
 
@@ -111,6 +117,32 @@ type Selection = {
 let requiredFeaturesOf = (principal: GatewayPrincipal): ProviderFeature[] =>
   principal.instance.settings.zdrRequired ? ['zdr'] : [];
 
+export let draftVersionId = (definition: unknown) =>
+  `draft_${createHash('sha256').update(JSON.stringify(definition)).digest('hex').slice(0, 24)}`;
+
+// A playground session pins one virtual model to a version or an unsaved draft, so requests for
+// its slug run that definition instead of the published one.
+let playgroundVirtualModel = async (d: {
+  principal: GatewayPrincipal;
+  model: string;
+  session: NonNullable<PlaygroundSession['virtualModel']>;
+}): Promise<ActiveVirtualModel | null> => {
+  let pinned = await findVirtualModelVersion({
+    instanceId: d.principal.instance.id,
+    virtualModelId: d.session.id,
+    versionId: d.session.draftDefinition ? undefined : d.session.versionId
+  });
+  if (!pinned || pinned.slug != d.model.trim().toLowerCase()) return null;
+  if (!d.session.draftDefinition) return pinned;
+
+  return {
+    ...pinned,
+    versionId: draftVersionId(d.session.draftDefinition),
+    versionNumber: 0,
+    definition: d.session.draftDefinition
+  };
+};
+
 class VirtualModelRoutingServiceImpl {
   async route(d: {
     principal: GatewayPrincipal;
@@ -120,16 +152,31 @@ class VirtualModelRoutingServiceImpl {
     metadata: RequestMetadata;
     random?: () => number;
   }): Promise<GatewayRoute> {
-    let virtualModel = await findActiveVirtualModel({
-      instanceId: d.principal.instance.id,
-      slug: d.model
-    });
+    let playground = d.principal.token.playground;
+    let metadata = { ...playground?.metadata, ...d.metadata };
+
+    let pinned = playground?.virtualModel
+      ? await playgroundVirtualModel({
+          principal: d.principal,
+          model: d.model,
+          session: playground.virtualModel
+        })
+      : null;
+
+    let virtualModel =
+      pinned ??
+      (await findActiveVirtualModel({
+        instanceId: d.principal.instance.id,
+        slug: d.model
+      }));
     if (virtualModel) {
       return await this.routeVirtual({
         ...d,
+        metadata,
         virtualModel,
         summary: summarizeRequest(d.dialect, d.body),
-        useCaches: true
+        useCaches: true,
+        forcedSignals: pinned ? playground?.virtualModel?.forcedSignals : undefined
       });
     }
 
@@ -159,11 +206,18 @@ class VirtualModelRoutingServiceImpl {
     useCaches: boolean;
     resolveCandidates?: boolean;
     presetSignals?: SignalValues;
+    forcedSignals?: ForcedSignals;
     random?: () => number;
     now?: Date;
   }): Promise<GatewayRoute> {
     let { virtualModel, principal } = d;
     let random = d.random ?? Math.random;
+
+    let forced = resolveForcedSignals({
+      definition: virtualModel.definition,
+      forced: d.forcedSignals
+    });
+    let forcedNames = forced ? Object.keys(forced) : undefined;
 
     if (
       !isModelAllowed({
@@ -210,6 +264,22 @@ class VirtualModelRoutingServiceImpl {
         return d.presetSignals;
       }
 
+      if (forced && coversAllSignals({ definition, values: forced })) {
+        decision = {
+          model: config.model,
+          source: null,
+          cached: false,
+          latencyMs: 0,
+          inputTokens: 0,
+          costUsd: 0,
+          signals: forced,
+          forced: forcedNames,
+          error: null
+        };
+
+        return forced;
+      }
+
       let state = buildDecisionState(d.summary, config.context);
       let startedAt = Date.now();
       let source: DecisionLog['source'] = null;
@@ -237,6 +307,8 @@ class VirtualModelRoutingServiceImpl {
           ? await decisionMemo(`${virtualModel.versionId}:${decisionStateHash(state)}`, run)
           : { value: await run(), cached: false };
 
+        let signals = forced ? { ...value.signals, ...forced } : value.signals;
+
         decision = {
           model: config.model,
           source,
@@ -244,7 +316,8 @@ class VirtualModelRoutingServiceImpl {
           latencyMs: cached ? Date.now() - startedAt : value.latencyMs,
           inputTokens: cached ? 0 : value.inputTokens,
           costUsd: cached ? 0 : value.costUsd,
-          signals: value.signals,
+          signals,
+          ...(forcedNames ? { forced: forcedNames } : {}),
           error: null
         };
 
@@ -255,7 +328,7 @@ class VirtualModelRoutingServiceImpl {
           });
         }
 
-        return value.signals;
+        return signals;
       } catch (error) {
         let code: DecisionErrorCode = isDecisionError(error) ? error.code : 'unavailable';
         let message = error instanceof Error ? error.message : String(error);
@@ -410,6 +483,7 @@ class VirtualModelRoutingServiceImpl {
   // which preserves provider prompt caches. The pin is dropped for a request the pinned model
   // cannot handle (an image arriving mid-conversation, for example).
   private async selectWithStickiness(d: {
+    principal: GatewayPrincipal;
     virtualModel: ActiveVirtualModel;
     summary: RequestSummary;
     metadata: RequestMetadata;
@@ -428,8 +502,11 @@ class VirtualModelRoutingServiceImpl {
 
     let fresh = null as Selection | null;
 
+    let keyPrefix =
+      d.principal.token.kind == 'playground' ? `playground:${d.principal.token.id}:` : '';
+
     let { value: pinned, cached } = await stickyMemo(
-      `${d.virtualModel.versionId}:${stickyValue}`,
+      `${keyPrefix}${d.virtualModel.versionId}:${stickyValue}`,
       async setTTL => {
         fresh = await d.select();
         if (!fresh.targets.length) throw new ServiceError(noCompatibleTargetError());

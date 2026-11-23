@@ -2,6 +2,7 @@ import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import { db, type Prisma } from '@mtsrc/ai-gateway-db';
+import { getProviderModelCounts } from '../lib/modelCounts';
 import { routableModelStatuses } from '../lib/status';
 
 export let modelInclude = { lab: true } as const;
@@ -26,7 +27,17 @@ class CatalogServiceImpl {
 
   async listProviders() {
     return Paginator.create(({ prisma }) =>
-      prisma(async opts => await db.provider.findMany({ ...opts, where: { removedAt: null } }))
+      prisma(async opts => {
+        let [providers, counts] = await Promise.all([
+          db.provider.findMany({ ...opts, where: { removedAt: null } }),
+          getProviderModelCounts({})
+        ]);
+
+        return providers.map(provider => ({
+          ...provider,
+          modelCount: counts[provider.id] ?? 0
+        }));
+      })
     );
   }
 
@@ -36,7 +47,13 @@ class CatalogServiceImpl {
     });
     if (!provider) throw new ServiceError(notFoundError('provider'));
 
-    return provider;
+    let counts = await getProviderModelCounts({});
+
+    return { ...provider, modelCount: counts[provider.id] ?? 0 };
+  }
+
+  async getProviderModelCounts() {
+    return await getProviderModelCounts({});
   }
 
   async listModels(d: { labSlug?: string; kind?: string; search?: string } = {}) {

@@ -1,5 +1,6 @@
 export { allVirtualModelTemplates, virtualModelTemplates } from './definitions/templates';
 export type { RuleTrace } from './lib/cel';
+export type { ResolvedSuggestion } from './lib/suggestions';
 export {
   virtualModelTemplate,
   type TemplateParameter,
@@ -7,6 +8,7 @@ export {
 } from './lib/definitions/template';
 export {
   decisionFailedError,
+  invalidForcedSignalsError,
   invalidVirtualModelError,
   noCompatibleTargetError,
   virtualModelSlugTakenError

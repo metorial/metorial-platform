@@ -1,0 +1,61 @@
+enum SpendAlertScope {
+  instance
+  token
+  consumer
+}
+
+model SpendAlert {
+  oid BigInt @id
+  id  String @unique
+
+  scope       SpendAlertScope
+  limitId     String
+  consumerRef String?
+
+  thresholds   Int[]
+  notifyAdmins Boolean  @default(true)
+  memberRefs   String[]
+
+  enabled Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tokenOid BigInt?
+  token    GatewayToken? @relation(fields: [tokenOid], references: [oid], onDelete: Cascade)
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  triggers SpendAlertTrigger[]
+
+  @@index([instanceOid])
+  @@index([tokenOid])
+}
+
+model SpendAlertTrigger {
+  oid BigInt @id
+  id  String @unique
+
+  windowStart DateTime
+  windowEnd   DateTime
+  threshold   Int
+
+  usedUsd  Float
+  limitUsd Float
+  enforced Boolean
+
+  // False when a higher threshold crossed in the same evaluation was sent instead.
+  notified      Boolean   @default(false)
+  deliveredAt   DateTime?
+  deliveryError String?
+
+  createdAt DateTime @default(now())
+
+  alertOid BigInt
+  alert    SpendAlert @relation(fields: [alertOid], references: [oid], onDelete: Cascade)
+
+  @@unique([alertOid, windowStart, threshold])
+  @@index([deliveredAt])
+  @@index([createdAt])
+}

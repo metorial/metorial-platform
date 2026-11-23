@@ -1,6 +1,6 @@
 import { createCachedFunction } from '@lowerdeck/cache';
 import { db } from '@mtsrc/ai-gateway-db';
-import type { GatewayPrincipal } from '@mtsrc/ai-gateway-spec';
+import type { GatewayPrincipal, GatewayTokenKind } from '@mtsrc/ai-gateway-spec';
 import { env } from '../env';
 import { isTokenScopeArchived, tokenPrincipal } from './buildPrincipal';
 
@@ -9,6 +9,7 @@ let negativeCacheTtlSeconds = 30;
 
 export type CachedGatewayToken = {
   id: string;
+  kind: GatewayTokenKind;
   secretHash: string;
 
   expiresAt: Date | null;
@@ -20,6 +21,9 @@ export type CachedGatewayToken = {
 export let organizationCacheTag = (organizationId: string) => `organization:${organizationId}`;
 
 export let instanceCacheTag = (instanceId: string) => `instance:${instanceId}`;
+
+export let consumerCacheTag = (d: { instanceId: string; consumerRef: string }) =>
+  `consumer:${d.instanceId}:${d.consumerRef}`;
 
 export let getCachedGatewayToken = createCachedFunction<
   { prefix: string },
@@ -33,7 +37,15 @@ export let getCachedGatewayToken = createCachedFunction<
     o
       ? [
           organizationCacheTag(o.principal.organization.id),
-          instanceCacheTag(o.principal.instance.id)
+          instanceCacheTag(o.principal.instance.id),
+          ...(o.principal.consumer
+            ? [
+                consumerCacheTag({
+                  instanceId: o.principal.instance.id,
+                  consumerRef: o.principal.consumer.ref
+                })
+              ]
+            : [])
         ]
       : [],
 
@@ -47,14 +59,26 @@ export let getCachedGatewayToken = createCachedFunction<
       return null;
     }
 
+    let consumerLimits = gatewayToken.consumerRef
+      ? await db.consumerLimits.findUnique({
+          where: {
+            instanceOid_consumerRef: {
+              instanceOid: gatewayToken.instanceOid,
+              consumerRef: gatewayToken.consumerRef
+            }
+          }
+        })
+      : null;
+
     return {
       id: gatewayToken.id,
+      kind: gatewayToken.kind,
       secretHash: gatewayToken.secretHash,
 
       expiresAt: gatewayToken.expiresAt,
       revokedAt: gatewayToken.revokedAt,
 
-      principal: tokenPrincipal(gatewayToken)
+      principal: tokenPrincipal(gatewayToken, consumerLimits)
     };
   }
 });

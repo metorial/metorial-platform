@@ -1,9 +1,10 @@
 import type { Dialect } from '@mtsrc/ai-gateway-dialects';
-import type {
-  GatewayLimit,
-  GatewayPrincipal,
-  GatewayUsage,
-  PlatformLimit
+import {
+  resolveInstanceSettings,
+  type GatewayLimit,
+  type GatewayPrincipal,
+  type GatewayUsage,
+  type PlatformLimit
 } from '@mtsrc/ai-gateway-spec';
 import { createLimitEventRecorder } from '../src/lib/events';
 import { createGatewayLimiter } from '../src/lib/limiter';
@@ -25,23 +26,40 @@ export let createClock = (start = noon) => {
   };
 };
 
+export type LimitInput = Omit<GatewayLimit, 'id' | 'mode'> &
+  Partial<Pick<GatewayLimit, 'id' | 'mode'>>;
+
+export let withIds = (limits: LimitInput[] = [], prefix = 'lim'): GatewayLimit[] =>
+  limits.map((limit, i) => ({
+    ...limit,
+    id: limit.id ?? `${prefix}_${i}`,
+    mode: limit.mode ?? 'enforce'
+  }));
+
 export let principalWith = (
   d: {
-    token?: GatewayLimit[];
-    instance?: GatewayLimit[];
+    token?: LimitInput[];
+    consumer?: LimitInput[];
+    instance?: LimitInput[];
     platform?: PlatformLimit[];
     tokenId?: string;
+    consumerRef?: string;
     instanceId?: string;
     projectId?: string;
   } = {}
 ): GatewayPrincipal => ({
   token: {
     id: d.tokenId ?? 'agtk_1',
-    consumerRef: null,
+    kind: 'standard',
+    consumerRef: d.consumer ? (d.consumerRef ?? 'csm_1') : null,
     allowedModels: [],
-    limits: d.token ?? [],
-    metadata: {}
+    limits: withIds(d.token, 'tok'),
+    metadata: {},
+    playground: null
   },
+  consumer: d.consumer
+    ? { ref: d.consumerRef ?? 'csm_1', limits: withIds(d.consumer, 'csm') }
+    : null,
   organization: { id: 'agor_1', ref: 'org' },
   project: {
     id: d.projectId ?? 'agpr_1',
@@ -54,13 +72,8 @@ export let principalWith = (
     id: d.instanceId ?? 'agin_1',
     ref: 'instance',
     logRetentionDays: 30,
-    limits: d.instance ?? [],
-    settings: {
-      contentLogging: { enabled: false, retentionDays: 7 },
-      metorialProviderEnabled: true,
-      fallbacksEnabled: true,
-      zdrRequired: false
-    }
+    limits: withIds(d.instance, 'ins'),
+    settings: resolveInstanceSettings({})
   }
 });
 

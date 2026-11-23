@@ -12,17 +12,32 @@ export let virtualModelTemplates = {
       {
         key: 'cheap',
         name: 'Cheap model',
-        description: 'Handles trivial and simple requests.'
+        description: 'Handles trivial and simple requests.',
+        suggestedModels: [
+          'openai/gpt-5.4-nano',
+          'anthropic/claude-haiku-5.5',
+          'google/gemini-3.5-flash-lite'
+        ]
       },
       {
         key: 'standard',
         name: 'Standard model',
-        description: 'Handles everything in between.'
+        description: 'Handles everything in between.',
+        suggestedModels: [
+          'anthropic/claude-sonnet-5.5',
+          'openai/gpt-5.5',
+          'google/gemini-3.8-flash'
+        ]
       },
       {
         key: 'premium',
         name: 'Premium model',
-        description: 'Handles hard and expert requests.'
+        description: 'Handles hard and expert requests.',
+        suggestedModels: [
+          'anthropic/claude-opus-5.5',
+          'openai/gpt-5.5-pro',
+          'google/gemini-4-neon'
+        ]
       }
     ],
     build: models => ({
@@ -66,9 +81,36 @@ export let virtualModelTemplates = {
       'A decision model recognizes the kind of task and sends coding and writing to models that are best at them.',
     usesDecisionModel: true,
     parameters: [
-      { key: 'coding', name: 'Coding model', description: 'Writes, reviews and debugs code.' },
-      { key: 'writing', name: 'Writing model', description: 'Drafts and edits prose.' },
-      { key: 'general', name: 'General model', description: 'Handles everything else.' }
+      {
+        key: 'coding',
+        name: 'Coding model',
+        description: 'Writes, reviews and debugs code.',
+        suggestedModels: [
+          'anthropic/claude-sonnet-5.5',
+          'openai/gpt-5.3-codex',
+          'google/gemini-4-neon'
+        ]
+      },
+      {
+        key: 'writing',
+        name: 'Writing model',
+        description: 'Drafts and edits prose.',
+        suggestedModels: [
+          'anthropic/claude-opus-5.5',
+          'openai/gpt-5.5',
+          'google/gemini-3.8-flash'
+        ]
+      },
+      {
+        key: 'general',
+        name: 'General model',
+        description: 'Handles everything else.',
+        suggestedModels: [
+          'openai/gpt-5.5',
+          'anthropic/claude-sonnet-5.5',
+          'google/gemini-3.8-flash'
+        ]
+      }
     ],
     build: models => ({
       decision: { model: defaultDecisionModel, onError: 'default' },
@@ -109,12 +151,22 @@ export let virtualModelTemplates = {
       {
         key: 'standard',
         name: 'Standard model',
-        description: 'Handles normal-sized requests.'
+        description: 'Handles normal-sized requests.',
+        suggestedModels: [
+          'anthropic/claude-haiku-5.5',
+          'openai/gpt-5.4-mini',
+          'google/gemini-3.5-flash'
+        ]
       },
       {
         key: 'long_context',
         name: 'Long-context model',
-        description: 'Handles requests above roughly 64k input tokens.'
+        description: 'Handles requests above roughly 64k input tokens.',
+        suggestedModels: [
+          'google/gemini-4-neon',
+          'anthropic/claude-sonnet-5.5',
+          'openai/gpt-5.5'
+        ]
       }
     ],
     build: models => ({
@@ -139,9 +191,23 @@ export let virtualModelTemplates = {
       {
         key: 'planner',
         name: 'Planner model',
-        description: 'Reads the task and makes the plan.'
+        description: 'Reads the task and makes the plan.',
+        suggestedModels: [
+          'anthropic/claude-opus-5.5',
+          'openai/gpt-5.5',
+          'google/gemini-4-neon'
+        ]
       },
-      { key: 'executor', name: 'Executor model', description: 'Runs the tool-calling steps.' }
+      {
+        key: 'executor',
+        name: 'Executor model',
+        description: 'Runs the tool-calling steps.',
+        suggestedModels: [
+          'anthropic/claude-haiku-5.5',
+          'openai/gpt-5.4-mini',
+          'google/gemini-3.5-flash'
+        ]
+      }
     ],
     build: models => ({
       rules: [

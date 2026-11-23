@@ -1,0 +1,72 @@
+enum LogDrainProvider {
+  webhook
+  otlp
+  datadog
+  splunk
+  s3
+}
+
+enum LogDrainStatus {
+  active
+  paused_by_user
+  paused_by_error
+}
+
+model LogDrain {
+  oid BigInt @id
+  id  String @unique
+
+  name     String
+  provider LogDrainProvider
+
+  /// [LogDrainConfig]
+  config Json
+
+  nebulaSecretId String
+  secretHint     String?
+
+  /// [LogDrainFilter]
+  filter         Json    @default("{}")
+  includeContent Boolean @default(false)
+
+  status        LogDrainStatus @default(active)
+  statusMessage String?
+
+  lastDeliveredAt DateTime?
+  lagSeconds      Int?
+
+  // Deleted drains are kept so the drain service sees the deletion through changesSince.
+  deletedAt DateTime?
+  // Set on every change but delivery progress, which the drain service already knows about.
+  changedAt DateTime  @default(now())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  organizationOid BigInt
+  organization    Organization @relation(fields: [organizationOid], references: [oid])
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@index([instanceOid])
+  @@index([status, oid])
+  @@index([changedAt, oid])
+}
+
+// Collected only; nothing consumes these yet and they expire after the cleanup retention.
+model GatewayEventOutbox {
+  oid BigInt @id
+  id  String @unique
+
+  type String
+
+  /// [GatewayEventPayload]
+  payload Json
+
+  createdAt DateTime @default(now())
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@index([createdAt])
+}

@@ -63,6 +63,18 @@ describe('ai-gateway virtual model api', () => {
     );
   });
 
+  it('derives a free slug and a default definition from the name', async () => {
+    let name = `Support Router ${uniqueId('vm')}`;
+
+    let first = await gateway.virtualModel.create({ ...tenant.scope, name });
+    let second = await gateway.virtualModel.create({ ...tenant.scope, name });
+
+    expect(first.slug).toMatch(/^support-router-/);
+    expect(second.slug).toBe(`${first.slug}-2`);
+    expect(first.currentVersion).toMatchObject({ number: 1 });
+    expect(first.currentVersion!.targetModelSlugs.length).toBeGreaterThan(0);
+  });
+
   it('gets and lists virtual models', async () => {
     let own = await createVirtualModel();
     await createVirtualModel();
@@ -204,6 +216,15 @@ describe('ai-gateway virtual model api', () => {
       expect(templates.items.map(template => template.slug)).toEqual(
         expect.arrayContaining(['complexity-tiers', 'long-context', 'task-specialists'])
       );
+      for (let template of templates.items) {
+        for (let parameter of template.parameters) {
+          expect(typeof parameter.available).toBe('boolean');
+          if (!parameter.suggestedModels.includes(parameter.suggestedModel)) {
+            expect(parameter.available).toBe(true);
+          }
+        }
+        expect(template.decision === null).toBe(!template.usesDecisionModel);
+      }
     });
 
     it('creates a virtual model from a template', async () => {
@@ -212,7 +233,7 @@ describe('ai-gateway virtual model api', () => {
         templateSlug: 'long-context',
         slug: slug(),
         name: 'From template',
-        models: { standard: catalogModels.haiku, long_context: catalogModels.sonnet }
+        parameters: { standard: catalogModels.haiku, long_context: catalogModels.sonnet }
       });
 
       expect(created.currentVersion!.number).toBe(1);
@@ -221,14 +242,32 @@ describe('ai-gateway virtual model api', () => {
       );
     });
 
-    it('rejects unknown templates', async () => {
+    it('fills parameters that are not given with the suggested models', async () => {
+      let created = await gateway.virtualModel.createFromTemplate({
+        ...tenant.scope,
+        templateSlug: 'long-context',
+        name: 'Suggested'
+      });
+
+      expect(created.currentVersion!.number).toBe(1);
+      expect(created.currentVersion!.targetModelSlugs.length).toBeGreaterThan(0);
+    });
+
+    it('rejects unknown templates and parameters', async () => {
       await expect(
         gateway.virtualModel.createFromTemplate({
           ...tenant.scope,
           templateSlug: 'no-such-template',
           slug: slug(),
+          name: 'Nope'
+        })
+      ).rejects.toThrow();
+      await expect(
+        gateway.virtualModel.createFromTemplate({
+          ...tenant.scope,
+          templateSlug: 'long-context',
           name: 'Nope',
-          models: {}
+          parameters: { not_a_parameter: catalogModels.haiku }
         })
       ).rejects.toThrow();
     });

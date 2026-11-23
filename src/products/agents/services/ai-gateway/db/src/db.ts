@@ -45,6 +45,8 @@ declare global {
     type GatewayLimits = Spec.GatewayLimit[];
     type PlatformLimits = Spec.PlatformLimit[];
     type GatewayTokenMetadata = Spec.GatewayTokenMetadata;
+    type PlaygroundSession = Spec.PlaygroundSession;
+    type GuardrailPolicy = Spec.GuardrailPolicy;
     type CatalogSyncCounts = Spec.CatalogSyncCounts;
     type ModelCapabilities = Spec.ModelCapabilities;
     type OfferingVariant = Spec.OfferingVariant;
@@ -53,6 +55,11 @@ declare global {
     type ProviderFeatures = Spec.ProviderFeatures;
     type ConnectionPricingOverride = Spec.ConnectionPricingOverride;
     type VirtualModelDefinition = Spec.VirtualModelDefinition;
+    type GatewayUsage = Spec.GatewayUsage;
+    type ResponseCacheModel = { id?: string; slug: string; labSlug: string };
+    type LogDrainConfig = Spec.LogDrainConfig;
+    type LogDrainFilter = Spec.LogDrainFilter;
+    type GatewayEventPayload = Spec.GatewayEventPayload;
   }
 }
 

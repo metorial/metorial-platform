@@ -13,6 +13,7 @@ import { recordConnectionCheck, type ConnectionCheckTrigger } from './history';
 import { readConnectionSecret } from './nebula';
 import { applyCheckResult, type ConnectionCheckState } from './schedule';
 import { getCachedCredentials } from './secretCache';
+import { recordStatusChangeEvent } from './statusEvent';
 
 let hourMs = 60 * 60 * 1000;
 
@@ -103,6 +104,7 @@ export let recheckConnection = async (d: {
   await recordCheck({ connection, trigger: d.trigger, ...check });
 
   if (connection.status != d.connection.status) {
+    await recordStatusChangeEvent({ previous: d.connection, connection });
     await Events.fire('credentials.connection.changed:after', {
       connectionId: connection.id,
       instanceId: connection.instance.id,

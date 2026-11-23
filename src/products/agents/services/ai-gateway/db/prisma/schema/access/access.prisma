@@ -1,9 +1,17 @@
+enum GatewayTokenKind {
+  standard
+  playground
+}
+
 model GatewayToken {
   oid BigInt @id
   id  String @unique
 
   prefix     String @unique
   secretHash String
+
+  kind         GatewayTokenKind @default(standard)
+  createdByRef String?
 
   name        String
   consumerRef String?
@@ -15,6 +23,14 @@ model GatewayToken {
 
   /// [GatewayTokenMetadata]
   metadata Json @default("{}")
+
+  /// [PlaygroundSession]
+  playground Json?
+
+  /// [GuardrailPolicy]
+  guardrails Json?
+
+  lastUsedUserAgent String?
 
   lastUsedAt DateTime?
   expiresAt  DateTime?
@@ -28,6 +44,25 @@ model GatewayToken {
   instanceOid BigInt
   instance    Instance @relation(fields: [instanceOid], references: [oid])
 
+  spendAlerts SpendAlert[]
+
   @@index([organizationOid])
-  @@index([instanceOid])
+  @@index([instanceOid, kind])
+  @@index([kind, expiresAt])
+}
+
+model ConsumerLimits {
+  oid BigInt @id
+
+  consumerRef String
+
+  /// [GatewayLimits]
+  limits Json @default("[]")
+
+  updatedAt DateTime @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@unique([instanceOid, consumerRef])
 }

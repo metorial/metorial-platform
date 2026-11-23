@@ -15,7 +15,12 @@ export let ID = createIdGenerator({
   connectionCheck: idType.sorted('agcc_'),
   virtualModel: idType.sorted('agvm_'),
   virtualModelVersion: idType.sorted('agvv_'),
-  billingWindow: idType.sorted('agbw_')
+  billingWindow: idType.sorted('agbw_'),
+  spendAlert: idType.sorted('agsa_'),
+  spendAlertTrigger: idType.sorted('agst_'),
+  responseCacheEntry: idType.sorted('agrc_'),
+  logDrain: idType.sorted('agld_'),
+  gatewayEvent: idType.sorted('agev_')
 });
 
 let workerIdBits = 12;

@@ -11,7 +11,9 @@ describe('ai-gateway token api', () => {
       name: 'Backend',
       consumerRef: 'user_1',
       allowedModels: ['anthropic/*'],
-      limits: [{ metric: 'tokens', amount: 1000, interval: '1d' }],
+      limits: [
+        { id: 'daily', metric: 'tokens', amount: 1000, interval: '1d', mode: 'enforce' }
+      ],
       metadata: { team: 'search' }
     });
 
@@ -20,7 +22,9 @@ describe('ai-gateway token api', () => {
       name: 'Backend',
       consumerRef: 'user_1',
       allowedModels: ['anthropic/*'],
-      limits: [{ metric: 'tokens', amount: 1000, interval: '1d' }],
+      limits: [
+        { id: 'daily', metric: 'tokens', amount: 1000, interval: '1d', mode: 'enforce' }
+      ],
       metadata: { team: 'search' },
       instance: { id: tenant.instance.id, projectId: tenant.project.id },
       revokedAt: null,
@@ -63,6 +67,26 @@ describe('ai-gateway token api', () => {
     expect(byConsumer.items.map(token => token.id)).toEqual([a.id]);
   });
 
+  it('keeps playground sessions out of the token list', async () => {
+    let own = await createTenant();
+    let token = await createToken(own);
+    let session = await gateway.gatewayToken.createPlaygroundSession({
+      ...own.scope,
+      actorRef: 'mem_1'
+    });
+
+    expect(session).toMatchObject({ object: 'ai_gateway#playground_session' });
+    expect(session.secret).toBeTruthy();
+    expect(new Date(session.expiresAt).getTime()).toBeGreaterThan(Date.now());
+    expect((await inferenceRest(session.secret).get('/v1/models')).status).toBe(200);
+
+    let all = await gateway.gatewayToken.list({
+      organizationId: own.organization.id,
+      instanceId: own.instance.id
+    });
+    expect(all.items.map(listed => listed.id)).toEqual([token.id]);
+  });
+
   it('paginates the token list', async () => {
     let own = await createTenant();
     await Promise.all([createToken(own), createToken(own), createToken(own)]);
@@ -93,13 +117,15 @@ describe('ai-gateway token api', () => {
       gatewayTokenId: token.id,
       name: 'Renamed',
       allowedModels: ['openai/gpt-6'],
-      limits: [{ metric: 'requests', amount: 5, interval: '1m' }],
+      limits: [
+        { id: 'burst', metric: 'requests', amount: 5, interval: '1m', mode: 'monitor' }
+      ],
       expiresAt
     });
     expect(updated).toMatchObject({
       name: 'Renamed',
       allowedModels: ['openai/gpt-6'],
-      limits: [{ metric: 'requests', amount: 5, interval: '1m' }]
+      limits: [{ id: 'burst', metric: 'requests', amount: 5, interval: '1m', mode: 'monitor' }]
     });
     expect(new Date(updated.expiresAt!).getTime()).toBe(expiresAt.getTime());
 
@@ -139,7 +165,11 @@ describe('ai-gateway token api', () => {
   it('rejects invalid token input', async () => {
     await expect(createToken(tenant, { name: '' })).rejects.toThrow();
     await expect(
-      createToken(tenant, { limits: [{ metric: 'requests', amount: -1, interval: '1h' }] })
+      createToken(tenant, {
+        limits: [
+          { id: 'neg', metric: 'requests', amount: -1, interval: '1h', mode: 'enforce' }
+        ]
+      })
     ).rejects.toThrow();
   });
 });

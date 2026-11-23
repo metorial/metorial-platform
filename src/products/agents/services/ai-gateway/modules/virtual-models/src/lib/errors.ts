@@ -12,6 +12,12 @@ export let virtualModelSlugTakenError = createError({
   message: 'A virtual model with this slug already exists in the instance.'
 });
 
+export let invalidForcedSignalsError = createError({
+  status: 400,
+  code: 'invalid_forced_signals',
+  message: 'The forced signals do not match the virtual model definition.'
+});
+
 export let decisionFailedError = createError({
   status: 502,
   code: 'decision_failed',

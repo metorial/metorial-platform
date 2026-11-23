@@ -2,6 +2,11 @@ export type ScopeChange = 'upserted' | 'limits_changed' | 'restrictions_changed'
 
 export type ConnectionChange = 'upserted' | 'status_changed' | 'archived';
 
+export type LimitListOwner =
+  | { scope: 'instance'; instanceOid: bigint }
+  | { scope: 'token'; instanceOid: bigint; tokenOid: bigint }
+  | { scope: 'consumer'; instanceOid: bigint; consumerRef: string };
+
 export type AiGatewayEvents = {
   'scope.organization.changed:after': { organizationId: string; change: ScopeChange };
   'scope.project.changed:after': {
@@ -29,4 +34,11 @@ export type AiGatewayEvents = {
   };
 
   'catalog.synced:after': { fingerprint: string };
+
+  // Fired inside the writing transaction; a listener that throws rejects the change.
+  'limits.list.changed:after': {
+    owner: LimitListOwner;
+    previousLimits: { id: string; metric: string }[];
+    limits: { id: string; metric: string }[];
+  };
 };

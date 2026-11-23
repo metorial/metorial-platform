@@ -47,6 +47,7 @@ import {
   updateConnectionSecret
 } from '../lib/nebula';
 import { forgetCachedCredentials } from '../lib/secretCache';
+import { recordStatusChangeEvent } from '../lib/statusEvent';
 import { connectionCheckSingleQueue } from '../queues/connectionCheck';
 
 export { connectionInclude };
@@ -60,7 +61,8 @@ let rejectedCredentialsError = (
   new ServiceError(
     badRequestError({
       code: 'invalid_provider_credentials',
-      message: `${definition.name} rejected the credentials${result.message ? `: ${result.message}` : '.'}`
+      message: `${definition.name} rejected the credentials${result.message ? `: ${result.message}` : '.'}`,
+      details: { provider_message: result.message ?? null }
     })
   );
 
@@ -74,7 +76,7 @@ class ProviderConnectionServiceImpl {
     scope: ConnectionScope;
     input: {
       providerSlug: string;
-      name: string;
+      name?: string;
       description?: string | null;
       priority?: number;
       credentials: unknown;
@@ -118,7 +120,7 @@ class ProviderConnectionServiceImpl {
       data: {
         ...ids,
 
-        name: d.input.name,
+        name: d.input.name?.trim() || (await this.defaultName({ scope: d.scope, provider })),
         description: d.input.description,
         priority: d.input.priority,
         config: parsed.config,
@@ -270,6 +272,7 @@ class ProviderConnectionServiceImpl {
     forgetCachedCredentials(connection.id);
 
     await recordCheck({ connection, trigger: 'updated', ...check });
+    await recordStatusChangeEvent({ previous: d.connection, connection });
     await this.fireChanged(connection, 'upserted');
 
     return connection;
@@ -300,6 +303,7 @@ class ProviderConnectionServiceImpl {
       include: connectionInclude
     });
 
+    await recordStatusChangeEvent({ previous: d.connection, connection });
     await this.fireChanged(connection, 'status_changed');
 
     if (d.enabled) return await recheckConnection({ connection, trigger: 'manual' });
@@ -395,6 +399,29 @@ class ProviderConnectionServiceImpl {
       pricingOverride:
         d.pricingOverride === undefined ? undefined : (d.pricingOverride ?? Prisma.DbNull)
     };
+  }
+
+  // Names are not unique, so two concurrent creates picking the same default is harmless.
+  private async defaultName(d: { scope: ConnectionScope; provider: Provider }) {
+    let taken = new Set(
+      (
+        await db.providerConnection.findMany({
+          where: {
+            ...scopeWhere(d.scope),
+            archivedAt: null,
+            name: { startsWith: d.provider.name }
+          },
+          select: { name: true }
+        })
+      ).map(connection => connection.name)
+    );
+
+    if (!taken.has(d.provider.name)) return d.provider.name;
+
+    for (let suffix = 2; ; suffix++) {
+      let name = `${d.provider.name} ${suffix}`;
+      if (!taken.has(name)) return name;
+    }
   }
 
   private async getProviderRow(slug: string) {
