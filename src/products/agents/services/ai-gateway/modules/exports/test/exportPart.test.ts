@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 let state = vi.hoisted(() => ({
   row: null as Record<string, any> | null,
   logs: [] as Record<string, any>[],
-  exportPage: undefined as unknown as (d: { cursor?: string; limit: number }) => unknown
+  exportPage: undefined as unknown as (d: {
+    cursor?: string;
+    limit: number;
+    maxBytes?: number;
+  }) => unknown,
+  pageBudgets: [] as (number | undefined)[]
 }));
 
 let matches = (row: Record<string, any>, where: Record<string, any>): boolean =>
@@ -57,6 +62,7 @@ vi.mock('../src/env', () => ({
   env: { service: { REDIS_URL: 'redis://test' }, storage: {}, exports: { bucket: 'test' } }
 }));
 
+import { csvLine, logCsvColumns } from '../src/lib/encode';
 import { runExportPart } from '../src/queues/exportPart';
 import { ExportUploadNotFoundError, type ExportStore } from '../src/lib/store';
 
@@ -84,7 +90,8 @@ let memoryStore = () => {
       uploads.delete(uploadId);
     },
     abort: async (_key, uploadId) => void uploads.delete(uploadId),
-    put: async (key, data) => void objects.set(key, data),
+    put: async (key, data) => void objects.set(key, Buffer.from(data)),
+    get: async key => objects.get(key) ?? null,
     head: async key => (objects.has(key) ? { size: objects.get(key)!.length } : null),
     delete: async key => void objects.delete(key),
     listUploads: async () => [],
@@ -94,7 +101,7 @@ let memoryStore = () => {
   return { store, uploads, objects };
 };
 
-let log = (index: number) => ({
+let log = (index: number, metadata: Record<string, string> = {}) => ({
   id: `agil_${index}`,
   token_id: 'agtk_1',
   consumer_id: null,
@@ -112,7 +119,7 @@ let log = (index: number) => ({
   cost: { total_usd: 0.01, customer_usd: 0, metorial_usd: 0.01, decision_usd: 0 },
   timing: { received_at: '2026-11-22T10:00:00.000Z', total_ms: 10 },
   request: { user_agent: 'test' },
-  metadata: {}
+  metadata
 });
 
 let exportRow = (overrides: Record<string, unknown> = {}) => ({
@@ -130,6 +137,9 @@ let exportRow = (overrides: Record<string, unknown> = {}) => ({
   uploadId: null,
   parts: [],
   cursor: null,
+  carry: null,
+  carryKey: null,
+  readComplete: false,
   rows: 0n,
   bytes: 0n,
   truncated: false,
@@ -141,9 +151,17 @@ let exportRow = (overrides: Record<string, unknown> = {}) => ({
   ...overrides
 });
 
-let pageThrough = (d: { cursor?: string; limit: number }) => {
+let pageThrough = (d: { cursor?: string; limit: number; maxBytes?: number }) => {
+  state.pageBudgets.push(d.maxBytes);
+
   let start = d.cursor ? Number(d.cursor) : 0;
-  let items = state.logs.slice(start, start + d.limit);
+  let items: Record<string, any>[] = [];
+  let size = 0;
+  for (let item of state.logs.slice(start, start + d.limit)) {
+    if (items.length && size >= (d.maxBytes ?? Infinity)) break;
+    items.push(item);
+    size += JSON.stringify(item).length;
+  }
   let end = start + items.length;
 
   return {
@@ -154,12 +172,15 @@ let pageThrough = (d: { cursor?: string; limit: number }) => {
   };
 };
 
-// Each CSV log row is well over 100 bytes, so a 100-byte part holds one page of two logs.
-let partBytes = 100;
+// CSV log rows are a few hundred bytes, so parts cut through rows.
+let partBytes = 256;
 
-let runToEnd = async (store: ExportStore, options: { maxRows?: number } = {}) => {
+let runToEnd = async (
+  store: ExportStore,
+  options: { maxRows?: number; partBytes?: number } = {}
+) => {
   let outcomes: string[] = [];
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 50; i++) {
     let result = await runExportPart({ exportId: 'agex_1', store, partBytes, ...options });
     outcomes.push(result.outcome);
     if (result.outcome != 'continue') break;
@@ -173,17 +194,22 @@ let csvRows = (text: string) =>
     .split('\n')
     .filter(line => !line.startsWith('id,'));
 
+let partSizes = () => state.row!.parts.map((part: { size: number }) => part.size);
+
 beforeEach(() => {
   state.row = exportRow();
+  state.pageBudgets = [];
   state.logs = Array.from({ length: 5 }, (_, index) => log(index));
   state.exportPage = pageThrough;
 });
 
 describe('runExportPart', () => {
-  it('writes one part per run, with the CSV header only in the first part', async () => {
+  it('cuts every part but the last at exactly the part size, with one CSV header', async () => {
     let { store, uploads, objects } = memoryStore();
 
-    expect(await runToEnd(store)).toEqual(['continue', 'continue', 'completed']);
+    let outcomes = await runToEnd(store);
+    expect(outcomes.at(-1)).toBe('completed');
+    expect(outcomes.slice(0, -1).every(outcome => outcome == 'continue')).toBe(true);
 
     let file = objects.get('exports/agin_1/agex_1.csv')!.toString();
     expect(file.match(/^id,received_at,/gm)).toHaveLength(1);
@@ -203,8 +229,116 @@ describe('runExportPart', () => {
       attempts: 0,
       truncated: false
     });
-    expect(state.row!.parts.map((part: { number: number }) => part.number)).toEqual([1, 2, 3]);
+    let sizes = partSizes();
+    expect(sizes.length).toBeGreaterThan(2);
+    expect(sizes.slice(0, -1).every((size: number) => size == partBytes)).toBe(true);
+    expect(sizes.at(-1)).toBeLessThanOrEqual(partBytes);
+    expect(state.row!.parts.map((part: { number: number }) => part.number)).toEqual(
+      sizes.map((_: number, index: number) => index + 1)
+    );
     expect(uploads.size).toBe(0);
+    expect([...objects.keys()]).toEqual(['exports/agin_1/agex_1.csv']);
+  });
+
+  it('reads pages within the room left in the part', async () => {
+    let { store } = memoryStore();
+
+    await runExportPart({ exportId: 'agex_1', store, partBytes: 1000 });
+
+    let header = Buffer.byteLength(csvLine(logCsvColumns));
+    expect(state.pageBudgets[0]).toBe(1000 - header);
+    expect(state.pageBudgets.slice(1).every(budget => budget! < 1000 - header)).toBe(true);
+  });
+
+  it('keeps the carry on the export row', async () => {
+    let { store, objects } = memoryStore();
+    let mib = 1024 * 1024;
+    state.logs = [log(0, { blob: 'x'.repeat(3 * mib) })];
+    state.row = exportRow({ format: 'jsonl', objectKey: 'exports/agin_1/agex_1.jsonl' });
+
+    expect(await runExportPart({ exportId: 'agex_1', store, partBytes: mib })).toEqual({
+      outcome: 'continue',
+      nextPart: 2
+    });
+    expect(state.row!.carryKey).toBeNull();
+    expect(state.row!.carry.length).toBeGreaterThan(mib);
+
+    expect(await runToEnd(store, { partBytes: mib })).toEqual([
+      'continue',
+      'continue',
+      'completed'
+    ]);
+
+    let file = objects.get('exports/agin_1/agex_1.jsonl')!;
+    expect(JSON.parse(file.toString()).metadata.blob).toHaveLength(3 * mib);
+    expect(partSizes().slice(0, 3)).toEqual([mib, mib, mib]);
+    expect([...objects.keys()]).toEqual(['exports/agin_1/agex_1.jsonl']);
+    expect(state.row).toMatchObject({ rows: 1n, carry: null, carryKey: null });
+  });
+
+  it('stores a very large carry in object storage', async () => {
+    let { store, objects } = memoryStore();
+    let mib = 1024 * 1024;
+    state.logs = [log(0, { blob: 'x'.repeat(3 * mib) })];
+    state.row = exportRow({ format: 'jsonl', objectKey: 'exports/agin_1/agex_1.jsonl' });
+
+    expect(
+      await runExportPart({
+        exportId: 'agex_1',
+        store,
+        partBytes: mib,
+        inlineCarryBytes: 1024
+      })
+    ).toEqual({ outcome: 'continue', nextPart: 2 });
+    expect(state.row).toMatchObject({
+      carry: null,
+      carryKey: 'exports/agin_1/agex_1.jsonl.carry-0'
+    });
+    expect(objects.has('exports/agin_1/agex_1.jsonl.carry-0')).toBe(true);
+  });
+
+  it('rebuilds the same part and carry after a worker died before recording them', async () => {
+    let { store, objects } = memoryStore();
+    let mib = 1024 * 1024;
+    state.logs = [log(0, { blob: 'x'.repeat(3 * mib) }), log(1)];
+    state.row = exportRow({ format: 'jsonl', objectKey: 'exports/agin_1/agex_1.jsonl' });
+
+    await expect(
+      runExportPart({
+        exportId: 'agex_1',
+        store,
+        partBytes: mib,
+        onStep: step => {
+          if (step == 'carrySaved') throw new Error('worker died');
+        }
+      })
+    ).rejects.toThrow('worker died');
+    expect(state.row).toMatchObject({ parts: [], carryKey: null, rows: 0n });
+
+    expect((await runToEnd(store, { partBytes: mib })).at(-1)).toBe('completed');
+
+    let lines = objects.get('exports/agin_1/agex_1.jsonl')!.toString().trim().split('\n');
+    expect(lines.map(line => JSON.parse(line).id)).toEqual(['agil_0', 'agil_1']);
+  });
+
+  it('fails an export whose carried bytes are gone', async () => {
+    let { store } = memoryStore();
+    state.row = exportRow({
+      status: 'running',
+      uploadId: 'up_gone',
+      parts: [{ number: 1, etag: 'etag_1', size: partBytes, rows: 2 }],
+      cursor: '2',
+      carryKey: 'exports/agin_1/agex_1.csv.carry-0'
+    });
+
+    expect(await runExportPart({ exportId: 'agex_1', store, partBytes })).toEqual({
+      outcome: 'failed'
+    });
+    expect(state.row).toMatchObject({
+      status: 'failed',
+      error: 'The data buffered for the next part was lost.',
+      carryKey: null
+    });
   });
 
   it('writes an export without rows in one put, since parts cannot be empty', async () => {
@@ -220,7 +354,7 @@ describe('runExportPart', () => {
   it('stops at the row cap and ends the file with a truncation marker', async () => {
     let { store, objects } = memoryStore();
 
-    expect(await runToEnd(store, { maxRows: 3 })).toEqual(['continue', 'completed']);
+    expect((await runToEnd(store, { maxRows: 3 })).at(-1)).toBe('completed');
 
     let lines = objects.get('exports/agin_1/agex_1.csv')!.toString().trim().split('\n');
     expect(lines.at(-1)).toMatch(/^# truncated: The export stopped after 3 rows/);
@@ -279,7 +413,7 @@ describe('runExportPart', () => {
     expect(state.row).toMatchObject({ leaseOwner: null, parts: [], rows: 0n });
     expect(state.row!.uploadId).toBeTruthy();
 
-    expect(await runToEnd(store)).toEqual(['continue', 'continue', 'completed']);
+    expect((await runToEnd(store)).at(-1)).toBe('completed');
 
     let file = objects.get('exports/agin_1/agex_1.csv')!.toString();
     expect(file.match(/^id,received_at,/gm)).toHaveLength(1);

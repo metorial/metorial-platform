@@ -23,14 +23,18 @@ model GatewayExport {
 
   includeContent Boolean @default(false)
 
-  objectKey String
-  uploadId  String?
+  objectKey    String
+  uploadId     String?
   /// [GatewayExportParts]
-  parts     Json    @default("[]")
-  cursor    String?
-  rows      BigInt  @default(0)
-  bytes     BigInt  @default(0)
-  truncated Boolean @default(false)
+  parts        Json    @default("[]")
+  cursor       String?
+  /// Encoded bytes past the end of the last part, written at the start of the next one.
+  carry        Bytes?
+  carryKey     String?
+  readComplete Boolean @default(false)
+  rows         BigInt  @default(0)
+  bytes        BigInt  @default(0)
+  truncated    Boolean @default(false)
 
   leaseOwner     String?
   leaseExpiresAt DateTime?

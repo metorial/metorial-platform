@@ -36,10 +36,21 @@ import {
   truncationLine
 } from '../lib/encode';
 import { env } from '../env';
-import { ExportUploadNotFoundError, getExportStore, type ExportStore } from '../lib/store';
+import {
+  deleteExportObjects,
+  exportCarryKey,
+  ExportUploadNotFoundError,
+  getExportStore,
+  type ExportStore
+} from '../lib/store';
 
 export let exportLeaseMs = 2 * 60_000;
-export let exportPartBytes = 16 * 1024 * 1024;
+// Every part but the last has exactly this size, which meets every provider's multipart rules,
+// including those that require equal part sizes.
+export let exportPartBytes = 50 * 1024 * 1024;
+// A carry is the tail of the rows that crossed the part boundary. Stored bodies fit in one MongoDB
+// document (16 MB), so a normal tail stays on the export row; only an exceptional one leaves it.
+let inlineCarryBytes = 32 * 1024 * 1024;
 let exportMaxAttempts = 5;
 let breakdownRowLimit = 100;
 
@@ -49,11 +60,11 @@ export type ExportPartOutcome =
 
 type ClaimedExport = GatewayExport & { instance: Instance & { organization: Organization } };
 
-type PartContent = {
-  text: string;
+type ReadResult = {
+  chunks: Buffer[];
   rows: number;
   cursor: string | null;
-  done: boolean;
+  readComplete: boolean;
   truncated: boolean;
 };
 
@@ -96,12 +107,12 @@ let fail = async (record: GatewayExport, owner: string, error: string, store: Ex
     where: guarded(record.id, owner),
     data: { status: 'failed', error, leaseOwner: null, leaseExpiresAt: null }
   });
-  if (!failed.count || !record.uploadId) return;
+  if (!failed.count) return;
 
-  await store.abort(record.objectKey, record.uploadId).catch(() => {});
+  await deleteExportObjects(store, record).catch(() => {});
   await db.gatewayExport.updateMany({
     where: { id: record.id, status: 'failed' },
-    data: { uploadId: null }
+    data: { uploadId: null, carry: null, carryKey: null }
   });
 };
 
@@ -119,7 +130,7 @@ let usageFilterOf = (record: GatewayExport): UsageFilter => ({
 let isTimelineGroupBy = (groupBy: UsageGroupBy): groupBy is UsageTimelineGroupBy =>
   (usageTimelineGroupBys as readonly UsageGroupBy[]).includes(groupBy);
 
-let readUsage = async (record: ClaimedExport): Promise<PartContent> => {
+let readUsage = async (record: ClaimedExport): Promise<ReadResult> => {
   let format = record.format as ExportFormat;
   let groupBy = (record.groupBy ?? undefined) as UsageGroupBy | undefined;
   let interval = (record.interval ?? undefined) as ExportInterval | undefined;
@@ -155,10 +166,14 @@ let readUsage = async (record: ClaimedExport): Promise<PartContent> => {
     );
 
     return {
-      text: recordLines({ format, columns: timelineCsvColumns, records, header: true }),
+      chunks: [
+        Buffer.from(
+          recordLines({ format, columns: timelineCsvColumns, records, header: true })
+        )
+      ],
       rows: records.length,
       cursor: null,
-      done: true,
+      readComplete: true,
       truncated: false
     };
   }
@@ -176,31 +191,39 @@ let readUsage = async (record: ClaimedExport): Promise<PartContent> => {
   let records = rows.map(({ label, ...row }) => breakdownRowToRecord(row, label));
 
   return {
-    text: recordLines({ format, columns: breakdownCsvColumns, records, header: true }),
+    chunks: [
+      Buffer.from(recordLines({ format, columns: breakdownCsvColumns, records, header: true }))
+    ],
     rows: records.length,
     cursor: null,
-    done: true,
+    readComplete: true,
     truncated: false
   };
 };
 
-// Reads log pages from the saved cursor until the part is full or the logs run out.
+// Reads log pages from the saved cursor until the carry and the new rows fill a part, or the logs
+// run out.
 let readLogs = async (d: {
   record: ClaimedExport;
   owner: string;
   partBytes: number;
   maxRows: number;
-}): Promise<PartContent> => {
+  carryBytes: number;
+}): Promise<ReadResult> => {
   let { record } = d;
   let format = record.format as ExportFormat;
   let pageSize = record.includeContent ? maxExportContentPageSize : maxExportPageSize;
 
-  let chunks: string[] = [];
-  let size = 0;
+  let chunks: Buffer[] = [];
+  let size = d.carryBytes;
   let rows = 0;
   let cursor = record.cursor;
 
-  if (format == 'csv' && !record.parts.length) chunks.push(csvLine(logCsvColumns));
+  if (format == 'csv' && !record.parts.length) {
+    let header = Buffer.from(csvLine(logCsvColumns));
+    chunks.push(header);
+    size += header.length;
+  }
 
   while (size < d.partBytes) {
     let page = await inferenceLogExportService.exportPage({
@@ -210,28 +233,32 @@ let readLogs = async (d: {
       filter: usageFilterOf(record),
       includeContent: record.includeContent,
       cursor: cursor ?? undefined,
-      limit: Math.min(pageSize, d.maxRows - Number(record.rows) - rows)
+      limit: Math.min(pageSize, d.maxRows - Number(record.rows) - rows),
+      maxBytes: d.partBytes - size
     });
 
-    let text = logLines({
-      format,
-      logs: page.items,
-      tokenNames: page.tokenNames,
-      consumers: page.consumers,
-      header: false
-    });
-    chunks.push(text);
-    size += Buffer.byteLength(text);
+    let chunk = Buffer.from(
+      logLines({
+        format,
+        logs: page.items,
+        tokenNames: page.tokenNames,
+        consumers: page.consumers,
+        header: false
+      })
+    );
+    chunks.push(chunk);
+    size += chunk.length;
     rows += page.items.length;
 
-    if (!page.nextCursor)
-      return { text: chunks.join(''), rows, cursor, done: true, truncated: false };
+    if (!page.nextCursor) {
+      return { chunks, rows, cursor, readComplete: true, truncated: false };
+    }
     cursor = page.nextCursor;
 
     let totalRows = Number(record.rows) + rows;
     if (totalRows >= d.maxRows || Number(record.bytes) + size >= exportMaxBytes) {
-      chunks.push(truncationLine({ format, rows: totalRows }));
-      return { text: chunks.join(''), rows, cursor, done: true, truncated: true };
+      chunks.push(Buffer.from(truncationLine({ format, rows: totalRows })));
+      return { chunks, rows, cursor, readComplete: true, truncated: true };
     }
 
     await db.gatewayExport.updateMany({
@@ -240,7 +267,29 @@ let readLogs = async (d: {
     });
   }
 
-  return { text: chunks.join(''), rows, cursor, done: false, truncated: false };
+  return { chunks, rows, cursor, readComplete: false, truncated: false };
+};
+
+let loadCarry = async (record: GatewayExport, store: ExportStore) => {
+  if (record.carry) return Buffer.from(record.carry);
+  if (record.carryKey) return await store.get(record.carryKey);
+  return Buffer.alloc(0);
+};
+
+let saveCarry = async (d: {
+  record: GatewayExport;
+  store: ExportStore;
+  part: number;
+  data: Buffer;
+  inlineBytes: number;
+}) => {
+  if (d.data.length <= d.inlineBytes) {
+    return { carry: d.data.length ? Buffer.from(d.data) : null, carryKey: null };
+  }
+
+  let carryKey = exportCarryKey(d.record.objectKey, d.part);
+  await d.store.put(carryKey, d.data, { contentType: 'application/octet-stream' });
+  return { carry: null, carryKey };
 };
 
 export type ExportPartOptions = {
@@ -248,9 +297,10 @@ export type ExportPartOptions = {
   store: ExportStore;
   partBytes?: number;
   maxRows?: number;
+  inlineCarryBytes?: number;
   // Test hook: throwing here simulates a worker dying between a step and its checkpoint.
   onStep?: (
-    step: 'uploadStarted' | 'partUploaded',
+    step: 'uploadStarted' | 'partUploaded' | 'carrySaved',
     d: { part?: number }
   ) => Promise<void> | void;
 };
@@ -276,16 +326,32 @@ let runClaimed = async (
     return { outcome: 'failed' };
   }
 
-  let content: PartContent;
+  let carry = await loadCarry(record, store);
+  if (!carry) {
+    await fail(record, owner, 'The data buffered for the next part was lost.', store);
+    return { outcome: 'failed' };
+  }
+
+  let partBytes = options.partBytes ?? exportPartBytes;
+
+  let read: ReadResult;
   try {
-    content =
-      record.kind == 'usage'
+    read = record.readComplete
+      ? {
+          chunks: [],
+          rows: 0,
+          cursor: record.cursor,
+          readComplete: true,
+          truncated: record.truncated
+        }
+      : record.kind == 'usage'
         ? await readUsage(record)
         : await readLogs({
             record,
             owner,
-            partBytes: options.partBytes ?? exportPartBytes,
-            maxRows: options.maxRows ?? exportMaxRows
+            partBytes,
+            maxRows: options.maxRows ?? exportMaxRows,
+            carryBytes: carry.length
           });
   } catch (error) {
     if (!isServiceError(error)) throw error;
@@ -293,7 +359,11 @@ let runClaimed = async (
     return { outcome: 'failed' };
   }
 
-  let data = Buffer.from(content.text);
+  let data = Buffer.concat([carry, ...read.chunks]);
+  let body = data.subarray(0, partBytes);
+  let rest = data.subarray(partBytes);
+  let done = read.readComplete && !rest.length;
+
   let contentType = exportMimeTypes[record.format as ExportFormat];
   let parts = [...record.parts];
   let uploadId = record.uploadId;
@@ -316,7 +386,7 @@ let runClaimed = async (
     return { outcome: completed.count ? 'completed' : 'lost' };
   }
 
-  if (data.length) {
+  if (body.length) {
     if (!uploadId) {
       uploadId = await store.start(record.objectKey, { contentType });
       await options.onStep?.('uploadStarted', {});
@@ -332,18 +402,29 @@ let runClaimed = async (
     }
 
     let number = parts.length + 1;
-    let uploaded = await store.uploadPart(record.objectKey, uploadId, number, data);
+    let uploaded = await store.uploadPart(record.objectKey, uploadId, number, body);
     await options.onStep?.('partUploaded', { part: number });
 
-    let receipt = { number, etag: uploaded.etag, size: uploaded.size, rows: content.rows };
+    let nextCarry = await saveCarry({
+      record,
+      store,
+      part: number + 1,
+      data: rest,
+      inlineBytes: options.inlineCarryBytes ?? inlineCarryBytes
+    });
+    await options.onStep?.('carrySaved', { part: number + 1 });
+
+    let receipt = { number, etag: uploaded.etag, size: uploaded.size, rows: read.rows };
     let committed = await db.gatewayExport.updateMany({
       where: guarded(record.id, owner),
       data: {
         parts: [...parts, receipt],
-        cursor: content.cursor,
-        rows: { increment: content.rows },
+        cursor: read.cursor,
+        ...nextCarry,
+        readComplete: read.readComplete,
+        rows: { increment: read.rows },
         bytes: { increment: uploaded.size },
-        truncated: content.truncated,
+        truncated: read.truncated,
         attempts: 0,
         leaseExpiresAt: leaseUntil()
       }
@@ -351,9 +432,10 @@ let runClaimed = async (
     if (!committed.count) return { outcome: 'lost' };
 
     parts.push(receipt);
+    if (record.carryKey) await store.delete(record.carryKey).catch(() => {});
   }
 
-  if (!content.done) {
+  if (!done) {
     await release(record.id, owner);
     return { outcome: 'continue', nextPart: parts.length + 1 };
   }
@@ -390,8 +472,10 @@ let runClaimed = async (
   return { outcome: completed.count ? 'completed' : 'lost' };
 };
 
-// Each run writes at most one part of the export's multipart upload. Every write to the export row
-// is guarded by the lease, so a worker that lost it changes nothing.
+// Each run writes at most one part of the export's multipart upload: the previous run's carry plus
+// new rows, cut at exactly `partBytes`, with the bytes past the cut carried into the next run. A
+// part and its carry are recorded together, and every write to the export row is guarded by the
+// lease, so a worker that lost it changes nothing and a retry rebuilds the same part.
 export let runExportPart = async (options: ExportPartOptions): Promise<ExportPartOutcome> => {
   let owner = randomBytes(12).toString('hex');
   if (!(await claim(options.exportId, owner))) return { outcome: 'busy' };
@@ -407,8 +491,8 @@ export let runExportPart = async (options: ExportPartOptions): Promise<ExportPar
 export let exportPartQueue = createQueue<{ exportId: string; part: number }>({
   name: 'aig/export/part',
   redisUrl: env.service.REDIS_URL,
-  // Exports are user-triggered and each job is a single bounded part.
-  workerOpts: { concurrency: 5 }
+  // Each job holds a whole part in memory.
+  workerOpts: { concurrency: 1 }
 });
 
 export let exportPartProcessor = exportPartQueue.process(async data => {

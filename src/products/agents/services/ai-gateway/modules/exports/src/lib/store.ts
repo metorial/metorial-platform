@@ -18,6 +18,7 @@ export type ExportStore = {
   ): Promise<void>;
   abort(key: string, uploadId: string): Promise<void>;
   put(key: string, data: Buffer, d: { contentType: string }): Promise<void>;
+  get(key: string): Promise<Buffer | null>;
   head(key: string): Promise<{ size: number } | null>;
   delete(key: string): Promise<void>;
   listUploads(prefix: string): Promise<ExportUpload[]>;
@@ -25,6 +26,24 @@ export type ExportStore = {
 };
 
 export class ExportUploadNotFoundError extends Error {}
+
+// The carry for part n alternates between two keys, so writing the next carry never replaces the
+// one the current part was built from.
+export let exportCarryKey = (objectKey: string, part: number) =>
+  `${objectKey}.carry-${part % 2}`;
+
+export let exportCarryKeys = (objectKey: string) => [
+  exportCarryKey(objectKey, 0),
+  exportCarryKey(objectKey, 1)
+];
+
+export let deleteExportObjects = async (
+  store: ExportStore,
+  d: { objectKey: string; uploadId: string | null }
+) => {
+  if (d.uploadId) await store.abort(d.objectKey, d.uploadId);
+  for (let key of [d.objectKey, ...exportCarryKeys(d.objectKey)]) await store.delete(key);
+};
 
 let isNotFound = (error: unknown) =>
   error instanceof ObjectStorageError && error.statusCode == 404;
@@ -79,6 +98,15 @@ export let objectStorageExportStore = (
     put: async (key, data, d) => {
       await ensureBucket();
       await client.putObject(bucket, key, data, d.contentType);
+    },
+
+    get: async key => {
+      try {
+        return (await client.getObject(bucket, key)).data;
+      } catch (error) {
+        if (isNotFound(error)) return null;
+        throw error;
+      }
     },
 
     head: async key => {

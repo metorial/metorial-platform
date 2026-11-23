@@ -1,6 +1,7 @@
 import { eventually, eventuallyWithCron, expectServiceError, uniqueId } from '@metorial/e2e';
 import { db, getId } from '@mtsrc/ai-gateway-db';
 import { exportExpirationCron, exportStalledCron } from '@mtsrc/ai-gateway-module-exports';
+import { inferenceLogExportService } from '@mtsrc/ai-gateway-module-logs';
 import { getStore, type InferenceLogDocument } from '@mtsrc/ai-gateway-store';
 import { describe, expect, it } from 'vitest';
 import { gateway } from '../support/client';
@@ -284,5 +285,51 @@ describe('ai-gateway export api', () => {
       { timeoutMs: 120_000 }
     );
     expect((await fetch(url)).status).not.toBe(200);
+  });
+
+  it('stops a log page at its byte budget without skipping rows', async () => {
+    let tenant = await createTenant();
+    let token = await createToken(tenant);
+    let from = new Date(Date.now() - hourMs);
+    let instance = await db.instance.findUniqueOrThrow({ where: { id: tenant.instance.id } });
+
+    let seeded = await seedLogs({
+      tenant,
+      tokenId: token.id,
+      receivedAts: [1, 2, 3, 4].map(second => new Date(from.getTime() + second * 1000)),
+      hasContent: true
+    });
+
+    let page = (cursor?: string, maxBytes?: number) =>
+      inferenceLogExportService.exportPage({
+        organizationId: tenant.organization.id,
+        instanceId: tenant.instance.id,
+        instanceOid: instance.oid,
+        filter: { from, to: new Date() },
+        includeContent: true,
+        cursor,
+        maxBytes
+      });
+
+    let whole = await page();
+    expect(whole.items).toHaveLength(4);
+    expect(whole.nextCursor).toBeNull();
+
+    let budget = JSON.stringify(whole.items[0]).length + 1;
+    let ids: string[] = [];
+    let cursor: string | undefined;
+    let pages = 0;
+    do {
+      let next = await page(cursor, budget);
+      expect(next.items.length).toBeLessThanOrEqual(2);
+      expect(next.items.every(item => item.content)).toBe(true);
+      ids.push(...next.items.map(item => item.id));
+      cursor = next.nextCursor ?? undefined;
+      pages++;
+    } while (cursor);
+
+    expect(ids).toEqual(seeded.map(log => log._id));
+    expect(pages).toBe(2);
+    expect((await page(undefined, 1)).items).toHaveLength(1);
   });
 });

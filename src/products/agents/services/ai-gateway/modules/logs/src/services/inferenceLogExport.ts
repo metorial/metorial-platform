@@ -11,14 +11,17 @@ import {
 import { decodeLogCursor, encodeLogCursor } from '../lib/cursor';
 import { exportCursorMatch } from '../lib/exportCursor';
 import { usageFilterMatch } from '../lib/filter';
-import { toPublicInferenceLog } from '../lib/publicShape';
+import { toPublicInferenceLog, type PublicInferenceLog } from '../lib/publicShape';
 
 export let maxExportPageSize = 2000;
 
-// Stored bodies can be large, so pages that carry them stay small enough for one RPC response.
 export let maxExportContentPageSize = 100;
 
+// Bodies are loaded a few at a time so a page with content stops close to its byte budget.
+let contentBatchSize = 5;
+
 class InferenceLogExportServiceImpl {
+  // `maxBytes` bounds the page by the JSON size of its rows; a page always holds at least one row.
   async exportPage(d: {
     organizationId: string;
     instanceId: string;
@@ -27,6 +30,7 @@ class InferenceLogExportServiceImpl {
     includeContent?: boolean;
     cursor?: string;
     limit?: number;
+    maxBytes?: number;
   }) {
     if (!isStoreConfigured()) {
       throw new ServiceError(
@@ -56,20 +60,21 @@ class InferenceLogExportServiceImpl {
       .limit(limit + 1)
       .lean<InferenceLogDocument[]>();
 
-    let hasMore = logs.length > limit;
-    let page = logs.slice(0, limit);
-    let last = page[page.length - 1];
+    let candidates = logs.slice(0, limit);
+    let { items, included } = await this.collect({ ...d, logs: candidates });
+
+    let hasMore = logs.length > limit || included.length < candidates.length;
+    let last = included[included.length - 1];
 
     let consumerRefs = [
-      ...new Set(page.flatMap(log => (log.consumerRef ? [log.consumerRef] : [])))
+      ...new Set(included.flatMap(log => (log.consumerRef ? [log.consumerRef] : [])))
     ];
 
-    let [contents, tokens, consumers] = await Promise.all([
-      this.loadContents({ ...d, logs: page }),
+    let [tokens, consumers] = await Promise.all([
       db.gatewayToken.findMany({
         where: {
           instanceOid: d.instanceOid,
-          id: { in: [...new Set(page.map(log => log.tokenId))] }
+          id: { in: [...new Set(included.map(log => log.tokenId))] }
         },
         select: { id: true, name: true }
       }),
@@ -82,9 +87,7 @@ class InferenceLogExportServiceImpl {
     ]);
 
     return {
-      items: page.map(log =>
-        toPublicInferenceLog(log, { content: d.includeContent ? contents.get(log._id) : null })
-      ),
+      items,
       tokenNames: Object.fromEntries(tokens.map(token => [token.id, token.name])),
       consumers: Object.fromEntries(
         consumers.map(consumer => [
@@ -94,6 +97,43 @@ class InferenceLogExportServiceImpl {
       ),
       nextCursor: hasMore && last ? encodeLogCursor(last) : null
     };
+  }
+
+  private async collect(d: {
+    organizationId: string;
+    includeContent?: boolean;
+    maxBytes?: number;
+    logs: InferenceLogDocument[];
+  }) {
+    let budget = d.maxBytes ?? Infinity;
+    let batchSize = d.includeContent ? contentBatchSize : d.logs.length;
+
+    let items: PublicInferenceLog[] = [];
+    let included: InferenceLogDocument[] = [];
+    let size = 0;
+
+    for (
+      let start = 0;
+      start < d.logs.length && (size < budget || !included.length);
+      start += batchSize
+    ) {
+      let batch = d.logs.slice(start, start + batchSize);
+      let contents = await this.loadContents({ ...d, logs: batch });
+
+      for (let log of batch) {
+        if (included.length && size >= budget) break;
+
+        let item = toPublicInferenceLog(log, {
+          content: d.includeContent ? contents.get(log._id) : null
+        });
+        if (Number.isFinite(budget)) size += JSON.stringify(item).length;
+
+        items.push(item);
+        included.push(log);
+      }
+    }
+
+    return { items, included };
   }
 
   private async loadContents(d: {

@@ -18,7 +18,7 @@ import {
   type GatewayExportFilter,
   type UsageGroupBy
 } from '@mtsrc/ai-gateway-spec';
-import { getExportStore } from '../lib/store';
+import { deleteExportObjects, getExportStore } from '../lib/store';
 import { exportPartQueue } from '../queues/exportPart';
 
 let dayMs = 24 * 60 * 60 * 1000;
@@ -187,10 +187,7 @@ class GatewayExportServiceImpl {
 
     let store = getExportStore();
     if (store && gatewayExport.status == 'cancelled') {
-      if (gatewayExport.uploadId) {
-        await store.abort(gatewayExport.objectKey, gatewayExport.uploadId);
-      }
-      await store.delete(gatewayExport.objectKey);
+      await deleteExportObjects(store, gatewayExport);
     }
 
     return gatewayExport;

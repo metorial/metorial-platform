@@ -2,7 +2,7 @@ import { createCron } from '@lowerdeck/cron';
 import { combineQueueProcessors, createQueue, hourlyPacedDelay } from '@lowerdeck/queue';
 import { db } from '@mtsrc/ai-gateway-db';
 import { env } from '../env';
-import { getExportStore } from '../lib/store';
+import { deleteExportObjects, getExportStore } from '../lib/store';
 
 let pageSize = 500;
 
@@ -68,12 +68,7 @@ export let exportExpirationSingleProcessor = exportExpirationSingleQueue.process
     if (!gatewayExport || gatewayExport.expiresAt > new Date()) return;
 
     let store = getExportStore();
-    if (store) {
-      if (gatewayExport.uploadId) {
-        await store.abort(gatewayExport.objectKey, gatewayExport.uploadId);
-      }
-      await store.delete(gatewayExport.objectKey);
-    }
+    if (store) await deleteExportObjects(store, gatewayExport);
 
     await db.gatewayExport.deleteMany({ where: { oid: gatewayExport.oid } });
   }
