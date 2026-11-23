@@ -1,7 +1,13 @@
 import { v } from '@lowerdeck/validation';
 import { Presenter } from '@metorial/presenter';
 import { aiGatewayConfigType } from '../../types';
-import { aiGatewayLimitsSchema, presentAiGatewayLimit } from './_shared';
+import {
+  aiGatewayLimitsSchema,
+  aiGatewayLimitUsageFields,
+  presentAiGatewayLimit,
+  presentAiGatewayLimitUsage
+} from './_shared';
+import { aiGatewayGuardrailPolicySchema, presentAiGatewayGuardrailPolicy } from './guardrail';
 
 let restrictionSchema = (description: string) =>
   v.nullable(
@@ -15,7 +21,7 @@ let restrictionSchema = (description: string) =>
   );
 
 export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
-  .presenter(async ({ config: { instance, project } }) => ({
+  .presenter(async ({ config: { instance, project, limitUsage, inferenceUrl } }) => ({
     object: 'ai_gateway.config' as const,
 
     log_retention_days: instance.logRetentionDays,
@@ -24,16 +30,23 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
         enabled: instance.settings.contentLogging.enabled,
         retention_days: instance.settings.contentLogging.retentionDays
       },
-      metorial_provider: { enabled: instance.settings.metorialProviderEnabled },
+      metorial_models: { enabled: instance.settings.metorialModelsEnabled },
       fallbacks: { enabled: instance.settings.fallbacksEnabled },
-      zero_data_retention: { required: instance.settings.zdrRequired }
+      zero_data_retention: { required: instance.settings.zdrRequired },
+      caching: {
+        enabled: instance.settings.caching.enabled,
+        ttl_seconds: instance.settings.caching.ttlSeconds,
+        scope: instance.settings.caching.scope
+      },
+      guardrails: presentAiGatewayGuardrailPolicy(instance.settings.guardrails)
     },
-    limits: instance.limits.map(presentAiGatewayLimit),
+    limits: instance.limits.map(limit => presentAiGatewayLimit(limit, limitUsage.instance)),
 
-    plan_limits: project.platformLimits.map(limit => ({
+    plan_limits: project.platformLimits.map((limit, index) => ({
       metric: limit.metric,
       amount: limit.amount,
-      interval_seconds: limit.intervalSeconds
+      interval_seconds: limit.intervalSeconds,
+      ...presentAiGatewayLimitUsage(limitUsage.project[index])
     })),
     disabled: project.disabled
       ? { reason: project.disabled.reason, since: project.disabled.since }
@@ -41,6 +54,7 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
     billing_restriction: project.billingRestriction
       ? { reason: project.billingRestriction.reason, since: project.billingRestriction.since }
       : null,
+    inference_url: inferenceUrl,
 
     updated_at: instance.updatedAt
   }))
@@ -71,14 +85,14 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
                 'Storing prompts and responses. Inference logs only return content when this was enabled at the time of the request.'
             }
           ),
-          metorial_provider: v.object(
+          metorial_models: v.object(
             {
               enabled: v.boolean({
                 description:
-                  "Whether requests can be served with Metorial's own provider accounts, billed by Metorial. Your own provider connections are always tried first."
+                  'Whether requests can use models billed via Metorial. Your own provider connections are always tried first.'
               })
             },
-            { description: 'The Metorial provider' }
+            { description: 'Models billed via Metorial.' }
           ),
           fallbacks: v.object(
             {
@@ -97,6 +111,25 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
               })
             },
             { description: 'Zero data retention' }
+          ),
+          caching: v.object(
+            {
+              enabled: v.boolean({
+                description:
+                  'Whether repeated identical requests are answered from a stored response instead of calling the model again'
+              }),
+              ttl_seconds: v.number({
+                description: 'How many seconds a stored response is served'
+              }),
+              scope: v.enumOf(['token', 'instance'], {
+                description:
+                  'Who shares stored responses: `token` serves them only to requests made with the same gateway token, `instance` to every token in the instance'
+              })
+            },
+            { description: 'Response caching' }
+          ),
+          guardrails: aiGatewayGuardrailPolicySchema(
+            'Guardrails for every request in the instance, unless the token has its own. `null` when off.'
           )
         },
         { description: 'Settings for every request made through the AI gateway' }
@@ -110,7 +143,8 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
               'What the limit counts. metorial_spend_usd only counts what Metorial bills, not traffic over your own provider connections.'
           }),
           amount: v.number({ description: 'The most that can be used per interval' }),
-          interval_seconds: v.number({ description: 'The window the amount applies to' })
+          interval_seconds: v.number({ description: 'The window the amount applies to' }),
+          ...aiGatewayLimitUsageFields
         }),
         {
           description:
@@ -122,6 +156,12 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
       ),
       billing_restriction: restrictionSchema(
         'Set when the Metorial provider is unavailable because of billing, e.g. when you are out of credits. Requests over your own provider connections still work.'
+      ),
+      inference_url: v.nullable(
+        v.string({
+          description:
+            'The base URL to send inference requests to with an AI gateway token, e.g. for OpenAI and Anthropic SDKs. Null when this installation does not expose the gateway publicly.'
+        })
       ),
 
       updated_at: v.date({ description: 'When the configuration was last changed' })

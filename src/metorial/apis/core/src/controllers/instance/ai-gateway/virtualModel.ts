@@ -1,5 +1,5 @@
 import { Paginator } from '@lowerdeck/pagination';
-import { v } from '@lowerdeck/validation';
+import { v, type ValidationTypeValue } from '@lowerdeck/validation';
 import { aiGatewayVirtualModelService } from '@metorial/module-ai-gateway';
 import {
   aiGatewayVirtualModelInsightsPresenter,
@@ -21,6 +21,7 @@ import {
   virtualModelDefinitionValidator,
   virtualModelDescriptionValidator,
   virtualModelDialectValidator,
+  virtualModelForcedSignalsValidator,
   virtualModelNameValidator,
   virtualModelRequestMetadataValidator,
   virtualModelSlugValidator
@@ -46,7 +47,8 @@ let testFields = {
   request: v.record(v.any(), {
     description: 'The request body to route, in the format given by dialect'
   }),
-  metadata: v.optional(virtualModelRequestMetadataValidator)
+  metadata: v.optional(virtualModelRequestMetadataValidator),
+  forced_signals: v.optional(virtualModelForcedSignalsValidator)
 };
 
 let toTestInput = (body: {
@@ -54,11 +56,13 @@ let toTestInput = (body: {
   dialect: 'openai_chat' | 'anthropic_messages' | 'open_responses';
   request: Record<string, any>;
   metadata?: Record<string, string>;
+  forced_signals?: ValidationTypeValue<typeof virtualModelForcedSignalsValidator>;
 }) => ({
   gatewayTokenId: body.token_id,
   dialect: body.dialect,
   body: body.request,
-  metadata: body.metadata
+  metadata: body.metadata,
+  forcedSignals: body.forced_signals
 });
 
 export let aiGatewayVirtualModelController = Controller.create(
@@ -112,10 +116,16 @@ export let aiGatewayVirtualModelController = Controller.create(
       .body(
         'default',
         v.object({
-          slug: virtualModelSlugValidator,
+          slug: v.optional(virtualModelSlugValidator, {
+            description:
+              'The model name to send in requests to use the virtual model. Defaults to one derived from the name, with a number added when it is taken.'
+          }),
           name: virtualModelNameValidator,
           description: v.optional(virtualModelDescriptionValidator),
-          definition: virtualModelDefinitionValidator
+          definition: v.optional(virtualModelDefinitionValidator, {
+            description:
+              'How the virtual model routes requests. Defaults to sending every request to one recommended model the instance can use.'
+          })
         })
       )
       .output(aiGatewayVirtualModelPresenter)
@@ -127,7 +137,9 @@ export let aiGatewayVirtualModelController = Controller.create(
             slug: ctx.body.slug,
             name: ctx.body.name,
             description: ctx.body.description,
-            definition: toGatewayVirtualModelDefinition(ctx.body.definition)
+            definition: ctx.body.definition
+              ? toGatewayVirtualModelDefinition(ctx.body.definition)
+              : undefined
           }
         });
 
@@ -154,23 +166,28 @@ export let aiGatewayVirtualModelController = Controller.create(
             description: 'The slug of the template to use',
             examples: ['complexity-tiers']
           }),
-          slug: virtualModelSlugValidator,
+          slug: v.optional(virtualModelSlugValidator, {
+            description:
+              'The model name to send in requests to use the virtual model. Defaults to one derived from the name, with a number added when it is taken.'
+          }),
           name: virtualModelNameValidator,
           description: v.optional(virtualModelDescriptionValidator, {
             description:
               "What the virtual model is for. Defaults to the template's description."
           }),
-          parameters: v.record(v.string({ modifiers: [v.minLength(1), v.maxLength(200)] }), {
-            description:
-              "The model for each of the template's parameters, keyed by parameter key",
-            examples: [
-              {
-                cheap: 'openai/gpt-5-mini',
-                standard: 'anthropic/claude-sonnet-4',
-                premium: 'anthropic/claude-opus-4'
-              }
-            ]
-          }),
+          parameters: v.optional(
+            v.record(v.string({ modifiers: [v.minLength(1), v.maxLength(200)] }), {
+              description:
+                "The model for each of the template's parameters, keyed by parameter key. Parameters left out use the template's suggested_model; the response warns when the instance cannot route to it yet.",
+              examples: [
+                {
+                  cheap: 'openai/gpt-5.4-nano',
+                  standard: 'anthropic/claude-sonnet-5.5',
+                  premium: 'anthropic/claude-opus-5.5'
+                }
+              ]
+            })
+          ),
           decision_connection_id: v.optional(
             v.string({
               description:
@@ -189,7 +206,7 @@ export let aiGatewayVirtualModelController = Controller.create(
             slug: ctx.body.slug,
             name: ctx.body.name,
             description: ctx.body.description,
-            models: ctx.body.parameters,
+            parameters: ctx.body.parameters,
             decisionConnectionId: ctx.body.decision_connection_id
           }
         });

@@ -244,7 +244,7 @@ describe('api-core ai-gateway: virtual models', () => {
       );
     });
 
-    it('rejects unknown templates and incomplete parameters', async () => {
+    it('rejects unknown templates and parameters', async () => {
       expectError(
         await api().post('/ai-gateway/virtual-models/from-template', {
           template: 'no-such-template',
@@ -258,11 +258,23 @@ describe('api-core ai-gateway: virtual models', () => {
       let response = await api().post('/ai-gateway/virtual-models/from-template', {
         template: 'long-context',
         slug: slug(),
-        name: 'Incomplete',
-        parameters: { standard: catalogModels.haiku }
+        name: 'Unknown parameter',
+        parameters: { not_a_parameter: catalogModels.haiku }
       });
       expect(response.status).toBeGreaterThanOrEqual(400);
       expect(response.status).toBeLessThan(500);
+    });
+
+    it('fills parameters that are not given with suggested models', async () => {
+      let created = expectOk(
+        await api().post('/ai-gateway/virtual-models/from-template', {
+          template: 'long-context',
+          slug: slug(),
+          name: 'Incomplete',
+          parameters: { standard: catalogModels.haiku }
+        })
+      );
+      expect(created.current_version.target_models).toContain(catalogModels.haiku);
     });
   });
 

@@ -227,6 +227,7 @@ export let v1AiGatewayProviderPresenter = Presenter.create(aiGatewayProviderType
     status: provider.status,
 
     supported: provider.supported,
+    model_count: provider.modelCount,
     features: {
       zdr: provider.features.includes('zdr')
     }
@@ -265,6 +266,10 @@ export let v1AiGatewayProviderPresenter = Presenter.create(aiGatewayProviderType
       supported: v.boolean({
         description:
           'Whether the gateway can send requests to the provider, i.e. whether you can create a provider connection for it'
+      }),
+      model_count: v.number({
+        description:
+          'How many catalog models the provider offers that are in preview, active or deprecated'
       }),
       features: v.object(
         {

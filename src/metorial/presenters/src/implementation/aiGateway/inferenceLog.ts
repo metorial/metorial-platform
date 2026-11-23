@@ -1,60 +1,8 @@
 import { v } from '@lowerdeck/validation';
-import type { AiGatewayInferenceLog } from '@metorial/module-ai-gateway';
 import { Presenter } from '@metorial/presenter';
 import { aiGatewayInferenceLogType } from '../../types';
 import { aiGatewayConsumerSchema, presentAiGatewayConsumer } from './_shared';
-
-type LogRoute = NonNullable<AiGatewayInferenceLog['route']>;
-type LogAttempt = AiGatewayInferenceLog['attempts'][number];
-type LogError = NonNullable<LogAttempt['error']>;
-type LogVirtualModel = NonNullable<AiGatewayInferenceLog['virtualModel']>;
-
-let presentConnection = (route: LogRoute | LogAttempt) => ({
-  provider: route.provider,
-  connection_owner: route.connectionOwner,
-  connection_id: 'connectionId' in route ? route.connectionId : null,
-  vendor_model_id: 'vendorModelId' in route ? route.vendorModelId : null
-});
-
-let presentError = (error: LogError) => ({
-  code: error.code,
-  message: error.message,
-  stage: error.stage ?? null,
-  param: error.param ?? null,
-  http_status: error.httpStatus ?? null,
-  provider_code: error.providerCode ?? null
-});
-
-let presentVirtualModel = (virtualModel: LogVirtualModel) => ({
-  id: virtualModel.id,
-  slug: virtualModel.slug,
-  version_id: virtualModel.versionId,
-  version_number: virtualModel.versionNumber,
-  rule_id: virtualModel.ruleId,
-  reason: virtualModel.reason,
-  trace: virtualModel.trace.map(step => ({
-    rule_id: step.ruleId,
-    outcome: step.outcome,
-    error: step.error ?? null
-  })),
-  targets: virtualModel.targets,
-  skipped_targets: virtualModel.skippedTargets.map(target => ({
-    model: target.model,
-    reason: target.reason
-  })),
-  decision: virtualModel.decision
-    ? {
-        model: virtualModel.decision.model,
-        source: virtualModel.decision.source,
-        cached: virtualModel.decision.cached,
-        latency_ms: virtualModel.decision.latencyMs,
-        input_tokens: virtualModel.decision.inputTokens,
-        cost_usd: virtualModel.decision.costUsd,
-        signals: virtualModel.decision.signals,
-        error: virtualModel.decision.error
-      }
-    : null
-});
+import { aiGatewayGuardrailMatchesSchema } from './guardrail';
 
 let connectionFields = {
   provider: v.string({
@@ -102,95 +50,38 @@ let ms = (description: string) =>
 let costComponent = (description: string) =>
   v.number({ description: `USD for ${description}` });
 
+let presentConnection = (connection: {
+  provider: string;
+  connection_owner: 'customer' | 'platform';
+  connection_id: string | null;
+  vendor_model_id: string | null;
+}) => ({
+  provider: connection.provider,
+  connection_owner: connection.connection_owner,
+  connection_id: connection.connection_id,
+  vendor_model_id: connection.vendor_model_id
+});
+
 export let v1AiGatewayInferenceLogPresenter = Presenter.create(aiGatewayInferenceLogType)
-  .presenter(async ({ log, consumer }) => ({
-    object: 'ai_gateway.inference_log' as const,
+  .presenter(async ({ log, consumer }) => {
+    let {
+      object: _object,
+      organizationId: _organizationId,
+      projectId: _projectId,
+      instanceId: _instanceId,
+      consumerRef: _consumerRef,
+      consumer_id: _consumerId,
+      ...rest
+    } = log;
 
-    id: log.id,
-    token_id: log.tokenId,
-    consumer: presentAiGatewayConsumer(consumer),
-
-    dialect: log.dialect,
-    operation: log.operation,
-    request_id: log.requestId,
-
-    requested_model: log.requestedModel,
-    model: log.model
-      ? { id: log.model.id ?? null, slug: log.model.slug, lab_slug: log.model.labSlug }
-      : null,
-    virtual_model: log.virtualModel ? presentVirtualModel(log.virtualModel) : null,
-    metadata: log.metadata,
-    route: log.route ? presentConnection(log.route) : null,
-    attempts: log.attempts.map(attempt => ({
-      ...presentConnection(attempt),
-      started_at: attempt.startedAt,
-      duration_ms: attempt.durationMs,
-      outcome: attempt.outcome,
-      error: attempt.error ? presentError(attempt.error) : null
-    })),
-
-    status: log.status,
-    finish_reason: log.finishReason,
-    error: log.error ? presentError(log.error) : null,
-
-    usage: log.usage
-      ? {
-          input: {
-            total: log.usage.input.total,
-            no_cache: log.usage.input.noCache,
-            cache_read: log.usage.input.cacheRead,
-            cache_write: log.usage.input.cacheWrite
-          },
-          output: {
-            total: log.usage.output.total,
-            text: log.usage.output.text,
-            reasoning: log.usage.output.reasoning
-          }
-        }
-      : null,
-    cost: log.cost
-      ? {
-          currency: log.cost.currency,
-          priced: log.cost.priced,
-          total_usd: log.cost.totalUsd,
-          components: {
-            input: log.cost.components.input,
-            cache_read: log.cost.components.cacheRead,
-            cache_write: log.cost.components.cacheWrite,
-            output: log.cost.components.output,
-            reasoning: log.cost.components.reasoning
-          },
-          pricing_source: log.cost.pricingSource
-        }
-      : null,
-
-    timing: {
-      received_at: log.timing.receivedAt,
-      upstream_started_at: log.timing.upstreamStartedAt ?? null,
-      first_token_at: log.timing.firstTokenAt ?? null,
-      completed_at: log.timing.completedAt,
-      total_ms: log.timing.totalMs,
-      upstream_ms: log.timing.upstreamMs ?? null,
-      time_to_first_token_ms: log.timing.timeToFirstTokenMs ?? null
-    },
-    request: {
-      message_count: log.request.messageCount ?? null,
-      tool_count: log.request.toolCount ?? null,
-      max_output_tokens: log.request.maxOutputTokens ?? null,
-      user_agent: log.request.userAgent ?? null
-    },
-
-    has_content: log.hasContent,
-    content: log.content
-      ? {
-          request: log.content.request as Record<string, unknown>,
-          response: (log.content.response ?? null) as Record<string, unknown> | null
-        }
-      : null,
-
-    expires_at: log.expiresAt,
-    created_at: log.timing.receivedAt
-  }))
+    return {
+      ...rest,
+      object: 'ai_gateway.inference_log' as const,
+      consumer: presentAiGatewayConsumer(consumer),
+      route: rest.route ? presentConnection(rest.route) : null,
+      attempts: rest.attempts.map(attempt => ({ ...attempt, ...presentConnection(attempt) }))
+    };
+  })
   .schema(
     v.object({
       object: v.literal('ai_gateway.inference_log', {
@@ -201,6 +92,16 @@ export let v1AiGatewayInferenceLogPresenter = Presenter.create(aiGatewayInferenc
       token_id: v.string({ description: 'The AI gateway token the request was made with' }),
       consumer: aiGatewayConsumerSchema(
         'The consumer of the token at the time of the request. Null if the token had no consumer or the consumer no longer exists.'
+      ),
+      source: v.enumOf(['api', 'playground'], {
+        description:
+          'Where the request came from: `api` for requests made with an AI gateway token, `playground` for requests sent from the dashboard playground'
+      }),
+      actor_id: v.nullable(
+        v.string({
+          description:
+            'The dashboard member who sent a playground request. Null for API requests.'
+        })
       ),
 
       dialect: v.enumOf(['openai_chat', 'anthropic_messages', 'open_responses'], {
@@ -269,6 +170,10 @@ export let v1AiGatewayInferenceLogPresenter = Presenter.create(aiGatewayInferenc
                     })
                   ),
                   cached: v.boolean({ description: 'Whether a cached decision was reused' }),
+                  forced: v.array(v.string(), {
+                    description:
+                      'Signals whose values were forced when testing the virtual model instead of coming from the decision model'
+                  }),
                   latency_ms: v.number({ description: 'How long the decision took, in ms' }),
                   input_tokens: v.number({ description: 'Input tokens the decision used' }),
                   cost_usd: v.number({ description: 'What the decision cost, in USD' }),
@@ -353,7 +258,27 @@ export let v1AiGatewayInferenceLogPresenter = Presenter.create(aiGatewayInferenc
           { description: 'Token usage. Null if the request never reached a provider.' }
         )
       ),
-      cost: v.nullable(
+      cost: v.object(
+        {
+          total_usd: v.number({
+            description:
+              'What the request cost in total, in USD, including the routing decision'
+          }),
+          customer_usd: v.number({
+            description: 'The part billed on your own provider connections, in USD'
+          }),
+          metorial_usd: v.number({
+            description:
+              'The part Metorial bills: requests served by the Metorial provider and decisions that ran on it, in USD'
+          }),
+          decision_usd: v.number({
+            description:
+              "The virtual model's routing decision, in USD, whichever side paid for it"
+          })
+        },
+        { description: 'What the request cost, split by who bills it. Zero for cache hits.' }
+      ),
+      billed_cost: v.nullable(
         v.object(
           {
             currency: v.literal('USD', { description: 'The currency of every amount' }),
@@ -379,7 +304,49 @@ export let v1AiGatewayInferenceLogPresenter = Presenter.create(aiGatewayInferenc
           },
           {
             description:
-              'What the request cost. Null if no cost was recorded, e.g. when it never reached a provider.'
+              'How the cost of the model call was priced, without the routing decision. Null if no cost was recorded, e.g. when it never reached a provider.'
+          }
+        )
+      ),
+      cache: v.nullable(
+        v.object(
+          {
+            hit: v.boolean({
+              description: 'Whether the response was served from the response cache'
+            }),
+            source_log_id: v.string({
+              description: 'The inference log of the request whose response was stored'
+            }),
+            age_ms: v.number({
+              description:
+                'How old the stored response was when it was served, in milliseconds'
+            }),
+            saved_usd: v.number({
+              description:
+                'What the request would have cost without the cache: what the source request cost, in USD'
+            })
+          },
+          {
+            description:
+              "Set when the response came from the response cache. Usage is then the source request's, and the request itself costs nothing. Null otherwise."
+          }
+        )
+      ),
+      guardrails: v.nullable(
+        v.object(
+          {
+            blocked: v.boolean({
+              description:
+                'Whether a guardrail rejected the request. Content is never stored for blocked requests.'
+            }),
+            matches: aiGatewayGuardrailMatchesSchema,
+            truncated: v.boolean({
+              description: 'Whether the text was too long to scan completely.'
+            })
+          },
+          {
+            description:
+              'What the guardrails found. Matched values are never stored. `null` when no guardrails applied to the request.'
           }
         )
       ),
@@ -431,6 +398,13 @@ export let v1AiGatewayInferenceLogPresenter = Presenter.create(aiGatewayInferenc
               'The request and response bodies. Only returned when requested with include_content and still stored.'
           }
         )
+      ),
+
+      replay_body: v.nullable(
+        v.record(v.any(), {
+          description:
+            'The request body in its dialect with model set to the requested model, ready to send again. Only returned with content, and null for token counting requests.'
+        })
       ),
 
       expires_at: v.date({ description: 'When the log is deleted' }),

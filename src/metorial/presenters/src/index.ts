@@ -348,15 +348,23 @@ import {
 } from './implementation';
 import {
   v1AiGatewayConfigPresenter,
+  v1AiGatewayExportPresenter,
   v1AiGatewayInferenceLogPresenter,
   v1AiGatewayLabPresenter,
+  v1AiGatewayLogDrainPresenter,
   v1AiGatewayModelOfferingPresenter,
   v1AiGatewayModelPresenter,
   v1AiGatewayModelResolutionPresenter,
   v1AiGatewayProviderConnectionPresenter,
   v1AiGatewayProviderPresenter,
+  v1AiGatewayResponseCachePurgePresenter,
+  v1AiGatewayGuardrailTestPresenter,
   v1AiGatewayRoutePreviewPresenter,
+  v1AiGatewayConsumerLimitsPresenter,
+  v1AiGatewaySpendAlertPresenter,
+  v1AiGatewayPlaygroundSessionPresenter,
   v1AiGatewayTokenPresenter,
+  v1AiGatewayUsageBreakdownPresenter,
   v1AiGatewayUsageTimelinePresenter,
   v1AiGatewayVirtualModelInsightsPresenter,
   v1AiGatewayVirtualModelPresenter,
@@ -367,15 +375,23 @@ import {
 } from './implementation/aiGateway';
 import {
   aiGatewayConfigType,
+  aiGatewayExportType,
+  aiGatewayResponseCachePurgeType,
+  aiGatewayGuardrailTestType,
   aiGatewayInferenceLogType,
   aiGatewayLabType,
+  aiGatewayLogDrainType,
   aiGatewayModelOfferingType,
   aiGatewayModelResolutionType,
   aiGatewayModelType,
   aiGatewayProviderConnectionType,
   aiGatewayProviderType,
   aiGatewayRoutePreviewType,
+  aiGatewayConsumerLimitsType,
+  aiGatewaySpendAlertType,
+  aiGatewayPlaygroundSessionType,
   aiGatewayTokenType,
+  aiGatewayUsageBreakdownType,
   aiGatewayUsageTimelineType,
   aiGatewayVirtualModelInsightsType,
   aiGatewayVirtualModelReplayType,
@@ -2381,6 +2397,16 @@ export let aiGatewayTokenPresenter = declarePresenter(aiGatewayTokenType, {
   mt_2026_01_01_magnetar: v1AiGatewayTokenPresenter
 });
 
+export let aiGatewayConsumerLimitsPresenter = declarePresenter(aiGatewayConsumerLimitsType, {
+  mt_2025_01_01_dashboard: v1AiGatewayConsumerLimitsPresenter,
+  mt_2026_01_01_magnetar: v1AiGatewayConsumerLimitsPresenter
+});
+
+export let aiGatewaySpendAlertPresenter = declarePresenter(aiGatewaySpendAlertType, {
+  mt_2025_01_01_dashboard: v1AiGatewaySpendAlertPresenter,
+  mt_2026_01_01_magnetar: v1AiGatewaySpendAlertPresenter
+});
+
 export let aiGatewayProviderConnectionPresenter = declarePresenter(
   aiGatewayProviderConnectionType,
   {
@@ -2472,4 +2498,40 @@ export let aiGatewayInferenceLogPresenter = declarePresenter(aiGatewayInferenceL
 export let aiGatewayUsageTimelinePresenter = declarePresenter(aiGatewayUsageTimelineType, {
   mt_2025_01_01_dashboard: v1AiGatewayUsageTimelinePresenter,
   mt_2026_01_01_magnetar: v1AiGatewayUsageTimelinePresenter
+});
+
+export let aiGatewayPlaygroundSessionPresenter = declarePresenter(
+  aiGatewayPlaygroundSessionType,
+  {
+    mt_2025_01_01_dashboard: v1AiGatewayPlaygroundSessionPresenter,
+    mt_2026_01_01_magnetar: v1AiGatewayPlaygroundSessionPresenter
+  }
+);
+
+export let aiGatewayUsageBreakdownPresenter = declarePresenter(aiGatewayUsageBreakdownType, {
+  mt_2025_01_01_dashboard: v1AiGatewayUsageBreakdownPresenter,
+  mt_2026_01_01_magnetar: v1AiGatewayUsageBreakdownPresenter
+});
+
+export let aiGatewayExportPresenter = declarePresenter(aiGatewayExportType, {
+  mt_2025_01_01_dashboard: v1AiGatewayExportPresenter,
+  mt_2026_01_01_magnetar: v1AiGatewayExportPresenter
+});
+
+export let aiGatewayResponseCachePurgePresenter = declarePresenter(
+  aiGatewayResponseCachePurgeType,
+  {
+    mt_2025_01_01_dashboard: v1AiGatewayResponseCachePurgePresenter,
+    mt_2026_01_01_magnetar: v1AiGatewayResponseCachePurgePresenter
+  }
+);
+
+export let aiGatewayGuardrailTestPresenter = declarePresenter(aiGatewayGuardrailTestType, {
+  mt_2025_01_01_dashboard: v1AiGatewayGuardrailTestPresenter,
+  mt_2026_01_01_magnetar: v1AiGatewayGuardrailTestPresenter
+});
+
+export let aiGatewayLogDrainPresenter = declarePresenter(aiGatewayLogDrainType, {
+  mt_2025_01_01_dashboard: v1AiGatewayLogDrainPresenter,
+  mt_2026_01_01_magnetar: v1AiGatewayLogDrainPresenter
 });

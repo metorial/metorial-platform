@@ -329,6 +329,43 @@ export let virtualModelRequestMetadataValidator = boundedRecord(
   }
 );
 
+export let virtualModelForcedSignalsValidator = boundedRecord(
+  v.union([
+    v.object({
+      type: v.literal('boolean'),
+      value: v.boolean({ description: 'The value the signal takes' })
+    }),
+    v.object({
+      type: v.literal('choice'),
+      choice: v.string({
+        description: 'The option the signal takes, by key',
+        modifiers: [v.maxLength(200)]
+      })
+    }),
+    v.object({
+      type: v.literal('score'),
+      level: v.union(
+        [
+          v.number({ modifiers: [v.integer(), v.minValue(0)] }),
+          v.string({ modifiers: [v.minLength(1), v.maxLength(limits.optionLength)] })
+        ],
+        {
+          description:
+            'The level the signal takes: its index from 0, its full text, or the text before its colon, ignoring case'
+        }
+      )
+    })
+  ]),
+  {
+    description:
+      'Signal values to use instead of asking the decision model, keyed by signal name, e.g. to see where `complexity` at its highest level routes. The decision model is not called when every signal is forced. Unknown signals, wrong types and unknown options or levels are rejected.',
+    maxEntries: limits.signals,
+    isValidKey: name => signalNamePattern.test(name),
+    invalidKeyMessage:
+      'Signal names must start with a letter and contain only lowercase letters, digits and underscores.'
+  }
+);
+
 export let virtualModelDialectValidator = v.enumOf(
   ['openai_chat', 'anthropic_messages', 'open_responses'],
   {

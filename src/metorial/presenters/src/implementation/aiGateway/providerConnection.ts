@@ -41,12 +41,18 @@ export let v1AiGatewayProviderConnectionPresenter = Presenter.create(
       ? presentPricingOverride(connection.pricingOverride)
       : null,
     credential_hint: connection.credentialHint,
+    model_count: connection.modelCount,
 
     status: connection.status,
-    status_message: connection.statusMessage,
     consecutive_failures: connection.consecutiveFailures,
+    last_check: connection.lastCheck
+      ? {
+          status: connection.lastCheck.status,
+          message: connection.lastCheck.message,
+          checked_at: connection.lastCheck.checkedAt
+        }
+      : null,
 
-    last_checked_at: connection.lastCheckedAt,
     last_valid_at: connection.lastValidAt,
     next_check_at: connection.nextCheckAt,
     deleted_at: connection.archivedAt,
@@ -116,23 +122,39 @@ export let v1AiGatewayProviderConnectionPresenter = Presenter.create(
         })
       ),
 
+      model_count: v.number({
+        description:
+          'How many catalog models the connection can serve: the models its provider offers that are in preview, active or deprecated'
+      }),
+
       status: v.enumOf(['pending', 'valid', 'invalid', 'disabled'], {
         description:
           'Whether the gateway can use the connection. valid: the provider accepted the credentials at the last check. pending: the credentials have not been confirmed yet, e.g. because the provider could not be reached; the connection is still used for routing, after valid ones. invalid: the provider rejected the credentials; routing skips the connection, and it is re-checked daily for a week before it waits for new credentials. disabled: you turned the connection off; it is neither routed to nor checked.'
       }),
-      status_message: v.nullable(
-        v.string({
-          description:
-            'Why the last check failed, e.g. the error the provider returned. Null after a successful check.'
-        })
-      ),
       consecutive_failures: v.number({
         description:
           'How many checks in a row have failed, either because the provider rejected the credentials or could not be reached. Reset by a successful check.'
       }),
-
-      last_checked_at: v.nullable(
-        v.date({ description: 'When the credentials were last checked with the provider' })
+      last_check: v.nullable(
+        v.object(
+          {
+            status: v.enumOf(['valid', 'invalid', 'unreachable'], {
+              description:
+                'What the check found: valid if the provider accepted the credentials, invalid if it rejected them, unreachable if it could not be reached or answered with an error'
+            }),
+            message: v.nullable(
+              v.string({
+                description:
+                  'Why the check failed, e.g. the error the provider returned. Null after a successful check.'
+              })
+            ),
+            checked_at: v.date({ description: 'When the check ran' })
+          },
+          {
+            description:
+              'The latest check of the credentials with the provider. Null until the first check.'
+          }
+        )
       ),
       last_valid_at: v.nullable(
         v.date({ description: 'When the provider last accepted the credentials' })

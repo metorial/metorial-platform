@@ -5,9 +5,16 @@ export {
   aiGatewayProviderController
 } from './catalog';
 export { aiGatewayConfigController } from './config';
+export { aiGatewayConsumerLimitsController } from './consumerLimits';
+export { aiGatewayExportController } from './export';
+export { aiGatewayGuardrailController } from './guardrail';
 export { aiGatewayInferenceLogController } from './inferenceLog';
+export { aiGatewayLogDrainController } from './logDrain';
+export { aiGatewayPlaygroundController } from './playground';
 export { aiGatewayProviderConnectionController } from './providerConnection';
+export { aiGatewayResponseCacheController } from './responseCache';
 export { aiGatewayRoutingController } from './routing';
+export { aiGatewaySpendAlertController } from './spendAlert';
 export { aiGatewayTokenController } from './token';
 export { aiGatewayUsageController } from './usage';
 export { aiGatewayVirtualModelController } from './virtualModel';

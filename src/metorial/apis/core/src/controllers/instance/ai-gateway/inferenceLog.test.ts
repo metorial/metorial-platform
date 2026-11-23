@@ -79,91 +79,114 @@ let consumerLookup = (refs: Record<string, unknown> = { icon_1: consumerPreview 
 
 let log = {
   object: 'ai_gateway#inference_log',
-  id: 'ilog_2',
   organizationId: 'gwo_1',
   projectId: 'gwp_1',
   instanceId: 'gwi_1',
-  tokenId: 'agtk_1',
   consumerRef: 'icon_1',
+
+  id: 'ilog_2',
+  token_id: 'agtk_1',
+  consumer_id: 'icon_1',
+  source: 'playground',
+  actor_id: 'mem_1',
 
   dialect: 'openai_chat',
   operation: 'stream',
-  requestId: null,
+  request_id: null,
 
-  requestedModel: 'support-router',
-  model: { id: 'mdl_1', slug: 'anthropic/claude-sonnet-4', labSlug: 'anthropic' },
-  virtualModel: {
+  requested_model: 'support-router',
+  model: { id: 'mdl_1', slug: 'anthropic/claude-sonnet-4', lab_slug: 'anthropic' },
+  virtual_model: {
     id: 'vm_1',
     slug: 'support-router',
-    versionId: 'vmv_1',
-    versionNumber: 3,
-    ruleId: 'rule_hard',
+    version_id: 'vmv_1',
+    version_number: 3,
+    rule_id: 'rule_hard',
     reason: 'rule',
-    trace: [{ ruleId: 'rule_hard', outcome: 'matched' }],
+    trace: [{ rule_id: 'rule_hard', outcome: 'matched', error: null }],
     targets: ['anthropic/claude-sonnet-4'],
-    skippedTargets: [],
+    skipped_targets: [],
     decision: null
   },
   metadata: { 'Customer-Tier': 'gold' },
   route: {
     provider: 'anthropic',
-    connectionOwner: 'customer',
-    connectionId: 'pcon_1',
-    vendorModelId: 'claude-sonnet-4-20250514'
+    connection_owner: 'customer',
+    connection_id: 'pcon_1',
+    vendor_model_id: 'claude-sonnet-4-20250514'
   },
   attempts: [
     {
       provider: 'metorial',
-      connectionOwner: 'platform',
-      startedAt: receivedAt,
-      durationMs: 300,
+      connection_owner: 'platform',
+      connection_id: null,
+      vendor_model_id: null,
+      started_at: receivedAt,
+      duration_ms: 300,
       outcome: 'failed',
       error: {
         code: 'upstream_error',
         message: 'Overloaded',
         stage: 'upstream',
-        httpStatus: 529
+        param: null,
+        http_status: 529,
+        provider_code: null
       }
     },
     {
       provider: 'anthropic',
-      connectionOwner: 'customer',
-      connectionId: 'pcon_1',
-      vendorModelId: 'claude-sonnet-4-20250514',
-      startedAt: receivedAt,
-      durationMs: 900,
+      connection_owner: 'customer',
+      connection_id: 'pcon_1',
+      vendor_model_id: 'claude-sonnet-4-20250514',
+      started_at: receivedAt,
+      duration_ms: 900,
       outcome: 'succeeded',
       error: null
     }
   ],
 
   status: 'succeeded',
-  finishReason: 'stop',
+  finish_reason: 'stop',
   error: null,
 
   usage: {
-    input: { total: 120, noCache: 100, cacheRead: 20, cacheWrite: 0 },
+    input: { total: 120, no_cache: 100, cache_read: 20, cache_write: 0 },
     output: { total: 40, text: 30, reasoning: 10 }
   },
-  cost: {
+  cost: { total_usd: 0.000906, customer_usd: 0.000906, metorial_usd: 0, decision_usd: 0 },
+  billed_cost: {
     currency: 'USD',
     priced: true,
+    total_usd: 0.000906,
     components: {
       input: 0.0003,
-      cacheRead: 0.000006,
-      cacheWrite: 0,
+      cache_read: 0.000006,
+      cache_write: 0,
       output: 0.00045,
       reasoning: 0.00015
     },
-    totalUsd: 0.000906,
-    pricingSource: 'offering'
+    pricing_source: 'offering'
   },
+  cache: null,
+  guardrails: null,
 
-  timing: { receivedAt, completedAt, totalMs: 1200, upstreamMs: 900 },
-  request: { messageCount: 3, toolCount: 0 },
+  timing: {
+    received_at: receivedAt,
+    upstream_started_at: null,
+    first_token_at: null,
+    completed_at: completedAt,
+    total_ms: 1200,
+    upstream_ms: 900,
+    time_to_first_token_ms: null
+  },
+  request: { message_count: 3, tool_count: 0, max_output_tokens: null, user_agent: null },
 
-  hasContent: true,
-  expiresAt: new Date('2026-12-20T10:00:00.000Z')
+  has_content: true,
+  content: null,
+  replay_body: null,
+
+  expires_at: new Date('2026-12-20T10:00:00.000Z'),
+  created_at: receivedAt
 };
 
 let request = (input: { query?: Record<string, unknown> }) =>
@@ -185,7 +208,10 @@ beforeEach(() => {
   mocks.resolveRef.mockResolvedValue('icon_1');
   mocks.findForRefs.mockResolvedValue(consumerLookup());
   mocks.get.mockResolvedValue(log);
-  mocks.fetchPage.mockResolvedValue({ items: [log], hasMore: true, nextCursor: 'ilog_2' });
+  mocks.fetchPage.mockResolvedValue({
+    items: [log],
+    cursors: { before: null, after: '1795600000000:ilog_2' }
+  });
   mocks.list.mockImplementation(() => createGatewayLogPaginator(mocks.fetchPage));
 });
 
@@ -199,6 +225,8 @@ describe('ai gateway inference logs', () => {
       id: 'ilog_2',
       token_id: 'agtk_1',
       consumer: { object: 'consumer#preview', ...consumerPreview },
+      source: 'playground',
+      actor_id: 'mem_1',
       requested_model: 'support-router',
       model: { id: 'mdl_1', slug: 'anthropic/claude-sonnet-4', lab_slug: 'anthropic' },
       virtual_model: {
@@ -229,7 +257,8 @@ describe('ai gateway inference logs', () => {
         input: { total: 120, no_cache: 100, cache_read: 20, cache_write: 0 },
         output: { total: 40, text: 30, reasoning: 10 }
       },
-      cost: {
+      cost: { total_usd: 0.000906, customer_usd: 0.000906, metorial_usd: 0, decision_usd: 0 },
+      billed_cost: {
         total_usd: 0.000906,
         components: { cache_read: 0.000006 },
         pricing_source: 'offering'
@@ -249,6 +278,7 @@ describe('ai gateway inference logs', () => {
     expect(body).not.toHaveProperty('organization_id');
     expect(body).not.toHaveProperty('instance_id');
     expect(body).not.toHaveProperty('project_id');
+    expect(body).not.toHaveProperty('consumer_id');
     expect(mocks.checkAccess).toHaveBeenCalledWith(
       expect.objectContaining({ possibleScopes: ['instance.ai_gateway.inference_log:read'] })
     );
@@ -265,7 +295,8 @@ describe('ai gateway inference logs', () => {
 
     mocks.get.mockResolvedValue({
       ...log,
-      content: { request: { messages: [{ role: 'user', content: 'Hi' }] }, response: null }
+      content: { request: { messages: [{ role: 'user', content: 'Hi' }] }, response: null },
+      replay_body: { model: 'support-router', messages: [{ role: 'user', content: 'Hi' }] }
     });
     let result = await logHandler('get').run(
       request({ query: { include_content: 'true' } }),
@@ -277,21 +308,34 @@ describe('ai gateway inference logs', () => {
       inferenceLogId: 'ilog_2',
       includeContent: true
     });
-    expect((await presented(result)).content).toEqual({
+    let body = await presented(result);
+    expect(body.content).toEqual({
       request: { messages: [{ role: 'user', content: 'Hi' }] },
       response: null
     });
+    expect(body.replay_body).toEqual({
+      model: 'support-router',
+      messages: [{ role: 'user', content: 'Hi' }]
+    });
   });
 
-  it('maps the list filters', async () => {
+  it('maps the list filters, repeated or single', async () => {
     await logHandler('list').run(
       request({
         query: {
-          token_id: 'agtk_1',
+          token_id: ['agtk_1', 'agtk_2'],
           consumer_id: 'con_1',
           model: 'anthropic/claude-sonnet-4',
           virtual_model_id: 'vm_1',
-          status: 'failed'
+          rule_id: 'vm_1:hard',
+          provider: 'metorial',
+          provider_connection_id: ['pcon_1', 'metorial'],
+          status: ['failed', 'rejected'],
+          source: 'playground',
+          cache_hit: 'true',
+          guardrail_check: 'pii',
+          from: '2026-11-01T00:00:00.000Z',
+          request_id: 'req_1'
         }
       }),
       context
@@ -299,11 +343,22 @@ describe('ai gateway inference logs', () => {
 
     expect(mocks.list).toHaveBeenCalledWith({
       instance,
-      gatewayTokenId: 'agtk_1',
-      consumerRef: 'icon_1',
-      modelSlug: 'anthropic/claude-sonnet-4',
-      virtualModelId: 'vm_1',
-      status: 'failed'
+      filter: {
+        tokenIds: ['agtk_1', 'agtk_2'],
+        consumerIds: ['con_1'],
+        modelSlugs: ['anthropic/claude-sonnet-4'],
+        virtualModelIds: ['vm_1'],
+        ruleIds: ['vm_1:hard'],
+        providerSlugs: ['metorial'],
+        connectionIds: ['pcon_1', 'metorial'],
+        statuses: ['failed', 'rejected'],
+        sources: ['playground'],
+        cacheHit: true,
+        guardrail: { check: 'pii', action: undefined },
+        from: new Date('2026-11-01T00:00:00.000Z'),
+        to: undefined
+      },
+      requestId: 'req_1'
     });
   });
 
@@ -314,23 +369,30 @@ describe('ai gateway inference logs', () => {
     expect(mocks.list).not.toHaveBeenCalled();
   });
 
-  it('pages forward only', async () => {
+  it('pages both ways with the gateway cursors', async () => {
     let first = await presented(await logHandler('list').run(request({}), context));
 
     expect(first.items[0].content).toBeNull();
     expect(first.pagination).toMatchObject({ has_more_after: true, has_more_before: false });
-    expect(mocks.fetchPage).toHaveBeenLastCalledWith({ limit: 20, before: undefined });
+    expect(mocks.fetchPage).toHaveBeenLastCalledWith({ limit: 20 });
 
     await logHandler('list').run(
       request({ query: { after: first.pagination.after } }),
       context
     );
+    expect(mocks.fetchPage).toHaveBeenLastCalledWith({
+      limit: 20,
+      after: '1795600000000:ilog_2'
+    });
 
-    expect(mocks.fetchPage).toHaveBeenLastCalledWith({ limit: 20, before: 'ilog_2' });
-
-    await expect(
-      logHandler('list').run(request({ query: { before: 'ilog_2' } }), context)
-    ).rejects.toMatchObject({ data: { status: 400 } });
+    await logHandler('list').run(
+      request({ query: { before: '1795600000000:ilog_1' } }),
+      context
+    );
+    expect(mocks.fetchPage).toHaveBeenLastCalledWith({
+      limit: 20,
+      before: '1795600000000:ilog_1'
+    });
   });
 
   it('requires the AI gateway flag', async () => {

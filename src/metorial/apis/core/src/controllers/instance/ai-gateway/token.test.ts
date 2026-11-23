@@ -19,6 +19,7 @@ let mocks = vi.hoisted(() => ({
   revoke: vi.fn(),
   resolveRef: vi.fn(),
   findForRefs: vi.fn(),
+  forTokens: vi.fn(),
   checkAccess: vi.fn(),
   checkTargetAccess: vi.fn(),
   getFlags: vi.fn()
@@ -28,6 +29,7 @@ vi.mock('@metorial/rest', () => ({ Controller, Group, Handler, Path }));
 
 vi.mock('@metorial/module-ai-gateway', () => ({
   aiGatewayConsumerService: { resolveRef: mocks.resolveRef, findForRefs: mocks.findForRefs },
+  aiGatewayLimitUsageService: { forTokens: mocks.forTokens },
   aiGatewayTokenService: {
     get: mocks.get,
     list: mocks.list,
@@ -89,12 +91,32 @@ let gatewayToken = {
   name: 'Production',
   consumerRef: 'icon_1',
   allowedModels: ['anthropic/claude-sonnet-4'],
-  limits: [{ metric: 'tokens', amount: 1000, interval: '1d' }],
+  limits: [{ id: 'daily', metric: 'tokens', amount: 1000, interval: '1d', mode: 'enforce' }],
   metadata: { team: 'search' },
   lastUsedAt: null,
   expiresAt: null,
   revokedAt: null,
   createdAt: new Date('2026-11-20T10:00:00Z')
+};
+
+let windowStart = new Date('2026-11-20T00:00:00Z');
+let resetsAt = new Date('2026-11-21T00:00:00Z');
+let usageLookup = {
+  token: (id: string) =>
+    id == 'agtk_1'
+      ? [
+          {
+            limitId: 'daily',
+            metric: 'tokens',
+            amount: 1000,
+            interval: '1d',
+            mode: 'enforce',
+            used: 420,
+            windowStart,
+            resetsAt
+          }
+        ]
+      : []
 };
 
 let request = (input: { query?: Record<string, unknown>; body?: Record<string, unknown> }) =>
@@ -115,6 +137,7 @@ beforeEach(() => {
   mocks.getFlags.mockResolvedValue({ 'ai-gateway-enabled': true, 'paid-ai-gateway': true });
   mocks.resolveRef.mockResolvedValue('icon_1');
   mocks.findForRefs.mockResolvedValue(consumerLookup());
+  mocks.forTokens.mockResolvedValue(usageLookup);
   mocks.get.mockResolvedValue(gatewayToken);
   mocks.list.mockReturnValue({
     run: vi.fn().mockResolvedValue({
@@ -135,7 +158,9 @@ describe('ai gateway tokens', () => {
           name: 'Production',
           consumer_id: 'con_1',
           allowed_models: ['anthropic/claude-sonnet-4'],
-          limits: [{ metric: 'tokens', amount: 1000, interval: '1d' }]
+          limits: [
+            { id: 'daily', metric: 'tokens', amount: 1000, interval: '1d', mode: 'enforce' }
+          ]
         }
       }),
       context
@@ -148,7 +173,9 @@ describe('ai gateway tokens', () => {
         name: 'Production',
         consumerRef: 'icon_1',
         allowedModels: ['anthropic/claude-sonnet-4'],
-        limits: [{ metric: 'tokens', amount: 1000, interval: '1d' }],
+        limits: [
+          { id: 'daily', metric: 'tokens', amount: 1000, interval: '1d', mode: 'enforce' }
+        ],
         metadata: undefined,
         expiresAt: undefined
       }
@@ -170,6 +197,49 @@ describe('ai gateway tokens', () => {
 
     expect(mocks.get).toHaveBeenCalledWith({ instance, gatewayTokenId: 'agtk_1' });
     expect(await presented(result)).toMatchObject({ id: 'agtk_1', secret: null });
+  });
+
+  it('presents each limit with its current usage', async () => {
+    let result = await tokenHandler('get').run(request({}), context);
+
+    expect(mocks.forTokens).toHaveBeenCalledWith({ instance, gatewayTokens: [gatewayToken] });
+    expect((await presented(result)).limits).toEqual([
+      {
+        id: 'daily',
+        metric: 'tokens',
+        amount: 1000,
+        interval: '1d',
+        mode: 'enforce',
+        used: 420,
+        window_start: windowStart,
+        resets_at: resetsAt
+      }
+    ]);
+  });
+
+  it('reads the usage of a whole page with one lookup', async () => {
+    let other = { ...gatewayToken, id: 'agtk_2' };
+    mocks.list.mockReturnValue({
+      run: vi.fn().mockResolvedValue({
+        items: [gatewayToken, other],
+        pagination: { hasMoreBefore: false, hasMoreAfter: false }
+      })
+    });
+
+    let list = await presented(await tokenHandler('list').run(request({}), context));
+
+    expect(mocks.forTokens).toHaveBeenCalledTimes(1);
+    expect(list.items.map((item: any) => item.limits[0].used)).toEqual([420, null]);
+  });
+
+  it('requires a mode on every limit', async () => {
+    await expect(
+      tokenHandler('update').run(
+        request({ body: { limits: [{ metric: 'tokens', amount: 1, interval: '1d' }] } }),
+        context
+      )
+    ).rejects.toMatchObject({ data: { status: 400 } });
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it('filters the list by consumer', async () => {

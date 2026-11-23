@@ -461,10 +461,83 @@ describe('ai gateway virtual models', () => {
         slug: 'tiers',
         name: 'Tiers',
         description: undefined,
-        models: { cheap: 'openai/gpt-5-mini', premium: 'anthropic/claude-opus-4' },
+        parameters: { cheap: 'openai/gpt-5-mini', premium: 'anthropic/claude-opus-4' },
         decisionConnectionId: 'apcn_1'
       }
     });
+  });
+
+  it('creates from a template with only a name', async () => {
+    await virtualModelHandler('createFromTemplate').run(
+      request({ body: { template: 'complexity-tiers', name: 'Tiers' } }),
+      context
+    );
+
+    expect(mocks.createFromTemplate).toHaveBeenCalledWith({
+      instance,
+      auditScope,
+      input: {
+        templateSlug: 'complexity-tiers',
+        slug: undefined,
+        name: 'Tiers',
+        description: undefined,
+        parameters: undefined,
+        decisionConnectionId: undefined
+      }
+    });
+  });
+
+  it('creates a virtual model from a name alone', async () => {
+    await virtualModelHandler('create').run(
+      request({ body: { name: 'Smart router' } }),
+      context
+    );
+
+    expect(mocks.create).toHaveBeenCalledWith({
+      instance,
+      auditScope,
+      input: {
+        slug: undefined,
+        name: 'Smart router',
+        description: undefined,
+        definition: undefined
+      }
+    });
+  });
+
+  it('presents warnings with their code, parameter and model', async () => {
+    mocks.createFromTemplate.mockResolvedValue({
+      ...virtualModel,
+      warnings: [
+        {
+          code: 'model_unavailable',
+          message: 'No connection serves anthropic/claude-opus-5.5 yet.',
+          parameter: 'premium',
+          model: 'anthropic/claude-opus-5.5'
+        },
+        { code: 'slug_shadows_model', message: 'The slug names a catalog model.' }
+      ]
+    });
+
+    let result = await virtualModelHandler('createFromTemplate').run(
+      request({ body: { template: 'complexity-tiers', name: 'Tiers' } }),
+      context
+    );
+
+    expect((await presented(result)).warnings).toEqual([
+      {
+        code: 'model_unavailable',
+        message: 'No connection serves anthropic/claude-opus-5.5 yet.',
+        parameter: 'premium',
+        model: 'anthropic/claude-opus-5.5'
+      },
+      {
+        code: 'slug_shadows_model',
+        message: 'The slug names a catalog model.',
+        parameter: null,
+        model: null
+      }
+    ]);
   });
 
   it('only sends a new definition on update when one is given', async () => {
@@ -544,6 +617,7 @@ describe('ai gateway virtual models', () => {
           model: 'clef-flash',
           source: 'platform',
           cached: false,
+          forced: [],
           latency_ms: 210,
           input_tokens: 900,
           cost_usd: 0.0001,
@@ -612,6 +686,50 @@ describe('ai gateway virtual models', () => {
       version_id: 'avmv_2',
       version_number: 2
     });
+  });
+
+  it('passes forced signals through and rejects malformed ones', async () => {
+    await virtualModelHandler('test').run(
+      request({
+        body: {
+          ...testBody,
+          forced_signals: {
+            task_kind: { type: 'choice', choice: 'coding' },
+            complexity: { type: 'score', level: 'hard' }
+          }
+        }
+      }),
+      context
+    );
+
+    expect(mocks.test).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          forcedSignals: {
+            task_kind: { type: 'choice', choice: 'coding' },
+            complexity: { type: 'score', level: 'hard' }
+          }
+        })
+      })
+    );
+
+    await expect(
+      virtualModelHandler('test').run(
+        request({
+          body: {
+            ...testBody,
+            forced_signals: { 'Bad Name': { type: 'boolean', value: true } }
+          }
+        }),
+        context
+      )
+    ).rejects.toMatchObject({ data: { status: 400 } });
+    await expect(
+      virtualModelHandler('test').run(
+        request({ body: { ...testBody, forced_signals: { sensitive: { type: 'boolean' } } } }),
+        context
+      )
+    ).rejects.toMatchObject({ data: { status: 400 } });
   });
 
   it('rejects metadata with too many entries', async () => {

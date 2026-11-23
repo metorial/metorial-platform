@@ -7,9 +7,10 @@ import {
   presentAiGatewayConsumer,
   presentAiGatewayLimit
 } from './_shared';
+import { aiGatewayGuardrailPolicySchema, presentAiGatewayGuardrailPolicy } from './guardrail';
 
 export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
-  .presenter(async ({ gatewayToken, consumer, secret }) => ({
+  .presenter(async ({ gatewayToken, consumer, limitUsage, secret }) => ({
     object: 'ai_gateway.token' as const,
 
     id: gatewayToken.id,
@@ -19,10 +20,12 @@ export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
     consumer: presentAiGatewayConsumer(consumer),
 
     allowed_models: gatewayToken.allowedModels,
-    limits: gatewayToken.limits.map(presentAiGatewayLimit),
+    limits: gatewayToken.limits.map(limit => presentAiGatewayLimit(limit, limitUsage)),
     metadata: gatewayToken.metadata,
+    guardrails: presentAiGatewayGuardrailPolicy(gatewayToken.guardrails),
 
     last_used_at: gatewayToken.lastUsedAt,
+    last_used_user_agent: gatewayToken.lastUsedUserAgent,
     expires_at: gatewayToken.expiresAt,
     revoked_at: gatewayToken.revokedAt,
     created_at: gatewayToken.createdAt
@@ -57,8 +60,17 @@ export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
         description:
           'User-defined metadata. Virtual model rules can read it as token.metadata.'
       }),
+      guardrails: aiGatewayGuardrailPolicySchema(
+        "Guardrails for requests made with this token, used instead of the instance's guardrails. `null` when the token uses the instance's guardrails."
+      ),
 
       last_used_at: v.nullable(v.date({ description: 'When the token last made a request' })),
+      last_used_user_agent: v.nullable(
+        v.string({
+          description:
+            'The user agent of the latest request made with the token, up to 200 characters. Updated at most once a minute, like last_used_at.'
+        })
+      ),
       expires_at: v.nullable(
         v.date({ description: 'When the token stops working. Null if it never expires.' })
       ),
