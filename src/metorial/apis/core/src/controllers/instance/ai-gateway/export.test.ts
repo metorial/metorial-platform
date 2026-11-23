@@ -20,9 +20,18 @@ let mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@metorial/rest', () => ({ Controller, Group, Handler, Path }));
-vi.mock('@metorial/config', () => ({
-  getConfig: () => ({ urls: { filesUrl: 'https://files.metorial.test' } })
-}));
+vi.mock('../../../../../../presenters/src/implementation/files/file', async () => {
+  let { v } = await import('@lowerdeck/validation');
+  let { Presenter } = await import('@metorial/presenter');
+  let { fileType } = await import('../../../../../../presenters/src/types');
+
+  return {
+    v1FilePresenter: Presenter.create(fileType)
+      .presenter(async ({ file }) => ({ object: 'file', id: file.id }))
+      .schema(v.object({ object: v.literal('file'), id: v.string() }))
+      .build()
+  };
+});
 
 vi.mock('@metorial/module-ai-gateway', async () => ({
   ...(await import('../../../../../../../products/agents/modules/ai-gateway/src/lib/exportRef')),
@@ -74,21 +83,32 @@ let from = new Date('2026-11-16T12:00:00.000Z');
 let to = new Date('2026-11-23T12:00:00.000Z');
 let expiresAt = new Date('2026-11-30T12:00:00.000Z');
 
+let file = { id: 'fil_1' };
+
 let aiGatewayExport = {
-  id: 'fil_1',
-  instanceId: 'ins_1',
-  kind: 'usage',
-  format: 'csv',
-  query: {
-    filter: { from, to, modelSlugs: ['openai/gpt-5'], consumerRefs: ['con_1'] },
+  export: {
+    id: 'agex_1',
+    status: 'completed',
+    kind: 'usage',
+    format: 'csv',
+    from,
+    to,
+    filter: { modelSlugs: ['openai/gpt-5'], consumerRefs: ['con_1'] },
     groupBy: 'model',
-    interval: '1d'
+    interval: '1d',
+    includeContent: false,
+    rows: 3,
+    bytes: 120,
+    parts: 1,
+    truncated: false,
+    error: null,
+    fileRef: 'fil_1',
+    createdBy: { type: 'member', id: 'mem_1' },
+    completedAt: to,
+    expiresAt,
+    createdAt: to
   },
-  includeContent: false,
-  createdBy: { type: 'member', id: 'mem_1' },
-  fileLink: { id: 'flk_1', key: 'key_1', expiresAt },
-  createdAt: to,
-  expiresAt
+  file
 };
 
 let request = (d: {
@@ -110,7 +130,8 @@ let presented = async (result: { response: any }) =>
 
 let presentedExport = {
   object: 'ai_gateway.export',
-  id: 'fil_1',
+  id: 'agex_1',
+  status: 'completed',
   kind: 'usage',
   format: 'csv',
   from,
@@ -129,10 +150,15 @@ let presentedExport = {
   group_by: 'model',
   interval: '1d',
   include_content: false,
-  download_url: 'https://files.metorial.test/files/fil_1/key_1',
+  rows: 3,
+  bytes: 120,
+  truncated: false,
+  error: null,
+  file: { object: 'file', id: 'fil_1' },
   created_by: { type: 'member', id: 'mem_1' },
-  expires_at: expiresAt,
-  created_at: to
+  created_at: to,
+  completed_at: to,
+  expires_at: expiresAt
 };
 
 beforeEach(() => {
@@ -144,7 +170,7 @@ beforeEach(() => {
   });
   mocks.create.mockResolvedValue(aiGatewayExport);
   mocks.get.mockResolvedValue(aiGatewayExport);
-  mocks.list.mockResolvedValue({
+  mocks.list.mockReturnValue({
     run: vi.fn().mockResolvedValue({
       items: [aiGatewayExport],
       pagination: { hasNextPage: false, hasPreviousPage: false }
@@ -153,7 +179,7 @@ beforeEach(() => {
 });
 
 describe('ai gateway exports', () => {
-  it('maps the body to the service and presents the export with its download URL', async () => {
+  it('maps the body to the service and presents the export with its file', async () => {
     let result = await handler('create').run(
       request({
         body: {
@@ -242,7 +268,7 @@ describe('ai gateway exports', () => {
 
   it('lists exports newest first', async () => {
     let result = await handler('list').run(request({ query: { limit: 10 } }), context);
-    let paginator = await mocks.list.mock.results[0]!.value;
+    let paginator = mocks.list.mock.results[0]!.value;
 
     expect(mocks.list).toHaveBeenCalledWith({ instance });
     expect(paginator.run).toHaveBeenCalledWith(
@@ -252,9 +278,12 @@ describe('ai gateway exports', () => {
   });
 
   it('gets one export', async () => {
-    let result = await handler('get').run(request({ params: { exportId: 'fil_1' } }), context);
+    let result = await handler('get').run(
+      request({ params: { exportId: 'agex_1' } }),
+      context
+    );
 
-    expect(mocks.get).toHaveBeenCalledWith({ instance, exportId: 'fil_1' });
+    expect(mocks.get).toHaveBeenCalledWith({ instance, exportId: 'agex_1' });
     expect(await presented(result)).toEqual(presentedExport);
   });
 });

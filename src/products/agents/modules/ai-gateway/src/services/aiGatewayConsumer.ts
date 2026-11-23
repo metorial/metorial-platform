@@ -1,6 +1,8 @@
 import { Service } from '@lowerdeck/service';
 import { consumerService } from '@metorial/module-consumer-core';
+import { toGatewayConsumer } from '../lib/consumer';
 import type { ScopedInstance } from '../lib/scope';
+import { aiGatewayTenantService } from './aiGatewayTenant';
 
 export type AiGatewayConsumer = Awaited<ReturnType<typeof consumerService.getConsumerById>>;
 
@@ -13,6 +15,15 @@ export class AiGatewayConsumerLookup {
 }
 
 class AiGatewayConsumerServiceImpl {
+  async ensure(d: { instance: ScopedInstance; consumerId: string }) {
+    let consumer = await consumerService.getConsumerById(d);
+    let { gateway, scope } = await aiGatewayTenantService.ensure(d);
+
+    await gateway.consumer.upsert({ ...scope, ...toGatewayConsumer(consumer) });
+
+    return consumer;
+  }
+
   async resolveRef(d: { instance: ScopedInstance; consumerId: string }) {
     let consumer = await consumerService.getConsumerById(d);
 

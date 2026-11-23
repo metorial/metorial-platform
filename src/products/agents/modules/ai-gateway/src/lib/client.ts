@@ -55,6 +55,8 @@ export type AiGatewaySpendAlertTrigger = Output<
 
 export type AiGatewayLogDrain = Output<AiGateway['logDrain']['get']>;
 
+export type AiGatewayExport = Output<AiGateway['export']['get']>;
+
 export type AiGatewayGuardrailPolicy = NonNullable<
   AiGatewayInstance['settings']['guardrails']
 >;

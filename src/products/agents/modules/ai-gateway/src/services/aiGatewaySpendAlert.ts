@@ -48,8 +48,8 @@ class AiGatewaySpendAlertServiceImpl {
       memberIds: d.input.memberIds
     });
 
-    let consumerRef = d.input.consumerId
-      ? await aiGatewayConsumerService.resolveRef({
+    let consumer = d.input.consumerId
+      ? await aiGatewayConsumerService.ensure({
           instance: d.instance,
           consumerId: d.input.consumerId
         })
@@ -61,7 +61,7 @@ class AiGatewaySpendAlertServiceImpl {
       scope: d.input.scope,
       limitId: d.input.limitId,
       tokenId: d.input.tokenId,
-      consumerRef,
+      consumerRef: consumer?.id,
       thresholds: d.input.thresholds,
       notifyAdmins: d.input.notifyAdmins,
       memberRefs: d.input.memberIds,

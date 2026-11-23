@@ -150,19 +150,12 @@ export let aiGatewayTokenController = Controller.create(
       )
       .output(aiGatewayTokenPresenter)
       .do(async ctx => {
-        let consumerRef = ctx.body.consumer_id
-          ? await aiGatewayConsumerService.resolveRef({
-              instance: ctx.instance,
-              consumerId: ctx.body.consumer_id
-            })
-          : undefined;
-
         let { secret, ...gatewayToken } = await aiGatewayTokenService.create({
           instance: ctx.instance,
           auditScope: ctx.auditScope,
           input: {
             name: ctx.body.name,
-            consumerRef,
+            consumerId: ctx.body.consumer_id,
             allowedModels: ctx.body.allowed_models,
             limits: ctx.body.limits,
             metadata: ctx.body.metadata,

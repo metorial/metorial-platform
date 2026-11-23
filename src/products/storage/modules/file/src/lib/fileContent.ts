@@ -109,20 +109,6 @@ export let getCargoFileContent = async (d: { fileId: string; key: string }) => {
 
   let { link, file, document } = resolved;
 
-  if (resolved.content) {
-    return {
-      type: 'content' as const,
-      file,
-      link,
-      content: resolved.content,
-      metadata: {
-        contentType: resolved.metadata.contentType,
-        size: undefined as number | undefined,
-        source: resolved.metadata.source
-      }
-    };
-  }
-
   if (document) {
     return {
       type: 'content' as const,
@@ -170,11 +156,6 @@ export let getCargoFileSignedDownload = async (d: { fileId: string; key: string 
 
   let { link, file, document } = resolved;
 
-  // Delegated content has no stored object to presign, so the router streams it from here.
-  if (resolved.content) {
-    if (resolved.content instanceof ReadableStream) await resolved.content.cancel();
-    return null;
-  }
   if (document) return null;
   if (await hasPendingFileContent(file.oid)) return null;
 

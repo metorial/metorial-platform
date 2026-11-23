@@ -8,9 +8,8 @@ model SpendAlert {
   oid BigInt @id
   id  String @unique
 
-  scope       SpendAlertScope
-  limitId     String
-  consumerRef String?
+  scope   SpendAlertScope
+  limitId String
 
   thresholds   Int[]
   notifyAdmins Boolean  @default(true)
@@ -24,6 +23,9 @@ model SpendAlert {
   tokenOid BigInt?
   token    GatewayToken? @relation(fields: [tokenOid], references: [oid], onDelete: Cascade)
 
+  consumerOid BigInt?
+  consumer    Consumer? @relation(fields: [consumerOid], references: [oid], onDelete: Cascade)
+
   instanceOid BigInt
   instance    Instance @relation(fields: [instanceOid], references: [oid])
 
@@ -31,6 +33,7 @@ model SpendAlert {
 
   @@index([instanceOid])
   @@index([tokenOid])
+  @@index([consumerOid])
 }
 
 model SpendAlertTrigger {

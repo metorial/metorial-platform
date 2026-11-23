@@ -60,7 +60,11 @@ class InferenceLogExportServiceImpl {
     let page = logs.slice(0, limit);
     let last = page[page.length - 1];
 
-    let [contents, tokens] = await Promise.all([
+    let consumerRefs = [
+      ...new Set(page.flatMap(log => (log.consumerRef ? [log.consumerRef] : [])))
+    ];
+
+    let [contents, tokens, consumers] = await Promise.all([
       this.loadContents({ ...d, logs: page }),
       db.gatewayToken.findMany({
         where: {
@@ -68,7 +72,13 @@ class InferenceLogExportServiceImpl {
           id: { in: [...new Set(page.map(log => log.tokenId))] }
         },
         select: { id: true, name: true }
-      })
+      }),
+      consumerRefs.length
+        ? db.consumer.findMany({
+            where: { instanceOid: d.instanceOid, ref: { in: consumerRefs } },
+            select: { ref: true, name: true, email: true }
+          })
+        : []
     ]);
 
     return {
@@ -76,6 +86,12 @@ class InferenceLogExportServiceImpl {
         toPublicInferenceLog(log, { content: d.includeContent ? contents.get(log._id) : null })
       ),
       tokenNames: Object.fromEntries(tokens.map(token => [token.id, token.name])),
+      consumers: Object.fromEntries(
+        consumers.map(consumer => [
+          consumer.ref,
+          { name: consumer.name, email: consumer.email }
+        ])
+      ),
       nextCursor: hasMore && last ? encodeLogCursor(last) : null
     };
   }

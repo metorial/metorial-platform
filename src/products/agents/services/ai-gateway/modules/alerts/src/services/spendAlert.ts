@@ -16,6 +16,7 @@ import { normalizeRecipients, normalizeThresholds } from '../lib/thresholds';
 
 export let spendAlertInclude = {
   token: true,
+  consumer: true,
   triggers: { where: { notified: true }, orderBy: { createdAt: 'desc' }, take: 1 }
 } as const;
 
@@ -23,6 +24,7 @@ export let spendAlertTriggerInclude = {
   alert: {
     include: {
       token: true,
+      consumer: true,
       instance: { include: { organization: true, project: true } }
     }
   }
@@ -61,7 +63,7 @@ class SpendAlertServiceImpl {
         scope: d.input.scope,
         limitId: d.input.limitId,
         tokenOid: owner.tokenOid,
-        consumerRef: owner.consumerRef,
+        consumerOid: owner.consumerOid,
         thresholds,
         ...recipients,
         enabled: d.input.enabled ?? true,
@@ -96,7 +98,7 @@ class SpendAlertServiceImpl {
               instanceOid: d.instance.oid,
               scope: d.scope,
               token: d.tokenId ? { id: d.tokenId } : undefined,
-              consumerRef: d.consumerRef
+              consumer: d.consumerRef ? { ref: d.consumerRef } : undefined
             },
             include: spendAlertInclude
           })
@@ -136,15 +138,16 @@ class SpendAlertServiceImpl {
 
   async getLimitUsage(d: {
     instance: Instance & { project: Project };
-    spendAlerts: (SpendAlert & { token: { id: string; limits: GatewayLimit[] } | null })[];
+    spendAlerts: (SpendAlert & {
+      token: { id: string; limits: GatewayLimit[] } | null;
+      consumer: { ref: string } | null;
+    })[];
   }) {
     let tokens = new Map(
       d.spendAlerts.flatMap(alert => (alert.token ? [[alert.token.id, alert.token]] : []))
     );
     let consumerRefs = [
-      ...new Set(
-        d.spendAlerts.flatMap(alert => (alert.consumerRef ? [alert.consumerRef] : []))
-      )
+      ...new Set(d.spendAlerts.flatMap(alert => (alert.consumer ? [alert.consumer.ref] : [])))
     ];
 
     let usage = await limitUsageService.read({
@@ -160,7 +163,7 @@ class SpendAlertServiceImpl {
             ? usage.instance
             : alert.scope == 'token'
               ? (usage.tokens[alert.token?.id ?? ''] ?? [])
-              : (usage.consumers[alert.consumerRef ?? ''] ?? []);
+              : (usage.consumers[alert.consumer?.ref ?? ''] ?? []);
 
         return [alert.id, entries.find(entry => entry.limitId == alert.limitId) ?? null];
       })
@@ -218,7 +221,7 @@ class SpendAlertServiceImpl {
         throw badRequest('An instance spend alert does not take a token or consumer.');
       }
 
-      return { limits: d.instance.limits, tokenOid: null, consumerRef: null };
+      return { limits: d.instance.limits, tokenOid: null, consumerOid: null };
     }
 
     if (d.scope == 'token') {
@@ -231,7 +234,7 @@ class SpendAlertServiceImpl {
       });
       if (!token) throw new ServiceError(notFoundError('gateway_token', d.tokenId));
 
-      return { limits: token.limits, tokenOid: token.oid, consumerRef: null };
+      return { limits: token.limits, tokenOid: token.oid, consumerOid: null };
     }
 
     let consumerRef = d.consumerRef?.trim();
@@ -239,11 +242,12 @@ class SpendAlertServiceImpl {
       throw badRequest('A consumer spend alert needs a consumer and no token id.');
     }
 
-    let row = await db.consumerLimits.findUnique({
-      where: { instanceOid_consumerRef: { instanceOid: d.instance.oid, consumerRef } }
+    let consumer = await db.consumer.findFirst({
+      where: { instanceOid: d.instance.oid, ref: consumerRef, deletedAt: null }
     });
+    if (!consumer) throw new ServiceError(notFoundError('consumer', consumerRef));
 
-    return { limits: row?.limits ?? [], tokenOid: null, consumerRef };
+    return { limits: consumer.limits, tokenOid: null, consumerOid: consumer.oid };
   }
 
   private assertSpendLimit(d: { limits: GatewayLimit[]; limitId: string }) {

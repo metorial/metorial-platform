@@ -2,6 +2,7 @@ export * from './cache';
 export * from './catalog';
 export * from './connection';
 export * from './decision';
+export * from './export';
 export * from './features';
 export * from './gatewayEvent';
 export * from './guardrails';

@@ -13,19 +13,15 @@ import { scopeOf } from './_fixtures';
 
 let delegatorKey = uniqueId('e2e-delegate');
 
-let readText = async (content: unknown) =>
-  await new Response(content as ReadableStream).text();
-
 describe('module-file delegated files', () => {
   let org = useOrganization();
 
-  it('streams delegated content generated on download and expires the file', async () => {
+  it('redirects downloads of a delegated file to the delegate and expires the file', async () => {
     await registerFileContentDelegate({
       key: delegatorKey,
       resolve: async ({ ref }) => ({
-        type: 'stream',
-        mimeType: 'text/csv',
-        stream: new Response(`id\n${(ref as { value: string }).value}\n`).body!
+        type: 'redirect',
+        url: `https://exports.test/${(ref as { value: string }).value}`
       })
     });
 
@@ -48,16 +44,14 @@ describe('module-file delegated files', () => {
 
     expect(file).toMatchObject({ isReadOnly: true, storeId: '' });
 
-    let downloaded = await getCargoFileContent({ fileId: file.id, key: link.key });
-    expect(downloaded).toMatchObject({
-      type: 'content',
-      metadata: { contentType: 'text/csv', source: 'delegate' }
+    let url = `https://exports.test/${value}`;
+    expect(await getCargoFileContent({ fileId: file.id, key: link.key })).toMatchObject({
+      type: 'redirect',
+      redirectUrl: url
     });
-    expect(await readText(downloaded.type == 'content' && downloaded.content)).toBe(
-      `id\n${value}\n`
+    expect(await getCargoFileSignedDownload({ fileId: file.id, key: link.key })).toMatchObject(
+      { url, isDelegated: true }
     );
-
-    expect(await getCargoFileSignedDownload({ fileId: file.id, key: link.key })).toBeNull();
 
     await db.file.update({
       where: { oid: file.oid },

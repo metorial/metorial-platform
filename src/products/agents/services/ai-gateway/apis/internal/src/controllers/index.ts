@@ -3,6 +3,8 @@ import { createServer, rpcMux, type InferClient } from '@lowerdeck/rpc-server';
 import { app } from './_app';
 import { billingController } from './billing';
 import { catalogController } from './catalog';
+import { consumerController } from './consumer';
+import { exportController } from './export';
 import { gatewayTokenController } from './gatewayToken';
 import { guardrailController } from './guardrail';
 import { inferenceLogController } from './inferenceLog';
@@ -20,6 +22,7 @@ export let rootController = app.controller({
   organization: organizationController,
   project: projectController,
   instance: instanceController,
+  consumer: consumerController,
   gatewayToken: gatewayTokenController,
   providerConnection: providerConnectionController,
   routing: routingController,
@@ -32,6 +35,7 @@ export let rootController = app.controller({
   spendAlert: spendAlertController,
   billing: billingController,
   logDrain: logDrainController,
+  export: exportController,
   responseCache: responseCacheController,
   guardrail: guardrailController
 });

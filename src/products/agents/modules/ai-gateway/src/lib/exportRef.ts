@@ -1,43 +1,38 @@
 import { v, type ValidationTypeValue } from '@lowerdeck/validation';
 import {
+  exportFormats,
+  exportIntervals,
+  exportKinds,
+  exportMimeTypes,
+  exportStatuses,
   inferenceSources,
   inferenceStatuses,
-  usageFilterSchema,
   usageGroupBys
 } from '@mtsrc/ai-gateway-spec';
 
 export let aiGatewayExportDelegatorKey = 'ai-gateway-export';
 
-export let aiGatewayExportKinds = ['logs', 'usage'] as const;
+export let aiGatewayExportKinds = exportKinds;
 
-export let aiGatewayExportFormats = ['csv', 'jsonl'] as const;
+export let aiGatewayExportFormats = exportFormats;
 
-export let aiGatewayExportIntervals = ['5m', '15m', '1h', '6h', '1d'] as const;
+export let aiGatewayExportIntervals = exportIntervals;
 
 export let aiGatewayExportGroupBys = usageGroupBys;
 
-export let aiGatewayExportStatuses = inferenceStatuses;
+export let aiGatewayExportStatuses = exportStatuses;
 
-export let aiGatewayExportSources = inferenceSources;
+export let aiGatewayExportFilterStatuses = inferenceStatuses;
+
+export let aiGatewayExportFilterSources = inferenceSources;
+
+export let aiGatewayExportMimeTypes = exportMimeTypes;
 
 export type AiGatewayExportKind = (typeof aiGatewayExportKinds)[number];
 
 export type AiGatewayExportFormat = (typeof aiGatewayExportFormats)[number];
 
-// The file's `delegatorRef`. It is the whole record of an export: the file module stores it, and the
-// content delegate re-runs it on every download.
-export let aiGatewayExportRefSchema = v.object({
-  instanceId: v.string(),
-  kind: v.enumOf(aiGatewayExportKinds),
-  format: v.enumOf(aiGatewayExportFormats),
-  query: v.object({
-    filter: usageFilterSchema,
-    groupBy: v.optional(v.enumOf(aiGatewayExportGroupBys)),
-    interval: v.optional(v.enumOf(aiGatewayExportIntervals))
-  }),
-  includeContent: v.boolean(),
-  createdBy: v.object({ type: v.string(), id: v.string() })
-});
+export let aiGatewayExportRefSchema = v.object({ exportId: v.string() });
 
 export type AiGatewayExportRef = ValidationTypeValue<typeof aiGatewayExportRefSchema>;
 

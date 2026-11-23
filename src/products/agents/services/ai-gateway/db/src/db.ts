@@ -60,6 +60,9 @@ declare global {
     type LogDrainConfig = Spec.LogDrainConfig;
     type LogDrainFilter = Spec.LogDrainFilter;
     type GatewayEventPayload = Spec.GatewayEventPayload;
+    type GatewayExportFilter = Spec.GatewayExportFilter;
+    type GatewayExportParts = Spec.GatewayExportPart[];
+    type GatewayExportActor = Spec.GatewayExportActor;
   }
 }
 

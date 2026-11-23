@@ -2,7 +2,14 @@ import { expectServiceError, uniqueId } from '@metorial/e2e';
 import { catalogModels } from '@mtsrc/ai-gateway-testing';
 import { describe, expect, it } from 'vitest';
 import { gateway } from '../support/client';
-import { chat, createTenant, createToken, useCatalog, useUpstream } from '../support/fixtures';
+import {
+  chat,
+  createTenant,
+  createToken,
+  ensureConsumer,
+  useCatalog,
+  useUpstream
+} from '../support/fixtures';
 
 describe('ai-gateway limit api', () => {
   useCatalog();
@@ -38,6 +45,7 @@ describe('ai-gateway limit api', () => {
       projectId: tenant.project.id,
       limits: [{ metric: 'requests', amount: 1000, intervalSeconds: 86_400 }]
     });
+    await ensureConsumer(tenant, 'csm_1');
     await gateway.consumerLimits.set({
       ...tenant.scope,
       consumerRef: 'csm_1',
@@ -85,7 +93,7 @@ describe('ai-gateway limit api', () => {
     );
   });
 
-  it('stores consumer limits and removes them when set to an empty list', async () => {
+  it('stores limits on a known consumer and clears them with an empty list', async () => {
     let tenant = await createTenant();
     let consumerRef = uniqueId('consumer');
 
@@ -95,6 +103,13 @@ describe('ai-gateway limit api', () => {
       limits: [],
       updatedAt: null
     });
+
+    await expectServiceError(
+      gateway.consumerLimits.set({ ...tenant.scope, consumerRef, limits: [] }),
+      'not_found'
+    );
+
+    await ensureConsumer(tenant, consumerRef);
 
     let set = await gateway.consumerLimits.set({
       ...tenant.scope,
@@ -113,11 +128,12 @@ describe('ai-gateway limit api', () => {
       consumerRef,
       limits: []
     });
-    expect(cleared).toMatchObject({ limits: [], updatedAt: null });
+    expect(cleared.limits).toEqual([]);
   });
 
   it('keeps consumer limits apart per instance', async () => {
     let [a, b] = await Promise.all([createTenant(), createTenant()]);
+    await Promise.all([ensureConsumer(a, 'csm_1'), ensureConsumer(b, 'csm_1')]);
 
     await gateway.consumerLimits.set({
       ...a.scope,

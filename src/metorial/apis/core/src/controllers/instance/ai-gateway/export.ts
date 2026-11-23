@@ -26,14 +26,14 @@ export let aiGatewayExportController = Controller.create(
   {
     name: 'AI gateway exports',
     description:
-      'A download of inference logs or usage as CSV or JSONL. An export stores only its query and time range; the file is generated every time it is downloaded. Exports expire after 7 days.'
+      'An AI gateway export is a CSV or JSONL file of inference logs or usage for a fixed time range. The file is written in the background and deleted with the export after 7 days.'
   },
   {
     create: aiGatewayExportGroup
       .post(instancePath('ai-gateway/exports', 'aiGateway.exports.create'), {
         name: 'Create AI gateway export',
         description:
-          'Creates an export and returns its download URL right away. The time range is fixed now, so every download covers the same requests. Log exports and content need access to inference logs.'
+          'Creates an export and starts writing its file. Poll the export until it is `completed`, then create a file link for its file to download it. Log exports need access to inference logs. At most 3 exports per instance can be in progress.'
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .body(
@@ -100,7 +100,7 @@ export let aiGatewayExportController = Controller.create(
           }
         });
 
-        return aiGatewayExportPresenter.present({ export: aiGatewayExport });
+        return aiGatewayExportPresenter.present(aiGatewayExport);
       }),
 
     list: aiGatewayExportGroup
@@ -112,18 +112,18 @@ export let aiGatewayExportController = Controller.create(
       .outputList(aiGatewayExportPresenter)
       .query('default', Paginator.validate(v.object({})))
       .do(async ctx => {
-        let paginator = await aiGatewayExportService.list({ instance: ctx.instance });
+        let paginator = aiGatewayExportService.list({ instance: ctx.instance });
         let list = await paginator.run({ ...ctx.query, order: ctx.query.order ?? 'desc' });
 
         return Paginator.present(list, aiGatewayExport =>
-          aiGatewayExportPresenter.present({ export: aiGatewayExport })
+          aiGatewayExportPresenter.present(aiGatewayExport)
         );
       }),
 
     get: aiGatewayExportGroup
       .get(instancePath('ai-gateway/exports/:exportId', 'aiGateway.exports.get'), {
         name: 'Get AI gateway export',
-        description: 'Retrieves an export by ID, with a download URL until it expires.'
+        description: 'Retrieves an AI gateway export.'
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .output(aiGatewayExportPresenter)
@@ -133,7 +133,7 @@ export let aiGatewayExportController = Controller.create(
           exportId: requireParam(ctx.params, 'exportId')
         });
 
-        return aiGatewayExportPresenter.present({ export: aiGatewayExport });
+        return aiGatewayExportPresenter.present(aiGatewayExport);
       })
   }
 );

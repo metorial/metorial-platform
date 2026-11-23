@@ -7,7 +7,7 @@ export let evaluateInstanceAlerts = async (d: { instanceId: string; now?: Date }
     where: { id: d.instanceId },
     include: {
       project: true,
-      spendAlerts: { where: { enabled: true }, include: { token: true } }
+      spendAlerts: { where: { enabled: true }, include: { token: true, consumer: true } }
     }
   });
   if (!instance || instance.archivedAt || !instance.spendAlerts.length) return { created: 0 };

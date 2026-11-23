@@ -8,6 +8,7 @@ import {
   chat,
   createTenant,
   createToken,
+  ensureConsumer,
   useCatalog,
   useUpstream,
   type Tenant
@@ -105,6 +106,17 @@ describe('ai-gateway spend alert api', () => {
       }),
       'bad_request'
     );
+    await expectServiceError(
+      gateway.spendAlert.create({
+        ...tenant.scope,
+        scope: 'consumer',
+        consumerRef: 'csm_unknown',
+        limitId: 'budget',
+        thresholds: [80]
+      }),
+      'not_found'
+    );
+    await ensureConsumer(tenant, 'csm_without_limits');
     await expectServiceError(
       gateway.spendAlert.create({
         ...tenant.scope,

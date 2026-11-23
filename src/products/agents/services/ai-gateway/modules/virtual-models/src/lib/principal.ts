@@ -15,7 +15,8 @@ export let instancePrincipal = async (d: {
 
   let token = d.tokenId
     ? await db.gatewayToken.findFirst({
-        where: { id: d.tokenId, instanceOid: instance.oid, kind: 'standard' }
+        where: { id: d.tokenId, instanceOid: instance.oid, kind: 'standard' },
+        include: { consumer: true }
       })
     : null;
   if (d.tokenId && !token) throw new ServiceError(notFoundError('gateway_token'));
@@ -25,7 +26,7 @@ export let instancePrincipal = async (d: {
       ? {
           id: token.id,
           kind: token.kind,
-          consumerRef: token.consumerRef,
+          consumerRef: token.consumer?.ref ?? null,
           allowedModels: token.allowedModels,
           limits: token.limits,
           metadata: token.metadata,

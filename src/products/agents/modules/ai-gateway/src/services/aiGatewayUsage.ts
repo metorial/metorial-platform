@@ -28,22 +28,11 @@ class AiGatewayUsageServiceImpl {
   }): Promise<AiGatewayUsageBreakdown> {
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
-    let breakdown = await gateway.inferenceLog.usageBreakdown({
+    return await gateway.inferenceLog.usageBreakdown({
       ...d.input,
       ...scope,
       filter: await this.resolveFilter(d)
     });
-    if (breakdown.groupBy != 'consumer') return breakdown;
-
-    let labels = await this.consumerLabels({
-      instance: d.instance,
-      keys: breakdown.rows.map(row => row.key)
-    });
-
-    return {
-      ...breakdown,
-      rows: breakdown.rows.map(row => ({ ...row, label: labels(row.key) ?? row.label }))
-    };
   }
 
   async timeline(d: {
@@ -52,22 +41,11 @@ class AiGatewayUsageServiceImpl {
   }): Promise<AiGatewayUsageTimeline> {
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
-    let timeline = await gateway.inferenceLog.usageTimeline({
+    return await gateway.inferenceLog.usageTimeline({
       ...d.input,
       ...scope,
       filter: await this.resolveFilter(d)
     });
-    if (timeline.groupBy != 'consumer') return timeline;
-
-    let labels = await this.consumerLabels({
-      instance: d.instance,
-      keys: timeline.keys.map(entry => entry.key)
-    });
-
-    return {
-      ...timeline,
-      keys: timeline.keys.map(entry => ({ ...entry, label: labels(entry.key) ?? entry.label }))
-    };
   }
 
   private async resolveFilter(d: {
@@ -83,16 +61,6 @@ class AiGatewayUsageServiceImpl {
         consumerIds
       })
     };
-  }
-
-  // The gateway labels everything it owns; consumers live in the core database.
-  private async consumerLabels(d: { instance: ScopedInstance; keys: (string | null)[] }) {
-    let consumers = await aiGatewayConsumerService.findForRefs({
-      instance: d.instance,
-      refs: d.keys
-    });
-
-    return (key: string | null) => consumers.get(key)?.name ?? null;
   }
 }
 

@@ -52,23 +52,16 @@ export let getCachedGatewayToken = createCachedFunction<
   provider: async (i, { setTTL }) => {
     let gatewayToken = await db.gatewayToken.findUnique({
       where: { prefix: i.prefix },
-      include: { organization: true, instance: { include: { project: true } } }
+      include: {
+        organization: true,
+        instance: { include: { project: true } },
+        consumer: true
+      }
     });
     if (!gatewayToken || isTokenScopeArchived(gatewayToken)) {
       setTTL(negativeCacheTtlSeconds);
       return null;
     }
-
-    let consumerLimits = gatewayToken.consumerRef
-      ? await db.consumerLimits.findUnique({
-          where: {
-            instanceOid_consumerRef: {
-              instanceOid: gatewayToken.instanceOid,
-              consumerRef: gatewayToken.consumerRef
-            }
-          }
-        })
-      : null;
 
     return {
       id: gatewayToken.id,
@@ -78,7 +71,7 @@ export let getCachedGatewayToken = createCachedFunction<
       expiresAt: gatewayToken.expiresAt,
       revokedAt: gatewayToken.revokedAt,
 
-      principal: tokenPrincipal(gatewayToken, consumerLimits)
+      principal: tokenPrincipal(gatewayToken)
     };
   }
 });

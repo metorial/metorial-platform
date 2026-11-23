@@ -5,7 +5,7 @@ export type ConnectionChange = 'upserted' | 'status_changed' | 'archived';
 export type LimitListOwner =
   | { scope: 'instance'; instanceOid: bigint }
   | { scope: 'token'; instanceOid: bigint; tokenOid: bigint }
-  | { scope: 'consumer'; instanceOid: bigint; consumerRef: string };
+  | { scope: 'consumer'; instanceOid: bigint; consumerOid: bigint };
 
 export type AiGatewayEvents = {
   'scope.organization.changed:after': { organizationId: string; change: ScopeChange };
@@ -34,6 +34,9 @@ export type AiGatewayEvents = {
   };
 
   'catalog.synced:after': { fingerprint: string };
+
+  // Fired inside the deleting transaction.
+  'access.consumers.deleted:after': { consumerOids: bigint[] };
 
   // Fired inside the writing transaction; a listener that throws rejects the change.
   'limits.list.changed:after': {

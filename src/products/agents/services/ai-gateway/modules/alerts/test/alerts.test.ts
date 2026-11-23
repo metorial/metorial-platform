@@ -141,14 +141,14 @@ describe('alerts', () => {
 
     it('creates no default alert for token or consumer limits', async () => {
       await Events.fire('limits.list.changed:after', {
-        owner: { scope: 'consumer', instanceOid: 5n, consumerRef: 'csm_1' },
+        owner: { scope: 'consumer', instanceOid: 5n, consumerOid: 9n },
         previousLimits: [],
         limits: [spend('budget')]
       });
 
       expect(mocks.db.spendAlert.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { scope: 'consumer', instanceOid: 5n, consumerRef: 'csm_1' }
+          where: { scope: 'consumer', consumerOid: 9n }
         })
       );
       expect(mocks.db.spendAlert.create).not.toHaveBeenCalled();

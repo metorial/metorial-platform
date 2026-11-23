@@ -11,11 +11,12 @@ let mocks = vi.hoisted(() => ({
       createPlaygroundSession: vi.fn()
     },
     providerConnection: { setEnabled: vi.fn() },
+    consumer: { upsert: vi.fn() },
     inferenceLog: { list: vi.fn(), get: vi.fn(), usageBreakdown: vi.fn() },
     limits: { usage: vi.fn() }
   },
   fire: vi.fn(),
-  consumers: new Map([['con_1', { id: 'con_1', name: 'Acme Corp' }]]),
+  consumers: new Map<string, unknown>([['con_1', { id: 'con_1', name: 'Acme Corp' }]]),
   settings: { apiUrl: 'http://gateway.test', publicInferenceUrl: 'https://ai.test' } as {
     apiUrl: string;
     publicInferenceUrl?: string;
@@ -168,6 +169,39 @@ describe('ai gateway services', () => {
     });
   });
 
+  it('mirrors the consumer of a token before creating it', async () => {
+    mocks.consumers.set('con_2', {
+      id: 'icon_2',
+      name: 'Ada',
+      email: 'ada@example.com',
+      consumer: { id: 'con_2' }
+    } as any);
+    mocks.gateway.gatewayToken.create.mockResolvedValue({
+      ...token({ consumerRef: 'icon_2' }),
+      secret: 'mtgw_secret'
+    });
+
+    await aiGatewayTokenService.create({
+      instance,
+      auditScope,
+      input: { name: 'Backend', consumerId: 'con_2' }
+    });
+
+    expect(mocks.gateway.consumer.upsert).toHaveBeenCalledWith({
+      ...scope,
+      ref: 'icon_2',
+      parentRef: 'con_2',
+      name: 'Ada',
+      email: 'ada@example.com'
+    });
+    expect(mocks.gateway.gatewayToken.create).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Backend', consumerRef: 'icon_2' })
+    );
+    expect(mocks.gateway.consumer.upsert.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.gateway.gatewayToken.create.mock.invocationCallOrder[0]!
+    );
+  });
+
   it('records the previous state when a connection is disabled', async () => {
     let connection = {
       id: 'agpc_1',
@@ -300,11 +334,11 @@ describe('ai gateway services', () => {
     );
   });
 
-  it('labels consumer groups of a usage breakdown', async () => {
+  it('passes consumer labels of a usage breakdown through from the gateway', async () => {
     let row = (key: string | null, label: string | null) => ({ key, label, requests: 1 });
     mocks.gateway.inferenceLog.usageBreakdown.mockResolvedValue({
       groupBy: 'consumer',
-      rows: [row('con_1', null), row(null, null)],
+      rows: [row('con_1', 'Acme Corp'), row(null, null)],
       other: null,
       total: row(null, null),
       previousTotal: null

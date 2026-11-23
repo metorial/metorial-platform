@@ -5,6 +5,7 @@ import { Fabric } from '@metorial/fabric';
 import { toAuditConsumerLimits } from '../lib/audit';
 import { withLimitIds, type AiGatewayLimitInput } from '../lib/limits';
 import type { ScopedInstance } from '../lib/scope';
+import { aiGatewayConsumerService } from './aiGatewayConsumer';
 import { aiGatewayLimitUsageService } from './aiGatewayLimitUsage';
 import { aiGatewayTenantService } from './aiGatewayTenant';
 
@@ -27,7 +28,7 @@ class AiGatewayConsumerLimitsServiceImpl {
     auditScope: AuditScope;
     limits: AiGatewayLimitInput[];
   }) {
-    let consumer = await consumerService.getConsumerById(d);
+    let consumer = await aiGatewayConsumerService.ensure(d);
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
     let previous = await gateway.consumerLimits.get({ ...scope, consumerRef: consumer.id });

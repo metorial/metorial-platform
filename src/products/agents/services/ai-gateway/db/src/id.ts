@@ -20,7 +20,9 @@ export let ID = createIdGenerator({
   spendAlertTrigger: idType.sorted('agst_'),
   responseCacheEntry: idType.sorted('agrc_'),
   logDrain: idType.sorted('agld_'),
-  gatewayEvent: idType.sorted('agev_')
+  gatewayEvent: idType.sorted('agev_'),
+  consumer: idType.sorted('agcn_'),
+  gatewayExport: idType.sorted('agex_')
 });
 
 let workerIdBits = 12;

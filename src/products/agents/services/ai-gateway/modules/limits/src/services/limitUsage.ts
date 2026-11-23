@@ -12,11 +12,12 @@ class LimitUsageServiceImpl {
   }) {
     let consumerRefs = [...new Set(d.consumerRefs ?? [])];
     let rows = consumerRefs.length
-      ? await db.consumerLimits.findMany({
-          where: { instanceOid: d.instance.oid, consumerRef: { in: consumerRefs } }
+      ? await db.consumer.findMany({
+          where: { instanceOid: d.instance.oid, ref: { in: consumerRefs } },
+          select: { ref: true, limits: true }
         })
       : [];
-    let limitsOf = new Map(rows.map(row => [row.consumerRef, row.limits]));
+    let limitsOf = new Map(rows.map(row => [row.ref, row.limits]));
 
     return await readLimitUsage({
       store: getLimitStore(),

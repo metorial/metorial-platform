@@ -6,6 +6,7 @@ import {
   createConnection,
   createTenant,
   createToken,
+  ensureConsumer,
   useCatalog,
   useUpstream
 } from '../support/fixtures';
@@ -188,6 +189,7 @@ describe('ai-gateway inference limits', () => {
   describe('consumer limits', () => {
     it('are shared by every token of the consumer', async () => {
       let tenant = await createTenant();
+      await ensureConsumer(tenant, 'csm_shared');
       await gateway.consumerLimits.set({
         ...tenant.scope,
         consumerRef: 'csm_shared',

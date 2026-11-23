@@ -1,31 +1,33 @@
 import { v } from '@lowerdeck/validation';
-import { getConfig } from '@metorial/config';
 import {
+  aiGatewayExportFilterSources,
+  aiGatewayExportFilterStatuses,
   aiGatewayExportFormats,
   aiGatewayExportGroupBys,
   aiGatewayExportIntervals,
   aiGatewayExportKinds,
-  aiGatewayExportSources,
   aiGatewayExportStatuses
 } from '@metorial/module-ai-gateway';
 import { Presenter } from '@metorial/presenter';
 import { aiGatewayExportType } from '../../types';
+import { v1FilePresenter } from '../files/file';
 
 let filterValues = (description: string) => v.array(v.string(), { description });
 
 export let v1AiGatewayExportPresenter = Presenter.create(aiGatewayExportType)
-  .presenter(async ({ export: aiGatewayExport }) => {
-    let { filter, groupBy, interval } = aiGatewayExport.query;
+  .presenter(async ({ export: aiGatewayExport, file }, opts) => {
+    let { filter } = aiGatewayExport;
 
     return {
       object: 'ai_gateway.export' as const,
 
       id: aiGatewayExport.id,
+      status: aiGatewayExport.status,
       kind: aiGatewayExport.kind,
       format: aiGatewayExport.format,
 
-      from: filter.from,
-      to: filter.to,
+      from: aiGatewayExport.from,
+      to: aiGatewayExport.to,
       filter: {
         token_id: filter.tokenIds ?? [],
         consumer_id: filter.consumerRefs ?? [],
@@ -37,31 +39,37 @@ export let v1AiGatewayExportPresenter = Presenter.create(aiGatewayExportType)
         status: filter.statuses ?? [],
         source: filter.sources ?? []
       },
-      group_by: groupBy ?? null,
-      interval: interval ?? null,
+      group_by: aiGatewayExport.groupBy,
+      interval: aiGatewayExport.interval,
       include_content: aiGatewayExport.includeContent,
 
-      download_url: aiGatewayExport.fileLink
-        ? `${getConfig().urls.filesUrl}/files/${aiGatewayExport.id}/${aiGatewayExport.fileLink.key}`
-        : null,
+      rows: aiGatewayExport.rows,
+      bytes: aiGatewayExport.bytes,
+      truncated: aiGatewayExport.truncated,
+      error: aiGatewayExport.error,
+
+      file: file ? await v1FilePresenter.present({ file }, opts).run() : null,
 
       created_by: {
         type: aiGatewayExport.createdBy.type,
         id: aiGatewayExport.createdBy.id
       },
 
-      expires_at: aiGatewayExport.expiresAt,
-      created_at: aiGatewayExport.createdAt
+      created_at: aiGatewayExport.createdAt,
+      completed_at: aiGatewayExport.completedAt,
+      expires_at: aiGatewayExport.expiresAt
     };
   })
   .schema(
     v.object({
       object: v.literal('ai_gateway.export', {
-        description: "String representing the object's type"
+        description: 'String representing the object’s type.'
       }),
 
-      id: v.string({
-        description: "The export's unique identifier. It is also the ID of its file."
+      id: v.string({ description: 'Unique ID.', examples: ['agex_9jKlMnPqRsTuVwXy'] }),
+      status: v.enumOf(aiGatewayExportStatuses, {
+        description:
+          '`queued` and `running` while the file is written. The file can be downloaded once the export is `completed`. `failed` and `cancelled` exports have no content.'
       }),
       kind: v.enumOf(aiGatewayExportKinds, {
         description:
@@ -71,11 +79,8 @@ export let v1AiGatewayExportPresenter = Presenter.create(aiGatewayExportType)
         description: 'The file format. JSONL has one JSON object per line.'
       }),
 
-      from: v.date({
-        description:
-          'Start of the exported range, inclusive. Fixed when the export is created, so every download covers the same range.'
-      }),
-      to: v.date({ description: 'End of the exported range, exclusive' }),
+      from: v.date({ description: 'Start of the exported range, inclusive.' }),
+      to: v.date({ description: 'End of the exported range, exclusive.' }),
       filter: v.object(
         {
           token_id: filterValues('Only requests made with these AI gateway tokens'),
@@ -87,10 +92,10 @@ export let v1AiGatewayExportPresenter = Presenter.create(aiGatewayExportType)
           provider_connection_id: filterValues(
             'Only requests served through these provider connections. `metorial` stands for connections billed by Metorial.'
           ),
-          status: v.array(v.enumOf(aiGatewayExportStatuses), {
+          status: v.array(v.enumOf(aiGatewayExportFilterStatuses), {
             description: 'Only requests that ended this way'
           }),
-          source: v.array(v.enumOf(aiGatewayExportSources), {
+          source: v.array(v.enumOf(aiGatewayExportFilterSources), {
             description: 'Only requests from these sources'
           })
         },
@@ -112,12 +117,23 @@ export let v1AiGatewayExportPresenter = Presenter.create(aiGatewayExportType)
           'Whether each log row carries its stored request and response bodies. Rows whose content has expired export without it.'
       }),
 
-      download_url: v.nullable(
-        v.string({
-          description:
-            'URL that generates and downloads the file. Every download runs the export again. Stops working at expires_at.'
-        })
+      rows: v.number({
+        description:
+          'Rows written so far, not counting the CSV header or the truncation marker.'
+      }),
+      bytes: v.number({ description: 'Bytes written to the file so far.' }),
+      truncated: v.boolean({
+        description:
+          '`true` when the export stopped at 10 million rows or 5 GB. The last line of the file then says so.'
+      }),
+      error: v.nullable(
+        v.string({ description: 'Why the export failed. `null` unless `failed`.' })
       ),
+
+      file: v.nullable(v1FilePresenter.schema, {
+        description:
+          'File the export is written to. Create a file link for it to download the export once it is `completed`. The file expires with the export. `null` if the file was deleted.'
+      }),
 
       created_by: v.object(
         {
@@ -129,10 +145,11 @@ export let v1AiGatewayExportPresenter = Presenter.create(aiGatewayExportType)
         { description: 'Who created the export' }
       ),
 
-      expires_at: v.date({
-        description: 'When the export and its download URL are deleted'
-      }),
-      created_at: v.date()
+      created_at: v.date({ description: 'Creation time.' }),
+      completed_at: v.nullable(
+        v.date({ description: 'When the file was finished. `null` until `completed`.' })
+      ),
+      expires_at: v.date({ description: 'When the export and its file are deleted.' })
     })
   )
   .build();

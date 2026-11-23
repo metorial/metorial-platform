@@ -13,7 +13,6 @@ let sourceLabels: Record<string, string> = { api: 'API', playground: 'Playground
 let byId = <T extends { id: string }>(items: T[]) =>
   new Map(items.map(item => [item.id, item]));
 
-// Consumers live outside the gateway, so their keys stay unlabelled here.
 export let resolveUsageLabels = async (d: {
   instanceOid: bigint;
   groupBy: UsageGroupBy;
@@ -104,8 +103,14 @@ export let resolveUsageLabels = async (d: {
       keys.forEach(key => set(key, key));
       break;
 
-    case 'consumer':
+    case 'consumer': {
+      let consumers = await db.consumer.findMany({
+        where: { ref: { in: keys }, instanceOid: d.instanceOid },
+        select: { ref: true, name: true }
+      });
+      consumers.forEach(consumer => set(consumer.ref, consumer.name));
       break;
+    }
   }
 
   return labels;

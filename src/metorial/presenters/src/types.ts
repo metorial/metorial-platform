@@ -222,7 +222,7 @@ import type {
   aiGatewayConfigService,
   AiGatewayConsumer,
   aiGatewayConsumerLimitsService,
-  AiGatewayExport,
+  AiGatewayExportWithFile,
   AiGatewayGuardrailTest,
   AiGatewayInferenceLog,
   AiGatewayLab,
@@ -3587,9 +3587,8 @@ export let aiGatewayUsageBreakdownType = PresentableType.create<{
   breakdown: AiGatewayResolved<typeof aiGatewayUsageService.breakdown>;
 }>()('ai_gateway.usage.breakdown');
 
-export let aiGatewayExportType = PresentableType.create<{
-  export: AiGatewayExport;
-}>()('ai_gateway.export');
+export let aiGatewayExportType =
+  PresentableType.create<AiGatewayExportWithFile>()('ai_gateway.export');
 
 export let aiGatewayResponseCachePurgeType = PresentableType.create<{
   purge: { tokenId: string | null; purged: number };

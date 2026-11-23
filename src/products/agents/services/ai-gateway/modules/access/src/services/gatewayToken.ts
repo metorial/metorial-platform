@@ -28,12 +28,14 @@ import {
 } from '@mtsrc/ai-gateway-spec';
 import { getCachedGatewayToken } from '../lib/tokenCache';
 import { generateGatewayToken, hashGatewayTokenSecret } from '../lib/tokenSecret';
+import { consumerService } from './consumer';
 
 let maxCreateAttempts = 5;
 let playgroundTokenRetentionMs = 60 * 60 * 1000;
 
 export let gatewayTokenInclude = {
-  instance: { include: { project: true } }
+  instance: { include: { project: true } },
+  consumer: true
 } as const;
 
 let isUniqueViolation = (error: unknown) =>
@@ -59,6 +61,11 @@ class GatewayTokenServiceImpl {
     this.assertMetadataSize(d.input.metadata);
     guardrailService.assertValidPolicy(d.input.guardrails);
 
+    let consumerRef = d.input.consumerRef?.trim();
+    let consumer = consumerRef
+      ? await consumerService.getConsumerByRef({ instance: d.instance, consumerRef })
+      : null;
+
     for (let attempt = 1; ; attempt++) {
       let { prefix, secret, token } = generateGatewayToken();
 
@@ -71,7 +78,7 @@ class GatewayTokenServiceImpl {
             secretHash: await hashGatewayTokenSecret(secret),
 
             name: d.input.name,
-            consumerRef: d.input.consumerRef?.trim() || undefined,
+            consumerOid: consumer?.oid,
 
             allowedModels: normalizeModelList(d.input.allowedModels),
             limits: d.input.limits ?? defaultGatewayTokenLimits,
@@ -165,7 +172,7 @@ class GatewayTokenServiceImpl {
             where: {
               organizationOid: d.organization.oid,
               instanceOid: d.instance?.oid,
-              consumerRef: d.consumerRef,
+              consumer: d.consumerRef ? { ref: d.consumerRef } : undefined,
               kind: 'standard'
             },
             include: gatewayTokenInclude

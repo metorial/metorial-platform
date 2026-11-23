@@ -1,10 +1,5 @@
 import { v } from '@lowerdeck/validation';
-import {
-  inferenceLogExportService,
-  inferenceLogService,
-  maxExportPageSize,
-  usageIntervalSlugs
-} from '@mtsrc/ai-gateway-module-logs';
+import { inferenceLogService, usageIntervalSlugs } from '@mtsrc/ai-gateway-module-logs';
 import {
   logFilterSchema,
   usageFilterSchema,
@@ -112,35 +107,6 @@ export let inferenceLogController = app.controller({
         filter: ctx.input.filter,
         interval: ctx.input.interval,
         groupBy: ctx.input.groupBy
-      }))
-    })),
-
-  exportPage: instanceApp
-    .handler()
-    .input(
-      v.object({
-        organizationId: v.string(),
-        instanceId: v.string(),
-        filter: usageFilterSchema,
-        includeContent: v.optional(v.boolean()),
-        cursor: v.optional(v.string()),
-        limit: v.optional(
-          v.number({
-            modifiers: [v.integer(), v.minValue(1), v.maxValue(maxExportPageSize)]
-          })
-        )
-      })
-    )
-    .do(async ctx => ({
-      object: 'ai_gateway#inference_log_export_page',
-      ...(await inferenceLogExportService.exportPage({
-        organizationId: ctx.organization.id,
-        instanceId: ctx.instance.id,
-        instanceOid: ctx.instance.oid,
-        filter: ctx.input.filter,
-        includeContent: ctx.input.includeContent,
-        cursor: ctx.input.cursor,
-        limit: ctx.input.limit
       }))
     }))
 });

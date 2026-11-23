@@ -1,4 +1,5 @@
 import type {
+  Consumer,
   GatewayToken,
   Instance,
   Organization,
@@ -24,7 +25,11 @@ let spendAlertTriggerSummaryPresenter = (trigger: SpendAlertTrigger) => ({
 });
 
 export let spendAlertPresenter = (
-  spendAlert: SpendAlert & { token: GatewayToken | null; triggers: SpendAlertTrigger[] },
+  spendAlert: SpendAlert & {
+    token: GatewayToken | null;
+    consumer: Consumer | null;
+    triggers: SpendAlertTrigger[];
+  },
   usage: LimitUsage | null
 ) => ({
   object: 'ai_gateway#spend_alert',
@@ -33,7 +38,7 @@ export let spendAlertPresenter = (
   scope: spendAlert.scope,
   limitId: spendAlert.limitId,
   token: spendAlert.token ? { id: spendAlert.token.id, name: spendAlert.token.name } : null,
-  consumerRef: spendAlert.consumerRef,
+  consumerRef: spendAlert.consumer?.ref ?? null,
 
   limit: usage && limitUsagePresenter(usage),
 
@@ -54,6 +59,7 @@ export let pendingSpendAlertTriggerPresenter = (
   trigger: SpendAlertTrigger & {
     alert: SpendAlert & {
       token: GatewayToken | null;
+      consumer: Consumer | null;
       instance: Instance & { organization: Organization; project: Project };
     };
   }
@@ -67,7 +73,7 @@ export let pendingSpendAlertTriggerPresenter = (
     token: trigger.alert.token
       ? { id: trigger.alert.token.id, name: trigger.alert.token.name }
       : null,
-    consumerRef: trigger.alert.consumerRef,
+    consumerRef: trigger.alert.consumer?.ref ?? null,
     notifyAdmins: trigger.alert.notifyAdmins,
     memberRefs: trigger.alert.memberRefs
   },

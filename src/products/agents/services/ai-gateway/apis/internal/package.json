@@ -23,6 +23,7 @@
     "@mtsrc/ai-gateway-module-catalog": "workspace:*",
     "@mtsrc/ai-gateway-module-credentials": "workspace:*",
     "@mtsrc/ai-gateway-module-drains": "workspace:*",
+    "@mtsrc/ai-gateway-module-exports": "workspace:*",
     "@mtsrc/ai-gateway-module-guardrails": "workspace:*",
     "@mtsrc/ai-gateway-module-limits": "workspace:*",
     "@mtsrc/ai-gateway-module-logs": "workspace:*",

@@ -10,6 +10,7 @@ import {
   startPlatformConnectionChecks
 } from '@mtsrc/ai-gateway-module-credentials';
 import { drainsQueueProcessor } from '@mtsrc/ai-gateway-module-drains';
+import { exportsQueueProcessor } from '@mtsrc/ai-gateway-module-exports';
 
 await runQueueProcessors([
   accessQueueProcessor,
@@ -18,7 +19,8 @@ await runQueueProcessors([
   credentialsQueueProcessor,
   billingQueueProcessor,
   cacheQueueProcessor,
-  drainsQueueProcessor
+  drainsQueueProcessor,
+  exportsQueueProcessor
 ]);
 
 startPlatformConnectionChecks();

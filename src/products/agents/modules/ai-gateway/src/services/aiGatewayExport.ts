@@ -1,75 +1,27 @@
-import {
-  badRequestError,
-  forbiddenError,
-  notFoundError,
-  preconditionFailedError,
-  ServiceError
-} from '@lowerdeck/error';
+import { forbiddenError, preconditionFailedError, ServiceError } from '@lowerdeck/error';
 import { Service } from '@lowerdeck/service';
 import type { AuditScope } from '@metorial/audit-scope';
-import { db, withTransaction, type File, type FileLink } from '@metorial/db';
+import { db, ID } from '@metorial/db';
 import { Fabric } from '@metorial/fabric';
-import {
-  aiGatewayExportFilePurposeSlug,
-  fileLinkService,
-  fileService,
-  purposes
-} from '@metorial/module-file';
-import {
-  usageTimelineGroupBys,
-  type UsageFilter,
-  type UsageGroupBy,
-  type UsageTimelineGroupBy
-} from '@mtsrc/ai-gateway-spec';
-import type { AiGateway } from '../lib/client';
-import {
-  breakdownCsvColumns,
-  breakdownRowToRecord,
-  csvLine,
-  csvRecordLine,
-  exportLogChunks,
-  jsonLine,
-  timelineCsvColumns,
-  timelineRowToRecord,
-  toByteStream,
-  type ExportRecord
-} from '../lib/exportEncoding';
+import { aiGatewayExportFilePurposeSlug, fileService, purposes } from '@metorial/module-file';
+import type { ExportInterval, UsageFilter, UsageGroupBy } from '@mtsrc/ai-gateway-spec';
+import { ignoreNotFound, type AiGatewayExport } from '../lib/client';
 import {
   aiGatewayExportDelegatorKey,
+  aiGatewayExportMimeTypes,
   parseAiGatewayExportRef,
   type AiGatewayExportFormat,
   type AiGatewayExportKind,
   type AiGatewayExportRef
 } from '../lib/exportRef';
+import { createGatewayPaginator } from '../lib/paginator';
 import type { ScopedInstance } from '../lib/scope';
 import { aiGatewayConsumerService } from './aiGatewayConsumer';
 import { aiGatewayTenantService } from './aiGatewayTenant';
 
-let dayMs = 24 * 60 * 60 * 1000;
+type ExportFile = Awaited<ReturnType<typeof fileService.getFileById>>;
 
-export let aiGatewayExportExpiryMs = 7 * dayMs;
-export let aiGatewayExportDefaultRangeMs = 7 * dayMs;
-export let aiGatewayExportMaxRows = 1_000_000;
-
-let logPageSize = 2000;
-let contentLogPageSize = 100;
-let breakdownRowLimit = 100;
-
-let mimeTypes: Record<AiGatewayExportFormat, string> = {
-  csv: 'text/csv; charset=utf-8',
-  jsonl: 'application/x-ndjson'
-};
-
-type ExportFile = Pick<File, 'id' | 'delegatorRef' | 'createdAt' | 'expiresAt'>;
-
-type ExportFileLink = Pick<FileLink, 'id' | 'key' | 'expiresAt'>;
-
-export type AiGatewayExport = AiGatewayExportRef & {
-  id: string;
-  fileLink: ExportFileLink | null;
-  createdAt: Date;
-  expiresAt: Date;
-};
+export type AiGatewayExportWithFile = { export: AiGatewayExport; file: ExportFile | null };
 
 export type AiGatewayExportFilter = Omit<UsageFilter, 'from' | 'to' | 'consumerRefs'> & {
   from?: Date;
@@ -77,70 +29,7 @@ export type AiGatewayExportFilter = Omit<UsageFilter, 'from' | 'to' | 'consumerR
   consumerIds?: string[];
 };
 
-let isTimelineGroupBy = (groupBy: UsageGroupBy): groupBy is UsageTimelineGroupBy =>
-  (usageTimelineGroupBys as readonly UsageGroupBy[]).includes(groupBy);
-
 let fileStamp = (date: Date) => `${date.toISOString().slice(0, 16).replaceAll(/[-:]/g, '')}Z`;
-
-export let resolveAiGatewayExportRange = (d: {
-  from?: Date;
-  to?: Date;
-  now: Date;
-  logRetentionDays: number;
-}) => {
-  let to = d.to && d.to < d.now ? d.to : d.now;
-  let retentionStart = new Date(d.now.getTime() - d.logRetentionDays * dayMs);
-  let from = d.from ?? new Date(to.getTime() - aiGatewayExportDefaultRangeMs);
-  if (from < retentionStart) from = retentionStart;
-
-  if (from >= to) {
-    throw new ServiceError(
-      badRequestError({
-        message:
-          'The export range is empty. `from` must be before `to` and within log retention.'
-      })
-    );
-  }
-
-  return { from, to };
-};
-
-export let assertAiGatewayExportQuery = (d: {
-  kind: AiGatewayExportKind;
-  format: AiGatewayExportFormat;
-  groupBy?: UsageGroupBy;
-  interval?: string;
-  includeContent?: boolean;
-  canReadInferenceLogs: boolean;
-}) => {
-  if (d.kind == 'logs') {
-    if (!d.canReadInferenceLogs) {
-      throw new ServiceError(
-        forbiddenError({
-          message: 'Exporting inference logs requires access to inference logs.'
-        })
-      );
-    }
-
-    if (d.groupBy || d.interval) {
-      throw new ServiceError(
-        badRequestError({ message: '`group_by` and `interval` only apply to usage exports.' })
-      );
-    }
-  }
-
-  if (d.includeContent && (d.kind != 'logs' || d.format != 'jsonl')) {
-    throw new ServiceError(
-      badRequestError({ message: 'Content can only be included in JSONL log exports.' })
-    );
-  }
-
-  if (d.interval && d.groupBy && !isTimelineGroupBy(d.groupBy)) {
-    throw new ServiceError(
-      badRequestError({ message: `Usage timelines cannot be grouped by \`${d.groupBy}\`.` })
-    );
-  }
-};
 
 class AiGatewayExportServiceImpl {
   async create(d: {
@@ -152,142 +41,102 @@ class AiGatewayExportServiceImpl {
       format: AiGatewayExportFormat;
       filter: AiGatewayExportFilter;
       groupBy?: UsageGroupBy;
-      interval?: AiGatewayExportRef['query']['interval'];
+      interval?: ExportInterval;
       includeContent?: boolean;
     };
-  }) {
-    assertAiGatewayExportQuery({ ...d.input, canReadInferenceLogs: d.canReadInferenceLogs });
+  }): Promise<AiGatewayExportWithFile> {
+    if (d.input.kind == 'logs' && !d.canReadInferenceLogs) {
+      throw new ServiceError(
+        forbiddenError({
+          message: 'Exporting inference logs requires access to inference logs.'
+        })
+      );
+    }
 
-    let { gateway, scope } = await aiGatewayTenantService.ensure(d);
-    let gatewayInstance = await gateway.instance.get(scope);
-
-    let now = new Date();
-    let range = resolveAiGatewayExportRange({
-      from: d.input.filter.from,
-      to: d.input.filter.to,
-      now,
-      logRetentionDays: gatewayInstance.logRetentionDays
+    let { from, to, consumerIds, ...filter } = d.input.filter;
+    let consumerRefs = await aiGatewayConsumerService.resolveRefs({
+      instance: d.instance,
+      consumerIds
     });
 
-    let { consumerIds, ...filter } = d.input.filter;
-    let consumerRefs = consumerIds
-      ? await Promise.all(
-          consumerIds.map(consumerId =>
-            aiGatewayConsumerService.resolveRef({ instance: d.instance, consumerId })
-          )
-        )
-      : undefined;
+    let { gateway, scope } = await aiGatewayTenantService.ensure(d);
+    let fileId = await ID.generateId('file');
 
-    let ref: AiGatewayExportRef = {
-      instanceId: d.instance.id,
+    let gatewayExport = await gateway.export.create({
+      ...scope,
       kind: d.input.kind,
       format: d.input.format,
-      query: {
-        filter: { ...filter, consumerRefs, ...range },
-        groupBy: d.input.groupBy,
-        interval: d.input.interval
-      },
-      includeContent: d.input.includeContent ?? false,
+      from,
+      to,
+      filter: { ...filter, consumerRefs },
+      groupBy: d.input.groupBy,
+      interval: d.input.interval,
+      includeContent: d.input.includeContent,
+      fileRef: fileId,
       createdBy: { type: d.auditScope.actor.type, id: d.auditScope.actor.id }
-    };
+    });
 
-    let expiresAt = new Date(now.getTime() + aiGatewayExportExpiryMs);
-    let purpose = await purposes.ai_gateway_export;
-
-    let created = await withTransaction(async () => {
-      let file = await fileService.createDelegatedFile({
+    let file: ExportFile;
+    try {
+      let purpose = await purposes.ai_gateway_export;
+      file = await fileService.createDelegatedFile({
         project: d.instance.project,
         instance: d.instance,
         purpose: purpose.slug,
         delegatorKey: aiGatewayExportDelegatorKey,
-        delegatorRef: ref,
+        delegatorRef: { exportId: gatewayExport.id } satisfies AiGatewayExportRef,
         input: {
-          name: `ai-gateway-${ref.kind}-${fileStamp(range.from)}-${fileStamp(range.to)}.${ref.format}`,
-          mimeType: mimeTypes[ref.format],
+          id: fileId,
+          name: `ai-gateway-${gatewayExport.kind}-${fileStamp(gatewayExport.from)}-${fileStamp(gatewayExport.to)}.${gatewayExport.format}`,
+          mimeType: aiGatewayExportMimeTypes[gatewayExport.format],
           size: 0,
-          expiresAt
+          expiresAt: gatewayExport.expiresAt
         }
       });
-
-      let fileLink = await fileLinkService.createFileLink({
-        project: d.instance.project,
-        instance: d.instance,
-        file,
-        input: { expiresAt }
-      });
-
-      return { file, fileLink };
-    });
-
-    let aiGatewayExport = this.toExport(created.file, created.fileLink)!;
+    } catch (error) {
+      await ignoreNotFound(gateway.export.cancel({ ...scope, exportId: gatewayExport.id }));
+      throw error;
+    }
 
     await Fabric.fire('ai_gateway.export.created:after', {
       auditScope: d.auditScope,
       instance: d.instance,
       export: {
-        id: aiGatewayExport.id,
-        kind: ref.kind,
-        format: ref.format,
-        from: range.from,
-        to: range.to,
-        query: ref.query,
-        includeContent: ref.includeContent,
-        expiresAt
+        id: gatewayExport.id,
+        kind: gatewayExport.kind,
+        format: gatewayExport.format,
+        from: gatewayExport.from,
+        to: gatewayExport.to,
+        query: {
+          filter: gatewayExport.filter,
+          groupBy: gatewayExport.groupBy,
+          interval: gatewayExport.interval
+        },
+        includeContent: gatewayExport.includeContent,
+        expiresAt: gatewayExport.expiresAt
       }
     });
 
-    return aiGatewayExport;
+    return { export: gatewayExport, file };
   }
 
-  async list(d: { instance: ScopedInstance }) {
-    let paginator = await fileService.listFiles({
-      project: d.instance.project,
-      instance: d.instance,
-      purpose: [aiGatewayExportFilePurposeSlug],
-      expiresAt: { gt: new Date() },
-      authorization: { type: 'privileged' }
-    });
+  list(d: { instance: ScopedInstance }) {
+    return createGatewayPaginator(async page => {
+      let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
-    return paginator.mapAll(async files => {
-      let links = await this.linksFor({ instance: d.instance, files });
-
-      return files
-        .map(file => this.toExport(file, links.get(file.id) ?? null))
-        .filter((value): value is AiGatewayExport => value !== null);
-    });
+      return await gateway.export.list({ ...scope, ...page });
+    }).mapAll(exports => this.withFiles({ instance: d.instance, exports }));
   }
 
   async get(d: { instance: ScopedInstance; exportId: string }) {
-    let file = await fileService
-      .getFileById({
-        project: d.instance.project,
-        instance: d.instance,
-        fileId: d.exportId,
-        authorization: { type: 'privileged' }
-      })
-      .catch(() => null);
+    let { gateway, scope } = await aiGatewayTenantService.ensure(d);
+    let gatewayExport = await gateway.export.get({ ...scope, exportId: d.exportId });
 
-    let aiGatewayExport =
-      file &&
-      file.status == 'active' &&
-      file.purpose.slug == aiGatewayExportFilePurposeSlug &&
-      (!file.expiresAt || file.expiresAt > new Date())
-        ? this.toExport(
-            file,
-            (await this.linksFor({ instance: d.instance, files: [file] })).get(file.id) ?? null
-          )
-        : null;
-
-    if (!aiGatewayExport) {
-      throw new ServiceError(notFoundError('ai_gateway_export', d.exportId));
-    }
-
-    return aiGatewayExport;
+    let [withFile] = await this.withFiles({ instance: d.instance, exports: [gatewayExport] });
+    return withFile!;
   }
 
-  // Everything that can fail runs before the stream is handed out, so a broken export is an error
-  // response rather than a 200 that stops halfway.
-  async open(d: { file: { instanceOid: bigint | null; delegatorRef: unknown } }) {
+  async getDownloadUrl(d: { file: { instanceOid: bigint | null; delegatorRef: unknown } }) {
     let ref = parseAiGatewayExportRef(d.file.delegatorRef);
     let instance = d.file.instanceOid
       ? await db.instance.findUnique({
@@ -296,183 +145,53 @@ class AiGatewayExportServiceImpl {
         })
       : null;
 
-    if (!ref || !instance || instance.id != ref.instanceId) {
+    if (!ref || !instance) {
       throw new ServiceError(
-        preconditionFailedError({ message: 'This export can no longer be generated.' })
+        preconditionFailedError({ message: 'This export is no longer available.' })
       );
     }
 
     let { gateway, scope } = await aiGatewayTenantService.ensure({ instance });
-    let context = { gateway, scope, instance, ref };
 
-    let chunks =
-      ref.kind == 'logs' ? await this.logChunks(context) : await this.usageChunks(context);
-
-    return { mimeType: mimeTypes[ref.format], stream: toByteStream(chunks) };
+    return await gateway.export.getDownloadUrl({ ...scope, exportId: ref.exportId });
   }
 
-  private async logChunks(d: {
-    gateway: AiGateway;
-    scope: { organizationId: string; instanceId: string };
-    ref: AiGatewayExportRef;
-  }) {
-    let includeContent = d.ref.format == 'jsonl' && d.ref.includeContent;
-
-    return await exportLogChunks({
-      format: d.ref.format,
-      pageSize: includeContent ? contentLogPageSize : logPageSize,
-      maxRows: aiGatewayExportMaxRows,
-      fetchPage: page =>
-        d.gateway.inferenceLog.exportPage({
-          ...d.scope,
-          filter: d.ref.query.filter,
-          includeContent,
-          ...page
-        })
-    });
-  }
-
-  private async usageChunks(d: {
-    gateway: AiGateway;
-    scope: { organizationId: string; instanceId: string };
+  // The file is created before the gateway knows the export's size, so it takes the size of the
+  // finished export the first time it is read.
+  private async withFiles(d: {
     instance: ScopedInstance;
-    ref: AiGatewayExportRef;
-  }) {
-    let { filter, groupBy, interval } = d.ref.query;
+    exports: AiGatewayExport[];
+  }): Promise<AiGatewayExportWithFile[]> {
+    if (!d.exports.length) return [];
 
-    let lines: string[];
-
-    if (interval) {
-      let timeline = await d.gateway.inferenceLog.usageTimeline({
-        ...d.scope,
-        filter,
-        interval,
-        groupBy: groupBy && isTimelineGroupBy(groupBy) ? groupBy : undefined
-      });
-
-      let labels = await this.usageLabels({
-        instance: d.instance,
-        groupBy,
-        keys: timeline.keys
-      });
-
-      let records = timeline.buckets.flatMap(bucket =>
-        groupBy
-          ? Object.entries(bucket.series).map(([key, usage]) =>
-              timelineRowToRecord({
-                start: bucket.start,
-                key,
-                label: labels.get(key) ?? null,
-                usage
-              })
-            )
-          : [
-              timelineRowToRecord({
-                start: bucket.start,
-                key: null,
-                label: null,
-                usage: bucket.total
-              })
-            ]
-      );
-
-      lines = this.recordLines(d.ref.format, timelineCsvColumns, records);
-    } else {
-      let breakdown = await d.gateway.inferenceLog.usageBreakdown({
-        ...d.scope,
-        filter,
-        groupBy,
-        limit: groupBy ? breakdownRowLimit : undefined
-      });
-
-      let rows = groupBy
-        ? [
-            ...breakdown.rows,
-            ...(breakdown.other ? [{ ...breakdown.other, label: null }] : [])
-          ]
-        : [{ ...breakdown.total, label: null }];
-
-      let labels = await this.usageLabels({ instance: d.instance, groupBy, keys: rows });
-
-      let records = rows.map(({ label, ...row }) =>
-        breakdownRowToRecord(row, row.key === null ? null : (labels.get(row.key) ?? null))
-      );
-
-      lines = this.recordLines(d.ref.format, breakdownCsvColumns, records);
-    }
-
-    return (async function* () {
-      yield lines.join('');
-    })();
-  }
-
-  private recordLines<Columns extends readonly string[]>(
-    format: AiGatewayExportFormat,
-    columns: Columns,
-    records: ExportRecord<Columns>[]
-  ) {
-    return format == 'csv'
-      ? [csvLine(columns), ...records.map(record => csvRecordLine(columns, record))]
-      : records.map(record => jsonLine(record));
-  }
-
-  // The gateway labels what it owns; consumers live in the core database.
-  private async usageLabels(d: {
-    instance: ScopedInstance;
-    groupBy?: UsageGroupBy;
-    keys: { key: string | null; label: string | null }[];
-  }) {
-    let labels = new Map(
-      d.keys
-        .filter(
-          (entry): entry is { key: string; label: string } => !!entry.key && !!entry.label
-        )
-        .map(entry => [entry.key, entry.label])
-    );
-
-    if (d.groupBy == 'consumer') {
-      let consumers = await aiGatewayConsumerService.findForRefs({
-        instance: d.instance,
-        refs: d.keys.map(entry => entry.key)
-      });
-
-      for (let entry of d.keys) {
-        let consumer = consumers.get(entry.key);
-        if (entry.key && consumer?.name) labels.set(entry.key, consumer.name);
-      }
-    }
-
-    return labels;
-  }
-
-  private async linksFor(d: { instance: ScopedInstance; files: ExportFile[] }) {
-    if (!d.files.length) return new Map<string, ExportFileLink>();
-
-    let paginator = await fileLinkService.listFileLinks({
+    let paginator = await fileService.listFiles({
       project: d.instance.project,
       instance: d.instance,
-      fileIds: d.files.map(file => file.id)
+      ids: d.exports.map(gatewayExport => gatewayExport.fileRef),
+      purpose: [aiGatewayExportFilePurposeSlug],
+      authorization: { type: 'privileged' }
     });
-    let links = await paginator.run({ limit: 100 });
+    let files = await paginator.run({ limit: d.exports.length });
+    let filesById = new Map<string, ExportFile>(files.items.map(file => [file.id, file]));
 
-    return new Map<string, ExportFileLink>(links.items.map(link => [link.file.id, link]));
-  }
+    return await Promise.all(
+      d.exports.map(async gatewayExport => {
+        let file = filesById.get(gatewayExport.fileRef) ?? null;
 
-  private toExport(file: ExportFile, fileLink: ExportFileLink | null): AiGatewayExport | null {
-    let ref = parseAiGatewayExportRef(file.delegatorRef);
-    if (!ref || !file.expiresAt) return null;
+        if (
+          file &&
+          gatewayExport.status == 'completed' &&
+          Number(file.fileSize) != gatewayExport.bytes
+        ) {
+          file = await fileService.updateDelegatedFileSize({
+            file,
+            size: gatewayExport.bytes
+          });
+        }
 
-    return {
-      ...ref,
-      id: file.id,
-      fileLink: fileLink && {
-        id: fileLink.id,
-        key: fileLink.key,
-        expiresAt: fileLink.expiresAt
-      },
-      createdAt: file.createdAt,
-      expiresAt: file.expiresAt
-    };
+        return { export: gatewayExport, file };
+      })
+    );
   }
 }
 

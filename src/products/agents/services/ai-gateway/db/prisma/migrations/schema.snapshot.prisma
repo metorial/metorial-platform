@@ -26,8 +26,7 @@ model GatewayToken {
   kind         GatewayTokenKind @default(standard)
   createdByRef String?
 
-  name        String
-  consumerRef String?
+  name String
 
   allowedModels String[]
 
@@ -57,27 +56,45 @@ model GatewayToken {
   instanceOid BigInt
   instance    Instance @relation(fields: [instanceOid], references: [oid])
 
+  consumerOid BigInt?
+  consumer    Consumer? @relation(fields: [consumerOid], references: [oid])
+
   spendAlerts SpendAlert[]
 
   @@index([organizationOid])
   @@index([instanceOid, kind])
   @@index([kind, expiresAt])
+  @@index([consumerOid])
 }
 
-model ConsumerLimits {
+// A core instance consumer, mirrored when a gateway resource first references it and kept in
+// sync from the core. Deleted consumers stay so logs and exports can still name them.
+model Consumer {
   oid BigInt @id
+  id  String @unique
 
-  consumerRef String
+  ref       String
+  parentRef String
+
+  name  String
+  email String
 
   /// [GatewayLimits]
   limits Json @default("[]")
 
-  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   instanceOid BigInt
   instance    Instance @relation(fields: [instanceOid], references: [oid])
 
-  @@unique([instanceOid, consumerRef])
+  gatewayTokens GatewayToken[]
+  spendAlerts   SpendAlert[]
+
+  @@unique([instanceOid, ref])
+  @@index([parentRef])
+  @@index([deletedAt, oid])
 }
 
 enum SpendAlertScope {
@@ -90,9 +107,8 @@ model SpendAlert {
   oid BigInt @id
   id  String @unique
 
-  scope       SpendAlertScope
-  limitId     String
-  consumerRef String?
+  scope   SpendAlertScope
+  limitId String
 
   thresholds   Int[]
   notifyAdmins Boolean  @default(true)
@@ -106,6 +122,9 @@ model SpendAlert {
   tokenOid BigInt?
   token    GatewayToken? @relation(fields: [tokenOid], references: [oid], onDelete: Cascade)
 
+  consumerOid BigInt?
+  consumer    Consumer? @relation(fields: [consumerOid], references: [oid], onDelete: Cascade)
+
   instanceOid BigInt
   instance    Instance @relation(fields: [instanceOid], references: [oid])
 
@@ -113,6 +132,7 @@ model SpendAlert {
 
   @@index([instanceOid])
   @@index([tokenOid])
+  @@index([consumerOid])
 }
 
 model SpendAlertTrigger {
@@ -535,6 +555,62 @@ model GatewayEventOutbox {
   @@index([createdAt])
 }
 
+enum GatewayExportStatus {
+  queued
+  running
+  completed
+  failed
+  cancelled
+}
+
+model GatewayExport {
+  oid BigInt @id
+  id  String @unique
+
+  status GatewayExportStatus @default(queued)
+  kind   String
+  format String
+
+  rangeFrom DateTime
+  rangeTo   DateTime
+  /// [GatewayExportFilter]
+  filter    Json     @default("{}")
+  groupBy   String?
+  interval  String?
+
+  includeContent Boolean @default(false)
+
+  objectKey String
+  uploadId  String?
+  /// [GatewayExportParts]
+  parts     Json    @default("[]")
+  cursor    String?
+  rows      BigInt  @default(0)
+  bytes     BigInt  @default(0)
+  truncated Boolean @default(false)
+
+  leaseOwner     String?
+  leaseExpiresAt DateTime?
+  attempts       Int       @default(0)
+  error          String?
+
+  fileRef String
+
+  /// [GatewayExportActor]
+  createdBy   Json
+  completedAt DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@index([instanceOid, createdAt])
+  @@index([status, leaseExpiresAt])
+  @@index([expiresAt, id])
+}
+
 model Organization {
   oid BigInt @id
   id  String @unique
@@ -614,11 +690,12 @@ model Instance {
   gatewayTokens        GatewayToken[]
   providerConnections  ProviderConnection[]
   virtualModels        VirtualModel[]
-  consumerLimits       ConsumerLimits[]
+  consumers            Consumer[]
   spendAlerts          SpendAlert[]
   responseCacheEntries ResponseCacheEntry[]
   logDrains            LogDrain[]
   gatewayEvents        GatewayEventOutbox[]
+  exports              GatewayExport[]
 
   @@index([organizationOid])
   @@index([projectOid])

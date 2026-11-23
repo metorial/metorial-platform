@@ -4588,6 +4588,7 @@
         "@mtsrc/ai-gateway-module-catalog": "workspace:*",
         "@mtsrc/ai-gateway-module-credentials": "workspace:*",
         "@mtsrc/ai-gateway-module-drains": "workspace:*",
+        "@mtsrc/ai-gateway-module-exports": "workspace:*",
         "@mtsrc/ai-gateway-module-guardrails": "workspace:*",
         "@mtsrc/ai-gateway-module-limits": "workspace:*",
         "@mtsrc/ai-gateway-module-logs": "workspace:*",
@@ -4783,6 +4784,29 @@
         "@mtsrc/ai-gateway-db": "workspace:*",
         "@mtsrc/ai-gateway-spec": "workspace:*",
         "@mtsrc/secret-store-client-internal": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^5.9.3",
+        "vitest": "^5.0.4",
+      },
+    },
+    "src/products/agents/services/ai-gateway/modules/exports": {
+      "name": "@mtsrc/ai-gateway-module-exports",
+      "version": "1.0.0",
+      "dependencies": {
+        "@lowerdeck/cron": "workspace:2.0.0",
+        "@lowerdeck/error": "workspace:2.0.0",
+        "@lowerdeck/pagination": "workspace:2.0.0",
+        "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/service": "workspace:2.0.0",
+        "@lowerdeck/validation": "workspace:2.0.0",
+        "@metorial/settings": "workspace:*",
+        "@metorial/shared-settings": "workspace:*",
+        "@mtsrc/ai-gateway-db": "workspace:*",
+        "@mtsrc/ai-gateway-module-logs": "workspace:*",
+        "@mtsrc/ai-gateway-spec": "workspace:*",
+        "object-storage-client": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
@@ -5086,6 +5110,7 @@
         "@mtsrc/ai-gateway-module-catalog": "workspace:*",
         "@mtsrc/ai-gateway-module-credentials": "workspace:*",
         "@mtsrc/ai-gateway-module-drains": "workspace:*",
+        "@mtsrc/ai-gateway-module-exports": "workspace:*",
         "@mtsrc/ai-gateway-module-logs": "workspace:*",
         "@mtsrc/ai-gateway-providers": "workspace:*",
         "@sentry/bun": "^11.11.0",
@@ -11499,6 +11524,8 @@
     "@mtsrc/ai-gateway-module-credentials": ["@mtsrc/ai-gateway-module-credentials@workspace:src/products/agents/services/ai-gateway/modules/credentials"],
 
     "@mtsrc/ai-gateway-module-drains": ["@mtsrc/ai-gateway-module-drains@workspace:src/products/agents/services/ai-gateway/modules/drains"],
+
+    "@mtsrc/ai-gateway-module-exports": ["@mtsrc/ai-gateway-module-exports@workspace:src/products/agents/services/ai-gateway/modules/exports"],
 
     "@mtsrc/ai-gateway-module-guardrails": ["@mtsrc/ai-gateway-module-guardrails@workspace:src/products/agents/services/ai-gateway/modules/guardrails"],
 

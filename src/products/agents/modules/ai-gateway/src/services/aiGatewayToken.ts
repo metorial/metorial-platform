@@ -7,6 +7,7 @@ import type { AiGateway, AiGatewayInput, AiGatewayToken } from '../lib/client';
 import { withOptionalLimitIds, type AiGatewayLimitInput } from '../lib/limits';
 import { createGatewayPaginator } from '../lib/paginator';
 import type { ScopedInstance } from '../lib/scope';
+import { aiGatewayConsumerService } from './aiGatewayConsumer';
 import { aiGatewayGuardrailService } from './aiGatewayGuardrail';
 import { aiGatewayTenantService } from './aiGatewayTenant';
 
@@ -40,7 +41,11 @@ class AiGatewayTokenServiceImpl {
   async create(d: {
     instance: ScopedInstance;
     auditScope: AuditScope;
-    input: Omit<AiGatewayInput<AiGateway['gatewayToken']['create']>, 'limits'> & {
+    input: Omit<
+      AiGatewayInput<AiGateway['gatewayToken']['create']>,
+      'limits' | 'consumerRef'
+    > & {
+      consumerId?: string;
       limits?: AiGatewayLimitInput[];
     };
   }) {
@@ -49,12 +54,18 @@ class AiGatewayTokenServiceImpl {
       policy: d.input.guardrails
     });
 
+    let { consumerId, ...input } = d.input;
+    let consumer = consumerId
+      ? await aiGatewayConsumerService.ensure({ instance: d.instance, consumerId })
+      : undefined;
+
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
     let gatewayToken = await gateway.gatewayToken.create({
-      ...d.input,
+      ...input,
       ...scope,
-      limits: withOptionalLimitIds(d.input.limits)
+      consumerRef: consumer?.id,
+      limits: withOptionalLimitIds(input.limits)
     });
 
     await Fabric.fire('ai_gateway.token.created:after', {

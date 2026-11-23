@@ -7,8 +7,17 @@ export let defaultAlertThresholds = [80, 100];
 let ownerWhere = (owner: LimitListOwner): Prisma.SpendAlertWhereInput => {
   if (owner.scope == 'instance') return { scope: 'instance', instanceOid: owner.instanceOid };
   if (owner.scope == 'token') return { scope: 'token', tokenOid: owner.tokenOid };
-  return { scope: 'consumer', instanceOid: owner.instanceOid, consumerRef: owner.consumerRef };
+  return { scope: 'consumer', consumerOid: owner.consumerOid };
 };
+
+Events.listen('access.consumers.deleted:after', async ({ consumerOids }) => {
+  await withTransaction(async db => {
+    await db.spendAlert.updateMany({
+      where: { consumerOid: { in: consumerOids }, enabled: true },
+      data: { enabled: false }
+    });
+  });
+});
 
 Events.listen('limits.list.changed:after', async ({ owner, previousLimits, limits }) => {
   await withTransaction(async db => {

@@ -1,9 +1,11 @@
+import './listeners/consumer';
 import './listeners/scope';
 import './listeners/spendAlertMembers';
 import { registerFileContentDelegate } from '@metorial/module-file';
 import { combineQueueProcessors } from '@metorial/queue';
 import { aiGatewayExportDelegatorKey } from './lib/exportRef';
 import { reconcileQueueProcessor } from './queues/reconcile';
+import { consumerSyncQueueProcessor } from './queues/syncConsumer';
 import { spendAlertDeliveryQueueProcessor } from './queues/spendAlertDelivery';
 import { spendAlertMemberRemovalQueueProcessor } from './queues/spendAlertMemberRemoval';
 import { syncScopeQueueProcessor } from './queues/syncScope';
@@ -16,6 +18,7 @@ export {
   type AiGatewayCatalogProvider,
   type AiGatewayInferenceLog,
   type AiGatewayConsumerLimits,
+  type AiGatewayExport,
   type AiGatewayGuardrailPolicy,
   type AiGatewayGuardrailTest,
   type AiGatewayInstance,
@@ -34,11 +37,12 @@ export {
 } from './lib/client';
 export {
   aiGatewayExportDelegatorKey,
+  aiGatewayExportFilterSources,
+  aiGatewayExportFilterStatuses,
   aiGatewayExportFormats,
   aiGatewayExportGroupBys,
   aiGatewayExportIntervals,
   aiGatewayExportKinds,
-  aiGatewayExportSources,
   aiGatewayExportStatuses,
   type AiGatewayExportFormat,
   type AiGatewayExportKind
@@ -53,14 +57,15 @@ export * from './services';
 void registerFileContentDelegate({
   key: aiGatewayExportDelegatorKey,
   resolve: async ({ file }) => ({
-    type: 'stream',
-    ...(await aiGatewayExportService.open({ file }))
+    type: 'redirect',
+    ...(await aiGatewayExportService.getDownloadUrl({ file }))
   })
 });
 
 export let aiGatewayQueueProcessor = combineQueueProcessors([
   syncScopeQueueProcessor,
   reconcileQueueProcessor,
+  consumerSyncQueueProcessor,
   spendAlertDeliveryQueueProcessor,
   spendAlertMemberRemovalQueueProcessor
 ]);

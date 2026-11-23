@@ -49,14 +49,26 @@ export let useTenant = (instance: Parameters<typeof createTenant>[0] = {}) => {
   return tenant;
 };
 
+export let ensureConsumer = (tenant: Tenant, ref: string, parentRef = `parent_${ref}`) =>
+  gateway.consumer.upsert({
+    ...tenant.scope,
+    ref,
+    parentRef,
+    name: `Consumer ${ref}`,
+    email: `${ref}@example.com`
+  });
+
 type TokenInput = Partial<Parameters<typeof gateway.gatewayToken.create>[0]>;
 
-export let createToken = (tenant: Tenant, input: TokenInput = {}) =>
-  gateway.gatewayToken.create({
+export let createToken = async (tenant: Tenant, input: TokenInput = {}) => {
+  if (input.consumerRef) await ensureConsumer(tenant, input.consumerRef);
+
+  return await gateway.gatewayToken.create({
     ...tenant.scope,
     name: uniqueId('token'),
     ...input
   });
+};
 
 type ConnectionInput = Partial<Parameters<typeof gateway.providerConnection.create>[0]>;
 

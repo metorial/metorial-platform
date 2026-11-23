@@ -77,11 +77,12 @@ model Instance {
   gatewayTokens        GatewayToken[]
   providerConnections  ProviderConnection[]
   virtualModels        VirtualModel[]
-  consumerLimits       ConsumerLimits[]
+  consumers            Consumer[]
   spendAlerts          SpendAlert[]
   responseCacheEntries ResponseCacheEntry[]
   logDrains            LogDrain[]
   gatewayEvents        GatewayEventOutbox[]
+  exports              GatewayExport[]
 
   @@index([organizationOid])
   @@index([projectOid])

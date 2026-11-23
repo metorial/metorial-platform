@@ -1,18 +1,19 @@
-import { badRequestError, ServiceError } from '@lowerdeck/error';
 import { Service } from '@lowerdeck/service';
-import { db, snowflake, withTransaction, type Instance } from '@mtsrc/ai-gateway-db';
+import { withTransaction, type Instance } from '@mtsrc/ai-gateway-db';
 import { Events } from '@mtsrc/ai-gateway-events';
 import type { GatewayLimit } from '@mtsrc/ai-gateway-spec';
 import { consumerCacheTag, getCachedGatewayToken } from '../lib/tokenCache';
+import { consumerService } from './consumer';
 
 class ConsumerLimitsServiceImpl {
   async getConsumerLimits(d: { instance: Instance; consumerRef: string }) {
-    let consumerRef = this.normalizeRef(d.consumerRef);
-    let row = await db.consumerLimits.findUnique({
-      where: { instanceOid_consumerRef: { instanceOid: d.instance.oid, consumerRef } }
-    });
+    let consumer = await consumerService.findConsumerByRef(d);
 
-    return { consumerRef, limits: row?.limits ?? [], updatedAt: row?.updatedAt ?? null };
+    return {
+      consumerRef: d.consumerRef.trim(),
+      limits: consumer?.limits ?? [],
+      updatedAt: consumer?.updatedAt ?? null
+    };
   }
 
   async setConsumerLimits(d: {
@@ -20,49 +21,28 @@ class ConsumerLimitsServiceImpl {
     consumerRef: string;
     limits: GatewayLimit[];
   }) {
-    let consumerRef = this.normalizeRef(d.consumerRef);
-    let where = { instanceOid_consumerRef: { instanceOid: d.instance.oid, consumerRef } };
+    let consumer = await consumerService.getConsumerByRef(d);
 
-    let result = await withTransaction(async db => {
-      let previous = await db.consumerLimits.findUnique({ where });
-
-      let row = d.limits.length
-        ? await db.consumerLimits.upsert({
-            where,
-            create: {
-              oid: snowflake.nextId(),
-              consumerRef,
-              limits: d.limits,
-              instanceOid: d.instance.oid
-            },
-            update: { limits: d.limits }
-          })
-        : null;
-      if (!row && previous) await db.consumerLimits.delete({ where });
+    let updated = await withTransaction(async db => {
+      let updated = await db.consumer.update({
+        where: { oid: consumer.oid },
+        data: { limits: d.limits }
+      });
 
       await Events.fire('limits.list.changed:after', {
-        owner: { scope: 'consumer', instanceOid: d.instance.oid, consumerRef },
-        previousLimits: previous?.limits ?? [],
+        owner: { scope: 'consumer', instanceOid: d.instance.oid, consumerOid: consumer.oid },
+        previousLimits: consumer.limits,
         limits: d.limits
       });
 
-      return { consumerRef, limits: row?.limits ?? [], updatedAt: row?.updatedAt ?? null };
+      return updated;
     });
 
     await getCachedGatewayToken.clearByTagAndWait(
-      consumerCacheTag({ instanceId: d.instance.id, consumerRef })
+      consumerCacheTag({ instanceId: d.instance.id, consumerRef: consumer.ref })
     );
 
-    return result;
-  }
-
-  private normalizeRef(consumerRef: string) {
-    let ref = consumerRef.trim();
-    if (!ref) {
-      throw new ServiceError(badRequestError({ message: 'A consumer ref is required.' }));
-    }
-
-    return ref;
+    return { consumerRef: updated.ref, limits: updated.limits, updatedAt: updated.updatedAt };
   }
 }
 

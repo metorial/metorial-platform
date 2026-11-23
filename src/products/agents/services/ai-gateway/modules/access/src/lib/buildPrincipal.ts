@@ -1,5 +1,5 @@
 import type {
-  ConsumerLimits,
+  Consumer,
   GatewayToken,
   Instance,
   Organization,
@@ -11,6 +11,7 @@ import { resolveInstanceSettings, type GatewayPrincipal } from '@mtsrc/ai-gatewa
 export type GatewayTokenForPrincipal = GatewayToken & {
   organization: Organization;
   instance: Instance & { project: Project };
+  consumer: Consumer | null;
 };
 
 export let isTokenScopeArchived = (d: GatewayTokenForPrincipal) =>
@@ -28,14 +29,11 @@ export let projectRestrictions = (
     : null
 });
 
-export let tokenPrincipal = (
-  gatewayToken: GatewayTokenForPrincipal,
-  consumerLimits: ConsumerLimits | null = null
-): GatewayPrincipal => ({
+export let tokenPrincipal = (gatewayToken: GatewayTokenForPrincipal): GatewayPrincipal => ({
   token: {
     id: gatewayToken.id,
     kind: gatewayToken.kind,
-    consumerRef: gatewayToken.consumerRef,
+    consumerRef: gatewayToken.consumer?.ref ?? null,
     allowedModels: gatewayToken.allowedModels,
     limits: gatewayToken.limits,
     metadata: gatewayToken.metadata,
@@ -44,8 +42,8 @@ export let tokenPrincipal = (
         ? { ...gatewayToken.playground, actorRef: gatewayToken.createdByRef }
         : null
   },
-  consumer: gatewayToken.consumerRef
-    ? { ref: gatewayToken.consumerRef, limits: consumerLimits?.limits ?? [] }
+  consumer: gatewayToken.consumer
+    ? { ref: gatewayToken.consumer.ref, limits: gatewayToken.consumer.limits }
     : null,
 
   organization: { id: gatewayToken.organization.id, ref: gatewayToken.organization.ref },
