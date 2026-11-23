@@ -3,10 +3,12 @@ import { v } from '@lowerdeck/validation';
 import type { Instance, Organization } from '@mtsrc/ai-gateway-db';
 import {
   virtualModelService,
+  virtualModelTemplateService,
   virtualModelToolsService,
   type VirtualModelScope
 } from '@mtsrc/ai-gateway-module-virtual-models';
 import {
+  forcedSignalsSchema,
   requestMetadataSchema,
   virtualModelDefinitionSchema,
   virtualModelLimits
@@ -52,10 +54,10 @@ export let virtualModelController = app.controller({
     .input(
       v.object({
         ...scopeIds,
-        slug,
+        slug: v.optional(slug),
         name,
         description,
-        definition: virtualModelDefinitionSchema
+        definition: v.optional(virtualModelDefinitionSchema)
       })
     )
     .do(async ctx => {
@@ -158,8 +160,10 @@ export let virtualModelController = app.controller({
   listTemplates: instanceApp
     .handler()
     .input(v.object(scopeIds))
-    .do(async () => ({
-      items: virtualModelToolsService.listTemplates().map(virtualModelTemplatePresenter)
+    .do(async ctx => ({
+      items: (
+        await virtualModelTemplateService.listTemplates({ scope: customerScope(ctx) })
+      ).map(virtualModelTemplatePresenter)
     })),
 
   createFromTemplate: instanceApp
@@ -168,15 +172,17 @@ export let virtualModelController = app.controller({
       v.object({
         ...scopeIds,
         templateSlug: v.string(),
-        slug,
+        slug: v.optional(slug),
         name,
         description,
-        models: v.record(v.string({ modifiers: [v.minLength(1), v.maxLength(200)] })),
+        parameters: v.optional(
+          v.record(v.string({ modifiers: [v.minLength(1), v.maxLength(200)] }))
+        ),
         decisionConnectionId: v.optional(v.string())
       })
     )
     .do(async ctx => {
-      let { virtualModel, warnings } = await virtualModelToolsService.createFromTemplate({
+      let { virtualModel, warnings } = await virtualModelTemplateService.createFromTemplate({
         scope: customerScope(ctx),
         input: ctx.input
       });
@@ -195,7 +201,8 @@ export let virtualModelController = app.controller({
         gatewayTokenId: v.optional(v.string()),
         dialect: v.enumOf(dialects),
         body: v.record(v.any()),
-        metadata: v.optional(requestMetadataSchema)
+        metadata: v.optional(requestMetadataSchema),
+        forcedSignals: v.optional(forcedSignalsSchema)
       })
     )
     .do(async ctx =>
@@ -209,7 +216,8 @@ export let virtualModelController = app.controller({
           tokenId: ctx.input.gatewayTokenId,
           dialect: ctx.input.dialect,
           body: ctx.input.body,
-          metadata: ctx.input.metadata
+          metadata: ctx.input.metadata,
+          forcedSignals: ctx.input.forcedSignals
         })
       )
     ),

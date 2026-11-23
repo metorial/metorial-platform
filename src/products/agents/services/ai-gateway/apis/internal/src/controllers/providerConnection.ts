@@ -1,5 +1,6 @@
 import { Paginator } from '@lowerdeck/pagination';
 import { v } from '@lowerdeck/validation';
+import { catalogService } from '@mtsrc/ai-gateway-module-catalog';
 import {
   providerConnectionService,
   type ConnectionScope
@@ -19,7 +20,7 @@ let featuresSchema = v.record(v.boolean());
 
 let createFields = {
   providerSlug: v.string(),
-  name: v.string({ modifiers: [v.minLength(1), v.maxLength(200)] }),
+  name: v.optional(v.string({ modifiers: [v.minLength(1), v.maxLength(200)] })),
   description: v.optional(v.nullable(v.string({ modifiers: [v.maxLength(2000)] }))),
   priority: v.optional(
     v.number({ modifiers: [v.integer(), v.minValue(-1000), v.maxValue(1000)] })
@@ -32,7 +33,7 @@ let createFields = {
 
 let updateFields = {
   connectionId: v.string(),
-  name: v.optional(createFields.name),
+  name: createFields.name,
   description: createFields.description,
   priority: createFields.priority,
   credentials: v.optional(credentialsSchema),
@@ -57,6 +58,11 @@ let customerScope = (ctx: {
 let getConnection = async (scope: ConnectionScope, connectionId: string) =>
   await providerConnectionService.getConnectionById({ scope, connectionId });
 
+let present = async (connection: Parameters<typeof providerConnectionPresenter>[0]) =>
+  providerConnectionPresenter(connection, {
+    modelCounts: await catalogService.getProviderModelCounts()
+  });
+
 let scopeIds = { organizationId: v.string(), instanceId: v.string() };
 
 export let providerConnectionController = app.controller({
@@ -69,16 +75,15 @@ export let providerConnectionController = app.controller({
         input: ctx.input
       });
 
-      return providerConnectionPresenter(connection);
+      return await present(connection);
     }),
 
   get: instanceApp
     .handler()
     .input(v.object({ ...scopeIds, connectionId: v.string() }))
-    .do(async ctx =>
-      providerConnectionPresenter(
-        await getConnection(customerScope(ctx), ctx.input.connectionId)
-      )
+    .do(
+      async ctx =>
+        await present(await getConnection(customerScope(ctx), ctx.input.connectionId))
     ),
 
   list: instanceApp
@@ -91,8 +96,11 @@ export let providerConnectionController = app.controller({
         status: ctx.input.status
       });
       let list = await paginator.run(ctx.input);
+      let modelCounts = await catalogService.getProviderModelCounts();
 
-      return Paginator.presentLight(list, providerConnectionPresenter);
+      return Paginator.presentLight(list, connection =>
+        providerConnectionPresenter(connection, { modelCounts })
+      );
     }),
 
   update: instanceApp
@@ -104,7 +112,7 @@ export let providerConnectionController = app.controller({
         input: ctx.input
       });
 
-      return providerConnectionPresenter(connection);
+      return await present(connection);
     }),
 
   check: instanceApp
@@ -115,7 +123,7 @@ export let providerConnectionController = app.controller({
         connection: await getConnection(customerScope(ctx), ctx.input.connectionId)
       });
 
-      return providerConnectionPresenter(connection);
+      return await present(connection);
     }),
 
   setEnabled: instanceApp
@@ -127,7 +135,7 @@ export let providerConnectionController = app.controller({
         enabled: ctx.input.enabled
       });
 
-      return providerConnectionPresenter(connection);
+      return await present(connection);
     }),
 
   archive: instanceApp
@@ -138,6 +146,6 @@ export let providerConnectionController = app.controller({
         connection: await getConnection(customerScope(ctx), ctx.input.connectionId)
       });
 
-      return providerConnectionPresenter(connection);
+      return await present(connection);
     })
 });
