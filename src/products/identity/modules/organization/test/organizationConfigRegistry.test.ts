@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { getOrganizationConfigDeclarations } from '../src/definitions/config';
 import { renderOrganizationConfigRegistry } from '../src/definitions/configRegistry';
 import '../src/definitions/skillConfigs';
+import '../src/definitions/slackConfig';
 
 let generatedPath = path.resolve(
   import.meta.dirname,

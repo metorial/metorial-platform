@@ -18,7 +18,7 @@ import {
   type AssistantQueuedMessage,
   type AssistantQuestionAnswers
 } from '@metorial/state';
-import { Tooltip } from '@metorial/ui';
+import { theme, Tooltip } from '@metorial/ui';
 import { RiFolderLine } from '@remixicon/react';
 import React, {
   useCallback,
@@ -77,6 +77,15 @@ type SubmittedAttachment = NonNullable<
 >[number];
 
 let noAttachments: SubmittedAttachment[] = [];
+
+let ReadOnlyNotice = styled.div`
+  flex: none;
+  padding: 14px 16px 18px;
+  border-top: 1px solid ${theme.colors.gray300};
+  color: ${theme.colors.gray600};
+  font-size: 13px;
+  text-align: center;
+`;
 
 let TranscriptEnd = styled.div`
   display: flex;
@@ -573,6 +582,8 @@ let AssistantConversationSceneInner = (p: AssistantConversationSceneProps) => {
     [p.onOpenConversation, organization.data, instance.data, navigate]
   );
 
+  let isReadOnly = history.conversation.data?.origin == 'slack';
+
   let transcriptContext = useMemo<TranscriptContextValue | null>(
     () =>
       scope
@@ -583,6 +594,7 @@ let AssistantConversationSceneInner = (p: AssistantConversationSceneProps) => {
             verbosity: preferences.verbosity,
             capabilities,
             isBusy,
+            readOnly: isReadOnly,
             getNode: messageId => history.currentNodesById.get(messageId),
             selectMessage: history.setReferenceMessage,
             openConversation,
@@ -597,6 +609,7 @@ let AssistantConversationSceneInner = (p: AssistantConversationSceneProps) => {
       preferences.verbosity,
       capabilities,
       isBusy,
+      isReadOnly,
       history.currentNodesById,
       history.setReferenceMessage,
       openConversation,
@@ -686,70 +699,76 @@ let AssistantConversationSceneInner = (p: AssistantConversationSceneProps) => {
         )}
       </ScrollArea>
 
-      <Dock
-        ref={composerRef}
-        density={density}
-        agentName={agent.shortName}
-        agentSlug={agent.slug}
-        orbVariant={preferences.orbVariant}
-        orbState={orbState}
-        queue={queue}
-        onEditQueued={message => void editQueued(message)}
-        onSendNowQueued={sendQueued}
-        onRemoveQueued={removeQueued}
-        todos={todos}
-        turnId={lastTurn?.id ?? null}
-        turnStatus={lastTurn?.status ?? null}
-        question={asking ? question : null}
-        approvals={running ? [] : approvals}
-        approvalSubmitting={history.isRespondingToApprovals}
-        approvalError={<history.approvalsMutator.RenderError />}
-        onRespondApproval={(approval, decision, remember) =>
-          void respondToApproval(approval, decision, remember)
-        }
-        questionSubmitting={answerQuestions.isLoading}
-        onAnswer={(item, answers) => void answer(item, answers)}
-        draft={draft}
-        onDraftChange={setDraft}
-        composerMode={composerMode}
-        submitting={isSubmitting || createQueued.isLoading}
-        stopping={cancelMessage.isLoading}
-        onSend={() => void sendText(draft)}
-        onStop={() => void stop()}
-        modelOptions={modelOptions}
-        selectedModelId={selectedModelId}
-        onSelectModel={setSelectedModelId}
-        modelSelectorDisabled={running}
-        permission={permission}
-        attachments={
-          isDashboardAgent
-            ? {
-                items: uploads.items,
-                errors: uploads.errors,
-                onAddFiles: uploads.addFiles,
-                onRemove: uploads.remove,
-                onDismissErrors: uploads.dismissErrors
-              }
-            : undefined
-        }
-        skills={
-          isDashboardAgent && scope
-            ? {
-                selected: skillChips,
-                onPick: skill => void pickSkill(skill),
-                onRemove: skillId => void removeSkill(skillId),
-                error: (
-                  <>
-                    <attachSkill.RenderError />
-                    <detachSkill.RenderError />
-                    <updatePreference.RenderError />
-                    <uploads.RenderRemoveError />
-                  </>
-                )
-              }
-            : undefined
-        }
-      />
+      {isReadOnly ? (
+        <ReadOnlyNotice>
+          This conversation happened in Slack. Continue it there.
+        </ReadOnlyNotice>
+      ) : (
+        <Dock
+          ref={composerRef}
+          density={density}
+          agentName={agent.shortName}
+          agentSlug={agent.slug}
+          orbVariant={preferences.orbVariant}
+          orbState={orbState}
+          queue={queue}
+          onEditQueued={message => void editQueued(message)}
+          onSendNowQueued={sendQueued}
+          onRemoveQueued={removeQueued}
+          todos={todos}
+          turnId={lastTurn?.id ?? null}
+          turnStatus={lastTurn?.status ?? null}
+          question={asking ? question : null}
+          approvals={running ? [] : approvals}
+          approvalSubmitting={history.isRespondingToApprovals}
+          approvalError={<history.approvalsMutator.RenderError />}
+          onRespondApproval={(approval, decision, remember) =>
+            void respondToApproval(approval, decision, remember)
+          }
+          questionSubmitting={answerQuestions.isLoading}
+          onAnswer={(item, answers) => void answer(item, answers)}
+          draft={draft}
+          onDraftChange={setDraft}
+          composerMode={composerMode}
+          submitting={isSubmitting || createQueued.isLoading}
+          stopping={cancelMessage.isLoading}
+          onSend={() => void sendText(draft)}
+          onStop={() => void stop()}
+          modelOptions={modelOptions}
+          selectedModelId={selectedModelId}
+          onSelectModel={setSelectedModelId}
+          modelSelectorDisabled={running}
+          permission={permission}
+          attachments={
+            isDashboardAgent
+              ? {
+                  items: uploads.items,
+                  errors: uploads.errors,
+                  onAddFiles: uploads.addFiles,
+                  onRemove: uploads.remove,
+                  onDismissErrors: uploads.dismissErrors
+                }
+              : undefined
+          }
+          skills={
+            isDashboardAgent && scope
+              ? {
+                  selected: skillChips,
+                  onPick: skill => void pickSkill(skill),
+                  onRemove: skillId => void removeSkill(skillId),
+                  error: (
+                    <>
+                      <attachSkill.RenderError />
+                      <detachSkill.RenderError />
+                      <updatePreference.RenderError />
+                      <uploads.RenderRemoveError />
+                    </>
+                  )
+                }
+              : undefined
+          }
+        />
+      )}
 
       {isDashboardAgent && (
         <AssistantFilesPanel

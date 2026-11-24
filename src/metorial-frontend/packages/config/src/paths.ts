@@ -1092,6 +1092,12 @@ let InstancePaths = Object.assign(
         'conversations',
         ...subPages
       ),
+    slack: (
+      organization: EntityParam,
+      project: EntityParam,
+      instance: EntityParam,
+      ...subPages: SubPages
+    ) => InstancePaths(organization, project, instance, 'slack', ...subPages),
 
     magicMcp: {
       server: (

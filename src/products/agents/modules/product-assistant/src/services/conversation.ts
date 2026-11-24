@@ -5,6 +5,7 @@ import type { AuditScope } from '@metorial/audit-scope';
 import type {
   Instance,
   ProductAssistantConversation,
+  ProductAssistantConversationOrigin,
   ProductAssistantProject,
   ProductAssistantWriteApproval,
   Project,
@@ -124,11 +125,13 @@ class ProductAssistantConversationServiceImpl {
     assistantId?: string;
     assistantIds?: string[];
     assistantProjectId?: string;
+    origins?: ProductAssistantConversationOrigin[];
   }) {
     return {
       projectOid: d.project.oid,
       instanceOid: d.instance.oid,
       id: d.conversationId,
+      origin: d.origins ? { in: d.origins } : undefined,
       ...productAssistantConversationParticipantService.ownerAccessWhere({
         actor: d.actor
       }),
@@ -206,6 +209,7 @@ class ProductAssistantConversationServiceImpl {
     actor: ResourceActor;
     assistantIds?: string[];
     assistantProjectId?: string;
+    origins?: ProductAssistantConversationOrigin[];
   }) {
     this.ensureScope(d);
 
@@ -215,7 +219,7 @@ class ProductAssistantConversationServiceImpl {
           project: d.project,
           conversations: await db.productAssistantConversation.findMany({
             ...opts,
-            where: this.conversationWhere(d),
+            where: this.conversationWhere({ ...d, origins: d.origins ?? ['dashboard'] }),
             include: productAssistantConversationInclude
           })
         })
@@ -235,6 +239,7 @@ class ProductAssistantConversationServiceImpl {
       assistantProjectId?: string;
       title?: string | null;
       input?: unknown;
+      origin?: ProductAssistantConversationOrigin;
     };
   }) {
     this.ensureScope(d);
@@ -301,6 +306,7 @@ class ProductAssistantConversationServiceImpl {
         data: {
           id: await ID.generateId('productAssistantConversation'),
           title: d.input.title,
+          origin: d.input.origin,
           input: toNullableJson(conversationInput),
           assistantOid: assistant.oid,
           assistantInstanceOid: assistantInstance.oid,

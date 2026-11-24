@@ -6,4 +6,5 @@ export * from './oauth';
 export * from './oauthJwk';
 export * from './publicMcpServer';
 export * from './securityReview';
+export * from './slack';
 export * from './token';

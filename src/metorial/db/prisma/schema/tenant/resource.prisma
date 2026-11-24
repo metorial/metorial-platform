@@ -157,10 +157,11 @@ model ResourceActor {
   productAssistantProjects                 ProductAssistantProject[]
   productAssistantProjectFiles             ProductAssistantProjectFile[]
   productAssistantProjectSkills            ProductAssistantProjectSkill[]
-  productAssistantScopedFiles ProductAssistantScopedFile[]
+  productAssistantScopedFiles              ProductAssistantScopedFile[]
   productAssistantActorPreferences         ProductAssistantActorPreference[]
   productAssistantQueuedMessages           ProductAssistantQueuedMessage[]
   productAssistantMessageFeedback          ProductAssistantMessageFeedback[]
+  slackLinks                               SlackLink[]
 
   @@unique([resourceTenantOid, identifier])
   @@unique([resourceTenantOid, consumerProfileOid])

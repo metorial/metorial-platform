@@ -2,7 +2,8 @@ model ProductAssistantConversation {
   oid BigInt @id @default(autoincrement())
   id  String @unique
 
-  title String?
+  title  String?
+  origin ProductAssistantConversationOrigin @default(dashboard)
 
   /// [ProductAssistantConversationInput]
   input Json?
@@ -42,6 +43,7 @@ model ProductAssistantConversation {
   scopedFiles                       ProductAssistantScopedFile[]
   queuedMessages                    ProductAssistantQueuedMessage[]
   messageFeedback                   ProductAssistantMessageFeedback[]
+  slackConversation                 ProductAssistantSlackConversation?
 
   @@index([projectOid, instanceOid])
   @@index([assistantOid, assistantInstanceOid])
@@ -106,8 +108,9 @@ model ProductAssistantRequest {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
-  messages ProductAssistantMessage[]
-  runs     ProductAssistantModelRun[]
+  messages      ProductAssistantMessage[]
+  runs          ProductAssistantModelRun[]
+  slackMessages ProductAssistantSlackMessage[]
 
   @@index([conversationOid, status])
   @@index([assistantInstanceOid])

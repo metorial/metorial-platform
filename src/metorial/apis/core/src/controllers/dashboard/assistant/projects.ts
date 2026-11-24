@@ -19,6 +19,7 @@ import { requireConsumerTokenForPublishableKey } from '../../../middleware/requi
 import {
   assistantConversationGroup,
   assistantInstanceGroup,
+  assistantWritableConversationGroup,
   getAssistantAccess,
   getAssistantScope
 } from './context';
@@ -519,7 +520,7 @@ export let assistantProjectHandlers = {
       return assistantScopedFilePresenter.present({ scopedFile, content });
     }),
 
-  deleteAssistantConversationScopedFile: assistantConversationGroup
+  deleteAssistantConversationScopedFile: assistantWritableConversationGroup
     .delete(
       instancePath(
         'conversations/:assistantConversationId/scoped_files/:assistantScopedFileId',

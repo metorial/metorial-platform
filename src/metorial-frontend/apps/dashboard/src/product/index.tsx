@@ -359,6 +359,9 @@ let AssistantProjectPage = dynamicPage(() =>
 let AssistantConversationsPage = dynamicPage(() =>
   import('./pages/(assistant)/conversations').then(c => c.AssistantConversationsPage)
 );
+let SlackPage = dynamicPage(() =>
+  import('./pages/(assistant)/slack').then(c => c.SlackPage)
+);
 let DocumentPage = dynamicPage(() => import('./pages/doc').then(c => c.DocumentPage));
 let SkillItemDocumentPage = dynamicPage(() =>
   import('./pages/skill-item-document').then(c => c.SkillItemDocumentPage)
@@ -816,6 +819,14 @@ export let productAssistantSlice = createSlice([
         element: (
           <FlaggedPage flag="dashboard-agent">
             <AssistantProjectPage />
+          </FlaggedPage>
+        )
+      },
+      {
+        path: 'slack',
+        element: (
+          <FlaggedPage flag="dashboard-agent">
+            <SlackPage />
           </FlaggedPage>
         )
       }

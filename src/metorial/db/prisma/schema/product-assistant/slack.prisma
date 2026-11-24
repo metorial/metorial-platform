@@ -1,0 +1,140 @@
+enum ProductAssistantConversationOrigin {
+  dashboard
+  slack
+}
+
+model ProductAssistantSlackLinkSettings {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  implicitFollowUps   Boolean   @default(true)
+  implicitNoticeShown Boolean   @default(false)
+  disabledNoticeAt    DateTime?
+
+  linkOid BigInt    @unique
+  link    SlackLink @relation(fields: [linkOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
+enum ProductAssistantSlackConversationKind {
+  dm_main
+  dm_thread
+  channel_thread
+}
+
+model ProductAssistantSlackConversation {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  kind ProductAssistantSlackConversationKind
+
+  slackTeamId    String
+  slackChannelId String
+  slackThreadTs  String?
+  slackUserId    String
+
+  /// Set while this is the conversation new Slack messages for its key should join; cleared on rollover or link switch.
+  activeKey String? @unique
+
+  lastContextTs   String?
+  actingLabelSent Boolean @default(false)
+
+  linkOid BigInt
+  link    SlackLink @relation(fields: [linkOid], references: [oid], onDelete: Cascade)
+
+  conversationOid BigInt                       @unique
+  conversation    ProductAssistantConversation @relation(fields: [conversationOid], references: [oid], onDelete: Cascade)
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+  lastActivityAt DateTime @default(now())
+
+  messages ProductAssistantSlackMessage[]
+
+  @@index([slackTeamId, slackChannelId, slackThreadTs])
+  @@index([linkOid])
+}
+
+enum ProductAssistantSlackMessageStatus {
+  queued
+  running
+  waiting
+  completed
+  failed
+  cancelled
+}
+
+enum ProductAssistantSlackReplyMode {
+  placeholder
+  stream
+}
+
+model ProductAssistantSlackMessage {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  status ProductAssistantSlackMessageStatus
+
+  slackTeamId    String
+  slackChannelId String
+  slackTs        String
+  slackThreadTs  String?
+  slackUserId    String
+
+  implicit Boolean @default(false)
+
+  replyMode        ProductAssistantSlackReplyMode
+  replyTs          String?
+  replyCharacters  Int                            @default(0)
+  replyStartedAt   DateTime?
+  statusMessageTs  String?
+  reactionAddedAt  DateTime?
+  reactionTargetTs String?
+
+  slackConversationOid BigInt
+  slackConversation    ProductAssistantSlackConversation @relation(fields: [slackConversationOid], references: [oid], onDelete: Cascade)
+
+  requestOid BigInt?
+  request    ProductAssistantRequest? @relation(fields: [requestOid], references: [oid], onDelete: SetNull)
+
+  files ProductAssistantSlackFile[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([slackTeamId, slackChannelId, slackTs])
+  @@index([slackConversationOid, status])
+  @@index([requestOid])
+  @@index([reactionAddedAt])
+}
+
+enum ProductAssistantSlackFileStatus {
+  accepted
+  rejected
+}
+
+model ProductAssistantSlackFile {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  status ProductAssistantSlackFileStatus
+
+  slackTeamId     String
+  slackFileId     String
+  name            String
+  rejectionReason String?
+  attachmentId    String?
+
+  slackMessageOid BigInt
+  slackMessage    ProductAssistantSlackMessage @relation(fields: [slackMessageOid], references: [oid], onDelete: Cascade)
+
+  fileOid BigInt?
+  file    File?   @relation(fields: [fileOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([slackMessageOid, slackFileId])
+  @@index([fileOid])
+}

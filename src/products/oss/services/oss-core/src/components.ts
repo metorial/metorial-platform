@@ -3,6 +3,8 @@ process.env.TZ = 'UTC';
 import { apiMux } from '@lowerdeck/api-mux';
 import { authApi } from '@metorial/api-auth';
 import { startMcpServer } from '@metorial/api-connection';
+import '@metorial/module-assistant-slack';
+import { slackApi, slackRoutePrefix } from '@metorial/module-slack';
 import { apiServer } from '@metorial/api-core';
 import { integrationsApi, subspaceInternalApi } from '@metorial/api-integrations';
 import { fileContentApi, fileUploadApi } from '@metorial/api-files';
@@ -34,6 +36,13 @@ let server = apiMux(
         path: '/files',
         exact: true,
         fetch: fileUploadApi.fetch as any
+      }
+    },
+    {
+      methods: ['GET', 'POST'],
+      endpoint: {
+        path: slackRoutePrefix,
+        fetch: slackApi.fetch as any
       }
     },
     {

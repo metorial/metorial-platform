@@ -30,6 +30,8 @@ import { organizationQueueProcessor } from '@metorial/module-organization';
 import { outpostQueueProcessor } from '@metorial/module-outpost';
 import { portalQueueProcessor } from '@metorial/module-portal';
 import { productAssistantQueueProcessor } from '@metorial/module-product-assistant';
+import { assistantSlackQueueProcessor } from '@metorial/module-assistant-slack';
+import { slackQueueProcessor } from '@metorial/module-slack';
 import { registerAgentApiVersions } from '@metorial/metorial-api-tools';
 import { ensureSystemProfile } from '@metorial/db';
 import { checkEdition } from '@metorial/editions';
@@ -47,7 +49,9 @@ import { multiRegionQueueProcessor } from '@metorial/multi-region';
 
 process.env.TZ = 'UTC';
 
-registerAgentApiVersions(async () => (await import('@metorial/api-core/src/versions')).apiVersions);
+registerAgentApiVersions(
+  async () => (await import('@metorial/api-core/src/versions')).apiVersions
+);
 
 await ensureSystemProfile();
 
@@ -61,6 +65,8 @@ export let worker = runQueueProcessors([
   eventDeliveryQueueProcessor,
   eventDestinationQueueProcessor,
   productAssistantQueueProcessor,
+  assistantSlackQueueProcessor,
+  slackQueueProcessor,
   networkingQueueProcessor,
   ...(sandbox ? [sandbox.sandboxQueueProcessor] : []),
   userQueueProcessor,

@@ -3,8 +3,10 @@ import { conflictError, notFoundError, ServiceError, validationError } from '@lo
 import { Hash } from '@lowerdeck/hash';
 import { applyPatch, type JsonValue, PatchError, type PatchOperation } from '@lowerdeck/patch';
 import { Service } from '@lowerdeck/service';
+import type { ValidationType, ValidationTypeValue } from '@lowerdeck/validation';
 import type { AuditScope } from '@metorial/audit-scope';
 import {
+  db,
   ID,
   Organization,
   OrganizationConfig,
@@ -190,6 +192,34 @@ class OrganizationConfigService {
     organization: Organization;
   }) {
     return withTransaction(async () => (await this.resolve(d)).config);
+  }
+
+  async getOrganizationOwnedConfigValue<Schema extends ValidationType<any>>(d: {
+    declaration: OrganizationConfigDeclaration<Schema>;
+    organization: Pick<Organization, 'oid' | 'id'>;
+  }): Promise<ValidationTypeValue<Schema>> {
+    if (d.declaration.ownership !== 'organization') {
+      throw new Error(
+        `Organization config "${d.declaration.identifier}" is not organization-owned`
+      );
+    }
+
+    let targetHash = await Hash.sha256(
+      canonicalize({ ownership: 'organization', organizationId: d.organization.id })
+    );
+
+    let config = await db.organizationConfig.findFirst({
+      where: {
+        targetHash,
+        organizationOid: d.organization.oid,
+        type: { identifier: d.declaration.identifier }
+      },
+      select: { value: true }
+    });
+    if (!config) return d.declaration.default;
+
+    let validation = d.declaration.schema.validate(config.value);
+    return validation.success ? validation.value : d.declaration.default;
   }
 
   async getOrganizationConfigOwnership(d: {

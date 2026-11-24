@@ -26,6 +26,7 @@ export * from './network';
 export * from './sandbox';
 export * from './session';
 export * from './skills';
+export * from './slack';
 export * from './stores';
 export * from './usage';
 export * from './user';

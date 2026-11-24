@@ -14,6 +14,8 @@ import { assistantMessagePresenter } from '@metorial/presenters';
 import {
   assistantConversationGroup,
   assistantMessageGroup,
+  assistantWritableConversationGroup,
+  assistantWritableMessageGroup,
   getAssistantAccess,
   getAssistantScope
 } from './context';
@@ -92,7 +94,7 @@ export let assistantMessageHandlers = {
       );
     }),
 
-  createMessage: assistantConversationGroup
+  createMessage: assistantWritableConversationGroup
     .post(
       instancePath(
         'conversations/:assistantConversationId/messages',
@@ -190,7 +192,7 @@ export let assistantMessageHandlers = {
       })
     ),
 
-  respondToHandoffs: assistantMessageGroup
+  respondToHandoffs: assistantWritableMessageGroup
     .post(
       instancePath(
         'conversations/:assistantConversationId/messages/:assistantMessageId/handoff-responses',
@@ -240,7 +242,7 @@ export let assistantMessageHandlers = {
       });
     }),
 
-  respondToApprovals: assistantMessageGroup
+  respondToApprovals: assistantWritableMessageGroup
     .post(
       instancePath(
         'conversations/:assistantConversationId/messages/:assistantMessageId/approvals',
@@ -301,7 +303,7 @@ export let assistantMessageHandlers = {
       });
     }),
 
-  answerQuestions: assistantMessageGroup
+  answerQuestions: assistantWritableMessageGroup
     .post(
       instancePath(
         'conversations/:assistantConversationId/messages/:assistantMessageId/question-answers',
@@ -353,7 +355,7 @@ export let assistantMessageHandlers = {
       });
     }),
 
-  cancelMessage: assistantMessageGroup
+  cancelMessage: assistantWritableMessageGroup
     .post(
       instancePath(
         'conversations/:assistantConversationId/messages/:assistantMessageId/cancel',
@@ -389,7 +391,7 @@ export let assistantMessageHandlers = {
       });
     }),
 
-  regenerateMessage: assistantMessageGroup
+  regenerateMessage: assistantWritableMessageGroup
     .post(
       instancePath(
         'conversations/:assistantConversationId/messages/:assistantMessageId/regenerate',
@@ -429,7 +431,7 @@ export let assistantMessageHandlers = {
       });
     }),
 
-  setFeedback: assistantMessageGroup
+  setFeedback: assistantWritableMessageGroup
     .put(
       instancePath(
         'conversations/:assistantConversationId/messages/:assistantMessageId/feedback',
@@ -504,7 +506,7 @@ export let assistantMessageHandlers = {
       });
     }),
 
-  deleteFeedback: assistantMessageGroup
+  deleteFeedback: assistantWritableMessageGroup
     .delete(
       instancePath(
         'conversations/:assistantConversationId/messages/:assistantMessageId/feedback',

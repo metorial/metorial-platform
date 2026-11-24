@@ -905,6 +905,21 @@ export type AuditProductAssistantConversationAttachment = {
   > & { fileId: string };
 };
 
+export type AuditSlackInstallation = {
+  id: string;
+  slackTeamId: string;
+  slackTeamName: string;
+  scopes: string[];
+};
+
+export type AuditSlackLink = {
+  id: string;
+  surface: 'member' | 'consumer';
+  slackTeamId: string;
+  slackUserId: string;
+  instanceId: string;
+};
+
 export type AuditProductAssistantProject = {
   id: string;
   name: string;
@@ -1000,7 +1015,11 @@ export type AgentTrackingOrganizationSettingsValues = {
 export type AgentTrackingProjectSettingsValues = {
   organizationId: string;
   projectId: string;
-  retention: { recordDays: number | null; contentDays: number | null; usageDays: number | null };
+  retention: {
+    recordDays: number | null;
+    contentDays: number | null;
+    usageDays: number | null;
+  };
 };
 
 export type AgentTrackingInstanceSettingsValues = {
@@ -2031,6 +2050,16 @@ export interface FabricEvents {
   'assistant.conversation.scoped_file.deleted:after': { conversation: { id: string }; scopedFile: AuditProductAssistantScopedFile; actor: ResourceActor; auditScope: AuditScope };
   'assistant.conversation.deleted:before': AuditProductAssistantConversationDeleted & { auditScope: AuditScope };
   'assistant.conversation.deleted:after': AuditProductAssistantConversationDeleted & { auditScope: AuditScope };
+  'assistant.request.created:after': { request: { id: string; input: unknown }; conversation: Pick<ProductAssistantConversation, 'id' | 'origin'> };
+  'assistant.conversation.title.updated:after': { conversation: Pick<ProductAssistantConversation, 'id' | 'title' | 'origin'> };
+  'slack.installation.created:before': { organization: Organization; slackTeamId: string; auditScope: AuditScope };
+  'slack.installation.created:after': { organization: Organization; installation: AuditSlackInstallation; auditScope: AuditScope };
+  'slack.installation.disconnected:before': { organization: Organization; installation: AuditSlackInstallation; auditScope: AuditScope };
+  'slack.installation.disconnected:after': { organization: Organization; installation: AuditSlackInstallation; reason: 'disconnected' | 'uninstalled' | 'revoked'; auditScope: AuditScope };
+  'slack.link.created:before': { instance: Instance; actor: ResourceActor; slackTeamId: string; slackUserId: string; auditScope: AuditScope };
+  'slack.link.created:after': { instance: Instance; actor: ResourceActor; link: AuditSlackLink; auditScope: AuditScope };
+  'slack.link.revoked:before': { link: AuditSlackLink; auditScope: AuditScope };
+  'slack.link.revoked:after': { link: AuditSlackLink; reason: string; auditScope: AuditScope };
 
   'networking.firewall.changed:after': { firewallId: string };
   'networking.firewall.mirrored:after': { firewallId: string };

@@ -1,0 +1,89 @@
+model SlackInstallationRoute {
+  id String @id
+
+  slackTeamId       String
+  slackEnterpriseId String?
+  organizationId    String
+  active            Boolean
+
+  ownerOid Int
+  owner    Cell @relation(fields: [ownerOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([slackTeamId, active])
+}
+
+model SlackUserLink {
+  id String @id
+
+  slackTeamId String
+  slackUserId String
+
+  surface          String
+  label            String
+  organizationId   String
+  organizationName String
+  instanceId       String
+  instanceName     String
+  actorName        String
+
+  active            Boolean
+  implicitFollowUps Boolean @default(true)
+
+  ownerOid Int
+  owner    Cell @relation(fields: [ownerOid], references: [oid], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([slackTeamId, slackUserId, active])
+}
+
+model SlackUserScope {
+  slackTeamId String
+  slackUserId String
+
+  linkId String?
+
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@id([slackTeamId, slackUserId])
+}
+
+model SlackAgentThread {
+  key String @id
+
+  slackTeamId    String
+  slackChannelId String
+  slackThreadTs  String
+
+  followUpsUntil DateTime?
+  titleSet       Boolean   @default(false)
+  closed         Boolean   @default(false)
+  appliedStatus  String?
+
+  implicitWindowStartedAt DateTime?
+  implicitWindowChecks    Int       @default(0)
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @default(now()) @updatedAt
+  lastAgentActivityAt DateTime @default(now())
+
+  cellStatuses SlackAgentThreadCellStatus[]
+}
+
+model SlackAgentThreadCellStatus {
+  threadKey String
+  thread    SlackAgentThread @relation(fields: [threadKey], references: [key], onDelete: Cascade)
+
+  ownerOid Int
+  owner    Cell @relation(fields: [ownerOid], references: [oid], onDelete: Cascade)
+
+  status String
+
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@id([threadKey, ownerOid])
+}

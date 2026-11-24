@@ -6,7 +6,12 @@ import { requireParam } from '../../../lib/requireParam';
 import { checkAccess } from '../../../middleware/checkAccess';
 import { instancePath } from '../../../middleware/instanceGroup';
 import { requireConsumerTokenForPublishableKey } from '../../../middleware/requireConsumerTokenForPublishableKey';
-import { assistantConversationGroup, getAssistantAccess, getAssistantScope } from './context';
+import {
+  assistantConversationGroup,
+  assistantWritableConversationGroup,
+  getAssistantAccess,
+  getAssistantScope
+} from './context';
 
 export let assistantSkillHandlers = {
   listAssistantConversationSkills: assistantConversationGroup
@@ -45,7 +50,7 @@ export let assistantSkillHandlers = {
       );
     }),
 
-  attachAssistantConversationSkill: assistantConversationGroup
+  attachAssistantConversationSkill: assistantWritableConversationGroup
     .post(
       instancePath(
         'conversations/:assistantConversationId/skills',
@@ -86,7 +91,7 @@ export let assistantSkillHandlers = {
       return assistantConversationSkillPresenter.present({ conversationSkill });
     }),
 
-  detachAssistantConversationSkill: assistantConversationGroup
+  detachAssistantConversationSkill: assistantWritableConversationGroup
     .delete(
       instancePath(
         'conversations/:assistantConversationId/skills/:skillId',

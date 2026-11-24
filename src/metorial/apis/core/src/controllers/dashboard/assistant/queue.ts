@@ -7,7 +7,12 @@ import { requireParam } from '../../../lib/requireParam';
 import { checkAccess } from '../../../middleware/checkAccess';
 import { instancePath } from '../../../middleware/instanceGroup';
 import { requireConsumerTokenForPublishableKey } from '../../../middleware/requireConsumerTokenForPublishableKey';
-import { assistantConversationGroup, getAssistantAccess, getAssistantScope } from './context';
+import {
+  assistantConversationGroup,
+  assistantWritableConversationGroup,
+  getAssistantAccess,
+  getAssistantScope
+} from './context';
 
 let readScopes: Scope[] = [
   'instance.assistant.conversation:read',
@@ -103,7 +108,7 @@ export let assistantQueueHandlers = {
       );
     }),
 
-  createQueuedMessage: assistantConversationGroup
+  createQueuedMessage: assistantWritableConversationGroup
     .post(
       instancePath(
         'conversations/:assistantConversationId/queue',

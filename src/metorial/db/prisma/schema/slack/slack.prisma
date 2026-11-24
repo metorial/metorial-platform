@@ -1,0 +1,98 @@
+enum SlackInstallationStatus {
+  active
+  disconnected
+  uninstalled
+  revoked
+}
+
+model SlackInstallation {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  status SlackInstallationStatus @default(active)
+
+  slackTeamId       String
+  slackTeamName     String
+  slackEnterpriseId String?
+  slackAppId        String
+  slackBotUserId    String
+  slackBotId        String?
+  scopes            String[]
+
+  encryptedBotToken String
+
+  organizationOid BigInt
+  organization    Organization @relation(fields: [organizationOid], references: [oid], onDelete: Cascade)
+
+  installedByMemberOid BigInt?
+  installedByMember    OrganizationMember? @relation(fields: [installedByMemberOid], references: [oid], onDelete: SetNull)
+
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+  disconnectedAt DateTime?
+
+  links SlackLink[]
+
+  @@unique([organizationOid, slackTeamId])
+  @@index([slackTeamId, status])
+}
+
+enum SlackLinkStatus {
+  active
+  revoked
+}
+
+enum SlackLinkSurface {
+  member
+  consumer
+}
+
+model SlackLink {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  status  SlackLinkStatus  @default(active)
+  surface SlackLinkSurface
+
+  slackTeamId   String
+  slackUserId   String
+  slackUserName String?
+  slackEmail    String?
+
+  /// `{slackTeamId}:{slackUserId}:{resourceActorId}` while active, so a Slack user links each actor at most once.
+  activeKey String? @unique
+
+  installationOid BigInt
+  installation    SlackInstallation @relation(fields: [installationOid], references: [oid], onDelete: Cascade)
+
+  organizationOid BigInt
+  organization    Organization @relation(fields: [organizationOid], references: [oid], onDelete: Cascade)
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid], onDelete: Cascade)
+
+  resourceActorOid BigInt
+  resourceActor    ResourceActor @relation(fields: [resourceActorOid], references: [oid], onDelete: Cascade)
+
+  organizationMemberOid BigInt?
+  organizationMember    OrganizationMember? @relation(fields: [organizationMemberOid], references: [oid], onDelete: Cascade)
+
+  consumerProfileOid BigInt?
+  consumerProfile    ConsumerProfile? @relation(fields: [consumerProfileOid], references: [oid], onDelete: Cascade)
+
+  revokedReason String?
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @default(now()) @updatedAt
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  assistantConversations ProductAssistantSlackConversation[]
+  assistantSettings      ProductAssistantSlackLinkSettings?
+
+  @@index([slackTeamId, slackUserId, status])
+  @@index([organizationOid, status])
+  @@index([resourceActorOid])
+  @@index([organizationMemberOid])
+  @@index([consumerProfileOid])
+}

@@ -10,6 +10,7 @@ import { assistantConversationPresenter } from '@metorial/presenters';
 import {
   assistantConversationGroup,
   assistantInstanceGroup,
+  assistantWritableConversationGroup,
   getAssistantAccess,
   getAssistantScope
 } from './context';
@@ -54,6 +55,13 @@ export let assistantConversationHandlers = {
           assistant_id: v.optional(v.union([v.string(), v.array(v.string())])),
           assistant_project_id: v.optional(
             v.string({ description: 'Only return conversations in this project' })
+          ),
+          origin: v.optional(
+            v.union([
+              v.enumOf(['dashboard', 'slack']),
+              v.array(v.enumOf(['dashboard', 'slack']))
+            ]),
+            { description: 'Where the conversations were started. Defaults to dashboard.' }
           )
         })
       )
@@ -64,7 +72,8 @@ export let assistantConversationHandlers = {
       let paginator = await productAssistantConversationService.listAssistantConversations({
         ...getAssistantScope(ctx),
         assistantIds,
-        assistantProjectId: ctx.query.assistant_project_id
+        assistantProjectId: ctx.query.assistant_project_id,
+        origins: normalizeArrayParam(ctx.query.origin)
       });
       let list = await paginator.run(ctx.query);
 
@@ -150,7 +159,7 @@ export let assistantConversationHandlers = {
       });
     }),
 
-  updateConversation: assistantConversationGroup
+  updateConversation: assistantWritableConversationGroup
     .patch(instancePath('conversations/:assistantConversationId', 'conversations.update'), {
       name: 'Update assistant conversation',
       description: 'Update a specific assistant conversation.'

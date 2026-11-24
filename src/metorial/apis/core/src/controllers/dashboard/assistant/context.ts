@@ -10,46 +10,19 @@ import {
   getInstanceCargoAccess,
   type InstanceCargoAccessContext
 } from '../../../lib/cargoAccess';
+import { getActorScope, type ActorScopeContext } from '../../../lib/actorScope';
 import { requireParam } from '../../../lib/requireParam';
 import { hasFlags } from '../../../middleware/hasFlags';
 import { instanceGroup } from '../../../middleware/instanceGroup';
 
-type AssistantAccessContext = {
-  project: Project;
-  instance: Instance;
-  resourceActor?: ResourceActor;
-  consumerProfileFromHeader?: boolean;
+let assistantActorMessages = {
+  owner: 'Assistant conversations can only be accessed by their owner',
+  context: 'Assistant actor context is required',
+  endpoints: 'assistant endpoints'
 };
 
-let requireAssistantActor = (ctx: AssistantAccessContext) => {
-  if (ctx.consumerProfileFromHeader) {
-    throw new ServiceError(
-      forbiddenError({
-        message: 'Assistant conversations can only be accessed by their owner',
-        description:
-          'The metorial-consumer-profile-id header is not supported for assistant endpoints. Authenticate as the consumer instead.'
-      })
-    );
-  }
-
-  if (!ctx.resourceActor) {
-    throw new ServiceError(
-      forbiddenError({
-        message: 'Assistant actor context is required',
-        description:
-          'Assistant endpoints require an authenticated organization actor or consumer.'
-      })
-    );
-  }
-
-  return ctx.resourceActor;
-};
-
-export let getAssistantScope = (ctx: AssistantAccessContext) => ({
-  project: ctx.project,
-  instance: ctx.instance,
-  actor: requireAssistantActor(ctx)
-});
+export let getAssistantScope = (ctx: ActorScopeContext) =>
+  getActorScope(ctx, assistantActorMessages);
 
 export let getAssistantAccess = async (
   ctx: InstanceCargoAccessContext
@@ -88,7 +61,32 @@ export let assistantConversationGroup = assistantInstanceGroup.use(async ctx => 
   return { assistantConversation };
 });
 
-export let assistantMessageGroup = assistantConversationGroup.use(async ctx => {
+let assertDashboardWritable = (conversation: { origin: string }) => {
+  if (conversation.origin == 'slack') {
+    throw new ServiceError(
+      forbiddenError({
+        message: 'This conversation is read-only in the dashboard',
+        description: 'Conversations started in Slack can only be continued in Slack.'
+      })
+    );
+  }
+};
+
+export let assistantWritableConversationGroup = assistantConversationGroup.use(async ctx => {
+  assertDashboardWritable(ctx.assistantConversation);
+  return {};
+});
+
+let loadAssistantMessage = async (ctx: {
+  params: Record<string, string | undefined>;
+  project: Project;
+  instance: Instance;
+  resourceActor?: ResourceActor;
+  consumerProfileFromHeader?: boolean;
+  assistantConversation: Parameters<
+    typeof productAssistantMessageService.getAssistantMessageById
+  >[0]['conversation'];
+}) => {
   let assistantMessageId = requireParam(ctx.params, 'assistantMessageId');
 
   let assistantConversationItem = await productAssistantMessageService.getAssistantMessageById(
@@ -100,4 +98,9 @@ export let assistantMessageGroup = assistantConversationGroup.use(async ctx => {
   );
 
   return { assistantConversationItem };
-});
+};
+
+export let assistantMessageGroup = assistantConversationGroup.use(loadAssistantMessage);
+
+export let assistantWritableMessageGroup =
+  assistantWritableConversationGroup.use(loadAssistantMessage);

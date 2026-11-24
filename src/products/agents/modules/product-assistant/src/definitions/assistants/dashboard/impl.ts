@@ -161,6 +161,7 @@ export let dashboardAssistantImplementation = implementation({
     return {
       surface: d.conversationInput.surface,
       page: d.requestInput.page,
+      slack: d.requestInput.slack,
       access: serializeAssistantAccess({ actor: d.actor, access: d.access })
     };
   },
@@ -322,6 +323,7 @@ export let dashboardAssistantImplementation = implementation({
         renderSystemPrompt({
           surface: request.surface,
           page: request.page,
+          slack: request.slack,
           memoryIndex: await workspace.readMemoryIndex(),
           project: projectContext
             ? {

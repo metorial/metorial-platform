@@ -73,6 +73,10 @@ import {
   v1AssistantProjectPresenter,
   v1AssistantProjectSkillPresenter,
   v1AssistantScopedFilePresenter,
+  v1SlackAuthorizationPresenter,
+  v1SlackInstallationPresenter,
+  v1SlackLinkPresenter,
+  v1SlackStatusPresenter,
   v1AuditLogPresenter,
   v1AuditLogStreamEventPresenter,
   v1AuditLogStreamPresenter,
@@ -382,6 +386,10 @@ import {
   assistantProjectSkillType,
   assistantProjectType,
   assistantScopedFileType,
+  slackAuthorizationType,
+  slackInstallationType,
+  slackLinkType,
+  slackStatusType,
   assistantQueuedMessageType,
   assistantType,
   auditLogStreamEventType,
@@ -718,6 +726,32 @@ export let assistantScopedFilePresenter = declarePresenter(assistantScopedFileTy
 export let assistantPreferencePresenter = declarePresenter(assistantPreferenceType, {
   mt_2025_01_01_dashboard: v1AssistantPreferencePresenter,
   mt_2026_01_01_magnetar: v1AssistantPreferencePresenter
+});
+
+export let slackStatusPresenter = declarePresenter(slackStatusType, {
+  mt_2025_01_01_dashboard: v1SlackStatusPresenter,
+  mt_2026_01_01_magnetar: v1SlackStatusPresenter
+});
+
+export let slackAuthorizationPresenter = declarePresenter(
+  slackAuthorizationType,
+  {
+    mt_2025_01_01_dashboard: v1SlackAuthorizationPresenter,
+    mt_2026_01_01_magnetar: v1SlackAuthorizationPresenter
+  }
+);
+
+export let slackInstallationPresenter = declarePresenter(
+  slackInstallationType,
+  {
+    mt_2025_01_01_dashboard: v1SlackInstallationPresenter,
+    mt_2026_01_01_magnetar: v1SlackInstallationPresenter
+  }
+);
+
+export let slackLinkPresenter = declarePresenter(slackLinkType, {
+  mt_2025_01_01_dashboard: v1SlackLinkPresenter,
+  mt_2026_01_01_magnetar: v1SlackLinkPresenter
 });
 
 export let assistantMessagePresenter = declarePresenter(assistantMessageType, {

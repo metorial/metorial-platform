@@ -157,6 +157,7 @@ model ConsumerProfile {
   oauthAuthorizationFlows        OAuthAuthorizationFlow[]
   devices                        ConsumerDevice[]
   serviceAccount                 ServiceAccount?
+  slackLinks                     SlackLink[]
 
   @@unique([surfaceOid, aresUserId])
   @@unique([email, surfaceOid])

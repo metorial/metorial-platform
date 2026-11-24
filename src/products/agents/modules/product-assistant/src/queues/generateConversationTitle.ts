@@ -1,4 +1,5 @@
 import { db } from '@metorial/db';
+import { Fabric } from '@metorial/fabric';
 import { createQueue, QueueRetryError, type IQueue } from '@metorial/queue';
 import { generateText } from 'ai';
 import { titleModel } from '../definitions/models/_util';
@@ -24,6 +25,8 @@ let getFirstUserMessageText = (state: unknown) => {
 
   let parts = item.message.parts
     .map(part => {
+      if (part.type == 'text' && part.text.trimStart().startsWith('<slack_context>'))
+        return null;
       if (part.type == 'text') return part.text.trim();
       if (part.type == 'file') return `[File: ${part.filename || part.mediaType}]`;
       if (part.type == 'attachment') return `[Attachment: ${part.name}]`;
@@ -104,7 +107,7 @@ ${firstUserMessageText.slice(0, 4000)}`
       let title = sanitizeTitle(result.text);
       if (!title) return;
 
-      await db.productAssistantConversation.updateMany({
+      let updated = await db.productAssistantConversation.updateMany({
         where: {
           oid: conversation.oid,
           OR: [{ title: null }, { title: '' }]
@@ -112,6 +115,11 @@ ${firstUserMessageText.slice(0, 4000)}`
         data: {
           title
         }
+      });
+      if (!updated.count) return;
+
+      await Fabric.fire('assistant.conversation.title.updated:after', {
+        conversation: { id: conversation.id, title, origin: conversation.origin }
       });
     }
   );

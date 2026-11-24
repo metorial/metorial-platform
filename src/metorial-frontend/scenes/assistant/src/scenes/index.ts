@@ -5,6 +5,7 @@ import type {
   AssistantProjectScene as _AssistantProjectScene,
   AssistantProjectsScene as _AssistantProjectsScene
 } from './projects';
+import type { SlackScene as _SlackScene } from './slack';
 import type { AssistantStartScene as _AssistantStartScene } from './start';
 
 export let AssistantConversationScene = dynamicComponent<
@@ -26,3 +27,7 @@ export let AssistantProjectScene = dynamicComponent<Parameters<typeof _Assistant
 export let AssistantConversationsScene = dynamicComponent<
   Parameters<typeof _AssistantConversationsScene>
 >(() => import('./projects').then(m => m.AssistantConversationsScene));
+
+export let SlackScene = dynamicComponent<Parameters<typeof _SlackScene>>(
+  () => import('./slack').then(m => m.SlackScene)
+);

@@ -47,6 +47,8 @@ model OrganizationMember {
   consumerProfiles                     ConsumerProfile[]
   organizationNotificationDestinations OrganizationNotificationDestination[]
   organizationNotificationEmailDigests OrganizationNotificationEmailDigest[]
+  installedSlackInstallations          SlackInstallation[]
+  slackLinks                           SlackLink[]
 
   @@unique([userOid, organizationOid])
   @@index([lastActiveAt])

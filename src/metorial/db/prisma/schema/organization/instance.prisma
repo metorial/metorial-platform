@@ -179,6 +179,7 @@ model Instance {
   productAssistantConversations          ProductAssistantConversation[]
   productAssistantProjects               ProductAssistantProject[]
   productAssistantSubspaceMcpConnections ProductAssistantSubspaceMcpConnection[]
+  slackLinks                             SlackLink[]
 
   outpostAccesses OutpostAccess[]
 

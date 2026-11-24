@@ -9,6 +9,7 @@ import type {
   ResourceActor
 } from '@metorial/db';
 import { db, ID, Prisma, withTransaction } from '@metorial/db';
+import { Fabric } from '@metorial/fabric';
 import { drainConversationQueue } from '../internal/drainQueue';
 import { attachmentReferencePart } from '../lib/attachments/model';
 import type { AssistantAccess, Implementation } from '../lib/definitions';
@@ -628,6 +629,11 @@ class ProductAssistantRequestServiceImpl {
         messageId: result.userMessage.id
       });
     }
+
+    await Fabric.fire('assistant.request.created:after', {
+      request: { id: result.request.id, input: result.request.input },
+      conversation: { id: d.conversation.id, origin: d.conversation.origin }
+    });
 
     return result;
   }

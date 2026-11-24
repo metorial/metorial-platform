@@ -8,7 +8,10 @@ import { subspaceIntegrationCleanupProcessor } from './queues/subspaceIntegratio
 export * from './services';
 export * from './types';
 export { assistants } from './definitions/assistants';
+export { claudeHaiku55 } from './definitions/models/anthropic';
 export { getAssistantDefinition } from './lib/definitions/assistantDefinition';
+export { createClientReplica } from './lib/delta/client';
+export type { DashboardSlackContext } from './definitions/assistants/dashboard/context';
 export type { AssistantAccess } from './lib/definitions/implementation';
 export { listenToConversationQueue } from './lib/run/queueEvents';
 export { listenToAssistantRunDeltas } from './lib/run/redisDeltas';

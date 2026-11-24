@@ -35,6 +35,9 @@ model Cell {
   cliSignupAttempts                 CliSignupAttempt[]
   globalSecurityReviews             GlobalSecurityReview[]
   globalSecurityReviewRevisions     GlobalSecurityReviewRevision[] @relation("GlobalSecurityReviewRevisionRunner")
+  slackInstallationRoutes           SlackInstallationRoute[]
+  slackUserLinks                    SlackUserLink[]
+  slackAgentThreadCellStatuses      SlackAgentThreadCellStatus[]
 }
 
 model CellToken {

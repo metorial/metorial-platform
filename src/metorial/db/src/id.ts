@@ -325,6 +325,12 @@ export let ID = createIdGenerator({
   productAssistantProjectFile: idType.sorted('papfile_'),
   productAssistantProjectSkill: idType.sorted('papskill_'),
   productAssistantScopedFile: idType.sorted('pasfile_'),
+  slackInstallation: idType.sorted('slkins_'),
+  slackLink: idType.sorted('slklink_'),
+  productAssistantSlackLinkSettings: idType.sorted('paslset_'),
+  productAssistantSlackConversation: idType.sorted('paslcon_'),
+  productAssistantSlackMessage: idType.sorted('paslmsg_'),
+  productAssistantSlackFile: idType.sorted('paslfile_'),
 
   auditEvent: idType.sorted('evt_'),
   auditLog: idType.sorted('aud_'),

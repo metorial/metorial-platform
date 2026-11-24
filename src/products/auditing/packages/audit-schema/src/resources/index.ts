@@ -8,6 +8,7 @@ import { organizationResources } from './organization';
 import { outpostResources } from './outpost';
 import { sandboxResources } from './sandbox';
 import { skillResources } from './skills';
+import { slackResources } from './slack';
 import { storageResources } from './storage';
 import { workforceResources } from './workforce';
 
@@ -20,6 +21,7 @@ export let auditResources = combineResourceSets({
   ...outpostResources,
   ...sandboxResources,
   ...skillResources,
+  ...slackResources,
   ...storageResources,
   ...workforceResources,
   ...subspaceAuditResources

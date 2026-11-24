@@ -19,5 +19,6 @@ export * from './ownershipAccess';
 export * from './sandbox';
 export * from './scm';
 export * from './skills';
+export * from './slack';
 export * from './testHelpers';
 export * from './webhooks';

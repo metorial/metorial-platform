@@ -445,7 +445,6 @@ declare global {
     type ProductAssistantRunMetadata = ProductAssistant.RunMetadata;
     type ProductAssistantQueuedMessageParts = ProductAssistant.InputMessagePart[];
     type ProductAssistantSubspaceMcpToolList = ProductAssistant.SubspaceMcpToolList;
-
     type SystemEventPayload = { [key: string]: any };
 
     type DocumentAnnotations = {

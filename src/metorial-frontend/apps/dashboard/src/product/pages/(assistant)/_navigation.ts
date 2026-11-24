@@ -14,6 +14,7 @@ export let useAssistantProjectNavigation = (): AssistantProjectNavigation => {
       project,
       instance.data
     ),
+    slackHref: Paths.instance.slack(organization.data, project, instance.data),
     getProjectHref: projectId =>
       Paths.instance.assistantProject(organization.data, project, instance.data, projectId),
     getConversationHref: conversationId =>

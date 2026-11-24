@@ -10,7 +10,7 @@ import {
   useDashboardAgentEnabled,
   useDeleteAssistantProject
 } from '@metorial/state';
-import { Button, confirm, Select, Tabs, Text, theme } from '@metorial/ui';
+import { Button, confirm, Flex, Select, Tabs, Text, theme } from '@metorial/ui';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useState } from 'react';
 import styled from 'styled-components';
@@ -326,11 +326,20 @@ let AssistantConversationsSceneInner = (p: { navigation: AssistantProjectNavigat
         title="Conversations"
         description="Every conversation you have had with the agent."
         actions={
-          <Link to={p.navigation.projectsHref}>
-            <Button size="2" as="span" variant="outline">
-              View Projects
-            </Button>
-          </Link>
+          <Flex gap={8}>
+            {p.navigation.slackHref && (
+              <Link to={p.navigation.slackHref}>
+                <Button size="2" as="span" variant="outline">
+                  Use in Slack
+                </Button>
+              </Link>
+            )}
+            <Link to={p.navigation.projectsHref}>
+              <Button size="2" as="span" variant="outline">
+                View Projects
+              </Button>
+            </Link>
+          </Flex>
         }
       />
 

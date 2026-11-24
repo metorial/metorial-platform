@@ -157,6 +157,7 @@ import {
   OutpostCredential,
   Portal,
   Prisma,
+  ProductAssistantSlackLinkSettings,
   Profile,
   Project,
   ProviderTemplate,
@@ -181,6 +182,8 @@ import {
   SkillPluginRepository,
   SkillPluginSkill,
   SkillTemplate,
+  SlackInstallation,
+  SlackLink,
   Store,
   StoreParticipant,
   StoreParticipantActor,
@@ -1435,6 +1438,25 @@ export let assistantPreferenceType = PresentableType.create<{
   assistant: AvailableProductAssistant;
   preference: ProductAssistantActorPreferenceValue;
 }>()('assistant_preference');
+
+export let slackStatusType = PresentableType.create<{
+  configured: boolean;
+}>()('slack_status');
+
+export let slackAuthorizationType = PresentableType.create<{
+  url: string;
+}>()('slack_authorization');
+
+export let slackInstallationType = PresentableType.create<{
+  installation: SlackInstallation & {
+    installedByMember: (OrganizationMember & { actor: OrganizationActor }) | null;
+  };
+}>()('slack_installation');
+
+export let slackLinkType = PresentableType.create<{
+  link: SlackLink & { installation: SlackInstallation };
+  assistantSettings: ProductAssistantSlackLinkSettings;
+}>()('slack_link');
 
 export let assistantConversationType = PresentableType.create<{
   assistantConversation: ProductAssistantConversationWithAssistant;

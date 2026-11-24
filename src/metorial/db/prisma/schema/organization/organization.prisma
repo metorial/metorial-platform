@@ -68,6 +68,8 @@ model Organization {
   team                                   Team[]
   accessTagPolicies                      AccessTagPolicy[]
   consumerSurfaces                       ConsumerSurface[]
+  slackInstallations                     SlackInstallation[]
+  slackLinks                             SlackLink[]
   consumerAuthTenants                    ConsumerAuthTenant[]
   consumers                              Consumer[]
   consumerProfiles                       ConsumerProfile[]

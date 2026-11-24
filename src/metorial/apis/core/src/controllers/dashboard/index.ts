@@ -21,6 +21,8 @@ export * from './resourceCounts';
 export * from './scopes';
 export * from './sessionlessMcpConfiguration';
 export * from './skillSyncConfiguration';
+export * from './slack';
+export * from './slack/index';
 export * from './toolCallingConfiguration';
 export * from './usage';
 export * from './user';
