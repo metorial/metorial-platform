@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ConsumerDevicesListOutput = {
+  object: 'list';
   items: {
     object: 'consumer.device';
     id: string;
@@ -27,7 +28,12 @@ export type ConsumerDevicesListOutput = {
     updatedAt: Date;
     telemetry: { enabled: boolean; tokenId: string | null };
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapConsumerDevicesListOutput =

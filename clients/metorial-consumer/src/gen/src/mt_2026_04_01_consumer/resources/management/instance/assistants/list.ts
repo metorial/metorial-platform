@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ManagementInstanceAssistantsListOutput = {
+  object: 'list';
   items: {
     object: 'assistant';
     id: string;
@@ -36,10 +37,20 @@ export type ManagementInstanceAssistantsListOutput = {
         imageUrl: string;
       };
     }[];
+    capabilities: {
+      todos: boolean;
+      questions: boolean;
+      handoffTargets: string[];
+    };
     createdAt: Date;
     updatedAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapManagementInstanceAssistantsListOutput =
@@ -61,6 +72,7 @@ export let mapManagementInstanceAssistantsListOutput =
             1,
             [2, [1, ['context_window', ['provider', 0, [1, ['image_url']]]]]]
           ],
+          ['capabilities', 0, [1, ['handoff_targets']]],
           'created_at',
           'updated_at'
         ]

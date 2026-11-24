@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ConversationsAttachmentsListOutput = {
+  object: 'list';
   items: {
     object: 'assistant.conversation_attachment';
     id: string;
@@ -11,7 +12,12 @@ export type ConversationsAttachmentsListOutput = {
     content?: { encoding: 'utf-8' | 'base64'; data: string } | undefined;
     createdAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapConversationsAttachmentsListOutput =

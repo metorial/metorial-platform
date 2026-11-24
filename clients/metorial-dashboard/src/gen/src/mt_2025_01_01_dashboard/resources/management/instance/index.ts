@@ -1,6 +1,5 @@
 export * from './agent-tracking';
 export * from './agents';
-export * from './assistant-slack';
 export * from './assistants';
 export * from './callback-events';
 export * from './callback-instances';
@@ -56,6 +55,7 @@ export * from './security-reviews';
 export * from './session-templates';
 export * from './sessions';
 export * from './skills';
+export * from './slack';
 export * from './stores';
 export * from './tool-calls';
 export * from './webhook-registrations';

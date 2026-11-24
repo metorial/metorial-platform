@@ -273,11 +273,11 @@ import {
   MetorialOrganizationsFlagsEndpoint,
   MetorialOrganizationsProfileEndpoint,
   MetorialOrganizationsScopesEndpoint,
-  MetorialDashboardInstanceAssistantSlackInstallationsEndpoint,
-  MetorialDashboardInstanceAssistantSlackLinksEndpoint,
-  MetorialDashboardInstanceAssistantSlackStatusEndpoint,
-  MetorialDashboardOrganizationsAssistantSlackInstallationsEndpoint,
-  MetorialDashboardOrganizationsAssistantSlackStatusEndpoint
+  MetorialDashboardInstanceSlackInstallationsEndpoint,
+  MetorialDashboardInstanceSlackLinksEndpoint,
+  MetorialDashboardInstanceSlackStatusEndpoint,
+  MetorialDashboardOrganizationsSlackInstallationsEndpoint,
+  MetorialDashboardOrganizationsSlackStatusEndpoint
 } from './gen/src/mt_2025_01_01_dashboard';
 
 let fetchWithRetry = createFetchWithRetry();
@@ -721,9 +721,9 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
       policies: new MetorialDashboardOrganizationsMembersPoliciesEndpoint(manager)
     }),
 
-    assistantSlack: {
-      status: new MetorialDashboardOrganizationsAssistantSlackStatusEndpoint(manager),
-      installations: new MetorialDashboardOrganizationsAssistantSlackInstallationsEndpoint(
+    slack: {
+      status: new MetorialDashboardOrganizationsSlackStatusEndpoint(manager),
+      installations: new MetorialDashboardOrganizationsSlackInstallationsEndpoint(
         manager
       )
     }
@@ -1159,15 +1159,16 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
       memories: new MetorialDashboardInstanceProjectsMemoriesEndpoint(manager),
       scopedFiles: new MetorialDashboardInstanceProjectsScopedFilesEndpoint(manager)
     }),
-    slack: {
-      status: new MetorialDashboardInstanceAssistantSlackStatusEndpoint(manager),
-      installations: new MetorialDashboardInstanceAssistantSlackInstallationsEndpoint(manager),
-      links: new MetorialDashboardInstanceAssistantSlackLinksEndpoint(manager)
-    },
     connectRequestDeltas: (
       assistantRequestId: string,
       opts?: AssistantRequestDeltaConnectionOptions
     ) => createAssistantRequestDeltaConnection(manager, assistantRequestId, opts)
+  },
+
+  slack: {
+    status: new MetorialDashboardInstanceSlackStatusEndpoint(manager),
+    installations: new MetorialDashboardInstanceSlackInstallationsEndpoint(manager),
+    links: new MetorialDashboardInstanceSlackLinksEndpoint(manager)
   },
 
   serviceAccounts: Object.assign(

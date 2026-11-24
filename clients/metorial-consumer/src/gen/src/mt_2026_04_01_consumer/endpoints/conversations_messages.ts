@@ -14,6 +14,10 @@ import {
   mapDashboardInstanceConversationsMessagesHandoffResponsesOutput,
   mapDashboardInstanceConversationsMessagesListOutput,
   mapDashboardInstanceConversationsMessagesListQuery,
+  mapDashboardInstanceConversationsMessagesQuestionAnswersBody,
+  mapDashboardInstanceConversationsMessagesQuestionAnswersOutput,
+  mapDashboardInstanceConversationsMessagesRegenerateBody,
+  mapDashboardInstanceConversationsMessagesRegenerateOutput,
   type DashboardInstanceConversationsMessagesApprovalsBody,
   type DashboardInstanceConversationsMessagesApprovalsOutput,
   type DashboardInstanceConversationsMessagesCancelOutput,
@@ -23,7 +27,11 @@ import {
   type DashboardInstanceConversationsMessagesHandoffResponsesBody,
   type DashboardInstanceConversationsMessagesHandoffResponsesOutput,
   type DashboardInstanceConversationsMessagesListOutput,
-  type DashboardInstanceConversationsMessagesListQuery
+  type DashboardInstanceConversationsMessagesListQuery,
+  type DashboardInstanceConversationsMessagesQuestionAnswersBody,
+  type DashboardInstanceConversationsMessagesQuestionAnswersOutput,
+  type DashboardInstanceConversationsMessagesRegenerateBody,
+  type DashboardInstanceConversationsMessagesRegenerateOutput
 } from '../resources';
 
 /**
@@ -215,6 +223,40 @@ export class MetorialConversationsMessagesEndpoint {
   }
 
   /**
+   * @name Answer assistant questions
+   * @description Answer the questions an assistant asked. The assistant continues once every question is answered or skipped.
+   *
+   * @param `assistantConversationId` - string
+   * @param `assistantMessageId` - string
+   * @param `body` - DashboardInstanceConversationsMessagesQuestionAnswersBody
+   * @param `opts` - { headers?: Record<string, string> }
+   * @returns DashboardInstanceConversationsMessagesQuestionAnswersOutput
+   * @see https://metorial.com/api
+   * @see https://metorial.com/docs
+   */
+  questionAnswers(
+    assistantConversationId: string,
+    assistantMessageId: string,
+    body: DashboardInstanceConversationsMessagesQuestionAnswersBody,
+    opts?: { headers?: Record<string, string> }
+  ): Promise<DashboardInstanceConversationsMessagesQuestionAnswersOutput> {
+    let path = `conversations/${assistantConversationId}/messages/${assistantMessageId}/question-answers`;
+
+    let request = {
+      path,
+      body: mapDashboardInstanceConversationsMessagesQuestionAnswersBody.transformTo(
+        body
+      ),
+
+      ...(opts?.headers ? { headers: opts.headers } : {})
+    } as any;
+
+    return this._post(request).transform(
+      mapDashboardInstanceConversationsMessagesQuestionAnswersOutput
+    );
+  }
+
+  /**
    * @name Cancel assistant message
    * @description Stop the assistant request that belongs to a message. Work the assistant already finished is kept.
    *
@@ -240,6 +282,40 @@ export class MetorialConversationsMessagesEndpoint {
 
     return this._post(request).transform(
       mapDashboardInstanceConversationsMessagesCancelOutput
+    );
+  }
+
+  /**
+   * @name Regenerate assistant message
+   * @description Create a new reply to the same user message. Returns the user message, whose latest request tracks the new reply.
+   *
+   * @param `assistantConversationId` - string
+   * @param `assistantMessageId` - string
+   * @param `body` - DashboardInstanceConversationsMessagesRegenerateBody
+   * @param `opts` - { headers?: Record<string, string> }
+   * @returns DashboardInstanceConversationsMessagesRegenerateOutput
+   * @see https://metorial.com/api
+   * @see https://metorial.com/docs
+   */
+  regenerate(
+    assistantConversationId: string,
+    assistantMessageId: string,
+    body: DashboardInstanceConversationsMessagesRegenerateBody,
+    opts?: { headers?: Record<string, string> }
+  ): Promise<DashboardInstanceConversationsMessagesRegenerateOutput> {
+    let path = `conversations/${assistantConversationId}/messages/${assistantMessageId}/regenerate`;
+
+    let request = {
+      path,
+      body: mapDashboardInstanceConversationsMessagesRegenerateBody.transformTo(
+        body
+      ),
+
+      ...(opts?.headers ? { headers: opts.headers } : {})
+    } as any;
+
+    return this._post(request).transform(
+      mapDashboardInstanceConversationsMessagesRegenerateOutput
     );
   }
 }

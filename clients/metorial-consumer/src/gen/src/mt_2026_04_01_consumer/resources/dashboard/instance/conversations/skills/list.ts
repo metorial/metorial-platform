@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type DashboardInstanceConversationsSkillsListOutput = {
+  object: 'list';
   items: {
     object: 'assistant.conversation_skill';
     id: string;
@@ -10,7 +11,12 @@ export type DashboardInstanceConversationsSkillsListOutput = {
     available: boolean;
     createdAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapDashboardInstanceConversationsSkillsListOutput =

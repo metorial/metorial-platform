@@ -1,10 +1,12 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ManagementInstanceConversationsListOutput = {
+  object: 'list';
   items: {
     object: 'assistant.conversation';
     id: string;
     title: string | null;
+    origin: 'dashboard' | 'slack';
     assistantId: string;
     instanceId: string;
     organizationId: string;
@@ -119,13 +121,23 @@ export type ManagementInstanceConversationsListOutput = {
           imageUrl: string;
         };
       }[];
+      capabilities: {
+        todos: boolean;
+        questions: boolean;
+        handoffTargets: string[];
+      };
       createdAt: Date;
       updatedAt: Date;
     };
     createdAt: Date;
     updatedAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapManagementInstanceConversationsListOutput =
@@ -243,6 +255,7 @@ export let mapManagementInstanceConversationsListOutput =
                     [1, ['context_window', ['provider', 0, [1, ['image_url']]]]]
                   ]
                 ],
+                ['capabilities', 0, [1, ['handoff_targets']]],
                 'created_at',
                 'updated_at'
               ]
@@ -265,6 +278,7 @@ export type ManagementInstanceConversationsListQuery = {
 } & {
   assistantId?: string | string[] | undefined;
   assistantProjectId?: string | undefined;
+  origin?: 'dashboard' | 'slack' | ('dashboard' | 'slack')[] | undefined;
 };
 
 export let mapManagementInstanceConversationsListQuery =

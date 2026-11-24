@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type DashboardInstanceProjectsFilesListOutput = {
+  object: 'list';
   items: {
     object: 'assistant.project_file';
     id: string;
@@ -11,7 +12,12 @@ export type DashboardInstanceProjectsFilesListOutput = {
     content?: { encoding: 'utf-8' | 'base64'; data: string } | undefined;
     createdAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapDashboardInstanceProjectsFilesListOutput =

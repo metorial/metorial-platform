@@ -3,6 +3,7 @@ export * from './create';
 export * from './get';
 export * from './list';
 export * from './messages';
+export * from './queue';
 export * from './scoped-files';
 export * from './skills';
 export * from './update';

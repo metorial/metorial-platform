@@ -1,7 +1,6 @@
 export * from './access-policies';
 export * from './access-roles';
 export * from './api-keys';
-export * from './assistant-slack';
 export * from './audit-log-streams';
 export * from './audit-logs';
 export * from './configs';
@@ -25,6 +24,7 @@ export * from './outposts';
 export * from './projects';
 export * from './sandboxes';
 export * from './service-accounts';
+export * from './slack';
 export * from './teams';
 export * from './update';
 export * from './webhook-events';
