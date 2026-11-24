@@ -190,6 +190,35 @@ export let virtualModelController = app.controller({
       return virtualModelPresenter(virtualModel, warnings);
     }),
 
+  checkDefinition: instanceApp
+    .handler()
+    .input(
+      v.object({
+        ...scopeIds,
+        definition: v.record(v.any()),
+        slug: v.optional(slug)
+      })
+    )
+    .do(async ctx => {
+      let { errors, warnings } = await virtualModelService.checkDefinition({
+        scope: customerScope(ctx),
+        definition: ctx.input.definition,
+        slug: ctx.input.slug
+      });
+
+      return {
+        object: 'ai_gateway#virtual_model_check',
+        valid: errors.length == 0,
+        errors,
+        warnings: warnings.map(warning => ({
+          code: warning.code,
+          message: warning.message,
+          model: warning.model ?? null,
+          path: warning.path ?? null
+        }))
+      };
+    }),
+
   // Without a virtualModelId the definition is tested as an unsaved draft.
   test: instanceApp
     .handler()

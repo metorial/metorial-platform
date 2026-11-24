@@ -2,7 +2,7 @@ import { expectServiceError, uniqueId } from '@metorial/e2e';
 import { catalogModels } from '@mtsrc/ai-gateway-testing';
 import { describe, expect, it } from 'vitest';
 import { gateway } from '../support/client';
-import { createToken, useCatalog, useTenant } from '../support/fixtures';
+import { createTenant, createToken, useCatalog, useTenant } from '../support/fixtures';
 
 let longPrompt = 'lorem ipsum '.repeat(2500);
 
@@ -189,6 +189,81 @@ describe('ai-gateway virtual model api', () => {
     ]) {
       await expectServiceError(createVirtualModel({ definition }), 'invalid_virtual_model');
     }
+  });
+
+  describe('checking a definition', () => {
+    it('accepts a definition the gateway can use without saving it', async () => {
+      let before = await gateway.virtualModel.list({ ...tenant.scope, limit: 100 });
+
+      let check = await gateway.virtualModel.checkDefinition({
+        ...tenant.scope,
+        definition: definitionWith()
+      });
+
+      expect(check).toMatchObject({
+        object: 'ai_gateway#virtual_model_check',
+        valid: true,
+        errors: []
+      });
+
+      let after = await gateway.virtualModel.list({ ...tenant.scope, limit: 100 });
+      expect(after.items).toHaveLength(before.items.length);
+    });
+
+    it('reports every problem with its path', async () => {
+      let target = { model: catalogModels.haiku };
+
+      let check = await gateway.virtualModel.checkDefinition({
+        ...tenant.scope,
+        definition: {
+          rules: [
+            { id: 'broken', when: 'request.input_tokens >', models: [target] },
+            { id: 'broken', when: 'true', models: [{ model: 'nobody/nothing' }] }
+          ],
+          default: { models: [target] }
+        }
+      });
+
+      expect(check.valid).toBe(false);
+      expect(check.errors.map(error => error.path)).toEqual(
+        expect.arrayContaining([
+          ['rules', 1, 'id'],
+          ['rules', 0, 'when'],
+          ['rules', 1, 'models', 0, 'model']
+        ])
+      );
+    });
+
+    it('reports a malformed definition as errors', async () => {
+      let check = await gateway.virtualModel.checkDefinition({
+        ...tenant.scope,
+        definition: { rules: [], default: { models: [] } }
+      });
+
+      expect(check.valid).toBe(false);
+      expect(check.errors[0]).toMatchObject({ path: ['default', 'models'] });
+      expect(check.warnings).toEqual([]);
+    });
+
+    it('warns about targets no connection can serve', async () => {
+      let own = await createTenant({ settings: { metorialModels: { enabled: false } } });
+
+      let check = await gateway.virtualModel.checkDefinition({
+        ...own.scope,
+        definition: definitionWith()
+      });
+
+      expect(check.valid).toBe(true);
+      expect(check.warnings).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: 'model_unavailable',
+            model: catalogModels.sonnet,
+            path: ['rules', 0, 'models', 0, 'model']
+          })
+        ])
+      );
+    });
   });
 
   it('does not expose a virtual model through another instance', async () => {

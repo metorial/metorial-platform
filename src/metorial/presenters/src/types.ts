@@ -235,6 +235,7 @@ import type {
   aiGatewayRoutingService,
   AiGatewaySpendAlert,
   AiGatewayToken,
+  AiGatewayTokenPreview,
   aiGatewayUsageService,
   AiGatewayVirtualModel,
   aiGatewayVirtualModelService,
@@ -3538,6 +3539,19 @@ export let aiGatewayVirtualModelTestType = PresentableType.create<{
   result: AiGatewayResolved<typeof aiGatewayVirtualModelService.test>;
 }>()('ai_gateway.virtual_model.test');
 
+export let aiGatewayVirtualModelValidationType = PresentableType.create<{
+  validation: {
+    valid: boolean;
+    errors: { path: string; message: string }[];
+    warnings: {
+      code: 'slug_shadows_model' | 'model_unavailable';
+      message: string;
+      path: string | null;
+      model: string | null;
+    }[];
+  };
+}>()('ai_gateway.virtual_model.validation');
+
 export let aiGatewayVirtualModelReplayType = PresentableType.create<{
   replay: AiGatewayResolved<typeof aiGatewayVirtualModelService.replay>;
 }>()('ai_gateway.virtual_model.replay');
@@ -3573,6 +3587,7 @@ export let aiGatewayRoutePreviewType = PresentableType.create<{
 export let aiGatewayInferenceLogType = PresentableType.create<{
   log: AiGatewayInferenceLog;
   consumer: AiGatewayConsumer | null;
+  gatewayToken: AiGatewayTokenPreview | null;
 }>()('ai_gateway.inference_log');
 
 export let aiGatewayUsageTimelineType = PresentableType.create<{

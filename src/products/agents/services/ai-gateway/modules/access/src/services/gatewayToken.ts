@@ -23,6 +23,7 @@ import {
   playgroundSessionTtlMinutes,
   type GatewayTokenLimits,
   type GatewayTokenMetadata,
+  type GatewayTokenStatus,
   type GuardrailPolicy,
   type PlaygroundSession
 } from '@mtsrc/ai-gateway-spec';
@@ -42,6 +43,13 @@ let isUniqueViolation = (error: unknown) =>
   (error as { code?: string } | null)?.code == 'P2002';
 
 let badRequest = (message: string) => new ServiceError(badRequestError({ message }));
+
+let statusWhere = (status: GatewayTokenStatus, now: Date): Prisma.GatewayTokenWhereInput => {
+  if (status == 'revoked') return { revokedAt: { not: null } };
+  if (status == 'expired') return { revokedAt: null, expiresAt: { lte: now } };
+
+  return { revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] };
+};
 
 class GatewayTokenServiceImpl {
   async createGatewayToken(d: {
@@ -159,25 +167,61 @@ class GatewayTokenServiceImpl {
     return gatewayToken;
   }
 
+  // Includes playground tokens, which inference logs reference like any other token.
+  async findGatewayTokensByIds(d: {
+    organization: Organization;
+    instance: Instance;
+    gatewayTokenIds: string[];
+  }) {
+    return await db.gatewayToken.findMany({
+      where: {
+        id: { in: d.gatewayTokenIds },
+        organizationOid: d.organization.oid,
+        instanceOid: d.instance.oid
+      },
+      include: gatewayTokenInclude
+    });
+  }
+
   async listGatewayTokens(d: {
     organization: Organization;
     instance?: Instance;
     consumerRef?: string;
+    statuses?: GatewayTokenStatus[];
+    search?: string;
   }) {
+    let search = d.search?.trim();
+
     return Paginator.create(({ prisma }) =>
-      prisma(
-        async opts =>
-          await db.gatewayToken.findMany({
-            ...opts,
-            where: {
-              organizationOid: d.organization.oid,
-              instanceOid: d.instance?.oid,
-              consumer: d.consumerRef ? { ref: d.consumerRef } : undefined,
-              kind: 'standard'
-            },
-            include: gatewayTokenInclude
-          })
-      )
+      prisma(async opts => {
+        let now = new Date();
+
+        return await db.gatewayToken.findMany({
+          ...opts,
+          where: {
+            organizationOid: d.organization.oid,
+            instanceOid: d.instance?.oid,
+            consumer: d.consumerRef ? { ref: d.consumerRef } : undefined,
+            kind: 'standard',
+            AND: [
+              d.statuses ? { OR: d.statuses.map(status => statusWhere(status, now)) } : {},
+              search
+                ? {
+                    OR: [
+                      { id: search },
+                      { name: { contains: search, mode: 'insensitive' } },
+                      { prefix: { contains: search, mode: 'insensitive' } },
+                      { consumer: { name: { contains: search, mode: 'insensitive' } } },
+                      { consumer: { ref: search } },
+                      { consumer: { parentRef: search } }
+                    ]
+                  }
+                : {}
+            ]
+          },
+          include: gatewayTokenInclude
+        });
+      })
     );
   }
 

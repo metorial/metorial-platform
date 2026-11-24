@@ -371,6 +371,7 @@ import {
   v1AiGatewayVirtualModelReplayPresenter,
   v1AiGatewayVirtualModelTemplatePresenter,
   v1AiGatewayVirtualModelTestPresenter,
+  v1AiGatewayVirtualModelValidationPresenter,
   v1AiGatewayVirtualModelVersionPresenter
 } from './implementation/aiGateway';
 import {
@@ -397,6 +398,7 @@ import {
   aiGatewayVirtualModelReplayType,
   aiGatewayVirtualModelTemplateType,
   aiGatewayVirtualModelTestType,
+  aiGatewayVirtualModelValidationType,
   aiGatewayVirtualModelType,
   aiGatewayVirtualModelVersionType,
   accessPolicyType,
@@ -2441,6 +2443,14 @@ export let aiGatewayVirtualModelTestPresenter = declarePresenter(
   {
     mt_2025_01_01_dashboard: v1AiGatewayVirtualModelTestPresenter,
     mt_2026_01_01_magnetar: v1AiGatewayVirtualModelTestPresenter
+  }
+);
+
+export let aiGatewayVirtualModelValidationPresenter = declarePresenter(
+  aiGatewayVirtualModelValidationType,
+  {
+    mt_2025_01_01_dashboard: v1AiGatewayVirtualModelValidationPresenter,
+    mt_2026_01_01_magnetar: v1AiGatewayVirtualModelValidationPresenter
   }
 );
 

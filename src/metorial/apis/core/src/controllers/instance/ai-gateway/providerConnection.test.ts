@@ -198,7 +198,10 @@ describe('ai gateway provider connections', () => {
           priority: 10,
           credentials: { apiKey: 'sk-secret-abcd' },
           features: { zdr: true },
-          pricing_override: { multiplier: 0.8, models: { 'openai/gpt-5': publicPricing } }
+          pricing_override: {
+            multiplier: 0.8,
+            models: [{ model: 'openai/gpt-5', pricing: publicPricing }]
+          }
         }
       }),
       context
@@ -228,7 +231,12 @@ describe('ai gateway provider connections', () => {
       request({
         body: {
           pricing_override: {
-            models: { 'openai/gpt-5': { currency: 'USD', text: { input: 1, output: 4 } } }
+            models: [
+              {
+                model: 'openai/gpt-5',
+                pricing: { currency: 'USD', text: { input: 1, output: 4 } }
+              }
+            ]
           }
         }
       }),
@@ -250,6 +258,24 @@ describe('ai gateway provider connections', () => {
         }
       }
     });
+  });
+
+  it.each([
+    ['the same model twice', ['openai/gpt-5', 'openai/gpt-5']],
+    ['a record keyed by model', { 'openai/gpt-5': publicPricing }]
+  ])('rejects a pricing override that lists %s', async (_, models) => {
+    let body = {
+      pricing_override: {
+        models: Array.isArray(models)
+          ? models.map(model => ({ model, pricing: publicPricing }))
+          : models
+      }
+    };
+
+    await expect(
+      connectionHandler('update').run(request({ body }), context)
+    ).rejects.toMatchObject({ data: { status: 400 } });
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it('removes the pricing override with null and leaves omitted fields unchanged', async () => {
@@ -290,7 +316,7 @@ describe('ai gateway provider connections', () => {
       features: { zdr: true },
       pricing_override: {
         multiplier: 0.8,
-        models: { 'openai/gpt-5': { ...publicPricing, conditions: [] } }
+        models: [{ model: 'openai/gpt-5', pricing: { ...publicPricing, conditions: [] } }]
       },
       credential_hint: '…abcd',
       model_count: 42,

@@ -130,9 +130,17 @@ let usage = {
       series: {
         'anthropic/claude-sonnet-4': lite({ requests: 3, succeeded: 2, costUsd: 0.01 }),
         other: lite({ requests: 1, rejected: 1, costUsd: 0.002 })
-      }
+      },
+      latencyMs: { avg: 900, p50: 840 },
+      ttftMs: { avg: 310 }
     },
-    { start: new Date('2026-11-20T01:00:00.000Z'), total: lite(), series: {} }
+    {
+      start: new Date('2026-11-20T01:00:00.000Z'),
+      total: lite(),
+      series: {},
+      latencyMs: { avg: null, p50: null },
+      ttftMs: { avg: null }
+    }
   ]
 };
 
@@ -224,9 +232,16 @@ describe('ai gateway usage timeline', () => {
       series: {
         'anthropic/claude-sonnet-4': expect.objectContaining({ requests: 3, cost_usd: 0.01 }),
         other: expect.objectContaining({ requests: 1, rejected: 1 })
-      }
+      },
+      latency_ms: { avg: 900, p50: 840 },
+      time_to_first_token_ms: { avg: 310 }
     });
-    expect(body.buckets[1]).toMatchObject({ total: { requests: 0 }, series: {} });
+    expect(body.buckets[1]).toMatchObject({
+      total: { requests: 0 },
+      series: {},
+      latency_ms: { avg: null, p50: null },
+      time_to_first_token_ms: { avg: null }
+    });
     expect(mocks.checkAccess).toHaveBeenCalledWith(
       expect.objectContaining({ possibleScopes: ['instance.ai_gateway:read'] })
     );

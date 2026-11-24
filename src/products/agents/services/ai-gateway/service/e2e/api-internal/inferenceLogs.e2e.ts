@@ -442,6 +442,19 @@ describe('ai-gateway inference log api', () => {
       expect(total('succeeded')).toBe(3);
       expect(total('inputTokens')).toBe(300);
       expect(total('outputTokens')).toBe(60);
+
+      let busy = timeline.buckets.filter(bucket => bucket.total.requests > 0);
+      expect(busy.length).toBeGreaterThan(0);
+      for (let bucket of busy) {
+        expect(bucket.latencyMs.avg).toBeGreaterThanOrEqual(0);
+        expect(bucket.latencyMs.p50).toBeGreaterThanOrEqual(0);
+      }
+      expect(
+        timeline.buckets.find(bucket => bucket.total.requests == 0)?.latencyMs ?? {
+          avg: null,
+          p50: null
+        }
+      ).toEqual({ avg: null, p50: null });
     });
 
     it('filters the timeline by token', async () => {

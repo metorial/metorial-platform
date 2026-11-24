@@ -7,6 +7,7 @@ import {
 } from '@metorial/module-ai-gateway';
 import { aiGatewayTokenPresenter } from '@metorial/presenters';
 import { Controller } from '@metorial/rest';
+import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
 import { requireParam } from '../../../lib/requireParam';
 import { checkAccess } from '../../../middleware/checkAccess';
 import { instancePath } from '../../../middleware/instanceGroup';
@@ -32,6 +33,8 @@ export let aiGatewayTokenGroup = aiGatewayInstanceGroup.use(async ctx => {
   return { gatewayToken };
 });
 
+let tokenStatuses = ['active', 'expired', 'revoked'] as const;
+
 let nameValidator = v.string({
   description: 'A name for the token',
   modifiers: [v.minLength(1), v.maxLength(200)]
@@ -47,7 +50,8 @@ export let aiGatewayTokenController = Controller.create(
     list: aiGatewayInstanceGroup
       .get(instancePath('ai-gateway/tokens', 'aiGateway.tokens.list'), {
         name: 'List AI gateway tokens',
-        description: 'Returns a paginated list of tokens, including revoked ones.'
+        description:
+          'Returns a paginated list of tokens. Expired and revoked tokens are included unless you filter by `status`.'
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .outputList(aiGatewayTokenPresenter)
@@ -56,7 +60,22 @@ export let aiGatewayTokenController = Controller.create(
         Paginator.validate(
           v.object({
             consumer_id: v.optional(
-              v.string({ description: 'Only tokens created for this consumer' })
+              v.string({ description: 'Only tokens created for this consumer.' })
+            ),
+            status: v.optional(
+              v.union([v.enumOf(tokenStatuses), v.array(v.enumOf(tokenStatuses))]),
+              {
+                description:
+                  'Only tokens in one of these states. `active` tokens accept requests, `expired` tokens passed their `expires_at`, and `revoked` tokens were revoked, whether or not they had also expired.'
+              }
+            ),
+            search: v.optional(
+              v.string({
+                description:
+                  "Only tokens whose name, prefix or consumer name contains this text, ignoring case, or whose ID or consumer's ID equals it.",
+                examples: ['backend'],
+                modifiers: [v.maxLength(200)]
+              })
             )
           })
         )
@@ -69,7 +88,12 @@ export let aiGatewayTokenController = Controller.create(
             })
           : undefined;
 
-        let paginator = aiGatewayTokenService.list({ instance: ctx.instance, consumerRef });
+        let paginator = aiGatewayTokenService.list({
+          instance: ctx.instance,
+          consumerRef,
+          statuses: normalizeArrayParam(ctx.query.status),
+          search: ctx.query.search
+        });
         let list = await paginator.run(ctx.query);
         let [consumers, limitUsage] = await Promise.all([
           aiGatewayConsumerService.findForRefs({

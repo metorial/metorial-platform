@@ -9,13 +9,28 @@ import {
   aiGatewayProviderPresenter
 } from '@metorial/presenters';
 import { Controller } from '@metorial/rest';
+import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
 import { requireParam } from '../../../lib/requireParam';
 import { checkAccess } from '../../../middleware/checkAccess';
 import { instancePath } from '../../../middleware/instanceGroup';
 import { aiGatewayInstanceGroup, aiGatewayReadScopes } from './_middleware';
 
+let modelCapabilities = [
+  'tools',
+  'structured_output',
+  'reasoning',
+  'prompt_caching',
+  'attachments',
+  'temperature'
+] as const;
+
+let inputModalities = ['text', 'image', 'audio', 'video', 'pdf', 'file'] as const;
+
+let modelOrders = ['name', 'context', 'released', 'input_price', 'output_price'] as const;
+
 export let aiGatewayModelGroup = aiGatewayInstanceGroup.use(async ctx => {
   let model = await aiGatewayCatalogService.getModel({
+    instance: ctx.instance,
     modelId: requireParam(ctx.params, 'modelId')
   });
 
@@ -84,7 +99,7 @@ export let aiGatewayModelController = Controller.create(
       .get(instancePath('ai-gateway/models', 'aiGateway.models.list'), {
         name: 'List AI gateway models',
         description:
-          'Returns a paginated list of the models in the catalog that are not retired.'
+          'Returns a paginated list of the models in the catalog that are not retired, each with whether this instance can route requests to it.'
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .outputList(aiGatewayModelPresenter)
@@ -111,15 +126,44 @@ export let aiGatewayModelController = Controller.create(
                 examples: ['sonnet'],
                 modifiers: [v.maxLength(200)]
               })
-            )
+            ),
+            capability: v.optional(
+              v.union([v.enumOf(modelCapabilities), v.array(v.enumOf(modelCapabilities))]),
+              {
+                description:
+                  'Only models that support all of these capabilities. `reasoning` and `prompt_caching` match models with any reasoning or prompt cache support.'
+              }
+            ),
+            input_modality: v.optional(
+              v.union([v.enumOf(inputModalities), v.array(v.enumOf(inputModalities))]),
+              { description: 'Only models that accept all of these kinds of content.' }
+            ),
+            provider: v.optional(v.union([v.string(), v.array(v.string())]), {
+              description:
+                'Only models offered by one of the providers with these slugs, e.g. `openai` or `bedrock`, whether or not you have a connection to them.'
+            }),
+            available: v.optional(v.boolean(), {
+              description:
+                'Only models this instance can (`true`) or cannot (`false`) route requests to right now. See `availability`.'
+            }),
+            order_by: v.optional(v.enumOf(modelOrders), {
+              description:
+                'What to sort by, in the direction given by `order`. `context` sorts by `context_window`, `released` by `release_date`, and `input_price` and `output_price` by the input and output price in `pricing`. Models without a value come last. Defaults to sorting by ID.'
+            })
           })
         )
       )
       .do(async ctx => {
         let paginator = aiGatewayCatalogService.listModels({
+          instance: ctx.instance,
           labSlug: ctx.query.lab,
           kind: ctx.query.kind,
-          search: ctx.query.search
+          search: ctx.query.search,
+          capabilities: normalizeArrayParam(ctx.query.capability),
+          inputModalities: normalizeArrayParam(ctx.query.input_modality),
+          providerSlugs: normalizeArrayParam(ctx.query.provider),
+          available: ctx.query.available,
+          orderBy: ctx.query.order_by
         });
         let list = await paginator.run(ctx.query);
 

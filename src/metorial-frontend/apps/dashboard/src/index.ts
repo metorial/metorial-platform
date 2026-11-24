@@ -9,6 +9,7 @@ export {
 export {
   deploySlice,
   productAgentTrackingSlice,
+  productAiGatewaySlice,
   productCallbacksSlice,
   productChatSlice,
   productDocumentSlice,
@@ -24,6 +25,7 @@ export {
 
 export { ApiKeysScene } from './product/scenes/apiKeys';
 export { AgentTrackingSettings } from './product/scenes/agentTracking/settings';
+export { GatewaySpendWidget } from './product/scenes/aiGateway/common/spendWidget';
 export { useSkillsSidebarGroups } from './product/scenes/skills/navigation/sidebarGroups';
 export { useSkillMarketplacesNav } from './product/scenes/skills/navigation/useSkillMarketplacesNav';
 export {

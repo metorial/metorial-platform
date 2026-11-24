@@ -17,6 +17,7 @@ let mocks = vi.hoisted(() => ({
   fetchPage: vi.fn(),
   resolveRef: vi.fn(),
   findForRefs: vi.fn(),
+  findForIds: vi.fn(),
   checkAccess: vi.fn(),
   checkTargetAccess: vi.fn(),
   getFlags: vi.fn()
@@ -26,7 +27,8 @@ vi.mock('@metorial/rest', () => ({ Controller, Group, Handler, Path }));
 
 vi.mock('@metorial/module-ai-gateway', () => ({
   aiGatewayConsumerService: { resolveRef: mocks.resolveRef, findForRefs: mocks.findForRefs },
-  aiGatewayInferenceLogService: { get: mocks.get, list: mocks.list }
+  aiGatewayInferenceLogService: { get: mocks.get, list: mocks.list },
+  aiGatewayTokenService: { findForIds: mocks.findForIds }
 }));
 vi.mock('@metorial/module-access', () => ({
   accessService: { checkAccess: mocks.checkAccess, checkTargetAccess: mocks.checkTargetAccess }
@@ -75,6 +77,11 @@ let completedAt = new Date('2026-11-20T10:00:01.200Z');
 let consumerPreview = { id: 'icon_1', name: 'Ada Lovelace', email: 'ada@example.com' };
 let consumerLookup = (refs: Record<string, unknown> = { icon_1: consumerPreview }) => ({
   get: (ref: string | null) => (ref ? (refs[ref] ?? null) : null)
+});
+
+let tokenPreview = { id: 'agtk_1', name: 'Production', prefix: 'mtag_abc' };
+let tokenLookup = (ids: Record<string, unknown> = { agtk_1: tokenPreview }) => ({
+  get: (id: string | null) => (id ? (ids[id] ?? null) : null)
 });
 
 let log = {
@@ -207,6 +214,7 @@ beforeEach(() => {
   mocks.getFlags.mockResolvedValue({ 'ai-gateway-enabled': true, 'paid-ai-gateway': true });
   mocks.resolveRef.mockResolvedValue('icon_1');
   mocks.findForRefs.mockResolvedValue(consumerLookup());
+  mocks.findForIds.mockResolvedValue(tokenLookup());
   mocks.get.mockResolvedValue(log);
   mocks.fetchPage.mockResolvedValue({
     items: [log],
@@ -224,6 +232,7 @@ describe('ai gateway inference logs', () => {
       object: 'ai_gateway.inference_log',
       id: 'ilog_2',
       token_id: 'agtk_1',
+      token: { object: 'ai_gateway.token#preview', ...tokenPreview },
       consumer: { object: 'consumer#preview', ...consumerPreview },
       source: 'playground',
       actor_id: 'mem_1',
@@ -282,6 +291,23 @@ describe('ai gateway inference logs', () => {
     expect(mocks.checkAccess).toHaveBeenCalledWith(
       expect.objectContaining({ possibleScopes: ['instance.ai_gateway.inference_log:read'] })
     );
+  });
+
+  it('embeds the tokens of a whole page with one lookup', async () => {
+    mocks.fetchPage.mockResolvedValue({
+      items: [log, { ...log, id: 'ilog_1', token_id: 'agtk_gone' }],
+      cursors: { before: null, after: null }
+    });
+
+    let result = await logHandler('list').run(request({}), context);
+    let list = await presented(result);
+
+    expect(mocks.findForIds).toHaveBeenCalledTimes(1);
+    expect(mocks.findForIds).toHaveBeenCalledWith({ instance, ids: ['agtk_1', 'agtk_gone'] });
+    expect(list.items.map((item: any) => item.token)).toEqual([
+      { object: 'ai_gateway.token#preview', ...tokenPreview },
+      null
+    ]);
   });
 
   it('only loads content when include_content is set', async () => {

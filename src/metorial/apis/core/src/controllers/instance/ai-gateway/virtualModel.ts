@@ -5,7 +5,8 @@ import {
   aiGatewayVirtualModelInsightsPresenter,
   aiGatewayVirtualModelPresenter,
   aiGatewayVirtualModelReplayPresenter,
-  aiGatewayVirtualModelTestPresenter
+  aiGatewayVirtualModelTestPresenter,
+  aiGatewayVirtualModelValidationPresenter
 } from '@metorial/presenters';
 import { Controller } from '@metorial/rest';
 import { requireParam } from '../../../lib/requireParam';
@@ -18,6 +19,7 @@ import {
 } from './_middleware';
 import {
   toGatewayVirtualModelDefinition,
+  validateVirtualModelDefinition,
   virtualModelDefinitionValidator,
   virtualModelDescriptionValidator,
   virtualModelDialectValidator,
@@ -239,6 +241,40 @@ export let aiGatewayVirtualModelController = Controller.create(
         });
 
         return aiGatewayVirtualModelTestPresenter.present({ result });
+      }),
+
+    validate: aiGatewayInstanceGroup
+      .post(
+        instancePath('ai-gateway/virtual-models/validate', 'aiGateway.virtualModels.validate'),
+        {
+          name: 'Validate AI gateway virtual model definition',
+          description:
+            'Checks a definition the same way saving it does and returns every problem instead of the first one. Nothing is saved and no model is called.'
+        }
+      )
+      .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
+      .body(
+        'default',
+        v.object({
+          definition: v.record(v.any(), {
+            description:
+              'The definition to check, in the shape `definition` has when you create or update a virtual model.'
+          }),
+          slug: v.optional(virtualModelSlugValidator, {
+            description:
+              'The slug the virtual model has or will have. Pass it to also check that the definition does not route to the virtual model itself and whether the slug shadows a catalog model.'
+          })
+        })
+      )
+      .output(aiGatewayVirtualModelValidationPresenter)
+      .do(async ctx => {
+        let validation = await validateVirtualModelDefinition({
+          instance: ctx.instance,
+          definition: ctx.body.definition,
+          slug: ctx.body.slug
+        });
+
+        return aiGatewayVirtualModelValidationPresenter.present({ validation });
       }),
 
     update: aiGatewayVirtualModelGroup

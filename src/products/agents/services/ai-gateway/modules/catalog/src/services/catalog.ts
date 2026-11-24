@@ -2,10 +2,35 @@ import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import { db, type Prisma } from '@mtsrc/ai-gateway-db';
+import type { ModelCapabilityFilter, ModelListOrder } from '@mtsrc/ai-gateway-spec';
 import { getProviderModelCounts } from '../lib/modelCounts';
+import {
+  getModelListPrices,
+  pageOfIds,
+  sortModels,
+  type ModelListPrices
+} from '../lib/modelOrder';
 import { routableModelStatuses } from '../lib/status';
 
 export let modelInclude = { lab: true } as const;
+
+export type PriceableModel = { oid: bigint; id: string; slug: string; lab: { slug: string } };
+
+let capabilityEquals = (path: string[], values: boolean[]): Prisma.ModelWhereInput => ({
+  OR: values.map(equals => ({ capabilities: { path, equals } }))
+});
+
+// `reasoning` and `promptCaching` are objects or null, so they're matched through a boolean field
+// that every non-null value has.
+let capabilityWhere = (capability: ModelCapabilityFilter): Prisma.ModelWhereInput => {
+  if (capability == 'reasoning')
+    return capabilityEquals(['reasoning', 'toggle'], [true, false]);
+  if (capability == 'prompt_caching')
+    return capabilityEquals(['promptCaching', 'implicit'], [true, false]);
+  if (capability == 'structured_output') return capabilityEquals(['structuredOutput'], [true]);
+
+  return capabilityEquals([capability], [true]);
+};
 
 export let offeringInclude = { provider: true, model: { include: modelInclude } } as const;
 
@@ -56,22 +81,97 @@ class CatalogServiceImpl {
     return await getProviderModelCounts({});
   }
 
-  async listModels(d: { labSlug?: string; kind?: string; search?: string } = {}) {
+  async listModels(
+    d: {
+      labSlug?: string;
+      kind?: string;
+      search?: string;
+      capabilities?: ModelCapabilityFilter[];
+      inputModalities?: string[];
+      providerSlugs?: string[];
+      restrictTo?: Prisma.ModelWhereInput;
+      orderBy?: ModelListOrder;
+      pricesFor?: (models: PriceableModel[]) => Promise<ModelListPrices>;
+    } = {}
+  ) {
     let where: Prisma.ModelWhereInput = {
       removedAt: null,
       status: { in: routableModelStatuses },
       kind: d.kind,
       lab: d.labSlug ? { slug: d.labSlug } : undefined,
-      OR: d.search
-        ? [
-            { slug: { contains: d.search, mode: 'insensitive' } },
-            { name: { contains: d.search, mode: 'insensitive' } }
-          ]
-        : undefined
+      inputModalities: d.inputModalities?.length ? { hasEvery: d.inputModalities } : undefined,
+      AND: [
+        d.search
+          ? {
+              OR: [
+                { slug: { contains: d.search, mode: 'insensitive' } },
+                { name: { contains: d.search, mode: 'insensitive' } }
+              ]
+            }
+          : {},
+        ...(d.capabilities ?? []).map(capabilityWhere),
+        d.providerSlugs?.length
+          ? {
+              offerings: {
+                some: {
+                  removedAt: null,
+                  status: { in: routableModelStatuses },
+                  provider: { slug: { in: d.providerSlugs } }
+                }
+              }
+            }
+          : {},
+        d.restrictTo ?? {}
+      ]
     };
 
-    return Paginator.create(({ prisma }) =>
-      prisma(async opts => await db.model.findMany({ ...opts, where, include: modelInclude }))
+    let orderBy = d.orderBy;
+    if (!orderBy) {
+      return Paginator.create(({ prisma }) =>
+        prisma(
+          async opts => await db.model.findMany({ ...opts, where, include: modelInclude })
+        )
+      );
+    }
+
+    return Paginator.create(({ externalCursor }) =>
+      externalCursor(async page => {
+        let candidates = await db.model.findMany({
+          where,
+          select: {
+            oid: true,
+            id: true,
+            slug: true,
+            name: true,
+            contextTokens: true,
+            releaseDate: true,
+            lab: { select: { slug: true } }
+          }
+        });
+
+        let prices: ModelListPrices = {};
+        if (orderBy.endsWith('_price')) {
+          prices = d.pricesFor ? await d.pricesFor(candidates) : await getModelListPrices({});
+        }
+
+        let sorted = sortModels(candidates, { orderBy, order: page.order, prices });
+        let { ids, nextCursor, prevCursor } = pageOfIds(
+          sorted.map(model => model.id),
+          page
+        );
+
+        let models = await db.model.findMany({
+          where: { id: { in: ids } },
+          include: modelInclude
+        });
+        let byId = new Map(models.map(model => [model.id, model]));
+
+        return {
+          items: ids.map(id => byId.get(id)).filter(model => model !== undefined),
+          nextCursor,
+          prevCursor
+        };
+      })
     );
   }
 

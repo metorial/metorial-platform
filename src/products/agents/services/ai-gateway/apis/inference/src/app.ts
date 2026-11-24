@@ -68,7 +68,13 @@ export let createInferenceApp = (deps: InferenceDependencies) => {
         cacheTtlHeader,
         promptCacheHeader
       ],
-      exposeHeaders: [cacheHeader, cacheAgeHeader],
+      exposeHeaders: [
+        cacheHeader,
+        cacheAgeHeader,
+        'x-metorial-request-id',
+        'x-metorial-model',
+        'x-metorial-provider'
+      ],
       maxAge: 86400
     })
   );

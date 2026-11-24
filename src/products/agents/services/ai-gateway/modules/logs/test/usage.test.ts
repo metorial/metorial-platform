@@ -8,6 +8,7 @@ import {
   resolveUsageRange,
   usageGroupKey,
   usageGroupStages,
+  usageTimelineLatencyStages,
   usageTimelineStages,
   type UsageGroupDocument,
   type UsageTimelineDocument
@@ -156,7 +157,8 @@ describe('aggregation stages', () => {
   it('avoid operators DocumentDB does not support', () => {
     let stages = JSON.stringify([
       ...usageGroupStages('model'),
-      ...usageTimelineStages({ intervalMs: hourMs, groupBy: 'provider' })
+      ...usageTimelineStages({ intervalMs: hourMs, groupBy: 'provider' }),
+      ...usageTimelineLatencyStages({ intervalMs: hourMs })
     ]);
 
     for (let operator of ['$dateTrunc', '$percentile', '$facet', '$median']) {
@@ -336,5 +338,34 @@ describe('buildUsageTimeline', () => {
       other: { requests: 3 }
     });
     expect(timeline.buckets[2]!.series).toMatchObject({ none: { requests: 5 } });
+  });
+
+  it('adds the latency of every bucket, with nulls where nothing happened', () => {
+    let timeline = buildUsageTimeline({
+      range,
+      rows: [timelineRow('2026-11-01T01:00:00Z', null, 4)],
+      latency: [
+        {
+          _id: new Date('2026-11-01T01:00:00Z').getTime(),
+          requests: 4,
+          latencySumMs: 4000,
+          latencyBuckets: [
+            { bucket: 32, count: 3 },
+            { bucket: 48, count: 1 }
+          ],
+          ttftCount: 2,
+          ttftSumMs: 501
+        }
+      ]
+    });
+
+    expect(timeline.buckets[1]).toMatchObject({
+      latencyMs: { avg: 1000, p50: percentileOf([{ bucket: 32, count: 1 }], 0.5) },
+      ttftMs: { avg: 251 }
+    });
+    expect(timeline.buckets[0]).toMatchObject({
+      latencyMs: { avg: null, p50: null },
+      ttftMs: { avg: null }
+    });
   });
 });

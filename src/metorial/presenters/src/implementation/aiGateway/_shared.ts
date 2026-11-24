@@ -5,7 +5,8 @@ import type {
   AiGatewayLimitUsage,
   AiGatewayModelOffering,
   aiGatewayRoutingService,
-  AiGatewayToken
+  AiGatewayToken,
+  AiGatewayTokenPreview
 } from '@metorial/module-ai-gateway';
 
 type Pricing = NonNullable<AiGatewayModelOffering['pricing']>;
@@ -290,6 +291,33 @@ export let presentAiGatewayConsumer = (consumer: AiGatewayConsumer | null) =>
         email: consumer.email
       }
     : null;
+
+export let presentAiGatewayTokenPreview = (gatewayToken: AiGatewayTokenPreview | null) =>
+  gatewayToken
+    ? {
+        object: 'ai_gateway.token#preview' as const,
+        id: gatewayToken.id,
+        name: gatewayToken.name,
+        prefix: gatewayToken.prefix
+      }
+    : null;
+
+export let aiGatewayTokenPreviewSchema = (description: string) =>
+  v.nullable(
+    v.object(
+      {
+        object: v.literal('ai_gateway.token#preview', {
+          description: 'String representing the object’s type.'
+        }),
+        id: v.string({ description: 'Unique ID.', examples: ['agtk_0mabc123'] }),
+        name: v.string({ description: 'Display name.' }),
+        prefix: v.string({
+          description: 'The first characters of the secret, to recognize the token by.'
+        })
+      },
+      { description }
+    )
+  );
 
 export let aiGatewayConsumerSchema = (description: string) =>
   v.nullable(

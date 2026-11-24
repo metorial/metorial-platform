@@ -216,7 +216,9 @@ export let v1AiGatewayUsageTimelinePresenter = Presenter.create(aiGatewayUsageTi
       total: presentUsageRowLite(bucket.total),
       series: Object.fromEntries(
         Object.entries(bucket.series).map(([key, row]) => [key, presentUsageRowLite(row)])
-      )
+      ),
+      latency_ms: { avg: bucket.latencyMs.avg, p50: bucket.latencyMs.p50 },
+      time_to_first_token_ms: { avg: bucket.ttftMs.avg }
     }))
   }))
   .schema(
@@ -261,7 +263,26 @@ export let v1AiGatewayUsageTimelinePresenter = Presenter.create(aiGatewayUsageTi
           series: v.record(v.object(usageRowLiteFields), {
             description:
               'Requests in the bucket per series key. Keys without requests in the bucket are left out.'
-          })
+          }),
+          latency_ms: v.object(
+            {
+              avg: msOrNull('The average request duration'),
+              p50: msOrNull('The median request duration')
+            },
+            {
+              description:
+                'How long the requests in the bucket took, across all series. The median is estimated from duration buckets and can be off by up to 10%.'
+            }
+          ),
+          time_to_first_token_ms: v.object(
+            {
+              avg: msOrNull('The average time until the first token')
+            },
+            {
+              description:
+                'How long the streamed requests in the bucket took to produce their first token, across all series.'
+            }
+          )
         }),
         {
           description:

@@ -5,18 +5,29 @@ import {
   lastInstanceIdStore,
   useCurrentInstance,
   useCurrentOrganization,
-  useDashboardFlags
+  useDashboardFlags,
+  useOrganizationScopes
 } from '@metorial/state';
 import {
   RiBriefcase4Line,
   RiChat3Line,
   RiChatVoiceAiLine,
+  RiDatabase2Line,
+  RiFileList3Line,
+  RiGitMergeLine,
   RiGlobalLine,
   RiGroupLine,
   RiHardDrive3Line,
   RiHome6Line,
   RiInstanceLine,
+  RiKey2Line,
   RiLineChartLine,
+  RiMessage3Line,
+  RiNotification3Line,
+  RiRouteLine,
+  RiSettings3Line,
+  RiShieldCheckLine,
+  RiSpeedUpLine,
   RiColorFilterAiLine,
   RiListCheck2,
   RiPlugLine,
@@ -31,8 +42,13 @@ import {
   RiUser3Line,
   RiWebhookLine
 } from '@remixicon/react';
-import { useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import {
+  aiGatewayLogReadScope,
+  getAiGatewayFeatures
+} from '../scenes/aiGateway/common/access';
+import { GatewaySpendWidget } from '../scenes/aiGateway/common/spendWidget';
 import { isOwnedSkillsView } from '../scenes/skills/overview/skillViews';
 import { useSkillsSidebarGroups } from '../scenes/skills/navigation/sidebarGroups';
 import { useSkillMarketplacesNav } from '../scenes/skills/navigation/useSkillMarketplacesNav';
@@ -72,14 +88,36 @@ export let ProjectPageLayout = () => {
   let networkingEnabled = !!dashboardFlags.data?.flags['networking-enabled'];
   let publicMcpEnabled = !!dashboardFlags.data?.flags['public-mcp-servers-enabled'];
 
+  let aiGateway = getAiGatewayFeatures(dashboardFlags.data?.flags as Record<string, unknown>);
+  let scopes = useOrganizationScopes(aiGateway.enabled ? organization.data?.id : null);
+  let aiGatewayLogsReadable = !!scopes.data?.scopes.includes(aiGatewayLogReadScope);
+  let gatewayPaths = Paths.instance.aiGateway;
+  let gatewayItem = (
+    icon: React.ReactNode,
+    label: string,
+    to: string,
+    opts?: { exact?: boolean; also?: string[] }
+  ) => ({
+    icon,
+    label,
+    to,
+    getProps: (i: { pathname: string; to: string }) => ({
+      isActive:
+        checkPath(i, { exact: opts?.exact }) ||
+        (opts?.also ?? []).some(prefix => checkPath({ ...i, to: prefix }))
+    })
+  });
+
   let skillsSidebarGroups = useSkillsSidebarGroups({ enabled: skillsEnabled });
   let skillMarketplaces = useSkillMarketplacesNav({ enabled: skillsEnabled });
   let defaultSkillMarketplace = skillMarketplaces[0];
+  let isGatewayRoute = useLocation().pathname.includes('/ai-gateway');
 
   return (
     <AppLayout
       Nav={() => <OssApplicationLayoutNav />}
       id="product"
+      bottom={aiGateway.enabled && isGatewayRoute ? <GatewaySpendWidget /> : undefined}
       mainGroups={[
         {
           items: [
@@ -345,8 +383,101 @@ export let ProjectPageLayout = () => {
             ]
           : []),
 
+        ...(aiGateway.enabled
+          ? [
+              {
+                label: 'AI Gateway',
+                collapsible: true,
+                items: [
+                  gatewayItem(<RiRouteLine />, 'Overview', gatewayPaths.overview(...params), {
+                    exact: true
+                  }),
+                  gatewayItem(<RiLineChartLine />, 'Usage', gatewayPaths.usage(...params)),
+                  ...(aiGatewayLogsReadable
+                    ? [
+                        gatewayItem(
+                          <RiFileList3Line />,
+                          'Requests',
+                          gatewayPaths.requests(...params),
+                          { also: [gatewayPaths.overview(...params, 'request')] }
+                        )
+                      ]
+                    : []),
+                  gatewayItem(
+                    <RiMessage3Line />,
+                    'Playground',
+                    gatewayPaths.playground(...params)
+                  ),
+                  gatewayItem(
+                    <RiStackLine />,
+                    'Model Catalog',
+                    gatewayPaths.models(...params),
+                    {
+                      also: [gatewayPaths.overview(...params, 'model')]
+                    }
+                  ),
+                  gatewayItem(
+                    <RiGitMergeLine />,
+                    'Virtual Models',
+                    gatewayPaths.virtualModels(...params),
+                    { also: [gatewayPaths.overview(...params, 'virtual-model')] }
+                  ),
+                  gatewayItem(
+                    <RiPlugLine />,
+                    'Provider Connections',
+                    gatewayPaths.connections(...params),
+                    { also: [gatewayPaths.overview(...params, 'connection')] }
+                  ),
+                  gatewayItem(
+                    <RiKey2Line />,
+                    'Gateway Tokens',
+                    gatewayPaths.tokens(...params)
+                  ),
+                  gatewayItem(<RiSpeedUpLine />, 'Limits', gatewayPaths.limits(...params)),
+                  gatewayItem(
+                    <RiNotification3Line />,
+                    'Spend Alerts',
+                    gatewayPaths.alerts(...params)
+                  ),
+                  ...(aiGateway.guardrails
+                    ? [
+                        gatewayItem(
+                          <RiShieldCheckLine />,
+                          'Guardrails',
+                          gatewayPaths.guardrails(...params)
+                        )
+                      ]
+                    : []),
+                  ...(aiGateway.caching
+                    ? [
+                        gatewayItem(
+                          <RiDatabase2Line />,
+                          'Caching',
+                          gatewayPaths.caching(...params)
+                        )
+                      ]
+                    : []),
+                  ...(aiGateway.exportsOrDrains
+                    ? [
+                        gatewayItem(
+                          <RiUploadCloud2Line />,
+                          'Exports & Drains',
+                          gatewayPaths.exports(...params)
+                        )
+                      ]
+                    : []),
+                  gatewayItem(
+                    <RiSettings3Line />,
+                    'Settings',
+                    gatewayPaths.settings(...params)
+                  )
+                ]
+              }
+            ]
+          : []),
+
         {
-          label: 'Gateway',
+          label: 'Providers',
           collapsible: true,
           items: [
             {

@@ -10,6 +10,7 @@ import {
   aiGatewayVirtualModelTemplateType,
   aiGatewayVirtualModelTestType,
   aiGatewayVirtualModelType,
+  aiGatewayVirtualModelValidationType,
   aiGatewayVirtualModelVersionType
 } from '../../types';
 import { aiGatewayRouteCandidateSchema, presentAiGatewayRouteCandidate } from './_shared';
@@ -394,6 +395,64 @@ export let v1AiGatewayVirtualModelTemplatePresenter = Presenter.create(
           },
           { description: 'The decision model the template uses. Null when it uses none.' }
         )
+      )
+    })
+  )
+  .build();
+
+export let v1AiGatewayVirtualModelValidationPresenter = Presenter.create(
+  aiGatewayVirtualModelValidationType
+)
+  .presenter(async ({ validation }) => ({
+    object: 'ai_gateway.virtual_model.validation' as const,
+
+    valid: validation.valid,
+    errors: validation.errors.map(error => ({ path: error.path, message: error.message })),
+    warnings: validation.warnings.map(warning => ({
+      code: warning.code,
+      message: warning.message,
+      path: warning.path,
+      model: warning.model
+    }))
+  }))
+  .schema(
+    v.object({
+      object: v.literal('ai_gateway.virtual_model.validation', {
+        description: 'String representing the object’s type.'
+      }),
+
+      valid: v.boolean({
+        description: 'Whether saving the definition would succeed, i.e. `errors` is empty.'
+      }),
+      errors: v.array(
+        v.object({
+          path: v.string({
+            description:
+              'Where in the definition the problem is, as dot-separated keys and array indexes, e.g. `rules.0.when`. Empty when it is about the whole definition.',
+            examples: ['rules.0.when']
+          }),
+          message: v.string({ description: 'Human-readable description of the problem.' })
+        }),
+        { description: 'Problems that prevent saving the definition.' }
+      ),
+      warnings: v.array(
+        v.object({
+          code: v.enumOf(['slug_shadows_model', 'model_unavailable'], {
+            description:
+              '`slug_shadows_model`: the slug also names a catalog model, which requests for it can no longer reach. `model_unavailable`: the instance cannot route to the model yet, e.g. because no provider connection serves it.'
+          }),
+          message: v.string({ description: 'Human-readable description of the warning.' }),
+          path: v.nullable(
+            v.string({
+              description:
+                'Where in the definition the warning is, e.g. `default.models.0.model`. `null` when it is about the slug.'
+            })
+          ),
+          model: v.nullable(
+            v.string({ description: 'Slug of the model the warning is about.' })
+          )
+        }),
+        { description: 'Things to check that would not prevent saving.' }
       )
     })
   )

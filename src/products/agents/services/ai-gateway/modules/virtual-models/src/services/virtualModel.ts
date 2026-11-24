@@ -19,14 +19,21 @@ import {
   virtualModelSlugPattern,
   type VirtualModelDefinition
 } from '@mtsrc/ai-gateway-spec';
-import { compileDefinition } from '../lib/cel';
+import { compileDefinition, ruleIssues } from '../lib/cel';
 import { findCustomerDecisionConnection } from '../lib/decisionBackend';
-import { definitionTargets, invalidDefinition, parseDefinition } from '../lib/definition';
+import {
+  definitionTargets,
+  invalidDefinition,
+  parseDefinition,
+  semanticIssues,
+  shapeIssues,
+  type DefinitionIssue
+} from '../lib/definition';
 import { virtualModelSlugTakenError } from '../lib/errors';
 import { forgetInstanceVirtualModels } from '../lib/lookup';
 import { instancePrincipal } from '../lib/principal';
 import { firstFreeSlug, slugFromName } from '../lib/slug';
-import { resolveSuggestedModel, type ResolvedSuggestion } from '../lib/suggestions';
+import { canRoute, resolveSuggestedModel, type ResolvedSuggestion } from '../lib/suggestions';
 import { virtualModelTemplates } from '../definitions/templates';
 
 export type VirtualModelScope = { organization: Organization; instance: Instance };
@@ -268,6 +275,68 @@ class VirtualModelServiceImpl {
     let definition = parseDefinition(d.definition);
     compileDefinition(definition);
 
+    let targets = await this.checkTargets({ scope: d.scope, definition, slug: d.slug });
+    let [targetIssue] = targets.issues;
+    if (targetIssue) throw invalidDefinition(targetIssue.message);
+
+    let decisionIssue = await this.checkDecision({ scope: d.scope, definition });
+    if (decisionIssue) throw invalidDefinition(decisionIssue.message);
+
+    return {
+      definition,
+      targetModelSlugs: targets.resolvedSlugs,
+      warnings: await this.slugWarnings({ slug: d.slug })
+    };
+  }
+
+  // Runs the checks of `validateDefinition` without stopping at the first problem, and also warns
+  // about targets the instance can't route to yet. Nothing is saved and no model is called.
+  async checkDefinition(d: { scope: VirtualModelScope; definition: unknown; slug?: string }) {
+    let shape = shapeIssues(d.definition);
+    if (!shape.definition) return { errors: shape.issues, warnings: [] };
+
+    let definition = shape.definition;
+    let slug = d.slug === undefined ? undefined : normalizeSlug(d.slug);
+
+    let errors = semanticIssues(definition);
+    if (!errors.some(issue => issue.path[0] == 'signals')) {
+      errors.push(...ruleIssues(definition));
+    }
+
+    let targets = await this.checkTargets({ scope: d.scope, definition, slug });
+    errors.push(...targets.issues);
+
+    let decisionIssue = await this.checkDecision({ scope: d.scope, definition });
+    if (decisionIssue) errors.push(decisionIssue);
+
+    let principal = await instancePrincipal({ scope: d.scope });
+    let routable = await Promise.all(
+      targets.resolvedSlugs.map(async model => ({
+        model,
+        available: await canRoute({ principal, model })
+      }))
+    );
+
+    let warnings: (VirtualModelWarning & { path?: (string | number)[] })[] = [
+      ...(await this.slugWarnings({ slug })),
+      ...routable
+        .filter(target => !target.available)
+        .map(target => ({
+          code: 'model_unavailable' as const,
+          message: `${target.model} is not available in this instance yet. Connect a provider for it or pick another model.`,
+          model: target.model,
+          path: targets.paths.get(target.model)
+        }))
+    ];
+
+    return { errors, warnings };
+  }
+
+  private async checkTargets(d: {
+    scope: VirtualModelScope;
+    definition: VirtualModelDefinition;
+    slug?: string;
+  }) {
     let virtualSlugs = new Set(
       (
         await db.virtualModel.findMany({
@@ -278,73 +347,108 @@ class VirtualModelServiceImpl {
     );
     if (d.slug) virtualSlugs.add(d.slug);
 
-    let targets = definitionTargets(definition);
-    let resolved = await Promise.all(
-      targets.map(async target => {
-        if (virtualSlugs.has(normalizeSlug(target))) {
-          throw invalidDefinition(
-            `"${target}" is a virtual model. Virtual models cannot route to other virtual models.`
-          );
-        }
+    let occurrences = [
+      ...d.definition.rules.flatMap((rule, ruleIndex) =>
+        rule.models.map((target, index) => ({
+          model: target.model,
+          path: ['rules', ruleIndex, 'models', index, 'model']
+        }))
+      ),
+      ...d.definition.default.models.map((target, index) => ({
+        model: target.model,
+        path: ['default', 'models', index, 'model']
+      }))
+    ];
 
-        let result = await routeService.resolveModel({ model: target }).catch(() => null);
-        if (!result) throw invalidDefinition(`The model "${target}" does not exist.`);
+    let resolutions = new Map<string, { slug: string } | { error: string }>(
+      await Promise.all(
+        definitionTargets(d.definition).map(async target => {
+          if (virtualSlugs.has(normalizeSlug(target))) {
+            return [
+              target,
+              {
+                error: `"${target}" is a virtual model. Virtual models cannot route to other virtual models.`
+              }
+            ] as const;
+          }
 
-        return result.model.slug;
-      })
+          let result = await routeService.resolveModel({ model: target }).catch(() => null);
+          if (!result) {
+            return [target, { error: `The model "${target}" does not exist.` }] as const;
+          }
+
+          return [target, { slug: result.model.slug }] as const;
+        })
+      )
     );
 
-    await this.validateDecision({ scope: d.scope, definition });
-
-    let warnings: VirtualModelWarning[] = [];
-    if (d.slug) {
-      let shadowed = await routeService.resolveModel({ model: d.slug }).catch(() => null);
-      if (shadowed) {
-        warnings.push({
-          code: 'slug_shadows_model',
-          message: `"${d.slug}" also names the catalog model ${shadowed.model.slug}. Requests for "${d.slug}" in this instance use the virtual model.`,
-          model: shadowed.model.slug
-        });
+    let issues: DefinitionIssue[] = [];
+    let paths = new Map<string, (string | number)[]>();
+    for (let occurrence of occurrences) {
+      let resolution = resolutions.get(occurrence.model)!;
+      if ('error' in resolution) {
+        issues.push({ path: occurrence.path, message: resolution.error });
+      } else if (!paths.has(resolution.slug)) {
+        paths.set(resolution.slug, occurrence.path);
       }
     }
 
-    return { definition, targetModelSlugs: [...new Set(resolved)], warnings };
+    return { issues, resolvedSlugs: [...paths.keys()], paths };
   }
 
-  private async validateDecision(d: {
+  private async checkDecision(d: {
     scope: VirtualModelScope;
     definition: VirtualModelDefinition;
-  }) {
+  }): Promise<DefinitionIssue | null> {
     let config = d.definition.decision;
-    if (!config) return;
+    if (!config) return null;
 
     let model = decisionModels[config.model];
     let zdrRequired = resolveInstanceSettings(d.scope.instance.settings).zdrRequired;
 
     if (!config.connectionId) {
-      if (zdrRequired) {
-        throw invalidDefinition(
-          `This instance requires zero data retention. Use your own ${model.name} connection with zero data retention enabled.`
-        );
-      }
-      return;
+      if (!zdrRequired) return null;
+
+      return {
+        path: ['decision'],
+        message: `This instance requires zero data retention. Use your own ${model.name} connection with zero data retention enabled.`
+      };
     }
+
+    let issue = (message: string) => ({ path: ['decision', 'connectionId'], message });
 
     let connection = await findCustomerDecisionConnection({
       instanceId: d.scope.instance.id,
       connectionId: config.connectionId
     });
-    if (!connection) throw invalidDefinition('The decision model connection does not exist.');
+    if (!connection) return issue('The decision model connection does not exist.');
     if (connection.provider.slug != model.providerSlug) {
-      throw invalidDefinition(
+      return issue(
         `${model.name} needs a ${model.providerSlug} connection, but the connection is for ${connection.provider.slug}.`
       );
     }
     if (zdrRequired && !hasFeatures(connection.features, ['zdr'])) {
-      throw invalidDefinition(
+      return issue(
         'This instance requires zero data retention. Enable it on the decision model connection first.'
       );
     }
+
+    return null;
+  }
+
+  private async slugWarnings(d: { slug?: string }): Promise<VirtualModelWarning[]> {
+    if (!d.slug) return [];
+
+    let shadowed = await routeService.resolveModel({ model: d.slug }).catch(() => null);
+    if (!shadowed) return [];
+
+    return [
+      {
+        code: 'slug_shadows_model',
+        message: `"${d.slug}" also names the catalog model ${shadowed.model.slug}. Requests for "${d.slug}" in this instance use the virtual model.`,
+        model: shadowed.model.slug
+      }
+    ];
   }
 
   private async createVersion(d: {

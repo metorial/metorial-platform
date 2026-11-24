@@ -142,7 +142,7 @@ export let joinTexts = (parts: CachedText[]) => parts.map(part => part.text).joi
 
 // Joined text keeps the breakpoint of its last cached part: it covers the whole text either way.
 export let joinedCacheOptions = (parts: CachedText[]) =>
-  parts.findLast(part => part.providerOptions)?.providerOptions;
+  [...parts].reverse().find(part => part.providerOptions)?.providerOptions;
 
 export let stringOrTextParts = (value: unknown, path: string, partType = 'text') =>
   joinTexts(cachedTextParts(value, path, partType));

@@ -1,3 +1,4 @@
+import { badRequestError, ServiceError } from '@lowerdeck/error';
 import { v, type ValidationTypeValue } from '@lowerdeck/validation';
 import type { AiGateway } from '@metorial/module-ai-gateway';
 
@@ -118,10 +119,21 @@ export let pricingOverrideValidator = v.nullable(
         })
       ),
       models: v.optional(
-        v.record(pricingValidator, {
-          description:
-            "Prices that replace the catalog price of a model, keyed by model slug. Every model must be offered by the connection's provider."
-        })
+        v.array(
+          v.object({
+            model: v.string({
+              description:
+                "The slug of the model, e.g. `anthropic/claude-sonnet-5`. The model must be offered by the connection's provider.",
+              modifiers: [v.minLength(1), v.maxLength(200)]
+            }),
+            pricing: pricingValidator
+          }),
+          {
+            description:
+              'Prices that replace the catalog price of single models. Each model can appear only once.',
+            modifiers: [v.maxLength(1000)]
+          }
+        )
       )
     },
     {
@@ -134,8 +146,6 @@ export let pricingOverrideValidator = v.nullable(
 type TokenRatesInput = NonNullable<
   ValidationTypeValue<ReturnType<typeof tokenRatesValidator>>
 >;
-
-type PricingInput = ValidationTypeValue<typeof pricingValidator>;
 
 type PricingOverrideInput = NonNullable<ValidationTypeValue<typeof pricingOverrideValidator>>;
 
@@ -155,7 +165,9 @@ let toGatewayTokenRates = (
       }
     : null;
 
-let toGatewayPricing = (pricing: PricingInput): GatewayPricing => ({
+let toGatewayPricing = (
+  pricing: ValidationTypeValue<typeof pricingValidator>
+): GatewayPricing => ({
   currency: pricing.currency,
   text: toGatewayTokenRates(pricing.text),
   image: toGatewayTokenRates(pricing.image),
@@ -182,14 +194,21 @@ export let toGatewayPricingOverride = (
 ): GatewayPricingOverride | null | undefined => {
   if (!override) return override;
 
+  let modelSlugs = (override.models ?? []).map(entry => entry.model);
+  let duplicate = modelSlugs.find((slug, index) => modelSlugs.indexOf(slug) != index);
+  if (duplicate) {
+    throw new ServiceError(
+      badRequestError({
+        message: `pricing_override.models lists ${duplicate} more than once.`
+      })
+    );
+  }
+
   return {
     multiplier: override.multiplier,
     models: override.models
       ? Object.fromEntries(
-          Object.entries(override.models).map(([modelSlug, pricing]) => [
-            modelSlug,
-            toGatewayPricing(pricing)
-          ])
+          override.models.map(entry => [entry.model, toGatewayPricing(entry.pricing)])
         )
       : undefined
   };

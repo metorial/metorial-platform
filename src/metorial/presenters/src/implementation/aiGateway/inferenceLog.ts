@@ -1,7 +1,12 @@
 import { v } from '@lowerdeck/validation';
 import { Presenter } from '@metorial/presenter';
 import { aiGatewayInferenceLogType } from '../../types';
-import { aiGatewayConsumerSchema, presentAiGatewayConsumer } from './_shared';
+import {
+  aiGatewayConsumerSchema,
+  aiGatewayTokenPreviewSchema,
+  presentAiGatewayConsumer,
+  presentAiGatewayTokenPreview
+} from './_shared';
 import { aiGatewayGuardrailMatchesSchema } from './guardrail';
 
 let connectionFields = {
@@ -106,7 +111,7 @@ let presentConnection = (connection: {
 });
 
 export let v1AiGatewayInferenceLogPresenter = Presenter.create(aiGatewayInferenceLogType)
-  .presenter(async ({ log, consumer }) => {
+  .presenter(async ({ log, consumer, gatewayToken }) => {
     let {
       object: _object,
       organizationId: _organizationId,
@@ -120,6 +125,7 @@ export let v1AiGatewayInferenceLogPresenter = Presenter.create(aiGatewayInferenc
     return {
       ...rest,
       object: 'ai_gateway.inference_log' as const,
+      token: presentAiGatewayTokenPreview(gatewayToken),
       consumer: presentAiGatewayConsumer(consumer),
       route: rest.route ? presentConnection(rest.route) : null,
       attempts: rest.attempts.map(attempt => ({ ...attempt, ...presentConnection(attempt) }))
@@ -133,6 +139,9 @@ export let v1AiGatewayInferenceLogPresenter = Presenter.create(aiGatewayInferenc
 
       id: v.string({ description: "The inference log's unique identifier" }),
       token_id: v.string({ description: 'The AI gateway token the request was made with' }),
+      token: aiGatewayTokenPreviewSchema(
+        'AI gateway token the request was made with. `null` once the token no longer exists, for example a playground token after it expired.'
+      ),
       consumer: aiGatewayConsumerSchema(
         'The consumer of the token at the time of the request. Null if the token had no consumer or the consumer no longer exists.'
       ),

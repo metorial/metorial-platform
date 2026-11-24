@@ -55,6 +55,7 @@ export default project({
   ],
   resources: [redis({ REDIS_URL: 'redis://{{HOSTNAME}}:{{PORT}}/0' })],
   dev: dev({
+    run: ['dev:start'],
     env: mergeEnv(baseDevEnv('oss'), {
       NEBULA_CONSUMER_TOKEN: 'local-dev-nebula-ai-gateway-registration-secret',
       ...Object.fromEntries(

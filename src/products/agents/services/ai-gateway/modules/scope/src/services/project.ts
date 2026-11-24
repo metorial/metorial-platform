@@ -3,6 +3,7 @@ import { Service } from '@lowerdeck/service';
 import { db, snowflake, type Organization, type Project } from '@mtsrc/ai-gateway-db';
 import { Events, type ScopeChange } from '@mtsrc/ai-gateway-events';
 import type { PlatformLimit, ProjectRestriction } from '@mtsrc/ai-gateway-spec';
+import { retryOnUniqueViolation } from '../lib/retryOnUniqueViolation';
 
 let restrictionUpdate = (d: {
   restriction: ProjectRestriction;
@@ -20,6 +21,13 @@ let restrictionUpdate = (d: {
 
 class ProjectServiceImpl {
   async upsertProject(d: {
+    organization: Organization;
+    input: { ref: string; name?: string | null };
+  }) {
+    return await retryOnUniqueViolation(() => this.upsertProjectOnce(d));
+  }
+
+  private async upsertProjectOnce(d: {
     organization: Organization;
     input: { ref: string; name?: string | null };
   }) {

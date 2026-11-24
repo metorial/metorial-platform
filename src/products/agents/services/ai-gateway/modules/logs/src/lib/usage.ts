@@ -110,6 +110,15 @@ export type UsageTimelineDocument = UsageRowLite & {
   _id: { start: number; key: string | null };
 };
 
+export type UsageTimelineLatencyDocument = {
+  _id: number;
+  requests: number;
+  latencySumMs: number;
+  latencyBuckets: BucketCount[];
+  ttftCount: number;
+  ttftSumMs: number;
+};
+
 let counterKeys = [
   'requests',
   'succeeded',
@@ -436,30 +445,54 @@ export let buildUsageBreakdown = (d: {
   };
 };
 
+let bucketStartOf = (intervalMs: number) => {
+  let receivedAtMs = { $toLong: '$timing.receivedAt' };
+
+  return { $subtract: [receivedAtMs, { $mod: [receivedAtMs, intervalMs] }] };
+};
+
+let hasTtft = { $gte: ['$timing.timeToFirstTokenMs', 0] };
+
+// Latency for every bucket as a whole, not per series.
+export let usageTimelineLatencyStages = (d: { intervalMs: number }) => [
+  {
+    $group: {
+      _id: { start: bucketStartOf(d.intervalMs), bucket: latencyBucketOf('$timing.totalMs') },
+      requests: { $sum: 1 },
+      latencySumMs: counterAccumulators.latencySumMs,
+      ttftCount: sumIf(hasTtft),
+      ttftSumMs: sumIf(hasTtft, '$timing.timeToFirstTokenMs')
+    }
+  },
+  {
+    $group: {
+      _id: '$_id.start',
+      requests: { $sum: '$requests' },
+      latencySumMs: { $sum: '$latencySumMs' },
+      ttftCount: { $sum: '$ttftCount' },
+      ttftSumMs: { $sum: '$ttftSumMs' },
+      latencyBuckets: { $push: { bucket: '$_id.bucket', count: '$requests' } }
+    }
+  }
+];
+
 export let usageTimelineStages = (d: {
   intervalMs: number;
   groupBy: UsageGroupBy | undefined;
-}) => {
-  let receivedAtMs = { $toLong: '$timing.receivedAt' };
-
-  return [
-    {
-      $group: {
-        _id: {
-          start: { $subtract: [receivedAtMs, { $mod: [receivedAtMs, d.intervalMs] }] },
-          key: usageGroupKey(d.groupBy)
-        },
-        ...Object.fromEntries(
-          liteKeys.map(key => [
-            key,
-            counterAccumulators[key as keyof typeof counterAccumulators]
-          ])
-        )
-      }
-    },
-    { $sort: { '_id.start': 1 as const } }
-  ];
-};
+}) => [
+  {
+    $group: {
+      _id: { start: bucketStartOf(d.intervalMs), key: usageGroupKey(d.groupBy) },
+      ...Object.fromEntries(
+        liteKeys.map(key => [
+          key,
+          counterAccumulators[key as keyof typeof counterAccumulators]
+        ])
+      )
+    }
+  },
+  { $sort: { '_id.start': 1 as const } }
+];
 
 let emptyLite = (): UsageRowLite =>
   Object.fromEntries(liteKeys.map(key => [key, 0])) as UsageRowLite;
@@ -476,11 +509,15 @@ export let timelineSeriesKeyOf = (key: string | null, seriesKeys: Set<string | n
 export let buildUsageTimeline = (d: {
   range: UsageRange;
   rows: UsageTimelineDocument[];
+  latency?: UsageTimelineLatencyDocument[];
   seriesKeys?: (string | null)[];
 }) => {
   let seriesKeys = new Set(d.seriesKeys ?? []);
   let grouped = d.seriesKeys !== undefined;
   let byStart = new Map<number, UsageTimelineDocument[]>();
+  let latencyByStart = new Map(
+    (d.latency ?? []).map(document => [Number(document._id), document])
+  );
 
   for (let row of d.rows) {
     let start = Number(row._id.start);
@@ -508,7 +545,20 @@ export let buildUsageTimeline = (d: {
       addLite(series[seriesKey]!, values);
     }
 
-    buckets.push({ start: new Date(start), total, series });
+    let latency = latencyByStart.get(start);
+
+    buckets.push({
+      start: new Date(start),
+      total,
+      series,
+      latencyMs: {
+        avg: latency?.requests ? Math.round(latency.latencySumMs / latency.requests) : null,
+        p50: latency ? percentileOf(latency.latencyBuckets, 0.5) : null
+      },
+      ttftMs: {
+        avg: latency?.ttftCount ? Math.round(latency.ttftSumMs / latency.ttftCount) : null
+      }
+    });
   }
 
   return {

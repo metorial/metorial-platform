@@ -8,12 +8,9 @@ type PricingOverride = NonNullable<AiGatewayProviderConnection['pricingOverride'
 
 let presentPricingOverride = (override: PricingOverride) => ({
   multiplier: override.multiplier ?? null,
-  models: Object.fromEntries(
-    Object.entries(override.models ?? {}).map(([modelSlug, pricing]) => [
-      modelSlug,
-      presentAiGatewayPricing(pricing)
-    ])
-  )
+  models: Object.entries(override.models ?? {})
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([model, pricing]) => ({ model, pricing: presentAiGatewayPricing(pricing) }))
 });
 
 export let v1AiGatewayProviderConnectionPresenter = Presenter.create(
@@ -104,10 +101,18 @@ export let v1AiGatewayProviderConnectionPresenter = Presenter.create(
                   'Factor applied to the catalog price of every model without its own price below, e.g. 0.8 for a 20% discount'
               })
             ),
-            models: v.record(aiGatewayPricingSchema, {
-              description:
-                'Prices that replace the catalog price of a model, keyed by model slug'
-            })
+            models: v.array(
+              v.object({
+                model: v.string({
+                  description: 'The slug of the model, e.g. `anthropic/claude-sonnet-5`.'
+                }),
+                pricing: aiGatewayPricingSchema
+              }),
+              {
+                description:
+                  'Prices that replace the catalog price of single models, sorted by model slug.'
+              }
+            )
           },
           {
             description:

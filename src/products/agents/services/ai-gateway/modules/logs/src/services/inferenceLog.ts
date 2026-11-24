@@ -34,11 +34,13 @@ import {
   resolveUsageRange,
   timelineSeriesLimit,
   usageGroupStages,
+  usageTimelineLatencyStages,
   usageTimelineStages,
   usageTtftStages,
   type UsageGroupDocument,
   type UsageInterval,
   type UsageTimelineDocument,
+  type UsageTimelineLatencyDocument,
   type UsageTtftDocument
 } from '../lib/usage';
 
@@ -277,19 +279,28 @@ class InferenceLogServiceImpl {
         })
       : null;
 
-    let rows = await store.inferenceLogs.aggregate<UsageTimelineDocument>([
-      {
-        $match: usageFilterMatch({
-          instanceId: d.instance.id,
-          filter: { ...filter, from: range.from }
-        })
-      },
-      ...usageTimelineStages({ intervalMs: range.intervalMs, groupBy: d.groupBy })
+    let match = {
+      $match: usageFilterMatch({
+        instanceId: d.instance.id,
+        filter: { ...filter, from: range.from }
+      })
+    };
+
+    let [rows, latency] = await Promise.all([
+      store.inferenceLogs.aggregate<UsageTimelineDocument>([
+        match,
+        ...usageTimelineStages({ intervalMs: range.intervalMs, groupBy: d.groupBy })
+      ]),
+      store.inferenceLogs.aggregate<UsageTimelineLatencyDocument>([
+        match,
+        ...usageTimelineLatencyStages({ intervalMs: range.intervalMs })
+      ])
     ]);
 
     let timeline = buildUsageTimeline({
       range,
       rows,
+      latency,
       seriesKeys: top?.rows.map(row => row.key)
     });
 

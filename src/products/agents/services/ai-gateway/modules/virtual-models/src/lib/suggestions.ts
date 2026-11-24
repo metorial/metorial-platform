@@ -5,7 +5,7 @@ import type { TemplateParameter, VirtualModelTemplate } from './definitions/temp
 
 export type ResolvedSuggestion = { model: string; available: boolean };
 
-let canRoute = async (d: { principal: GatewayPrincipal; model: string }) =>
+export let canRoute = async (d: { principal: GatewayPrincipal; model: string }) =>
   await routeService
     .route({ principal: d.principal, model: d.model, allowedModelsChecked: true })
     .then(() => true)

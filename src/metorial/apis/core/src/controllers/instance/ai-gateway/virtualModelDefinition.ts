@@ -1,4 +1,8 @@
 import { v, type ValidationType, type ValidationTypeValue } from '@lowerdeck/validation';
+import {
+  aiGatewayVirtualModelService,
+  type ScopedInstance
+} from '@metorial/module-ai-gateway';
 
 let limits = {
   slugLength: 100,
@@ -400,6 +404,61 @@ let toGatewayOverrides = (overrides: OverridesInput | undefined) =>
     maxOutputTokens: overrides.max_output_tokens,
     temperature: overrides.temperature
   };
+
+let snakeCasePathSegments: Record<string, string> = {
+  connectionId: 'connection_id',
+  timeoutMs: 'timeout_ms',
+  onError: 'on_error',
+  priorTurns: 'prior_turns',
+  maxChars: 'max_chars',
+  includeSystem: 'include_system',
+  includeToolNames: 'include_tool_names',
+  reasoningEffort: 'reasoning_effort',
+  maxOutputTokens: 'max_output_tokens',
+  metadataKey: 'metadata_key',
+  ttlSeconds: 'ttl_seconds'
+};
+
+let toApiPath = (path: (string | number)[]) =>
+  path.map(segment => snakeCasePathSegments[segment] ?? String(segment)).join('.');
+
+// The gateway reports paths in its camelCase definition shape; they're returned in the API's.
+export let validateVirtualModelDefinition = async (d: {
+  instance: ScopedInstance;
+  definition: Record<string, any>;
+  slug?: string;
+}) => {
+  let parsed = virtualModelDefinitionValidator.validate(d.definition);
+  if (!parsed.success) {
+    return {
+      valid: false,
+      errors: parsed.errors.map(error => ({
+        path: (error.path ?? []).join('.'),
+        message: error.message
+      })),
+      warnings: []
+    };
+  }
+
+  let check = await aiGatewayVirtualModelService.checkDefinition({
+    instance: d.instance,
+    input: { definition: toGatewayVirtualModelDefinition(parsed.value), slug: d.slug }
+  });
+
+  return {
+    valid: check.valid,
+    errors: check.errors.map(error => ({
+      path: toApiPath(error.path),
+      message: error.message
+    })),
+    warnings: check.warnings.map(warning => ({
+      code: warning.code,
+      message: warning.message,
+      path: warning.path ? toApiPath(warning.path) : null,
+      model: warning.model
+    }))
+  };
+};
 
 export let toGatewayVirtualModelDefinition = (definition: DefinitionInput) => ({
   decision: definition.decision && {

@@ -237,7 +237,7 @@ let readToolOutput = (
   if (typeof value == 'string') return { output: { type: 'text', value } };
 
   let parts = readInputParts(value, path);
-  let providerOptions = parts.findLast(part => part.providerOptions)?.providerOptions;
+  let providerOptions = [...parts].reverse().find(part => part.providerOptions)?.providerOptions;
 
   if (parts.every(part => part.type == 'text')) {
     return {

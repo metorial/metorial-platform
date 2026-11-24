@@ -7,6 +7,7 @@ import {
   forcedSignalsSchema,
   gatewayTokenLimitsSchema,
   gatewayTokenMetadataSchema,
+  gatewayTokenStatuses,
   guardrailPolicySchema,
   requestMetadataSchema,
   virtualModelDefinitionSchema
@@ -106,6 +107,25 @@ export let gatewayTokenController = app.controller({
       return gatewayTokenPresenter(gatewayToken);
     }),
 
+  getMany: instanceApp
+    .handler()
+    .input(
+      v.object({
+        organizationId: v.string(),
+        instanceId: v.string(),
+        gatewayTokenIds: v.array(v.string(), { modifiers: [v.maxLength(200)] })
+      })
+    )
+    .do(async ctx => {
+      let gatewayTokens = await gatewayTokenService.findGatewayTokensByIds({
+        organization: ctx.organization,
+        instance: ctx.instance,
+        gatewayTokenIds: ctx.input.gatewayTokenIds
+      });
+
+      return { items: gatewayTokens.map(gatewayTokenPresenter) };
+    }),
+
   list: organizationApp
     .handler()
     .input(
@@ -113,7 +133,9 @@ export let gatewayTokenController = app.controller({
         v.object({
           organizationId: v.string(),
           instanceId: v.optional(v.string()),
-          consumerRef: v.optional(v.string())
+          consumerRef: v.optional(v.string()),
+          statuses: v.optional(v.array(v.enumOf(gatewayTokenStatuses))),
+          search: v.optional(v.string({ modifiers: [v.maxLength(200)] }))
         })
       )
     )
@@ -129,7 +151,9 @@ export let gatewayTokenController = app.controller({
       let paginator = await gatewayTokenService.listGatewayTokens({
         organization: ctx.organization,
         instance,
-        consumerRef: ctx.input.consumerRef
+        consumerRef: ctx.input.consumerRef,
+        statuses: ctx.input.statuses,
+        search: ctx.input.search
       });
       let list = await paginator.run(ctx.input);
 

@@ -11,17 +11,50 @@ import { aiGatewayConsumerService } from './aiGatewayConsumer';
 import { aiGatewayGuardrailService } from './aiGatewayGuardrail';
 import { aiGatewayTenantService } from './aiGatewayTenant';
 
+export type AiGatewayTokenStatus = NonNullable<
+  AiGatewayInput<AiGateway['gatewayToken']['list']>['statuses']
+>[number];
+
+export type AiGatewayTokenPreview = Pick<AiGatewayToken, 'id' | 'name' | 'prefix'>;
+
+export class AiGatewayTokenLookup {
+  constructor(private readonly gatewayTokens: Map<string, AiGatewayTokenPreview>) {}
+
+  get(id: string | null | undefined) {
+    return (id ? this.gatewayTokens.get(id) : undefined) ?? null;
+  }
+}
+
 class AiGatewayTokenServiceImpl {
-  list(d: { instance: ScopedInstance; consumerRef?: string }) {
+  list(d: {
+    instance: ScopedInstance;
+    consumerRef?: string;
+    statuses?: AiGatewayTokenStatus[];
+    search?: string;
+  }) {
     return createGatewayPaginator(async page => {
       let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
       return await gateway.gatewayToken.list({
         ...scope,
         consumerRef: d.consumerRef,
+        statuses: d.statuses,
+        search: d.search,
         ...page
       });
     });
+  }
+
+  async findForIds(d: { instance: ScopedInstance; ids: (string | null | undefined)[] }) {
+    let ids = [...new Set(d.ids.filter((id): id is string => !!id))];
+    if (!ids.length) return new AiGatewayTokenLookup(new Map());
+
+    let { gateway, scope } = await aiGatewayTenantService.ensure(d);
+    let { items } = await gateway.gatewayToken.getMany({ ...scope, gatewayTokenIds: ids });
+
+    return new AiGatewayTokenLookup(
+      new Map(items.map(gatewayToken => [gatewayToken.id, gatewayToken]))
+    );
   }
 
   async get(d: { instance: ScopedInstance; gatewayTokenId: string }) {

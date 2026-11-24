@@ -12,13 +12,15 @@ import {
   v1AiGatewayVirtualModelInsightsPresenter,
   v1AiGatewayVirtualModelPresenter,
   v1AiGatewayVirtualModelReplayPresenter,
-  v1AiGatewayVirtualModelTestPresenter
+  v1AiGatewayVirtualModelTestPresenter,
+  v1AiGatewayVirtualModelValidationPresenter
 } from '../../../../../../presenters/src/implementation/aiGateway/virtualModel';
 import {
   aiGatewayVirtualModelInsightsType,
   aiGatewayVirtualModelReplayType,
   aiGatewayVirtualModelTestType,
-  aiGatewayVirtualModelType
+  aiGatewayVirtualModelType,
+  aiGatewayVirtualModelValidationType
 } from '../../../../../../presenters/src/types';
 
 let mocks = vi.hoisted(() => ({
@@ -32,6 +34,7 @@ let mocks = vi.hoisted(() => ({
   test: vi.fn(),
   replay: vi.fn(),
   insights: vi.fn(),
+  checkDefinition: vi.fn(),
   checkAccess: vi.fn(),
   checkTargetAccess: vi.fn(),
   getFlags: vi.fn()
@@ -50,7 +53,8 @@ vi.mock('@metorial/module-ai-gateway', () => ({
     archive: mocks.archive,
     test: mocks.test,
     replay: mocks.replay,
-    insights: mocks.insights
+    insights: mocks.insights,
+    checkDefinition: mocks.checkDefinition
   }
 }));
 vi.mock('@metorial/module-access', () => ({
@@ -86,7 +90,14 @@ vi.mock('@metorial/presenters', () => ({
   aiGatewayVirtualModelInsightsPresenter: declarePresenter(aiGatewayVirtualModelInsightsType, {
     mt_2025_01_01_dashboard: v1AiGatewayVirtualModelInsightsPresenter,
     mt_2026_01_01_magnetar: v1AiGatewayVirtualModelInsightsPresenter
-  })
+  }),
+  aiGatewayVirtualModelValidationPresenter: declarePresenter(
+    aiGatewayVirtualModelValidationType,
+    {
+      mt_2025_01_01_dashboard: v1AiGatewayVirtualModelValidationPresenter,
+      mt_2026_01_01_magnetar: v1AiGatewayVirtualModelValidationPresenter
+    }
+  )
 }));
 
 let { aiGatewayVirtualModelController } = await import('./virtualModel');
@@ -883,6 +894,94 @@ describe('ai gateway virtual models', () => {
     expect(mocks.get).not.toHaveBeenCalled();
   });
 
+  it('validates a definition in the gateway shape and returns paths in the API shape', async () => {
+    mocks.checkDefinition.mockResolvedValue({
+      object: 'ai_gateway#virtual_model_check',
+      valid: false,
+      errors: [
+        { path: ['rules', 1, 'when'], message: 'Rule "coding": unknown field' },
+        { path: ['decision', 'connectionId'], message: 'The connection does not exist.' }
+      ],
+      warnings: [
+        {
+          code: 'model_unavailable',
+          message: 'openai/gpt-5-mini is not available in this instance yet.',
+          model: 'openai/gpt-5-mini',
+          path: ['default', 'models', 0, 'model']
+        },
+        {
+          code: 'slug_shadows_model',
+          message: 'The slug also names a model.',
+          model: 'openai/gpt-5',
+          path: null
+        }
+      ]
+    });
+
+    let result = await virtualModelHandler('validate').run(
+      request({ body: { definition: publicDefinition, slug: 'smart-router' }, params: {} }),
+      context
+    );
+
+    expect(mocks.checkDefinition).toHaveBeenCalledWith({
+      instance,
+      input: { definition: gatewayDefinition, slug: 'smart-router' }
+    });
+    expect(await presented(result)).toEqual({
+      object: 'ai_gateway.virtual_model.validation',
+      valid: false,
+      errors: [
+        { path: 'rules.1.when', message: 'Rule "coding": unknown field' },
+        { path: 'decision.connection_id', message: 'The connection does not exist.' }
+      ],
+      warnings: [
+        {
+          code: 'model_unavailable',
+          message: 'openai/gpt-5-mini is not available in this instance yet.',
+          path: 'default.models.0.model',
+          model: 'openai/gpt-5-mini'
+        },
+        {
+          code: 'slug_shadows_model',
+          message: 'The slug also names a model.',
+          path: null,
+          model: 'openai/gpt-5'
+        }
+      ]
+    });
+    expect(mocks.checkAccess).toHaveBeenCalledWith(
+      expect.objectContaining({ possibleScopes: ['instance.ai_gateway:read'] })
+    );
+  });
+
+  it('reports schema errors without asking the gateway', async () => {
+    let result = await virtualModelHandler('validate').run(
+      request({
+        body: {
+          definition: {
+            rules: [{ id: 'Not Kebab', when: 'true', models: [{ model: 'a/b' }] }],
+            default: { models: [{ model: 'a/b' }] }
+          }
+        },
+        params: {}
+      }),
+      context
+    );
+    let body = await presented(result);
+
+    expect(mocks.checkDefinition).not.toHaveBeenCalled();
+    expect(body.valid).toBe(false);
+    expect(body.warnings).toEqual([]);
+    expect(body.errors.map((error: { path: string }) => error.path)).toContain('rules.0.id');
+  });
+
+  it('requires a definition object to validate', async () => {
+    await expect(
+      virtualModelHandler('validate').run(request({ body: {}, params: {} }), context)
+    ).rejects.toMatchObject({ data: { status: 400 } });
+    expect(mocks.checkDefinition).not.toHaveBeenCalled();
+  });
+
   it('rejects callers without write access before calling the decision model', async () => {
     mocks.checkAccess.mockRejectedValue(new ServiceError(forbiddenError()));
 
@@ -920,6 +1019,10 @@ describe('ai gateway virtual model introspection', () => {
     );
     expect(endpoint('aiGateway.virtualModels.createFromTemplate').path.path).toBe(
       '/ai-gateway/virtual-models/from-template'
+    );
+    expect(endpoint('aiGateway.virtualModels.validate').method).toBe('post');
+    expect(endpoint('aiGateway.virtualModels.validate').path.path).toBe(
+      '/ai-gateway/virtual-models/validate'
     );
   });
 

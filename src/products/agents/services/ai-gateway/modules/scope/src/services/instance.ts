@@ -17,11 +17,26 @@ import {
   type GatewayLimit,
   type InstanceSettings
 } from '@mtsrc/ai-gateway-spec';
+import { retryOnUniqueViolation } from '../lib/retryOnUniqueViolation';
 
 export let instanceInclude = { project: true } as const;
 
 class InstanceServiceImpl {
   async upsertInstance(d: {
+    organization: Organization;
+    project: Project;
+    input: {
+      ref: string;
+      name?: string | null;
+      logRetentionDays?: number;
+      settings?: InstanceSettings;
+      limits?: GatewayLimit[];
+    };
+  }) {
+    return await retryOnUniqueViolation(() => this.upsertInstanceOnce(d));
+  }
+
+  private async upsertInstanceOnce(d: {
     organization: Organization;
     project: Project;
     input: {

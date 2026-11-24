@@ -1,4 +1,5 @@
 import { expectServiceError, uniqueId } from '@metorial/e2e';
+import { db } from '@mtsrc/ai-gateway-db';
 import { describe, expect, it } from 'vitest';
 import { gateway, inferenceRest } from '../support/client';
 import { createToken, createTenant, useTenant } from '../support/fixtures';
@@ -150,6 +151,67 @@ describe('ai-gateway token api', () => {
     let response = await inferenceRest(token.secret).get('/v1/models');
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe('invalid_credential');
+  });
+
+  it('filters the token list by status', async () => {
+    let own = await createTenant();
+    let [active, expired, revoked] = await Promise.all([
+      createToken(own),
+      createToken(own),
+      createToken(own)
+    ]);
+    await db.gatewayToken.update({
+      where: { id: expired.id },
+      data: { expiresAt: new Date(Date.now() - 60_000) }
+    });
+    await gateway.gatewayToken.revoke({
+      organizationId: own.organization.id,
+      gatewayTokenId: revoked.id
+    });
+
+    let listIds = async (statuses: ('active' | 'expired' | 'revoked')[]) =>
+      (await gateway.gatewayToken.list({ ...own.scope, statuses })).items
+        .map(token => token.id)
+        .sort();
+
+    expect(await listIds(['active'])).toEqual([active.id]);
+    expect(await listIds(['expired'])).toEqual([expired.id]);
+    expect(await listIds(['revoked'])).toEqual([revoked.id]);
+    expect(await listIds(['expired', 'revoked'])).toEqual([expired.id, revoked.id].sort());
+  });
+
+  it('searches tokens by name, prefix, id and consumer', async () => {
+    let own = await createTenant();
+    let consumerRef = uniqueId('searcher');
+    let named = await createToken(own, { name: 'Nightly Batch Jobs' });
+    let owned = await createToken(own, { consumerRef });
+    await createToken(own);
+
+    let search = async (term: string) =>
+      (await gateway.gatewayToken.list({ ...own.scope, search: term })).items.map(
+        token => token.id
+      );
+
+    expect(await search('batch')).toEqual([named.id]);
+    expect(await search(owned.prefix)).toEqual([owned.id]);
+    expect(await search(named.id)).toEqual([named.id]);
+    expect(await search(`consumer ${consumerRef}`)).toEqual([owned.id]);
+    expect(await search(consumerRef)).toEqual([owned.id]);
+  });
+
+  it('looks up several tokens of an instance at once', async () => {
+    let own = await createTenant();
+    let other = await createTenant();
+    let [a, b] = await Promise.all([createToken(own), createToken(own)]);
+    let foreign = await createToken(other);
+
+    let found = await gateway.gatewayToken.getMany({
+      ...own.scope,
+      gatewayTokenIds: [a.id, b.id, foreign.id, 'agtk_missing']
+    });
+
+    expect(found.items.map(token => token.id).sort()).toEqual([a.id, b.id].sort());
+    expect(found.items[0]).not.toHaveProperty('secret');
   });
 
   it('does not expose a token through another organization', async () => {
