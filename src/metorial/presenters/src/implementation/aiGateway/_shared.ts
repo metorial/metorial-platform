@@ -46,7 +46,7 @@ export let presentAiGatewayPricing = (pricing: Pricing) => ({
     input: tier.input,
     output: tier.output,
     cache_read: tier.cacheRead,
-    cache_write: presentCacheWrites(tier.cacheWrite)
+    cache_write: presentCacheWrites(tier.cacheWrite ?? [])
   })),
   units: pricing.units.map(unit => ({
     modality: unit.modality,
