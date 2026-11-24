@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceAgentTrackingIngestSourcesCreateBody,
@@ -58,13 +61,15 @@ export class MetorialDashboardInstanceAgentTrackingIngestSourcesEndpoint {
     query?: DashboardInstanceAgentTrackingIngestSourcesListQuery,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingIngestSourcesListOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/ingest-sources`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/ingest-sources`;
 
     let request = {
       path,
 
       query: query
-        ? mapDashboardInstanceAgentTrackingIngestSourcesListQuery.transformTo(query)
+        ? mapDashboardInstanceAgentTrackingIngestSourcesListQuery.transformTo(
+            query
+          )
         : undefined,
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
@@ -90,11 +95,13 @@ export class MetorialDashboardInstanceAgentTrackingIngestSourcesEndpoint {
     body: DashboardInstanceAgentTrackingIngestSourcesCreateBody,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingIngestSourcesCreateOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/ingest-sources`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/ingest-sources`;
 
     let request = {
       path,
-      body: mapDashboardInstanceAgentTrackingIngestSourcesCreateBody.transformTo(body),
+      body: mapDashboardInstanceAgentTrackingIngestSourcesCreateBody.transformTo(
+        body
+      ),
 
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
@@ -120,7 +127,7 @@ export class MetorialDashboardInstanceAgentTrackingIngestSourcesEndpoint {
     ingestSourceId: string,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingIngestSourcesGetOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/ingest-sources/${ingestSourceId}`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/ingest-sources/${encodeURIComponent(ingestSourceId)}`;
 
     let request = {
       path,
@@ -149,7 +156,7 @@ export class MetorialDashboardInstanceAgentTrackingIngestSourcesEndpoint {
     ingestSourceId: string,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingIngestSourcesRevokeOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/ingest-sources/${ingestSourceId}/revoke`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/ingest-sources/${encodeURIComponent(ingestSourceId)}/revoke`;
 
     let request = {
       path,

@@ -9,4 +9,5 @@ export * from './rollback';
 export * from './test-draft';
 export * from './test';
 export * from './update';
+export * from './validate';
 export * from './versions';

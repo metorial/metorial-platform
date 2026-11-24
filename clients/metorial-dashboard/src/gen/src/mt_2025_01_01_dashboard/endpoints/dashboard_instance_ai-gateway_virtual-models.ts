@@ -22,6 +22,8 @@ import {
   mapDashboardInstanceAiGatewayVirtualModelsTestOutput,
   mapDashboardInstanceAiGatewayVirtualModelsUpdateBody,
   mapDashboardInstanceAiGatewayVirtualModelsUpdateOutput,
+  mapDashboardInstanceAiGatewayVirtualModelsValidateBody,
+  mapDashboardInstanceAiGatewayVirtualModelsValidateOutput,
   type DashboardInstanceAiGatewayVirtualModelsCreateBody,
   type DashboardInstanceAiGatewayVirtualModelsCreateFromTemplateBody,
   type DashboardInstanceAiGatewayVirtualModelsCreateFromTemplateOutput,
@@ -39,7 +41,9 @@ import {
   type DashboardInstanceAiGatewayVirtualModelsTestDraftOutput,
   type DashboardInstanceAiGatewayVirtualModelsTestOutput,
   type DashboardInstanceAiGatewayVirtualModelsUpdateBody,
-  type DashboardInstanceAiGatewayVirtualModelsUpdateOutput
+  type DashboardInstanceAiGatewayVirtualModelsUpdateOutput,
+  type DashboardInstanceAiGatewayVirtualModelsValidateBody,
+  type DashboardInstanceAiGatewayVirtualModelsValidateOutput
 } from '../resources';
 
 /**
@@ -223,6 +227,38 @@ export class MetorialDashboardInstanceAiGatewayVirtualModelsEndpoint {
 
     return this._post(request).transform(
       mapDashboardInstanceAiGatewayVirtualModelsTestDraftOutput
+    );
+  }
+
+  /**
+   * @name Validate AI gateway virtual model definition
+   * @description Checks a definition the same way saving it does and returns every problem instead of the first one. Nothing is saved and no model is called.
+   *
+   * @param `instanceId` - string
+   * @param `body` - DashboardInstanceAiGatewayVirtualModelsValidateBody
+   * @param `opts` - { headers?: Record<string, string> }
+   * @returns DashboardInstanceAiGatewayVirtualModelsValidateOutput
+   * @see https://metorial.com/api
+   * @see https://metorial.com/docs
+   */
+  validate(
+    instanceId: string,
+    body: DashboardInstanceAiGatewayVirtualModelsValidateBody,
+    opts?: { headers?: Record<string, string> }
+  ): Promise<DashboardInstanceAiGatewayVirtualModelsValidateOutput> {
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/ai-gateway/virtual-models/validate`;
+
+    let request = {
+      path,
+      body: mapDashboardInstanceAiGatewayVirtualModelsValidateBody.transformTo(
+        body
+      ),
+
+      ...(opts?.headers ? { headers: opts.headers } : {})
+    } as any;
+
+    return this._post(request).transform(
+      mapDashboardInstanceAiGatewayVirtualModelsValidateOutput
     );
   }
 

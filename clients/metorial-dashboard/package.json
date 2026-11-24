@@ -10,7 +10,7 @@
   "scripts": {
     "test": "vitest run --passWithNoTests",
     "lint": "prettier src/**/*.ts --check",
-    "build": "tsup"
+    "build": "NODE_OPTIONS=--max-old-space-size=12288 tsup"
   },
   "files": [
     "dist"

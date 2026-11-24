@@ -57,7 +57,12 @@ export type ManagementInstanceAiGatewayVirtualModelsGetOutput = {
     targetModels: string[];
     createdAt: Date;
   } | null;
-  warnings: string[];
+  warnings: {
+    code: 'slug_shadows_model' | 'model_unavailable';
+    message: string;
+    parameter: string | null;
+    model: string | null;
+  }[];
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;

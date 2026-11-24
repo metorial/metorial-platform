@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceAgentTrackingSessionsGetOutput,
@@ -52,7 +55,7 @@ export class MetorialManagementInstanceAgentTrackingSessionsEndpoint {
     query?: DashboardInstanceAgentTrackingSessionsListQuery,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingSessionsListOutput> {
-    let path = `instances/${instanceId}/agent-tracking/sessions`;
+    let path = `instances/${encodeURIComponent(instanceId)}/agent-tracking/sessions`;
 
     let request = {
       path,
@@ -63,7 +66,9 @@ export class MetorialManagementInstanceAgentTrackingSessionsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceAgentTrackingSessionsListOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceAgentTrackingSessionsListOutput
+    );
   }
 
   /**
@@ -82,7 +87,7 @@ export class MetorialManagementInstanceAgentTrackingSessionsEndpoint {
     sessionId: string,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingSessionsGetOutput> {
-    let path = `instances/${instanceId}/agent-tracking/sessions/${sessionId}`;
+    let path = `instances/${encodeURIComponent(instanceId)}/agent-tracking/sessions/${encodeURIComponent(sessionId)}`;
 
     let request = {
       path,
@@ -90,6 +95,8 @@ export class MetorialManagementInstanceAgentTrackingSessionsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceAgentTrackingSessionsGetOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceAgentTrackingSessionsGetOutput
+    );
   }
 }
