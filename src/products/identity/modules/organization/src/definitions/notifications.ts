@@ -5,14 +5,16 @@ export let OrganizationNotificationTypes = {
     identifier: 'organization_notification',
     name: 'Organization Notification',
     severity: 'notification',
-    sendEmail: false
+    sendEmail: false,
+    sendSlack: true
   })),
 
   billing_alert: ensureOrganizationNotificationType(() => ({
     identifier: 'billing_alert',
     name: 'Billing Alert',
     severity: 'alert',
-    sendEmail: true
+    sendEmail: true,
+    sendSlack: true
   }))
 };
 

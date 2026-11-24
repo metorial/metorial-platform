@@ -13,7 +13,8 @@ let mocks = vi.hoisted(() => ({
   getSetting: vi.fn(),
   getDigestSetting: vi.fn(),
   nextDigestAt: vi.fn(),
-  generateId: vi.fn()
+  generateId: vi.fn(),
+  scheduleSlack: vi.fn()
 }));
 
 vi.mock('@metorial/db', () => ({
@@ -47,6 +48,11 @@ vi.mock('./sendNotificationEmail', () => ({
   sendOrganizationNotificationEmailQueue: {
     add: mocks.emailAdd
   }
+}));
+
+vi.mock('./sendNotificationSlack', () => ({
+  enqueueOrganizationNotificationSlack: vi.fn(),
+  scheduleOrganizationNotificationSlack: mocks.scheduleSlack
 }));
 
 vi.mock('./createNotificationDigest', () => ({
@@ -169,6 +175,7 @@ describe('organization notification fanout', () => {
       role: 'admin'
     });
     mocks.generateId.mockResolvedValue('ond_1');
+    mocks.getSetting.mockResolvedValue({ emailEnabled: true, slackEnabled: true });
     mocks.destinationFindUnique.mockResolvedValue(null);
     mocks.destinationCreate.mockResolvedValue({
       id: 'ond_1',
@@ -188,7 +195,12 @@ describe('organization notification fanout', () => {
         notificationOid: 3n
       }
     });
-    expect(mocks.getSetting).not.toHaveBeenCalled();
+    expect(mocks.scheduleSlack).toHaveBeenCalledWith(
+      expect.objectContaining({
+        destinationId: 'ond_1',
+        setting: { emailEnabled: true, slackEnabled: true }
+      })
+    );
     expect(mocks.destinationUpdate).not.toHaveBeenCalled();
     expect(mocks.emailAdd).not.toHaveBeenCalled();
   });

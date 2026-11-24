@@ -31,6 +31,7 @@
     "@metorial/id": "^1.0.0",
     "@metorial/module-community": "^1.0.0",
     "@metorial/module-email": "^1.0.0",
+    "@metorial/module-slack": "1.0.0",
     "@metorial-subspace/module-tenant": "^1.0.0",
     "@metorial/queue": "^1.0.0",
     "date-fns": "^4.4.0",

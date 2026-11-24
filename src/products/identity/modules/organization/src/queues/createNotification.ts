@@ -7,6 +7,10 @@ import {
 } from '../lib/notificationSettings';
 import { enqueueOrganizationNotificationDigestFlush } from './createNotificationDigest';
 import { sendOrganizationNotificationEmailQueue } from './sendNotificationEmail';
+import {
+  enqueueOrganizationNotificationSlack,
+  scheduleOrganizationNotificationSlack
+} from './sendNotificationSlack';
 
 export let createOrganizationNotificationQueue = createQueue<{ notificationId: string }>({
   name: 'org/notification/create',
@@ -93,6 +97,10 @@ export let createOrganizationNotificationDestinationProcessor =
       });
 
       if (existingDestination) {
+        if (existingDestination.slackStatus == 'pending') {
+          await enqueueOrganizationNotificationSlack(existingDestination.id);
+        }
+
         if (existingDestination.emailStatus != 'pending') return;
         if (notification.suppressEmail) return;
 
@@ -119,13 +127,21 @@ export let createOrganizationNotificationDestinationProcessor =
         }
       });
 
-      if (notification.suppressEmail) return;
-
       let setting = await getOrCreateOrganizationNotificationSetting({
         member,
         organization: notification.organization,
         type: notification.type
       });
+
+      await scheduleOrganizationNotificationSlack({
+        destinationId: destination.id,
+        organization: notification.organization,
+        notification,
+        member,
+        setting
+      });
+
+      if (notification.suppressEmail) return;
       if (!setting.emailEnabled) return;
 
       if (notification.type.severity == 'alert') {

@@ -10,6 +10,7 @@ import { reconcileDefaultPoliciesProcessors } from './queues/reconcileDefaultPol
 import { reconcileProjectInstancesProcessors } from './queues/reconcileProjectInstances';
 import { reconcileProjectSubspaceConfigurationProcessors } from './queues/reconcileProjectSubspaceConfiguration';
 import { sendOrganizationNotificationEmailProcessor } from './queues/sendNotificationEmail';
+import { sendOrganizationNotificationSlackProcessor } from './queues/sendNotificationSlack';
 import {
   syncBrandOrganizationQueueProcessor,
   syncBrandQueueProcessor
@@ -36,6 +37,7 @@ export let organizationQueueProcessor = combineQueueProcessors([
   createOrganizationNotificationProcessor,
   createOrganizationNotificationDestinationProcessor,
   sendOrganizationNotificationEmailProcessor,
+  sendOrganizationNotificationSlackProcessor,
   organizationNotificationDigestProcessors,
 
   reconcileAuthVersionProcessors,

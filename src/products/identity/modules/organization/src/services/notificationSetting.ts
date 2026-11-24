@@ -36,7 +36,8 @@ class OrganizationNotificationSettingService {
     member: OrganizationMember;
     organization: Organization;
     type: OrganizationNotificationTypeIdentifier;
-    emailEnabled: boolean;
+    emailEnabled?: boolean;
+    slackEnabled?: boolean;
   }) {
     let typePromise = OrganizationNotificationTypes[i.type];
     if (!typePromise) throw invalidSetting(`Unknown notification type: ${i.type}`);
@@ -50,11 +51,28 @@ class OrganizationNotificationSettingService {
 
     let updated = await db.organizationNotificationSetting.update({
       where: { id: setting.id },
-      data: { emailEnabled: i.emailEnabled },
+      data: {
+        ...(i.emailEnabled === undefined ? {} : { emailEnabled: i.emailEnabled }),
+        ...(i.slackEnabled === undefined ? {} : { slackEnabled: i.slackEnabled })
+      },
       include: { type: true }
     });
 
-    if (!i.emailEnabled) {
+    if (i.slackEnabled === false) {
+      await db.organizationNotificationDestination.updateMany({
+        where: {
+          slackStatus: 'pending',
+          member: { userOid: i.member.userOid },
+          notification: {
+            organizationOid: i.organization.oid,
+            typeOid: type.oid
+          }
+        },
+        data: { slackStatus: 'disabled' }
+      });
+    }
+
+    if (i.emailEnabled === false) {
       await db.organizationNotificationDestination.updateMany({
         where: {
           emailStatus: 'pending',

@@ -32,7 +32,8 @@ export let getOrCreateOrganizationNotificationSetting = async (i: {
         userOid: i.member.userOid,
         organizationOid: i.organization.oid,
         typeOid: i.type.oid,
-        emailEnabled: i.type.sendEmail
+        emailEnabled: i.type.sendEmail,
+        slackEnabled: i.type.sendSlack
       },
       update: {},
       include: { type: true }

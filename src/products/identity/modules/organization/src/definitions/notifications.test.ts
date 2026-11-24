@@ -38,13 +38,15 @@ it('upserts the explicit notification type catalog at startup', async () => {
       identifier: 'organization_notification',
       name: 'Organization Notification',
       severity: 'notification',
-      sendEmail: false
+      sendEmail: false,
+      sendSlack: true
     },
     {
       identifier: 'billing_alert',
       name: 'Billing Alert',
       severity: 'alert',
-      sendEmail: true
+      sendEmail: true,
+      sendSlack: true
     }
   ]);
 });

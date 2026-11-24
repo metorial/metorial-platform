@@ -97,6 +97,37 @@ export let noticeBlocks = (d: {
     : [])
 ];
 
+let NOTIFICATION_ACTIONS_MAX = 5;
+
+export let notificationBlocks = (d: {
+  title: string;
+  message: string;
+  actions?: { text: string; url: string; primary?: boolean }[];
+  footer?: string;
+}): SlackBlock[] => {
+  let buttons = (d.actions ?? []).slice(0, NOTIFICATION_ACTIONS_MAX);
+
+  return [
+    section(`*${escapeMrkdwn(d.title)}*`),
+    ...(d.message.trim() ? [markdownBlock(d.message)] : []),
+    ...(buttons.length
+      ? [
+          actions(
+            buttons.map(action =>
+              button({
+                text: action.text,
+                actionId: slackActionIds.openLink,
+                url: action.url,
+                ...(action.primary ? { style: 'primary' as const } : {})
+              })
+            )
+          )
+        ]
+      : []),
+    ...(d.footer ? [context(escapeMrkdwn(d.footer))] : [])
+  ];
+};
+
 export type PickerLink = {
   id: string;
   cell: string;

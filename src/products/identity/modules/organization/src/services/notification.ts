@@ -41,6 +41,7 @@ class OrganizationNotificationService {
     notForMemberIds?: string[];
     onlyForMemberRoles?: OrganizationMemberRole[];
     suppressEmail?: boolean;
+    suppressSlack?: boolean;
   }) {
     let type = await OrganizationNotificationTypes[i.type];
 
@@ -60,7 +61,8 @@ class OrganizationNotificationService {
           onlyForMemberIds: i.onlyForMemberIds ?? [],
           notForMemberIds: i.notForMemberIds ?? [],
           onlyForMemberRoles: i.onlyForMemberRoles ?? [],
-          suppressEmail: i.suppressEmail ?? false
+          suppressEmail: i.suppressEmail ?? false,
+          suppressSlack: i.suppressSlack ?? false
         },
         include: { type: true }
       });

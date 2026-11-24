@@ -11,6 +11,7 @@ model OrganizationNotificationType {
   name       String
 
   sendEmail Boolean
+  sendSlack Boolean @default(true)
 
   severity OrganizationNotificationSeverity
 
@@ -48,6 +49,10 @@ model OrganizationNotification {
   // notification type's default or the member's per-type email setting.
   suppressEmail Boolean @default(false)
 
+  // When true, this notification is never sent to Slack, regardless of the
+  // notification type's default or the member's per-type Slack setting.
+  suppressSlack Boolean @default(false)
+
   message String
   title   String
 
@@ -80,6 +85,13 @@ enum OrganizationNotificationEmailStatus {
   sent
 }
 
+enum OrganizationNotificationSlackStatus {
+  disabled
+  pending
+  sent
+  failed
+}
+
 enum OrganizationNotificationEmailDigestStatus {
   pending
   sent
@@ -105,6 +117,12 @@ model OrganizationNotificationDestination {
 
   emailDigestOid BigInt?
   emailDigest    OrganizationNotificationEmailDigest? @relation(fields: [emailDigestOid], references: [oid], onDelete: SetNull)
+
+  slackStatus    OrganizationNotificationSlackStatus @default(disabled)
+  slackSentAt    DateTime?
+  slackChannelId String?
+  slackMessageTs String?
+  slackError     String?
 
   readAt     DateTime?
   archivedAt DateTime?
@@ -132,6 +150,7 @@ model OrganizationNotificationSetting {
   type    OrganizationNotificationType @relation(fields: [typeOid], references: [oid], onDelete: Cascade)
 
   emailEnabled Boolean
+  slackEnabled Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
