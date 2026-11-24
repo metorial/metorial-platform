@@ -4,6 +4,7 @@ export type DashboardInstanceConversationsGetOutput = {
   object: 'assistant.conversation';
   id: string;
   title: string | null;
+  origin: 'dashboard' | 'slack';
   assistantId: string;
   instanceId: string;
   organizationId: string;

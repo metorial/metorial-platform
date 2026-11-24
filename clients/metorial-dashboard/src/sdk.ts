@@ -272,7 +272,12 @@ import {
   MetorialManagementUserEndpoint,
   MetorialOrganizationsFlagsEndpoint,
   MetorialOrganizationsProfileEndpoint,
-  MetorialOrganizationsScopesEndpoint
+  MetorialOrganizationsScopesEndpoint,
+  MetorialDashboardInstanceAssistantSlackInstallationsEndpoint,
+  MetorialDashboardInstanceAssistantSlackLinksEndpoint,
+  MetorialDashboardInstanceAssistantSlackStatusEndpoint,
+  MetorialDashboardOrganizationsAssistantSlackInstallationsEndpoint,
+  MetorialDashboardOrganizationsAssistantSlackStatusEndpoint
 } from './gen/src/mt_2025_01_01_dashboard';
 
 let fetchWithRetry = createFetchWithRetry();
@@ -714,7 +719,14 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
 
     members: Object.assign(new MetorialDashboardOrganizationsMembersEndpoint(manager), {
       policies: new MetorialDashboardOrganizationsMembersPoliciesEndpoint(manager)
-    })
+    }),
+
+    assistantSlack: {
+      status: new MetorialDashboardOrganizationsAssistantSlackStatusEndpoint(manager),
+      installations: new MetorialDashboardOrganizationsAssistantSlackInstallationsEndpoint(
+        manager
+      )
+    }
   }),
 
   organizationJoins: new MetorialDashboardOrganizationsJoinEndpoint(manager),
@@ -1147,6 +1159,11 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
       memories: new MetorialDashboardInstanceProjectsMemoriesEndpoint(manager),
       scopedFiles: new MetorialDashboardInstanceProjectsScopedFilesEndpoint(manager)
     }),
+    slack: {
+      status: new MetorialDashboardInstanceAssistantSlackStatusEndpoint(manager),
+      installations: new MetorialDashboardInstanceAssistantSlackInstallationsEndpoint(manager),
+      links: new MetorialDashboardInstanceAssistantSlackLinksEndpoint(manager)
+    },
     connectRequestDeltas: (
       assistantRequestId: string,
       opts?: AssistantRequestDeltaConnectionOptions

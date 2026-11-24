@@ -1,6 +1,7 @@
 export * from './access-policies';
 export * from './access-roles';
 export * from './api-keys';
+export * from './assistant-slack';
 export * from './audit-log-streams';
 export * from './audit-logs';
 export * from './configs';

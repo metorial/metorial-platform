@@ -1,10 +1,12 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type DashboardInstanceConversationsListOutput = {
+  object: 'list';
   items: {
     object: 'assistant.conversation';
     id: string;
     title: string | null;
+    origin: 'dashboard' | 'slack';
     assistantId: string;
     instanceId: string;
     organizationId: string;
@@ -130,7 +132,12 @@ export type DashboardInstanceConversationsListOutput = {
     createdAt: Date;
     updatedAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapDashboardInstanceConversationsListOutput =
@@ -271,6 +278,7 @@ export type DashboardInstanceConversationsListQuery = {
 } & {
   assistantId?: string | string[] | undefined;
   assistantProjectId?: string | undefined;
+  origin?: 'dashboard' | 'slack' | ('dashboard' | 'slack')[] | undefined;
 };
 
 export let mapDashboardInstanceConversationsListQuery =

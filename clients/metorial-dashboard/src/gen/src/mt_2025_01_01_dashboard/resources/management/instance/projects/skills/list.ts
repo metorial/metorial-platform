@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ManagementInstanceProjectsSkillsListOutput = {
+  object: 'list';
   items: {
     object: 'assistant.project_skill';
     id: string;
@@ -13,7 +14,12 @@ export type ManagementInstanceProjectsSkillsListOutput = {
     available: boolean;
     createdAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapManagementInstanceProjectsSkillsListOutput =

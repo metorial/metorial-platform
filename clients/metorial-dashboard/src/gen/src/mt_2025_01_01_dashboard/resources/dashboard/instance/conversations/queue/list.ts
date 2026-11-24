@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type DashboardInstanceConversationsQueueListOutput = {
+  object: 'list';
   items: {
     object: 'assistant.queued_message';
     id: string;
@@ -36,7 +37,12 @@ export type DashboardInstanceConversationsQueueListOutput = {
     createdAt: Date;
     updatedAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapDashboardInstanceConversationsQueueListOutput =
