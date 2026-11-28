@@ -101,8 +101,10 @@ describe('organizations', () => {
     });
     let read = await agentTracking().organization.get({ organizationId: created.id });
 
-    expect(changed.settings.desktop).toEqual({ ...desktop, historyImportDays: 90 });
-    expect(read.settings.desktop).toEqual({ ...desktop, historyImportDays: 90 });
+    let stored = { ...desktop, historyImportDays: 90 };
+
+    expect(changed.settings.desktop).toEqual(stored);
+    expect(read.settings.desktop).toEqual(stored);
     expect(read.settings.privacy).toEqual({ hideIndividuals: false, minGroupUsers: 5 });
 
     let partial = await agentTracking().organization.upsert({
@@ -110,7 +112,7 @@ describe('organizations', () => {
       settings: { desktop: { sessionContext: true } }
     });
 
-    expect(partial.settings.desktop).toEqual({ ...desktop, sessionContext: true });
+    expect(partial.settings.desktop).toEqual({ ...stored, sessionContext: true });
   });
 
   it('finds an organization by id or ref', async () => {
