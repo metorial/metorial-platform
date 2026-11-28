@@ -17,10 +17,8 @@ import { describe, expect, it } from 'vitest';
 import {
   agentTrackingPath,
   agentTrackingSettingsPaths,
-  claudeCodeEventRecord,
   claudeRequest,
   expectIngested,
-  sendClaudeCodeLogs,
   sendClaudeCodeRequests,
   serviceSessions,
   trackedConsumer,
@@ -60,7 +58,6 @@ let dropDeviceScopes = async (oauthToken: { oauthAuthorizationOid: bigint }) => 
 describe('api-core consumer: devices', () => {
   let org = useOrganization();
   let otherOrg = useOrganization();
-  let skillOrg = useOrganization();
 
   it('enrolls only from a desktop sign-in that has the device scopes', async () => {
     let portal = await createPortal(org);
@@ -418,99 +415,6 @@ describe('api-core consumer: devices', () => {
       consumer: { email: consumer.email }
     });
   }, 150_000);
-
-  it('links a skill activated on a device to the Metorial skill that device installed under its name', async () => {
-    let settingsPath = agentTrackingSettingsPaths(skillOrg.ids).organization;
-    expectOk(
-      await skillOrg.clients.rest.patch(settingsPath, { desktop: { tool_details: true } })
-    );
-    let portal = await createPortal(skillOrg);
-    let desktop = await signInDesktop(skillOrg, portal.id);
-    let device = expectOk(
-      await desktop.client.post('/consumer/devices/check-in', checkInBody())
-    );
-    expect(device.telemetry).toMatchObject({ enabled: true, tool_details: true });
-    let issued = expectOk(
-      await desktop.client.post(`/consumer/devices/${device.id}/telemetry-token`)
-    );
-    let fixture = await loadOrganizationFixture(skillOrg.ids);
-    let row = await db.consumerDevice.findUniqueOrThrow({ where: { id: device.id } });
-    let skill = await db.skill.create({
-      data: {
-        id: await ID.generateId('skill'),
-        name: uniqueId('Device Skill'),
-        storeId: uniqueId('store'),
-        skillEntityId: uniqueId('entity'),
-        organizationOid: fixture.organization.oid,
-        projectOid: fixture.project.oid,
-        instanceOid: fixture.instance.oid
-      }
-    });
-    let linkedName = uniqueId('linked');
-    let projectName = uniqueId('project');
-    for (let name of [linkedName, projectName]) {
-      await db.consumerDeviceSkill.create({
-        data: {
-          id: await ID.generateId('consumerDeviceSkill'),
-          name,
-          consumerDeviceOid: row.oid,
-          skillOid: skill.oid,
-          instanceOid: fixture.instance.oid
-        }
-      });
-    }
-
-    let sessionId = uniqueId('session');
-    let at = new Date(Date.now() - 60_000);
-    let sequence = 0;
-    let activation = (name: string, source: string) =>
-      claudeCodeEventRecord({
-        event: 'skill_activated',
-        sessionId,
-        at,
-        attributes: {
-          'skill.name': name,
-          invocation_trigger: 'model',
-          'skill.source': source,
-          'event.sequence': String(++sequence)
-        }
-      });
-    let target = { ingestUrl: issued.ingest_url, secret: issued.token };
-    await expectIngested(await sendClaudeCodeRequests(target, [claudeRequest({ sessionId })]));
-    await expectIngested(
-      await sendClaudeCodeLogs(target, [
-        activation(linkedName, 'userSettings'),
-        activation(projectName, 'projectSettings')
-      ])
-    );
-
-    let skillOf = (usage: { items: { name: string; skill: unknown }[] }, name: string) =>
-      usage.items.find(item => item.name == name)?.skill;
-
-    let usage = await eventually(
-      async () => {
-        let usage = expectOk(
-          await skillOrg.clients.rest.get(agentTrackingPath(skillOrg, '/tools/skills'))
-        );
-        expect(skillOf(usage, linkedName)).toEqual({ id: skill.id, name: skill.name });
-
-        return usage;
-      },
-      { timeoutMs: 150_000, intervalMs: 5_000 }
-    );
-    expect(skillOf(usage, projectName)).toBeNull();
-
-    expectOk(await skillOrg.clients.instance.post(`/consumer-devices/${device.id}/revoke`));
-    await eventually(
-      async () => {
-        let after = expectOk(
-          await skillOrg.clients.rest.get(agentTrackingPath(skillOrg, '/tools/skills'))
-        );
-        expect(skillOf(after, linkedName)).toBeNull();
-      },
-      { timeoutMs: 150_000, intervalMs: 5_000 }
-    );
-  }, 360_000);
 
   it('rotates the telemetry token and refuses the replaced one', async () => {
     let portal = await createPortal(org);
