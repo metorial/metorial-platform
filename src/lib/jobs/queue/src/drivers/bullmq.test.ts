@@ -9,6 +9,7 @@ let mocks = vi.hoisted(() => ({
   queueConstructed: vi.fn(),
   queueAdd: vi.fn(),
   queueAddBulk: vi.fn(),
+  queueSetGlobalConcurrency: vi.fn(),
   workerConstructed: vi.fn(),
   workerWaitUntilReady: vi.fn(),
   workerRun: vi.fn(),
@@ -75,7 +76,8 @@ vi.mock('@lowerdeck/sentry', () => {
 
 vi.mock('@lowerdeck/delay', () => ({ delay: mocks.delay }));
 
-vi.mock('bullmq', () => ({
+vi.mock('bullmq', async importOriginal => ({
+  DelayedError: (await importOriginal<typeof import('bullmq')>()).DelayedError,
   Queue: class Queue {
     constructor() {
       mocks.queueConstructed();
@@ -83,6 +85,7 @@ vi.mock('bullmq', () => ({
 
     add = mocks.queueAdd;
     addBulk = mocks.queueAddBulk;
+    setGlobalConcurrency = mocks.queueSetGlobalConcurrency;
   },
   QueueEvents: class QueueEvents {},
   Worker: class Worker {
@@ -198,6 +201,31 @@ describe('createBullMqQueue', () => {
     resolveReady();
     await starting;
     expect(mocks.workerRun).toHaveBeenCalledOnce();
+  });
+
+  it('persists a deferred job payload without treating it as a failure', async () => {
+    let queue = createBullMqQueue<{ cursor: string }>({
+      name: 'deferred-queue',
+      redisUrl: 'redis://localhost:6379',
+      globalConcurrency: 1
+    });
+    let processor = queue.process(async (_, _job, { defer }) => {
+      await defer(20_000, { cursor: 'next' });
+    });
+    await processor.start();
+
+    let updateData = vi.fn();
+    let moveToDelayed = vi.fn();
+    let handler = mocks.workerConstructed.mock.calls.at(-1)![0];
+    let job = { id: 'job_1', token: 'lock', data: { payload: {} }, updateData, moveToDelayed };
+
+    await expect(handler(job)).rejects.toHaveProperty('name', 'DelayedError');
+
+    expect(mocks.queueSetGlobalConcurrency).toHaveBeenCalledOnce();
+    expect(mocks.queueSetGlobalConcurrency).toHaveBeenCalledWith(1);
+    expect(updateData).toHaveBeenCalledWith({ payload: { json: { cursor: 'next' } } });
+    expect(moveToDelayed).toHaveBeenCalledWith(expect.any(Number), 'lock');
+    expect(mocks.captureException).not.toHaveBeenCalled();
   });
 
   // Concurrent jobs share the process scope, so without a scope of its own a job inherits the

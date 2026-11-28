@@ -13,6 +13,9 @@ let runSecurityReviewQueue = createQueue<SecurityReviewRunInput>({
   workerOpts: { concurrency: 3, limiter: { max: 5, duration: 1000 } }
 });
 
+export let getPendingSecurityReviewRunCount = () =>
+  runSecurityReviewQueue.getPendingJobCount();
+
 export let runSecurityReviewQueueProcessor = runSecurityReviewQueue.process(async data => {
   await internalSecurityReviewRunnerService.runSecurityReview(data);
 });

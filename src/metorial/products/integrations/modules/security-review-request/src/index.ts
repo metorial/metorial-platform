@@ -4,6 +4,8 @@ import { env } from './env';
 
 export * from './verdict';
 
+export let securityReviewRedisUrl = env.service.REDIS_URL;
+
 export type SecurityReviewRequest =
   | { subject: 'customProviderVersion'; id: string }
   | { subject: 'provider'; id: string }
@@ -40,7 +42,7 @@ export let isSecurityReviewGenerationEnabled = (d: {
 // on can request a review without importing it. The processor is attached in security-review.
 export let securityReviewRequestQueue = createQueue<SecurityReviewRequest>({
   name: 'sub/srev/request',
-  redisUrl: env.service.REDIS_URL,
+  redisUrl: securityReviewRedisUrl,
   workerOpts: { concurrency: 5, limiter: { max: 20, duration: 1000 } }
 });
 
