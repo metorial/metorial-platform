@@ -1,6 +1,5 @@
 import {
   API_VERSIONS,
-  bootstrapUser,
   eventually,
   expectAuthMatrix,
   expectError,
@@ -9,21 +8,15 @@ import {
   listAll,
   metorialEndpoints,
   rest,
-  testContext,
-  uniqueEmail,
   uniqueId,
-  useOrganization,
-  type BootstrappedOrganization
+  useOrganization
 } from '@metorial/e2e';
 import { db, loadOrganizationFixture } from '@metorial/e2e/db';
 import { ID } from '@metorial/db';
-import {
-  oauthApplicationService,
-  oauthAuthorizationService
-} from '@metorial/module-machine-access';
 import { describe, expect, it } from 'vitest';
 import {
   agentTrackingPath,
+  agentTrackingSettingsPaths,
   claudeRequest,
   expectIngested,
   sendClaudeCodeRequests,
@@ -31,8 +24,8 @@ import {
   trackedConsumer,
   trackedDevice
 } from '@metorial/agent-tracking-e2e';
+import { checkInBody, clients, signInDesktop } from './_desktop';
 import {
-  createConsumerProfile,
   createPortal,
   crossTenantClients,
   ids,
@@ -41,64 +34,6 @@ import {
 } from './_shared';
 
 let deviceScopePrefix = 'consumer#instance.device:';
-
-let clients = [
-  { key: 'cursor', name: 'Cursor', detected: true, installable: true, supports_skills: true },
-  { key: 'vscode', name: 'VS Code', detected: true, installable: true, supports_skills: false }
-];
-
-let checkInBody = (overrides: Record<string, unknown> = {}) => ({
-  installation_id: uniqueId('installation-0123456789'),
-  name: 'E2E MacBook',
-  os: 'macos',
-  arch: 'aarch64',
-  app_version: '0.2.0',
-  clients,
-  ...overrides
-});
-
-let signInDesktop = async (org: BootstrappedOrganization, portalId: string) => {
-  let email = uniqueEmail('desktop');
-  let user = await db.user.findUniqueOrThrow({
-    where: { id: (await bootstrapUser({ email })).id }
-  });
-  let profile = await createConsumerProfile(org, portalId, { email });
-  let consumerProfile = await db.consumerProfile.findUniqueOrThrow({
-    where: { id: profile.id }
-  });
-  await db.consumer.update({
-    where: { oid: consumerProfile.consumerOid },
-    data: { userOid: user.oid }
-  });
-
-  if (!(await oauthApplicationService.getCliAuthOAuthApplication())) {
-    await oauthApplicationService.upsertCliAuthOAuthApplication();
-  }
-
-  let request = await oauthAuthorizationService.createCliAuthAuthorizationRequest({
-    context: testContext(),
-    subjectType: 'consumer'
-  });
-  await oauthAuthorizationService.acceptOAuthAuthorizationRequest({
-    oauthAuthorizationRequest: request,
-    user,
-    organizationId: org.ids.organizationId,
-    consumerProfileId: profile.id,
-    context: testContext()
-  });
-  let exchanged = await oauthAuthorizationService.exchangeCliAuthToken({
-    token: request.deviceCode!
-  });
-
-  return {
-    profile,
-    oauthToken: exchanged.oauthToken,
-    client: rest(metorialEndpoints().api, {
-      apiKey: exchanged.oauthToken.accessToken,
-      version: API_VERSIONS.magnetar
-    })
-  };
-};
 
 let dropDeviceScopes = async (oauthToken: { oauthAuthorizationOid: bigint }) => {
   let authorization = await db.oAuthAuthorization.findUniqueOrThrow({
@@ -275,6 +210,65 @@ describe('api-core consumer: devices', () => {
     let serialized = JSON.stringify(updated);
     expect(serialized).not.toContain(desktop.oauthToken.accessToken);
     expect(serialized).not.toContain(desktop.oauthToken.refreshToken!);
+  });
+
+  it('validates the reported skills and keeps the stored list when the app leaves it out', async () => {
+    let portal = await createPortal(org);
+    let desktop = await signInDesktop(org, portal.id);
+    let body = checkInBody();
+    let device = expectOk(await desktop.client.post('/consumer/devices/check-in', body));
+    let row = await db.consumerDevice.findUniqueOrThrow({ where: { id: device.id } });
+    let stored = () => db.consumerDeviceSkill.count({ where: { consumerDeviceOid: row.oid } });
+
+    for (let skills of [
+      Array.from({ length: 501 }, (_, i) => ({ skill_id: `skl_${i}`, name: `skill-${i}` })),
+      [{ skill_id: 'skl_1', name: '../escape' }],
+      [{ skill_id: 'skl_1', name: 'a'.repeat(65) }],
+      [{ skill_id: 'mgsr_1', name: 'billing' }]
+    ]) {
+      expectError(
+        await desktop.client.post('/consumer/devices/check-in', { ...body, skills }),
+        400,
+        'invalid_data'
+      );
+    }
+
+    expectOk(
+      await desktop.client.post('/consumer/devices/check-in', {
+        ...body,
+        skills: [{ skill_id: 'skl_0000000000000000000000', name: 'unknown' }]
+      })
+    );
+    expect(await stored()).toBe(0);
+
+    let fixture = await loadOrganizationFixture(org.ids);
+    let skill = await db.skill.create({
+      data: {
+        id: await ID.generateId('skill'),
+        name: uniqueId('device-skill'),
+        storeId: uniqueId('store'),
+        skillEntityId: uniqueId('entity'),
+        organizationOid: fixture.organization.oid,
+        projectOid: fixture.project.oid,
+        instanceOid: fixture.instance.oid
+      }
+    });
+    await db.consumerDeviceSkill.create({
+      data: {
+        id: await ID.generateId('consumerDeviceSkill'),
+        name: 'billing',
+        consumerDeviceOid: row.oid,
+        skillOid: skill.oid,
+        instanceOid: fixture.instance.oid
+      }
+    });
+
+    let checkedIn = expectOk(await desktop.client.post('/consumer/devices/check-in', body));
+    expect(checkedIn).not.toHaveProperty('skills');
+    expect(await stored()).toBe(1);
+
+    expectOk(await desktop.client.post('/consumer/devices/check-in', { ...body, skills: [] }));
+    expect(await stored()).toBe(0);
   });
 
   it('keeps devices to the consumer profile that enrolled them', async () => {
@@ -495,5 +489,30 @@ describe('api-core consumer: devices', () => {
     );
     expect(revoked.status).toBe('revoked');
     expectError(await org.clients.instance.post(`/consumer-devices/${device.id}/revoke`), 412);
+  });
+});
+
+describe('api-core consumer: device history import window', () => {
+  let org = useOrganization();
+
+  it('tells the device how many days back history import goes', async () => {
+    let portal = await createPortal(org);
+    let desktop = await signInDesktop(org, portal.id);
+
+    let before = expectOk(
+      await desktop.client.post('/consumer/devices/check-in', checkInBody())
+    );
+    expect(before.telemetry).toMatchObject({ history_import: false, history_import_days: 90 });
+
+    expectOk(
+      await org.clients.rest.patch(agentTrackingSettingsPaths(org.ids).organization, {
+        desktop: { history_import: true, history_import_days: 45 }
+      })
+    );
+
+    let after = expectOk(
+      await desktop.client.post('/consumer/devices/check-in', checkInBody())
+    );
+    expect(after.telemetry).toMatchObject({ history_import: true, history_import_days: 45 });
   });
 });
