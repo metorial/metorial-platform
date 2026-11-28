@@ -1235,7 +1235,7 @@ class ConsumerAccessServiceImpl {
     // own, so the revocations it cascades are attributed to the job that made them.
     let auditScope = createSystemAuditScope({
       organization,
-      job: 'consumerAccess/reconcileSkillPlugin'
+      job: 'consumer_access_skill_plugin_reconciliation'
     });
 
     for (let consumerAccess of remainingAccesses) {

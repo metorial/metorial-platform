@@ -340,7 +340,7 @@ class providerSetupSessionInternalServiceImpl {
       };
     } else {
       let eventBase = await getSubspaceSystemProviderEventBase({
-        job: 'subspace/providerSetupSession',
+        job: 'provider_setup',
         instanceOid: d.environment.instanceOid
       });
       await Fabric.fire('provider.auth_config.created:before', eventBase);
@@ -422,7 +422,7 @@ class providerSetupSessionInternalServiceImpl {
     checkProviderMatch(d.provider, d.providerDeployment);
 
     let eventBase = await getSubspaceSystemProviderEventBase({
-      job: 'subspace/providerSetupSession',
+      job: 'provider_setup',
       instanceOid: d.environment.instanceOid
     });
     await Fabric.fire('provider.config.created:before', eventBase);
@@ -719,7 +719,7 @@ class providerSetupSessionInternalServiceImpl {
 
           let identityCredential = await (async () => {
             let eventBase = await getSubspaceSystemProviderEventBase({
-              job: 'subspace/providerSetupSession',
+              job: 'provider_setup',
               instanceOid: environment.instanceOid
             });
             await Fabric.fire('identity.credential.created:before', eventBase);

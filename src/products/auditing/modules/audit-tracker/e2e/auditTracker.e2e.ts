@@ -104,7 +104,7 @@ describe('module-audit-tracker recording', () => {
         scope: createSystemAuditScope({
           organization: fixture.organization,
           instance: fixture.instance,
-          job: 'e2e/audit/job',
+          job: 'system',
           metadata: { attempt: 2 },
           context: { ip: '10.0.0.1', ua }
         }),

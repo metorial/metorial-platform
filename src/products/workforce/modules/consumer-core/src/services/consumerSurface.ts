@@ -432,7 +432,7 @@ class ConsumerSurfaceServiceImpl {
           auditScope: createSystemAuditScope({
             organization: org,
             instance: d.instance,
-            job: 'consumerSurface/ensureInternal'
+            job: 'consumer_surface_provisioning'
           }),
           input: {
             name: d.name,

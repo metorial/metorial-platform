@@ -76,7 +76,7 @@ export let consumerGroupArchivedQueueProcessor = consumerGroupArchivedQueue.proc
 
     let auditScope = createSystemAuditScope({
       organization: consumerGroup.surface.organization,
-      job: 'consumerGroup/archivedCleanup'
+      job: 'consumer_group_cleanup'
     });
 
     for (let consumerAccess of consumerAccesses) {

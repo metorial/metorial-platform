@@ -211,7 +211,7 @@ class InternalSecurityUsageReviewRunnerServiceImpl {
     let tier = getUsageReviewTier();
     let eventBase = d.gate.billing
       ? await getSubspaceSystemProviderEventBase({
-          job: 'security-review',
+          job: 'security_review',
           instanceOid: d.gate.billing.instanceOid
         })
       : null;

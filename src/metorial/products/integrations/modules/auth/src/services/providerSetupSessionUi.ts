@@ -103,7 +103,7 @@ class providerSetupSessionUiServiceImpl {
     toolFilters?: PrismaJson.ToolFilter | null;
   }) {
     let eventBase = await getSubspaceSystemProviderEventBase({
-      job: 'subspace/providerSetupSession',
+      job: 'provider_setup',
       instanceOid: d.config.instanceOid
     });
     await Fabric.fire('provider.config.created:before', eventBase);

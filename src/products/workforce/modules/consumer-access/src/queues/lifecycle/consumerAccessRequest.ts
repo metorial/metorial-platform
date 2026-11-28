@@ -77,7 +77,7 @@ export let consumerAccessRequestUpdatedQueueProcessor =
 
     let auditScope = createSystemAuditScope({
       organization: consumerAccessRequest.surface.organization,
-      job: 'consumerAccessRequest/approved'
+      job: 'consumer_access_request_approval'
     });
 
     if (

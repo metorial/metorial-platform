@@ -168,7 +168,7 @@ class publicMcpServerGrantServiceImpl {
     let eventBase =
       d.eventBase ??
       (await getSubspaceSystemProviderEventBase({
-        job: 'subspace/publicMcpGrant',
+        job: 'public_mcp_grant',
         instanceOid: d.grant.instanceOid
       }));
 

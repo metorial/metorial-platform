@@ -76,7 +76,7 @@ class providerOAuthSetupInternalServiceImpl {
         if (record.slateAuthConfig || record.shuttleAuthConfig) {
           if (!authConfig) {
             let eventBase = await getSubspaceSystemProviderEventBase({
-              job: 'subspace/providerOAuthSetup',
+              job: 'provider_oauth_setup',
               instanceOid: providerOAuthSetup.environment.instanceOid
             });
             await Fabric.fire('provider.auth_config.created:before', eventBase);

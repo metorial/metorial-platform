@@ -152,7 +152,7 @@ export let magicMcpEndpointServerAccessRevokedSingleQueueProcessor =
         auditScope: createSystemAuditScope({
           organization: { oid: profile.organizationOid },
           instance: { oid: endpoint.instanceOid },
-          job: 'magicMcp/endpointServerAccessRevoked'
+          job: 'magic_mcp_endpoint_access_revocation'
         })
       });
     } catch (error) {

@@ -6,7 +6,7 @@ import {
 } from '@lowerdeck/error';
 import { generateCustomId } from '@lowerdeck/id';
 import { Service } from '@lowerdeck/service';
-import type { AuditScope } from '@metorial/audit-scope';
+import { createSystemAuditActor, type AuditScope } from '@metorial/audit-scope';
 import {
   db,
   Organization,
@@ -48,7 +48,7 @@ let consumerOAuthAuditScope = (d: {
   instanceOid: d.consumerSurface.instanceOid,
   actor: d.consumerProfile
     ? { type: 'consumer_profile', id: d.consumerProfile.id }
-    : { type: 'system', id: 'consumerOAuth/tokenExchange' },
+    : createSystemAuditActor({ job: 'consumer_oauth_token_exchange' }),
   context: { ip: '' }
 });
 
