@@ -1,12 +1,10 @@
-import { createCron } from '@lowerdeck/cron';
-import { combineQueueProcessors, createQueue, dailyPacedDelay } from '@lowerdeck/queue';
+import { createBackfill } from '@lowerdeck/backfill';
+import { combineQueueProcessors } from '@lowerdeck/queue';
 import { db } from '@metorial-subspace/db';
 import { metorialDb } from '@metorial-subspace/module-tenant';
 import { env } from '../../env';
 
-let OWNER_RECONCILE_BATCH_SIZE = 500;
-
-let singleWorkerOpts = { concurrency: 5, limiter: { max: 20, duration: 1000 } };
+let itemOpts = { concurrency: 5, limiter: { max: 20, duration: 1000 } };
 
 let resolveConsumerOwnerActorOid = async (d: {
   instanceOid: bigint | null;
@@ -100,73 +98,48 @@ let resolveProviderSetupSessionOwnerActorOid = async (providerSetupSessionOid: b
   );
 };
 
-export let ownerActorReconcileCron = createCron(
-  {
-    name: 'sub/int/cron/ownerActorReconcile',
-    cron: '45 * * * *',
-    redisUrl: env.service.REDIS_URL
-  },
-  async () => {
-    await reconcileIntegrationInstanceActorsManyQueue.add({});
-    await reconcileIntegrationSetupSessionOwnersManyQueue.add({});
-    await reconcileProviderSetupSessionOwnersManyQueue.add({});
-    await reconcileProviderConfigOwnersManyQueue.add({});
-    await reconcileProviderAuthConfigOwnersManyQueue.add({});
-    await reconcileMagicMcpServerBackingIdentitiesManyQueue.add({});
-  }
-);
+type OwnerReconcileResult = 'processed' | 'skipped';
 
-export let reconcileIntegrationInstanceActorsManyQueue = createQueue<{ cursor?: string }>({
-  name: 'sub/int/ownerActor/integrationInstance/many',
-  redisUrl: env.service.REDIS_URL,
-  workerOpts: { concurrency: 1 }
-});
+let createOwnerActorBackfill = (spec: {
+  key: string;
+  listCandidateIds: (cursor: string | undefined, take: number) => Promise<string[]>;
+  reconcile: (id: string) => Promise<OwnerReconcileResult>;
+}) =>
+  createBackfill({
+    db,
+    key: `sub/int/ownerActor/${spec.key}/v1`,
+    redisUrl: env.service.REDIS_URL,
+    start: 'auto',
+    item: itemOpts,
+    scan: async ({ cursor, take }) => {
+      let ids = await spec.listCandidateIds(cursor, take);
+      return { items: ids.map(id => ({ id })) };
+    },
+    process: item => spec.reconcile(item.id)
+  });
 
-export let reconcileIntegrationInstanceActorsManyQueueProcessor =
-  reconcileIntegrationInstanceActorsManyQueue.process(async data => {
-    let integrationInstances = await db.integrationInstance.findMany({
+export let reconcileIntegrationInstanceActorsBackfill = createOwnerActorBackfill({
+  key: 'integrationInstance',
+  listCandidateIds: async (cursor, take) => {
+    let rows = await db.integrationInstance.findMany({
       where: {
         identityActorOid: null,
         integrationSetupSessions: {
           some: { privateMetadata: { path: ['$owner'], equals: 'consumer' } }
         },
-        id: data.cursor ? { gt: data.cursor } : undefined
+        id: cursor ? { gt: cursor } : undefined
       },
       orderBy: { id: 'asc' },
-      take: OWNER_RECONCILE_BATCH_SIZE,
+      take,
       select: { id: true }
     });
-    if (!integrationInstances.length) return;
-
-    await reconcileIntegrationInstanceActorQueue.addManyWithOps(
-      integrationInstances.map(integrationInstance => ({
-        data: { integrationInstanceId: integrationInstance.id },
-        opts: { id: integrationInstance.id }
-      }))
-    );
-
-    if (integrationInstances.length === OWNER_RECONCILE_BATCH_SIZE) {
-      await reconcileIntegrationInstanceActorsManyQueue.add(
-        { cursor: integrationInstances[integrationInstances.length - 1]!.id },
-        dailyPacedDelay()
-      );
-    }
-  });
-
-export let reconcileIntegrationInstanceActorQueue = createQueue<{
-  integrationInstanceId: string;
-}>({
-  name: 'sub/int/ownerActor/integrationInstance/single',
-  redisUrl: env.service.REDIS_URL,
-  workerOpts: singleWorkerOpts
-});
-
-// Writes the row directly instead of firing integrationInstance.updated, so linked session
-// templates (and the sessions they spawn) only pick the actor up on the instance's next update.
-export let reconcileIntegrationInstanceActorQueueProcessor =
-  reconcileIntegrationInstanceActorQueue.process(async data => {
+    return rows.map(row => row.id);
+  },
+  // Writes the row directly instead of firing integrationInstance.updated, so linked session
+  // templates (and the sessions they spawn) only pick the actor up on the instance's next update.
+  reconcile: async id => {
     let integrationInstance = await db.integrationInstance.findUnique({
-      where: { id: data.integrationInstanceId },
+      where: { id },
       select: {
         oid: true,
         tenantOid: true,
@@ -180,42 +153,39 @@ export let reconcileIntegrationInstanceActorQueueProcessor =
         }
       }
     });
-    if (!integrationInstance || integrationInstance.identityActorOid) return;
+    if (!integrationInstance || integrationInstance.identityActorOid) return 'skipped';
 
     let setupSession = integrationInstance.integrationSetupSessions[0];
-    if (!setupSession) return;
+    if (!setupSession) return 'skipped';
 
     let identityActorOid = await resolveConsumerOwnerActorOid(setupSession);
-    if (!identityActorOid) return;
+    if (!identityActorOid) return 'skipped';
 
     let identityActor = await db.identityActor.findUnique({
       where: { oid: identityActorOid },
       select: { tenantOid: true }
     });
-    if (identityActor?.tenantOid !== integrationInstance.tenantOid) return;
+    if (identityActor?.tenantOid !== integrationInstance.tenantOid) return 'skipped';
 
     if (
       integrationInstance.identity &&
       integrationInstance.identity.actorOid !== identityActorOid
     ) {
-      return;
+      return 'skipped';
     }
 
     await db.integrationInstance.updateMany({
       where: { oid: integrationInstance.oid, identityActorOid: null },
       data: { identityActorOid }
     });
-  });
-
-export let reconcileIntegrationSetupSessionOwnersManyQueue = createQueue<{ cursor?: string }>({
-  name: 'sub/int/ownerActor/integrationSetupSession/many',
-  redisUrl: env.service.REDIS_URL,
-  workerOpts: { concurrency: 1 }
+    return 'processed';
+  }
 });
 
-export let reconcileIntegrationSetupSessionOwnersManyQueueProcessor =
-  reconcileIntegrationSetupSessionOwnersManyQueue.process(async data => {
-    let sessions = await db.integrationSetupSession.findMany({
+export let reconcileIntegrationSetupSessionOwnersBackfill = createOwnerActorBackfill({
+  key: 'integrationSetupSession',
+  listCandidateIds: async (cursor, take) => {
+    let rows = await db.integrationSetupSession.findMany({
       where: {
         ownerActorOid: null,
         isSystemOwned: false,
@@ -223,63 +193,36 @@ export let reconcileIntegrationSetupSessionOwnersManyQueueProcessor =
           { integrationInstance: { identityActorOid: { not: null } } },
           { privateMetadata: { path: ['$owner'], equals: 'consumer' } }
         ],
-        id: data.cursor ? { gt: data.cursor } : undefined
+        id: cursor ? { gt: cursor } : undefined
       },
       orderBy: { id: 'asc' },
-      take: OWNER_RECONCILE_BATCH_SIZE,
+      take,
       select: { id: true }
     });
-    if (!sessions.length) return;
-
-    await reconcileIntegrationSetupSessionOwnerQueue.addManyWithOps(
-      sessions.map(session => ({
-        data: { integrationSetupSessionId: session.id },
-        opts: { id: session.id }
-      }))
-    );
-
-    if (sessions.length === OWNER_RECONCILE_BATCH_SIZE) {
-      await reconcileIntegrationSetupSessionOwnersManyQueue.add(
-        { cursor: sessions[sessions.length - 1]!.id },
-        dailyPacedDelay()
-      );
-    }
-  });
-
-export let reconcileIntegrationSetupSessionOwnerQueue = createQueue<{
-  integrationSetupSessionId: string;
-}>({
-  name: 'sub/int/ownerActor/integrationSetupSession/single',
-  redisUrl: env.service.REDIS_URL,
-  workerOpts: singleWorkerOpts
-});
-
-export let reconcileIntegrationSetupSessionOwnerQueueProcessor =
-  reconcileIntegrationSetupSessionOwnerQueue.process(async data => {
+    return rows.map(row => row.id);
+  },
+  reconcile: async id => {
     let session = await db.integrationSetupSession.findUnique({
-      where: { id: data.integrationSetupSessionId },
+      where: { id },
       select: { oid: true, ...integrationSetupSessionOwnerSelect }
     });
-    if (!session || session.ownerActorOid) return;
+    if (!session || session.ownerActorOid) return 'skipped';
 
     let ownerActorOid = await resolveIntegrationSetupSessionOwnerActorOid(session);
-    if (!ownerActorOid) return;
+    if (!ownerActorOid) return 'skipped';
 
     await db.integrationSetupSession.updateMany({
       where: { oid: session.oid, ownerActorOid: null, isSystemOwned: false },
       data: { ownerActorOid }
     });
-  });
-
-export let reconcileProviderSetupSessionOwnersManyQueue = createQueue<{ cursor?: string }>({
-  name: 'sub/int/ownerActor/providerSetupSession/many',
-  redisUrl: env.service.REDIS_URL,
-  workerOpts: { concurrency: 1 }
+    return 'processed';
+  }
 });
 
-export let reconcileProviderSetupSessionOwnersManyQueueProcessor =
-  reconcileProviderSetupSessionOwnersManyQueue.process(async data => {
-    let sessions = await db.providerSetupSession.findMany({
+export let reconcileProviderSetupSessionOwnersBackfill = createOwnerActorBackfill({
+  key: 'providerSetupSession',
+  listCandidateIds: async (cursor, take) => {
+    let rows = await db.providerSetupSession.findMany({
       where: {
         ownerActorOid: null,
         isSystemOwned: false,
@@ -288,63 +231,36 @@ export let reconcileProviderSetupSessionOwnersManyQueueProcessor =
           { integrationSetupSessionProviderOid: { not: null } },
           { privateMetadata: { path: ['$owner'], equals: 'consumer' } }
         ],
-        id: data.cursor ? { gt: data.cursor } : undefined
+        id: cursor ? { gt: cursor } : undefined
       },
       orderBy: { id: 'asc' },
-      take: OWNER_RECONCILE_BATCH_SIZE,
+      take,
       select: { id: true }
     });
-    if (!sessions.length) return;
-
-    await reconcileProviderSetupSessionOwnerQueue.addManyWithOps(
-      sessions.map(session => ({
-        data: { providerSetupSessionId: session.id },
-        opts: { id: session.id }
-      }))
-    );
-
-    if (sessions.length === OWNER_RECONCILE_BATCH_SIZE) {
-      await reconcileProviderSetupSessionOwnersManyQueue.add(
-        { cursor: sessions[sessions.length - 1]!.id },
-        dailyPacedDelay()
-      );
-    }
-  });
-
-export let reconcileProviderSetupSessionOwnerQueue = createQueue<{
-  providerSetupSessionId: string;
-}>({
-  name: 'sub/int/ownerActor/providerSetupSession/single',
-  redisUrl: env.service.REDIS_URL,
-  workerOpts: singleWorkerOpts
-});
-
-export let reconcileProviderSetupSessionOwnerQueueProcessor =
-  reconcileProviderSetupSessionOwnerQueue.process(async data => {
+    return rows.map(row => row.id);
+  },
+  reconcile: async id => {
     let session = await db.providerSetupSession.findUnique({
-      where: { id: data.providerSetupSessionId },
+      where: { id },
       select: { oid: true, ownerActorOid: true }
     });
-    if (!session || session.ownerActorOid) return;
+    if (!session || session.ownerActorOid) return 'skipped';
 
     let ownerActorOid = await resolveProviderSetupSessionOwnerActorOid(session.oid);
-    if (!ownerActorOid) return;
+    if (!ownerActorOid) return 'skipped';
 
     await db.providerSetupSession.updateMany({
       where: { oid: session.oid, ownerActorOid: null, isSystemOwned: false },
       data: { ownerActorOid }
     });
-  });
-
-export let reconcileProviderConfigOwnersManyQueue = createQueue<{ cursor?: string }>({
-  name: 'sub/int/ownerActor/providerConfig/many',
-  redisUrl: env.service.REDIS_URL,
-  workerOpts: { concurrency: 1 }
+    return 'processed';
+  }
 });
 
-export let reconcileProviderConfigOwnersManyQueueProcessor =
-  reconcileProviderConfigOwnersManyQueue.process(async data => {
-    let configs = await db.providerConfig.findMany({
+export let reconcileProviderConfigOwnersBackfill = createOwnerActorBackfill({
+  key: 'providerConfig',
+  listCandidateIds: async (cursor, take) => {
+    let rows = await db.providerConfig.findMany({
       where: {
         ownerActorOid: null,
         isSystemOwned: false,
@@ -354,39 +270,17 @@ export let reconcileProviderConfigOwnersManyQueueProcessor =
           { providerSetupSessions: { some: {} } },
           { owningIntegrationInstanceProviderOid: { not: null } }
         ],
-        id: data.cursor ? { gt: data.cursor } : undefined
+        id: cursor ? { gt: cursor } : undefined
       },
       orderBy: { id: 'asc' },
-      take: OWNER_RECONCILE_BATCH_SIZE,
+      take,
       select: { id: true }
     });
-    if (!configs.length) return;
-
-    await reconcileProviderConfigOwnerQueue.addManyWithOps(
-      configs.map(config => ({
-        data: { providerConfigId: config.id },
-        opts: { id: config.id }
-      }))
-    );
-
-    if (configs.length === OWNER_RECONCILE_BATCH_SIZE) {
-      await reconcileProviderConfigOwnersManyQueue.add(
-        { cursor: configs[configs.length - 1]!.id },
-        dailyPacedDelay()
-      );
-    }
-  });
-
-export let reconcileProviderConfigOwnerQueue = createQueue<{ providerConfigId: string }>({
-  name: 'sub/int/ownerActor/providerConfig/single',
-  redisUrl: env.service.REDIS_URL,
-  workerOpts: singleWorkerOpts
-});
-
-export let reconcileProviderConfigOwnerQueueProcessor =
-  reconcileProviderConfigOwnerQueue.process(async data => {
+    return rows.map(row => row.id);
+  },
+  reconcile: async id => {
     let config = await db.providerConfig.findUnique({
-      where: { id: data.providerConfigId },
+      where: { id },
       select: {
         oid: true,
         ownerActorOid: true,
@@ -400,7 +294,7 @@ export let reconcileProviderConfigOwnerQueueProcessor =
         }
       }
     });
-    if (!config || config.ownerActorOid) return;
+    if (!config || config.ownerActorOid) return 'skipped';
 
     let creatingSession = config.providerSetupSessions[0];
     let ownerActorOid =
@@ -408,23 +302,20 @@ export let reconcileProviderConfigOwnerQueueProcessor =
         ? await resolveProviderSetupSessionOwnerActorOid(creatingSession.oid)
         : null) ??
       config.owningIntegrationInstanceProvider?.integrationInstance.identityActorOid;
-    if (!ownerActorOid) return;
+    if (!ownerActorOid) return 'skipped';
 
     await db.providerConfig.updateMany({
       where: { oid: config.oid, ownerActorOid: null, isSystemOwned: false },
       data: { ownerActorOid }
     });
-  });
-
-export let reconcileProviderAuthConfigOwnersManyQueue = createQueue<{ cursor?: string }>({
-  name: 'sub/int/ownerActor/providerAuthConfig/many',
-  redisUrl: env.service.REDIS_URL,
-  workerOpts: { concurrency: 1 }
+    return 'processed';
+  }
 });
 
-export let reconcileProviderAuthConfigOwnersManyQueueProcessor =
-  reconcileProviderAuthConfigOwnersManyQueue.process(async data => {
-    let authConfigs = await db.providerAuthConfig.findMany({
+export let reconcileProviderAuthConfigOwnersBackfill = createOwnerActorBackfill({
+  key: 'providerAuthConfig',
+  listCandidateIds: async (cursor, take) => {
+    let rows = await db.providerAuthConfig.findMany({
       where: {
         ownerActorOid: null,
         isSystemOwned: false,
@@ -433,41 +324,17 @@ export let reconcileProviderAuthConfigOwnersManyQueueProcessor =
           { providerSetupSession: { isNot: null } },
           { owningIntegrationInstanceProviderOid: { not: null } }
         ],
-        id: data.cursor ? { gt: data.cursor } : undefined
+        id: cursor ? { gt: cursor } : undefined
       },
       orderBy: { id: 'asc' },
-      take: OWNER_RECONCILE_BATCH_SIZE,
+      take,
       select: { id: true }
     });
-    if (!authConfigs.length) return;
-
-    await reconcileProviderAuthConfigOwnerQueue.addManyWithOps(
-      authConfigs.map(authConfig => ({
-        data: { providerAuthConfigId: authConfig.id },
-        opts: { id: authConfig.id }
-      }))
-    );
-
-    if (authConfigs.length === OWNER_RECONCILE_BATCH_SIZE) {
-      await reconcileProviderAuthConfigOwnersManyQueue.add(
-        { cursor: authConfigs[authConfigs.length - 1]!.id },
-        dailyPacedDelay()
-      );
-    }
-  });
-
-export let reconcileProviderAuthConfigOwnerQueue = createQueue<{
-  providerAuthConfigId: string;
-}>({
-  name: 'sub/int/ownerActor/providerAuthConfig/single',
-  redisUrl: env.service.REDIS_URL,
-  workerOpts: singleWorkerOpts
-});
-
-export let reconcileProviderAuthConfigOwnerQueueProcessor =
-  reconcileProviderAuthConfigOwnerQueue.process(async data => {
+    return rows.map(row => row.id);
+  },
+  reconcile: async id => {
     let authConfig = await db.providerAuthConfig.findUnique({
-      where: { id: data.providerAuthConfigId },
+      where: { id },
       select: {
         oid: true,
         ownerActorOid: true,
@@ -477,99 +344,69 @@ export let reconcileProviderAuthConfigOwnerQueueProcessor =
         }
       }
     });
-    if (!authConfig || authConfig.ownerActorOid) return;
+    if (!authConfig || authConfig.ownerActorOid) return 'skipped';
 
     let ownerActorOid =
       (authConfig.providerSetupSession
         ? await resolveProviderSetupSessionOwnerActorOid(authConfig.providerSetupSession.oid)
         : null) ??
       authConfig.owningIntegrationInstanceProvider?.integrationInstance.identityActorOid;
-    if (!ownerActorOid) return;
+    if (!ownerActorOid) return 'skipped';
 
     await db.providerAuthConfig.updateMany({
       where: { oid: authConfig.oid, ownerActorOid: null, isSystemOwned: false },
       data: { ownerActorOid }
     });
-  });
-
-export let reconcileMagicMcpServerBackingIdentitiesManyQueue = createQueue<{
-  cursor?: string;
-}>({
-  name: 'sub/int/ownerActor/magicMcpServerBacking/many',
-  redisUrl: env.service.REDIS_URL,
-  workerOpts: { concurrency: 1 }
+    return 'processed';
+  }
 });
 
-export let reconcileMagicMcpServerBackingIdentitiesManyQueueProcessor =
-  reconcileMagicMcpServerBackingIdentitiesManyQueue.process(async data => {
-    let backings = await db.magicMcpServerBacking.findMany({
+export let reconcileMagicMcpServerBackingIdentitiesBackfill = createOwnerActorBackfill({
+  key: 'magicMcpServerBacking',
+  listCandidateIds: async (cursor, take) => {
+    let rows = await db.magicMcpServerBacking.findMany({
       where: {
         identityOid: null,
         integrationInstance: { identityOid: { not: null } },
-        id: data.cursor ? { gt: data.cursor } : undefined
+        id: cursor ? { gt: cursor } : undefined
       },
       orderBy: { id: 'asc' },
-      take: OWNER_RECONCILE_BATCH_SIZE,
+      take,
       select: { id: true }
     });
-    if (!backings.length) return;
-
-    await reconcileMagicMcpServerBackingIdentityQueue.addManyWithOps(
-      backings.map(backing => ({
-        data: { magicMcpServerBackingId: backing.id },
-        opts: { id: backing.id }
-      }))
-    );
-
-    if (backings.length === OWNER_RECONCILE_BATCH_SIZE) {
-      await reconcileMagicMcpServerBackingIdentitiesManyQueue.add(
-        { cursor: backings[backings.length - 1]!.id },
-        dailyPacedDelay()
-      );
-    }
-  });
-
-export let reconcileMagicMcpServerBackingIdentityQueue = createQueue<{
-  magicMcpServerBackingId: string;
-}>({
-  name: 'sub/int/ownerActor/magicMcpServerBacking/single',
-  redisUrl: env.service.REDIS_URL,
-  workerOpts: singleWorkerOpts
-});
-
-export let reconcileMagicMcpServerBackingIdentityQueueProcessor =
-  reconcileMagicMcpServerBackingIdentityQueue.process(async data => {
+    return rows.map(row => row.id);
+  },
+  reconcile: async id => {
     let backing = await db.magicMcpServerBacking.findUnique({
-      where: { id: data.magicMcpServerBackingId },
+      where: { id },
       select: {
         oid: true,
         identityOid: true,
         integrationInstance: { select: { identityOid: true } }
       }
     });
-    if (!backing || backing.identityOid) return;
+    if (!backing || backing.identityOid) return 'skipped';
 
     let identityOid = backing.integrationInstance?.identityOid;
-    if (!identityOid) return;
+    if (!identityOid) return 'skipped';
 
     await db.magicMcpServerBacking.updateMany({
       where: { oid: backing.oid, identityOid: null },
       data: { identityOid }
     });
-  });
+    return 'processed';
+  }
+});
 
-export let ownerActorQueues = combineQueueProcessors([
-  ownerActorReconcileCron,
-  reconcileIntegrationInstanceActorsManyQueueProcessor,
-  reconcileIntegrationInstanceActorQueueProcessor,
-  reconcileIntegrationSetupSessionOwnersManyQueueProcessor,
-  reconcileIntegrationSetupSessionOwnerQueueProcessor,
-  reconcileProviderSetupSessionOwnersManyQueueProcessor,
-  reconcileProviderSetupSessionOwnerQueueProcessor,
-  reconcileProviderConfigOwnersManyQueueProcessor,
-  reconcileProviderConfigOwnerQueueProcessor,
-  reconcileProviderAuthConfigOwnersManyQueueProcessor,
-  reconcileProviderAuthConfigOwnerQueueProcessor,
-  reconcileMagicMcpServerBackingIdentitiesManyQueueProcessor,
-  reconcileMagicMcpServerBackingIdentityQueueProcessor
-]);
+export let ownerActorBackfills = [
+  reconcileIntegrationInstanceActorsBackfill,
+  reconcileIntegrationSetupSessionOwnersBackfill,
+  reconcileProviderSetupSessionOwnersBackfill,
+  reconcileProviderConfigOwnersBackfill,
+  reconcileProviderAuthConfigOwnersBackfill,
+  reconcileMagicMcpServerBackingIdentitiesBackfill
+];
+
+export let ownerActorQueues = combineQueueProcessors(
+  ownerActorBackfills.map(backfill => backfill.processor)
+);

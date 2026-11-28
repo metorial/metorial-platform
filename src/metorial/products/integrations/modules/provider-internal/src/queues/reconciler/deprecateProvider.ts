@@ -1,76 +1,49 @@
-import { createQueue, dailyPacedDelay, QueueRetryError } from '@lowerdeck/queue';
+import { createBackfill } from '@lowerdeck/backfill';
+import { QueueRetryError } from '@lowerdeck/queue';
 import { db } from '@metorial-subspace/db';
 import { env } from '../../env';
 import { providerInternalService } from '../../services/provider';
 
-let DEPRECATE_PROVIDER_BATCH_SIZE = 500;
-
-export let startDockerProviderDeprecation = async () => {
-  await deprecateDockerProviderManyQueue.add({});
+let dockerProviderWhere = {
+  ownerTenantOid: null,
+  isDeprecated: false,
+  type: {
+    OR: [{ attributes: { path: ['backend'], equals: 'mcp.container' } }]
+  }
 };
 
-let deprecateDockerProviderManyQueue = createQueue<{ cursor?: string }>({
-  name: 'sub/pint/reconcile/provider/deprecate/many',
+export let deprecateDockerProviderBackfill = createBackfill({
+  db,
+  key: 'sub/pint/reconcile/provider/deprecate/v1',
   redisUrl: env.service.REDIS_URL,
-  workerOpts: {
-    concurrency: 1
-  }
-});
-
-export let deprecateDockerProviderManyQueueProcessor =
-  deprecateDockerProviderManyQueue.process(async data => {
-    let providers = await db.provider.findMany({
-      where: {
-        id: data.cursor ? { gt: data.cursor } : undefined,
-        ownerTenantOid: null,
-        isDeprecated: false,
-        type: {
-          OR: [{ attributes: { path: ['backend'], equals: 'mcp.container' } }]
-        }
-      },
+  start: 'manual',
+  item: { concurrency: 5, limiter: { max: 25, duration: 1000 } },
+  scan: async ({ cursor, take }) => ({
+    items: await db.provider.findMany({
+      where: { ...dockerProviderWhere, id: cursor ? { gt: cursor } : undefined },
       orderBy: { id: 'asc' },
-      take: DEPRECATE_PROVIDER_BATCH_SIZE,
+      take,
       select: { id: true }
-    });
-    if (providers.length === 0) return;
-
-    await deprecateDockerProviderSingleQueue.addMany(
-      providers.map(provider => ({
-        providerId: provider.id
-      }))
-    );
-
-    if (providers.length === DEPRECATE_PROVIDER_BATCH_SIZE) {
-      await deprecateDockerProviderManyQueue.add(
-        { cursor: providers[providers.length - 1]!.id },
-        dailyPacedDelay()
-      );
-    }
-  });
-
-let deprecateDockerProviderSingleQueue = createQueue<{ providerId: string }>({
-  name: 'sub/pint/reconcile/provider/deprecate/single',
-  redisUrl: env.service.REDIS_URL,
-  workerOpts: {
-    concurrency: 5,
-    limiter: {
-      max: 25,
-      duration: 1000
-    }
-  }
-});
-
-export let deprecateDockerProviderSingleQueueProcessor =
-  deprecateDockerProviderSingleQueue.process(async data => {
+    })
+  }),
+  count: () => db.provider.count({ where: dockerProviderWhere }),
+  remaining: () => db.provider.count({ where: dockerProviderWhere }),
+  process: async item => {
     let provider = await db.provider.findFirst({
-      where: { id: data.providerId },
+      where: { id: item.id },
       include: { type: true }
     });
     if (!provider) throw new QueueRetryError();
-    if (provider.isDeprecated || provider.ownerTenantOid !== null) return;
+    if (provider.isDeprecated || provider.ownerTenantOid !== null) return 'skipped';
 
     let backend = provider.type.attributes.backend;
-    if (backend !== 'mcp.container') return;
+    if (backend !== 'mcp.container') return 'skipped';
 
     await providerInternalService.deprecateProvider({ provider });
-  });
+    return 'processed';
+  }
+});
+
+export let startDockerProviderDeprecation = async () => {
+  await deprecateDockerProviderBackfill.start();
+};

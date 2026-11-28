@@ -1,105 +1,101 @@
-import { createCron } from '@lowerdeck/cron';
-import { combineQueueProcessors, createQueue, hourlyPacedDelay } from '@lowerdeck/queue';
-import { createQueueCheckpoint } from '@lowerdeck/queue-checkpoint';
+import { createBackfill, createBackfillWatchdog } from '@lowerdeck/backfill';
+import { combineQueueProcessors } from '@lowerdeck/queue';
 import { db } from '@metorial-subspace/db';
 import { env } from '../env';
 import { providerIssueRecorderService } from '../services/providerIssueRecorder';
 
-let PAGE_SIZE = 500;
+// Rows created after the cutoff are attached to issues by the live write paths.
+let BACKFILL_CUTOFF = new Date('2026-11-28T00:00:00.000Z');
 
-let sources = ['session_error', 'auth_config_error', 'protoguard_alert'] as const;
+let itemOpts = { concurrency: 5, limiter: { max: 50, duration: 1000 } };
 
-type BackfillSource = (typeof sources)[number];
+let baseWhere = { issueOid: null, createdAt: { lt: BACKFILL_CUTOFF } };
 
-// The checkpoint only records that the one-time backfill was started; rows created after the
-// cutoff are attached to issues by the live write paths.
-let checkpoint = createQueueCheckpoint({ db, queue: 'sub/pis/backfill' });
+let withCursor = (cursor: string | undefined) => ({
+  ...baseWhere,
+  oid: cursor ? { gt: BigInt(cursor) } : undefined
+});
 
-let providerIssueBackfillCron = createCron(
-  {
-    name: 'sub/pis/backfill/cron',
-    redisUrl: env.service.REDIS_URL,
-    cron: '0 * * * *'
-  },
-  async () => {
-    if (await checkpoint.since()) return;
+let page = (cursor: string | undefined, take: number) => ({
+  select: { oid: true, id: true },
+  orderBy: { oid: 'asc' as const },
+  take,
+  where: withCursor(cursor)
+});
 
-    let cutoff = new Date();
+let toPage = (rows: { oid: bigint; id: string }[]) => ({
+  items: rows.map(row => ({ id: row.id })),
+  cursor: rows.length ? String(rows[rows.length - 1]!.oid) : undefined
+});
 
-    await providerIssueBackfillManyQueue.addMany(
-      sources.map(source => ({ source, cutoff: cutoff.toISOString() }))
-    );
-    await checkpoint.commit(cutoff);
-  }
-);
+let sessionErrorWhere = { ...baseWhere, isProcessing: false };
+let authConfigErrorWhere = { ...baseWhere, isProcessing: false };
 
-let providerIssueBackfillManyQueue = createQueue<{
-  source: BackfillSource;
-  cutoff: string;
-  cursor?: string;
-}>({
-  name: 'sub/pis/backfill/many',
+export let providerIssueSessionErrorBackfill = createBackfill({
+  db,
+  key: 'sub/pis/backfill/sessionError/v1',
   redisUrl: env.service.REDIS_URL,
-  workerOpts: { concurrency: 1 }
-});
-
-let providerIssueBackfillManyProcessor = providerIssueBackfillManyQueue.process(async data => {
-  let where = {
-    issueOid: null,
-    createdAt: { lt: new Date(data.cutoff) },
-    oid: data.cursor ? { gt: BigInt(data.cursor) } : undefined
-  };
-  let page = {
-    where,
-    select: { oid: true, id: true },
-    orderBy: { oid: 'asc' as const },
-    take: PAGE_SIZE
-  };
-
-  let rows =
-    data.source == 'session_error'
-      ? await db.sessionError.findMany({ ...page, where: { ...where, isProcessing: false } })
-      : data.source == 'auth_config_error'
-        ? await db.providerAuthConfigError.findMany({
-            ...page,
-            where: { ...where, isProcessing: false }
-          })
-        : await db.protoGuardAlert.findMany(page);
-
-  if (!rows.length) return;
-
-  await providerIssueBackfillSingleQueue.addManyWithOps(
-    rows.map(row => ({ data: { source: data.source, id: row.id }, opts: { id: row.id } }))
-  );
-
-  if (rows.length == PAGE_SIZE) {
-    await providerIssueBackfillManyQueue.add(
-      { ...data, cursor: String(rows[rows.length - 1]!.oid) },
-      hourlyPacedDelay()
-    );
+  start: 'auto',
+  item: itemOpts,
+  scan: async ({ cursor, take }) =>
+    toPage(
+      await db.sessionError.findMany({
+        ...page(cursor, take),
+        where: { ...withCursor(cursor), isProcessing: false }
+      })
+    ),
+  count: () => db.sessionError.count({ where: sessionErrorWhere }),
+  process: async item => {
+    await providerIssueRecorderService.recordSessionError({ sessionErrorId: item.id });
   }
 });
 
-let providerIssueBackfillSingleQueue = createQueue<{ source: BackfillSource; id: string }>({
-  name: 'sub/pis/backfill/single',
+export let providerIssueAuthConfigErrorBackfill = createBackfill({
+  db,
+  key: 'sub/pis/backfill/authConfigError/v1',
   redisUrl: env.service.REDIS_URL,
-  workerOpts: { concurrency: 5, limiter: { max: 50, duration: 1000 } }
+  start: 'auto',
+  item: itemOpts,
+  scan: async ({ cursor, take }) =>
+    toPage(
+      await db.providerAuthConfigError.findMany({
+        ...page(cursor, take),
+        where: { ...withCursor(cursor), isProcessing: false }
+      })
+    ),
+  count: () => db.providerAuthConfigError.count({ where: authConfigErrorWhere }),
+  process: async item => {
+    await providerIssueRecorderService.recordAuthConfigError({ authConfigErrorId: item.id });
+  }
 });
 
-let providerIssueBackfillSingleProcessor = providerIssueBackfillSingleQueue.process(
-  async data => {
-    if (data.source == 'session_error') {
-      await providerIssueRecorderService.recordSessionError({ sessionErrorId: data.id });
-    } else if (data.source == 'auth_config_error') {
-      await providerIssueRecorderService.recordAuthConfigError({ authConfigErrorId: data.id });
-    } else {
-      await providerIssueRecorderService.recordProtoGuardAlert({ protoGuardAlertId: data.id });
-    }
+export let providerIssueProtoGuardAlertBackfill = createBackfill({
+  db,
+  key: 'sub/pis/backfill/protoGuardAlert/v1',
+  redisUrl: env.service.REDIS_URL,
+  start: 'auto',
+  item: itemOpts,
+  scan: async ({ cursor, take }) =>
+    toPage(await db.protoGuardAlert.findMany(page(cursor, take))),
+  count: () => db.protoGuardAlert.count({ where: baseWhere }),
+  process: async item => {
+    await providerIssueRecorderService.recordProtoGuardAlert({ protoGuardAlertId: item.id });
   }
-);
+});
+
+export let providerIssueBackfills = [
+  providerIssueSessionErrorBackfill,
+  providerIssueAuthConfigErrorBackfill,
+  providerIssueProtoGuardAlertBackfill
+];
+
+let providerIssueBackfillWatchdog = createBackfillWatchdog({
+  name: 'sub/pis/backfill/watchdog',
+  redisUrl: env.service.REDIS_URL,
+  backfills: providerIssueBackfills
+});
 
 export let providerIssueBackfillProcessors = combineQueueProcessors([
-  providerIssueBackfillCron,
-  providerIssueBackfillManyProcessor,
-  providerIssueBackfillSingleProcessor
+  ...providerIssueBackfills.map(backfill => backfill.processor),
+  providerIssueBackfillWatchdog
 ]);

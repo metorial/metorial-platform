@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let { processors, db } = vi.hoisted(() => {
-  let processors = new Map<string, (data: any) => Promise<void>>();
+  let processors = new Map<string, any>();
   let model = () => ({ findMany: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() });
 
   return {
@@ -31,8 +31,11 @@ vi.mock('@lowerdeck/queue', () => ({
   }))
 }));
 
-vi.mock('@lowerdeck/cron', () => ({
-  createCron: vi.fn(() => ({}))
+vi.mock('@lowerdeck/backfill', () => ({
+  createBackfill: vi.fn((options: { key: string }) => {
+    processors.set(options.key, options);
+    return { key: options.key, processor: {} };
+  })
 }));
 
 vi.mock('@metorial-subspace/db', () => ({ db }));
@@ -44,7 +47,7 @@ vi.mock('../src/env', () => ({
 await import('../src/queues/resourceOwner');
 
 let run = (key: string, id = 'res_1') =>
-  processors.get(`sub/int/resourceOwner/${key}/single`)!({ id });
+  processors.get(`sub/int/resourceOwner/${key}/v1`).process({ id });
 
 let consumer = { oid: 500n, type: 'consumer' };
 let person = { oid: 600n, type: 'person' };
@@ -170,7 +173,11 @@ describe('resource owner reconcilers', () => {
   it('queues candidates and pages through them', async () => {
     db.session.findMany.mockResolvedValue([{ id: 'ses_1' }, { id: 'ses_2' }]);
 
-    await processors.get('sub/int/resourceOwner/session/many')!({ cursor: 'ses_0' });
+    let page = await processors
+      .get('sub/int/resourceOwner/session/v1')
+      .scan({ cursor: 'ses_0', take: 500 });
+
+    expect(page.items).toEqual([{ id: 'ses_1' }, { id: 'ses_2' }]);
 
     expect(db.session.findMany).toHaveBeenCalledWith(
       expect.objectContaining({

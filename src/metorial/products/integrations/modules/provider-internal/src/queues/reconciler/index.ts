@@ -1,12 +1,11 @@
 import { combineQueueProcessors } from '@lowerdeck/queue';
-import {
-  deprecateDockerProviderManyQueueProcessor,
-  deprecateDockerProviderSingleQueueProcessor
+import { deprecateDockerProviderBackfill } from './deprecateProvider';
+
+export {
+  deprecateDockerProviderBackfill,
+  startDockerProviderDeprecation
 } from './deprecateProvider';
 
-export { startDockerProviderDeprecation } from './deprecateProvider';
-
 export let reconcilerQueues = combineQueueProcessors([
-  deprecateDockerProviderManyQueueProcessor,
-  deprecateDockerProviderSingleQueueProcessor
+  deprecateDockerProviderBackfill.processor
 ]);
