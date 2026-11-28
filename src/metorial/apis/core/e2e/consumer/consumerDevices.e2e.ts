@@ -462,12 +462,18 @@ describe('api-core consumer: devices', () => {
 
     let sessionId = uniqueId('session');
     let at = new Date(Date.now() - 60_000);
+    let sequence = 0;
     let activation = (name: string, source: string) =>
       claudeCodeEventRecord({
         event: 'skill_activated',
         sessionId,
         at,
-        attributes: { 'skill.name': name, invocation_trigger: 'model', 'skill.source': source }
+        attributes: {
+          'skill.name': name,
+          invocation_trigger: 'model',
+          'skill.source': source,
+          'event.sequence': String(++sequence)
+        }
       });
     let target = { ingestUrl: issued.ingest_url, secret: issued.token };
     await expectIngested(await sendClaudeCodeRequests(target, [claudeRequest({ sessionId })]));

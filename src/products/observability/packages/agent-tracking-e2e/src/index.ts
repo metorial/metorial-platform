@@ -198,6 +198,35 @@ let serviceRequests = async (ids: TrackedIds, range: { from: Date; to: Date }) =
   return (result.rows[0] as { requests?: number } | undefined)?.requests ?? 0;
 };
 
+export let waitForStoredRecords = (
+  ids: TrackedIds,
+  d: { dataset: 'tool_calls' | 'skill_activations'; count: number }
+) =>
+  eventually(
+    async () => {
+      let now = Date.now();
+      let result = await agentTracking().query.run({
+        organizationId: ids.organizationId,
+        scope: { instanceIds: [(await trackedInstance(ids)).id] },
+        query: {
+          atq: '0',
+          dataset: d.dataset,
+          range: {
+            from: new Date(now - 86_400_000).toISOString(),
+            to: new Date(now + 60_000).toISOString()
+          },
+          measures: [d.dataset],
+          labels: false
+        }
+      });
+
+      expect((result.rows[0] as Record<string, number> | undefined)?.[d.dataset] ?? 0).toBe(
+        d.count
+      );
+    },
+    { timeoutMs: 120_000, intervalMs: 1_000 }
+  );
+
 export let ingestFirstUsage = async (
   org: { ids: TrackedIds; clients: { rest: RestClient } },
   requests: ClaudeCodeRequest[]

@@ -17,7 +17,8 @@ import {
   claudeRequest,
   expectIngested,
   ingestFirstUsage,
-  sendClaudeCodeLogs
+  sendClaudeCodeLogs,
+  waitForStoredRecords
 } from '@metorial/agent-tracking-e2e';
 import { ID } from '@metorial/db';
 import { db, loadOrganizationFixture } from '@metorial/e2e/db';
@@ -178,8 +179,15 @@ describe('api-core dashboard: agent tracking tools of ingested usage', () => {
     ]);
 
     let at = new Date(now - 4 * minuteMs);
+    let sequence = 0;
     let record = (event: string, attributes: Record<string, string>) =>
-      claudeCodeEventRecord({ event, sessionId, email, at, attributes });
+      claudeCodeEventRecord({
+        event,
+        sessionId,
+        email,
+        at,
+        attributes: { ...attributes, 'event.sequence': String(++sequence) }
+      });
 
     await expectIngested(
       await sendClaudeCodeLogs({ ingestUrl: source.ingest_url, secret: source.secret }, [
@@ -213,6 +221,9 @@ describe('api-core dashboard: agent tracking tools of ingested usage', () => {
         })
       ])
     );
+
+    await waitForStoredRecords(org.ids, { dataset: 'tool_calls', count: 3 });
+    await waitForStoredRecords(org.ids, { dataset: 'skill_activations', count: 3 });
   }, 240_000);
 
   it('lists the MCP server with its tool and failures, and counts the redacted call', async () => {
@@ -225,7 +236,7 @@ describe('api-core dashboard: agent tracking tools of ingested usage', () => {
 
         return usage;
       },
-      { timeoutMs: 120_000, intervalMs: 2_000 }
+      { timeoutMs: 45_000, intervalMs: 2_000 }
     );
 
     expect(usage.summary).toMatchObject({ failed: 1, members: 1 });
@@ -253,7 +264,7 @@ describe('api-core dashboard: agent tracking tools of ingested usage', () => {
 
         return usage;
       },
-      { timeoutMs: 120_000, intervalMs: 2_000 }
+      { timeoutMs: 45_000, intervalMs: 2_000 }
     );
 
     expect(usage.items).toEqual(
