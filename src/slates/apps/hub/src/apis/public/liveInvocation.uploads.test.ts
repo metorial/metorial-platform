@@ -9,6 +9,7 @@ let mocks = vi.hoisted(() => ({
     }
   },
   db: {
+    tenant: { findUnique: vi.fn(async () => ({ status: 'active' })) },
     slateInvocation: { findFirst: vi.fn() },
     slateAttachmentUpload: {
       create: vi.fn(),

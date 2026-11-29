@@ -9,6 +9,7 @@ import { instanceQueues } from './queues/instance';
 import { reconcileEventIdsQueue } from './queues/instance/reconcileEventIds';
 import { registryQueues } from './queues/registry';
 import { retentionQueues } from './queues/retention';
+import { tenantPurgeProcessors } from './queues/tenant/purge';
 import { triggerQueues } from './queues/trigger';
 import { startTriggerGatewayManager } from './queues/trigger/gateway';
 import { webhookQueues } from './queues/webhook';
@@ -28,5 +29,6 @@ await runQueueProcessors([
   retentionQueues,
   webhookQueues,
   triggerQueues,
-  callbackQueues
+  callbackQueues,
+  tenantPurgeProcessors
 ]);

@@ -31,6 +31,7 @@ import {
   type TriggerStateInstance
 } from './_state';
 import { enqueueTriggerRawEventMapping } from './rawEventMapping';
+import { callbacksEnabledTenantWhere } from '../../lib/tenantCallbacks';
 
 let Sentry = getSentry();
 
@@ -228,7 +229,7 @@ export let triggerWebhookExpandQueueProcessor = triggerWebhookExpandQueue.proces
         let eligible = await db.triggerRegistrationInstance.count({
           where: {
             oid: inbox.triggerRegistrationInstanceOid,
-            triggerRegistration: { status: 'active', tenant: { disableCallbacks: false } }
+            triggerRegistration: { status: 'active', tenant: callbacksEnabledTenantWhere }
           }
         });
         if (eligible) throw new QueueRetryError();

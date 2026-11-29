@@ -3,6 +3,7 @@ import { db } from '../../db';
 import { getId } from '../../id';
 import { TRIGGER_DISPATCH_RECHECK_DELAY_MS } from './_config';
 import { enqueueTriggerRawEventMapping } from './rawEventMapping';
+import { callbacksEnabledTenantWhere } from '../../lib/tenantCallbacks';
 
 export type TriggerRawEventInput = {
   triggerRegistrationInstanceOids: bigint[];
@@ -24,7 +25,7 @@ export let findAllowedTriggerInstances = async (
   return tx.triggerRegistrationInstance.findMany({
     where: {
       oid: { in: oids },
-      triggerRegistration: { status: 'active', tenant: { disableCallbacks: false } }
+      triggerRegistration: { status: 'active', tenant: callbacksEnabledTenantWhere }
     },
     select: { oid: true }
   });

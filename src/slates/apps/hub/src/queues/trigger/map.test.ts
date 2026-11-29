@@ -74,7 +74,7 @@ beforeEach(async () => {
       oid: 2n,
       triggerRegistration: {
         status: 'active',
-        tenant: { disableCallbacks: false },
+        tenant: { disableCallbacks: false, status: 'active' },
         slate: {},
         instance: {},
         instanceConfig: { value: {} },

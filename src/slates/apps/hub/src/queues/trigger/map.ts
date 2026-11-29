@@ -12,6 +12,7 @@ import {
   triggerEventPayloadOffloadQueue,
   triggerRawEventPayloadOffloadQueue
 } from './payloadOffload';
+import { areTenantCallbacksDisabled } from '../../lib/tenantCallbacks';
 
 let include = {
   triggerRegistrationInstance: {
@@ -96,7 +97,7 @@ export let triggerMapQueueProcessor = triggerMapQueue.process(async data => {
     return;
   }
 
-  if (registration.status === 'deleted' || registration.tenant.disableCallbacks) {
+  if (registration.status === 'deleted' || areTenantCallbacksDisabled(registration.tenant)) {
     await triggerEventServiceInternal.resolveFinalFailure({
       eventOid: event.oid,
       attempt: data.attempt,

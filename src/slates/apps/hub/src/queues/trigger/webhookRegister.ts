@@ -25,6 +25,7 @@ import {
   releaseWebhookTarget
 } from './_targetClaim';
 import { webhookTargetLock } from './_webhookTargetLock';
+import { callbacksEnabledTenantWhere } from '../../lib/tenantCallbacks';
 
 export let triggerWebhookRegisterQueue = createQueue<{
   triggerWebhookTargetId: string;
@@ -51,7 +52,7 @@ export let triggerWebhookRegisterQueueProcessor = triggerWebhookRegisterQueue.pr
                   id: instanceId,
                   triggerRegistration: {
                     status: 'active',
-                    tenant: { disableCallbacks: false }
+                    tenant: callbacksEnabledTenantWhere
                   }
                 }
               },
@@ -80,7 +81,7 @@ export let triggerWebhookRegisterQueueProcessor = triggerWebhookRegisterQueue.pr
         where: {
           status: { in: ['creating', 'failed'] },
           renewalOperationId: target.renewalOperationId,
-          tenant: { disableCallbacks: false }
+          tenant: callbacksEnabledTenantWhere
         },
         data: { renewalOperationId: operationId, registrationUrlKey: urlKey }
       });
@@ -242,7 +243,7 @@ export let triggerWebhookRegisterQueueProcessor = triggerWebhookRegisterQueue.pr
               oid: target.oid,
               status: { in: ['creating', 'failed'] },
               renewalOperationId: operationId,
-              tenant: { disableCallbacks: false },
+              tenant: callbacksEnabledTenantWhere,
               webhooks: {
                 some: {
                   triggerRegistrationInstance: { triggerRegistration: { status: 'active' } }

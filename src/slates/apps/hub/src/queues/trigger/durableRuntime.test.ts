@@ -144,7 +144,7 @@ beforeEach(async () => {
       oid: 3n,
       tenantOid: 1n,
       status: 'active',
-      tenant: { oid: 1n, disableCallbacks: false },
+      tenant: { oid: 1n, disableCallbacks: false, status: 'active' },
       slate: {},
       instance: {},
       instanceConfig: { value: {} },
@@ -259,7 +259,7 @@ describe('durable trigger state', () => {
     expect(write).not.toHaveBeenCalled();
     expect(
       db.triggerRegistrationInstance.updateMany.mock.lastCall[0].where.triggerRegistration
-    ).toEqual({ status: 'active', tenant: { disableCallbacks: false } });
+    ).toEqual({ status: 'active', tenant: { disableCallbacks: false, status: 'active' } });
   });
 
   it('leaves cursor untouched on upstream errors and rejects duplicate/not-due schedule jobs', async () => {

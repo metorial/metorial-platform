@@ -174,6 +174,14 @@ export let liveInvocationApp = createHono<LiveInvocationEnv>()
       return c.json({ error: 'invalid_or_expired_token' }, 401);
     }
 
+    let tenant = await db.tenant.findUnique({
+      where: { oid: payload.tenantOid },
+      select: { status: true }
+    });
+    if (tenant?.status !== 'active') {
+      return c.json({ error: 'tenant_inactive' }, 403);
+    }
+
     c.set('liveInvocationToken', token);
     c.set('liveInvocationPayload', payload);
 
