@@ -1,0 +1,9 @@
+{
+  "qwen/qwen3.8-27b": {
+    "decision": "link",
+    "model": "alibaba/qwen3.8-27b",
+    "reason": "Price-outlier; the current link is right. Offering name, 262K context and Hugging Face repo Qwen/Qwen3.8-27B (image-text-to-text, Apache 2.0, created 2026-08-05) match alibaba/qwen3.8-27b (2026-08-14) exactly. The $0.06 input price is a cheap third-party aggregator serving of the open-weight model (aggregators list $0.06/$1.96 for it), not a different model.",
+    "by": "agent",
+    "at": "2026-11-29"
+  }
+}
