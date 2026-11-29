@@ -125,6 +125,34 @@ describe('finalizeMessage usage accounting', () => {
     expect(data.providerMessageIncrement).toBe(1);
   });
 
+  it('reports the tool behind the message', async () => {
+    mocks.db.sessionMessage.findUnique.mockResolvedValue(
+      message({ toolCall: { toolOid: 9n, tool: { key: 'search' } } })
+    );
+
+    await run(message());
+
+    let data = mocks.fabricFire.mock.calls[0]![1];
+    expect(data.toolOid).toBe(9n);
+    expect(data.methodOrToolKey).toBe('search');
+  });
+
+  it('leaves out the tool when the session keeps no tool identity', async () => {
+    mocks.db.sessionMessage.findUnique.mockResolvedValue(
+      message({
+        session: { id: 'ses_1', dataRetentionLevel: 'none' },
+        toolCall: { toolOid: 9n, tool: { key: 'search' } }
+      })
+    );
+
+    await run(message());
+
+    let data = mocks.fabricFire.mock.calls[0]![1];
+    expect(data.toolOid).toBeNull();
+    expect(data.methodOrToolKey).toBeNull();
+    expect(data.clientMessageIncrement).toBe(1);
+  });
+
   it('does not report usage when the message has no instance', async () => {
     mocks.db.sessionMessage.findUnique.mockResolvedValue(message({ instanceOid: null }));
 

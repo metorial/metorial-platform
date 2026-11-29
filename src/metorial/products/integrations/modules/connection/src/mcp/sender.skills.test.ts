@@ -4,8 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 let mocks = vi.hoisted(() => ({
   completeMessage: vi.fn(),
   upsertParticipant: vi.fn(async () => ({ oid: 1n, id: 'spar_system' })),
-  parseNameFromSessionProviderTemplates: vi.fn()
+  parseNameFromSessionProviderTemplates: vi.fn(),
+  fabricFire: vi.fn(async () => undefined)
 }));
+
+vi.mock('@metorial/fabric', () => ({ Fabric: { fire: mocks.fabricFire } }));
 
 vi.mock('@lowerdeck/sentry', () => ({
   getSentry: () => ({ captureException: vi.fn() })
@@ -97,7 +100,7 @@ let providerResourcesTool = {
 };
 
 let createManager = (skills: ReturnType<typeof createSkills> | null) => ({
-  session: { oid: 1n, isInternal: false },
+  session: { oid: 1n, instanceOid: 5n, isInternal: false },
   connection: { participant: { oid: 2n } },
   tenant: {},
   getRequestSkills: vi.fn(async () => skills),
@@ -342,6 +345,50 @@ describe('McpSender skills extension', () => {
     );
 
     expect((second?.mcp as any).result.resources).toEqual([{ uri: 'file://a', name: 'a' }]);
+  });
+
+  it.each([
+    ['skills/list', {}, true],
+    ['skills/get', { uri: 'skill://refunds/SKILL.md' }, true],
+    ['skills/get', { uri: 'skill://unknown/SKILL.md' }, false],
+    ['resources/directory/read', { uri: 'skill://refunds/references' }, true]
+  ])('fires skill.requested for %s', async (method, params, succeeded) => {
+    let { sender } = createSender(createSkills());
+
+    await sender.handleMessage(request(method, params), { waitForResponse: true });
+
+    expect(mocks.fabricFire).toHaveBeenCalledWith('skill.requested:after', {
+      instanceOid: 5n,
+      sessionOid: 1n,
+      method,
+      succeeded
+    });
+  });
+
+  it('fires skill.requested for skill:// resource reads', async () => {
+    let { sender } = createSender(createSkills());
+
+    await sender.handleMessage(
+      request('resources/read', { uri: 'skill://refunds/SKILL.md' }),
+      {
+        waitForResponse: true
+      }
+    );
+
+    expect(mocks.fabricFire).toHaveBeenCalledWith('skill.requested:after', {
+      instanceOid: 5n,
+      sessionOid: 1n,
+      method: 'resources/read',
+      succeeded: true
+    });
+  });
+
+  it('does not fire skill.requested when the endpoint serves no skills', async () => {
+    let { sender } = createSender(null);
+
+    await sender.handleMessage(request('skills/list'), { waitForResponse: true });
+
+    expect(mocks.fabricFire).not.toHaveBeenCalled();
   });
 
   it('pages through skill resources before moving on to providers', async () => {
