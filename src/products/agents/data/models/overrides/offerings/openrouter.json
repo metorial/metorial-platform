@@ -805,6 +805,12 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "~moonshotai/kimi-pro-latest": {
+    "decision": "router",
+    "reason": "OpenRouter's own listing: 'This model always redirects to the latest model in the Kimi Pro family'; the model served changes as Moonshot ships releases, so it is a router, not one fixed model.",
+    "by": "agent",
+    "at": "2026-11-30"
+  },
   "~z-ai/glm-latest": {
     "decision": "router",
     "reason": "OpenRouter pointer that always redirects to the latest GLM model from Z.ai; the model served changes as Z.ai ships releases, so it is a router, not one fixed model.",
