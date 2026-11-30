@@ -61,5 +61,12 @@
     "reason": "DeepSeek-V3.1-Terminus (2025-09-22) is a separate checkpoint update from V3.1; the index has no terminus entry, so defer rather than link to deepseek/deepseek-v3.1.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "xiaomi/mimo-v2.6-pro-ultraspeed": {
+    "decision": "link",
+    "model": "xiaomi/mimo-v2.6-pro",
+    "reason": "Same 1T MiMo-V2.6-Pro checkpoint served at ~10x output speed (Xiaomi's launch and OpenRouter's listing); a fast serving tier is still that model, and Alibaba Cloud prices it at the ~10x speed tier (4.49/8.99), which explains the outlier price.",
+    "by": "agent",
+    "at": "2026-11-30"
   }
 }
