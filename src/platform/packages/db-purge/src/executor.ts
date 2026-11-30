@@ -22,7 +22,7 @@ let keyWhere = (step: PurgePlanStep, rows: Record<string, unknown>[]) => {
   };
 };
 
-let assertRootOid = (rootOid: unknown): asserts rootOid is bigint => {
+let assertRootOid: (rootOid: unknown) => asserts rootOid is bigint = rootOid => {
   if (typeof rootOid !== 'bigint' || rootOid <= 0n) {
     throw new Error(
       `db-purge: refusing to purge without a valid root oid (got ${String(rootOid)})`
