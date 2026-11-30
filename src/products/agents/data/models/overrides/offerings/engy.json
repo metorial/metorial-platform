@@ -13,6 +13,20 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "kimi-k3": {
+    "decision": "link",
+    "model": "moonshot/kimi-k3",
+    "reason": "Price-outlier: engy's 'Kimi K3' matches moonshot/kimi-k3 exactly (2.8T open-weight model, 1M context, text/image/video input; index confirms the id). Kimi K3 is open-weight, so engy can serve it below the $3 median input price; the link is right, only the price differs.",
+    "by": "agent",
+    "at": "2026-11-30"
+  },
+  "kimi-k3.1-pro": {
+    "decision": "link",
+    "model": "moonshot/kimi-k3.1-pro",
+    "reason": "Price-outlier: engy's 'Kimi K3.1 Pro' matches moonshot/kimi-k3.1-pro exactly (1M context, video input; index confirms the id, and it is its own entry separate from plain K3). Open-weight checkpoint, so engy's $0.24 input below the $2 median is a legitimate vendor discount; the link is right.",
+    "by": "agent",
+    "at": "2026-11-30"
+  },
   "qwen3.6-35b-a3b": {
     "decision": "link",
     "model": "alibaba/qwen3.6-35b-a3b",
