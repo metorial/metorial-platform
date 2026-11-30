@@ -1,0 +1,22 @@
+enum AccessBlockKind {
+  email
+  domain
+}
+
+model AccessBlock {
+  oid BigInt @id
+  id  String @unique
+
+  kind  AccessBlockKind
+  value String
+  banRef String
+
+  appOid BigInt?
+  app    App?   @relation(fields: [appOid], references: [oid])
+
+  createdAt DateTime @default(now())
+
+  @@unique([appOid, kind, value, banRef])
+  @@index([appOid, kind, value])
+  @@index([banRef])
+}

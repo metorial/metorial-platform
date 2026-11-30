@@ -86,6 +86,14 @@ vi.mock('@mtsrc/auth-core-module-session/src/services/device', () => ({ deviceSe
 vi.mock('@mtsrc/auth-core-module-account/src/services/domainPolicy', () => ({
   ssoDomainPolicyService: {}
 }));
+vi.mock('@mtsrc/auth-core-module-user/src/services/accessBlock', () => ({
+  accessBlockService: {
+    isEmailBlocked: vi.fn(async () => false),
+    assertEmailNotBlocked: vi.fn(async () => undefined),
+    assertUserAllowed: vi.fn(async () => undefined)
+  },
+  accountDisabledError: () => new Error('account_disabled')
+}));
 vi.mock('@mtsrc/auth-core-module-user/src/services/user', () => ({ userService }));
 
 import { authService } from './auth';
