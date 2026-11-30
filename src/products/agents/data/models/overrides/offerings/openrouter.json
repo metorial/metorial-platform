@@ -202,6 +202,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "inclusionai/ling-3.2-air": {
+    "decision": "defer",
+    "until": "2026-12-30",
+    "reason": "Ling-3.2-air is a new open-weight 124B hybrid-linear MoE released by inclusionAI on Hugging Face on 2026-11-23 (MIT). The index has no entry for it — only the separate Ling 3.2 Flash, which the web results say is a different model.",
+    "by": "agent",
+    "at": "2026-11-30"
+  },
   "inclusionai/ling-3.2-flash:free": {
     "decision": "defer",
     "until": "2026-12-13",
