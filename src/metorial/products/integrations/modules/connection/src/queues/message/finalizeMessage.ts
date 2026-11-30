@@ -1,5 +1,6 @@
 import { createQueue } from '@lowerdeck/queue';
 import { db } from '@metorial-subspace/db';
+import { getRetentionPolicy } from '@metorial-subspace/provider-utils';
 import { Fabric } from '@metorial/fabric';
 import { recordSessionMessageUsage } from '@metorial/module-usage';
 import { env } from '../../env';
@@ -54,10 +55,14 @@ let finalizeMessage = async (messageId: string, progress: { activityRecorded: bo
   let providerMessageIncrement = creation.provider + incrementProviderProductive;
 
   if ((clientMessageIncrement || providerMessageIncrement) && message.instanceOid) {
+    let { storeToolIdentity } = getRetentionPolicy(message.session);
+
     await Fabric.fire('provider.session_message.usage:after', {
       instanceOid: message.instanceOid,
       clientMessageIncrement,
-      providerMessageIncrement
+      providerMessageIncrement,
+      toolOid: storeToolIdentity ? (message.toolCall?.toolOid ?? null) : null,
+      methodOrToolKey: storeToolIdentity ? message.methodOrToolKey : null
     });
   }
 };

@@ -1625,6 +1625,12 @@ export interface FabricEvents {
   'magic_mcp.provider_template.updated:after': { instance: Instance; providerTemplate: ProviderTemplate; previousProviderTemplate: ProviderTemplate; auditScope: AuditScope };
   'magic_mcp.provider_template.archived:after': { instance: Instance; providerTemplate: ProviderTemplate; auditScope: AuditScope };
 
+  'skill.requested:after': {
+    instanceOid: bigint;
+    sessionOid: bigint;
+    method: 'skills/list' | 'skills/get' | 'resources/directory/read' | 'resources/read';
+    succeeded: boolean;
+  };
   'skill.created:before': { instance: Instance };
   'skill.created:after': { instance: Instance; skill: Skill };
   'skill.updated:after': { instance: Instance; skill: Skill };
@@ -1908,6 +1914,8 @@ export interface FabricEvents {
     instanceOid: bigint;
     clientMessageIncrement: number;
     providerMessageIncrement: number;
+    toolOid: bigint | null;
+    methodOrToolKey: string | null;
   };
   'provider.tool_call.created:before': ProviderEventBase;
   'provider.tool_call.created:after': ProviderEventBase & { toolCall: SubspaceToolCall };
