@@ -23,6 +23,7 @@ import {
   applySessionProviderNameTemplate,
   parseNameFromSessionProviderTemplates
 } from '@metorial-subspace/module-session';
+import { Fabric, type FabricEvents } from '@metorial/fabric';
 import {
   type CallToolRequest,
   CallToolRequestSchema,
@@ -417,15 +418,17 @@ export class McpSender {
     }
 
     if (isSkillMethod(method)) {
-      return {
-        store: false,
-        mcp: await handleSkillsRequest({
-          skills: await this.manager.getRequestSkills(),
-          id,
-          method,
-          params: (msg as JSONRPCRequest).params
-        })
-      };
+      let skills = await this.manager.getRequestSkills();
+      let response = await handleSkillsRequest({
+        skills,
+        id,
+        method,
+        params: (msg as JSONRPCRequest).params
+      });
+
+      if (skills) await this.fireSkillRequested(method, !('error' in response));
+
+      return { store: false, mcp: response };
     }
 
     switch (method) {
@@ -915,6 +918,20 @@ export class McpSender {
     });
   }
 
+  private async fireSkillRequested(
+    method: FabricEvents['skill.requested:after']['method'],
+    succeeded: boolean
+  ) {
+    if (!this.session.instanceOid) return;
+
+    await Fabric.fire('skill.requested:after', {
+      instanceOid: this.session.instanceOid,
+      sessionOid: this.session.oid,
+      method,
+      succeeded
+    });
+  }
+
   private async handleResourceReadMessage(
     id: ID,
     opts: {
@@ -925,7 +942,10 @@ export class McpSender {
   ) {
     let skills = isSkillResourceUri(opts.uri) ? await this.manager.getRequestSkills() : null;
     let skillResource = skills ? await readSkillResource({ skills, id, uri: opts.uri }) : null;
-    if (skillResource) return { store: false, mcp: skillResource };
+    if (skillResource) {
+      await this.fireSkillRequested('resources/read', !('error' in skillResource));
+      return { store: false, mcp: skillResource };
+    }
 
     let providers = await this.manager.listProviders();
 
