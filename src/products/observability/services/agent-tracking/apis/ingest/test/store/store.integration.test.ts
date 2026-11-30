@@ -4,7 +4,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { IngestPrincipal } from '@mtsrc/agent-tracking-records-model';
 import { createOrganizationKeyDeriver } from '@mtsrc/agent-tracking-crypto';
 import { createIngestFetch } from '../../src';
-import { recordsQueueProcessor } from '@mtsrc/agent-tracking-module-records';
 import type { RecordDraft } from '@mtsrc/agent-tracking-records-model';
 import { createRuntime, setRuntime } from '@mtsrc/agent-tracking-module-ingest';
 import {
@@ -12,7 +11,10 @@ import {
   organizationService,
   projectService
 } from '@mtsrc/agent-tracking-module-scope';
-import { scopeErasureService } from '@mtsrc/agent-tracking-module-erasure';
+import {
+  erasureQueueProcessor,
+  scopeErasureService
+} from '@mtsrc/agent-tracking-module-erasure';
 import {
   createMongoSink,
   setRecordSink,
@@ -402,10 +404,10 @@ describe('record store', () => {
 
     expect(await countFor(first.instance.id)).toBe(8);
 
-    let worker = await recordsQueueProcessor.start();
+    let worker = await erasureQueueProcessor.start();
 
     try {
-      await scopeErasureService.eraseOrganization({ organization: first.organization });
+      await scopeErasureService.eraseOrganization({ organizationId: first.organization.id });
 
       await eventually(async () => {
         expect(await countFor(first.instance.id)).toBe(0);
@@ -424,12 +426,12 @@ describe('record store', () => {
     await writeScope(scopeIds(first));
     await writeScope(scopeIds(sibling));
 
-    let worker = await recordsQueueProcessor.start();
+    let worker = await erasureQueueProcessor.start();
 
     try {
       await scopeErasureService.eraseProject({
-        organization: first.organization,
-        project: first.project
+        organizationId: first.organization.id,
+        projectId: first.project.id
       });
 
       await eventually(async () => expect(await countFor(first.instance.id)).toBe(0), 10_000);
@@ -451,12 +453,12 @@ describe('record store', () => {
     await writeScope(scopeIds(first));
     await writeScope(siblingScope);
 
-    let worker = await recordsQueueProcessor.start();
+    let worker = await erasureQueueProcessor.start();
 
     try {
       await scopeErasureService.eraseInstance({
-        organization: first.organization,
-        instance: first.instance
+        organizationId: first.organization.id,
+        instanceId: first.instance.id
       });
 
       await eventually(async () => expect(await countFor(first.instance.id)).toBe(0), 10_000);

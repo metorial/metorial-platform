@@ -4,6 +4,7 @@ import type { Organization, Project } from '@mtsrc/agent-tracking-db';
 import { db, withTransaction } from '@mtsrc/agent-tracking-db';
 import { snowflake } from '@mtsrc/agent-tracking-db';
 import { Events } from '@mtsrc/agent-tracking-events';
+import { scopeErasingError } from '../lib/errors';
 import { defaultRetentionDays } from '../lib/retention';
 
 class ProjectServiceImpl {
@@ -90,7 +91,23 @@ class ProjectServiceImpl {
     return project;
   }
 
+  async markProjectErasing(d: { project: Project }) {
+    if (d.project.erasingAt) return d.project;
+
+    let now = new Date();
+    let project = await db.project.update({
+      where: { oid: d.project.oid },
+      data: { archivedAt: d.project.archivedAt ?? now, erasingAt: now }
+    });
+
+    await this.fireChanged(project, 'archived');
+
+    return project;
+  }
+
   private assertProjectChangeable(project: Project, organization: Organization) {
+    if (project.erasingAt) throw scopeErasingError('project', project.id);
+
     if (project.organizationOid != organization.oid) {
       throw new ServiceError(
         conflictError({ message: 'The project ref belongs to another organization.' })

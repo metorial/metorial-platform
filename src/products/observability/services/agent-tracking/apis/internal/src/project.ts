@@ -65,19 +65,5 @@ export let projectController = app.controller({
   erase: app
     .handler()
     .input(v.object({ organizationId: v.string(), projectId: v.string() }))
-    .do(async ctx => {
-      let organization = await organizationService.getOrganizationById({
-        organizationId: ctx.input.organizationId,
-        includeArchived: true
-      });
-      let project = await projectService.getProjectById({
-        organization,
-        projectId: ctx.input.projectId,
-        includeArchived: true
-      });
-
-      await scopeErasureService.eraseProject({ organization, project });
-
-      return { projectId: project.id, erasing: true };
-    })
+    .do(async ctx => await scopeErasureService.eraseProject(ctx.input))
 });
