@@ -1,7 +1,9 @@
 import {
   Runtime as AwsRuntime,
   CreateFunctionCommand,
-  GetFunctionCommand
+  DeleteFunctionCommand,
+  GetFunctionCommand,
+  ResourceNotFoundException
 } from '@aws-sdk/client-lambda';
 import type { FunctionBayRuntimeConfig } from '@function-bay/types';
 import { delay } from '@lowerdeck/delay';
@@ -9,7 +11,12 @@ import { mkdir, readFile, rm, stat, writeFile } from 'fs/promises';
 import JSZip from 'jszip';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import type { Function, FunctionDeployment, Runtime } from '../../../prisma/generated/client';
+import type {
+  Function,
+  FunctionDeployment,
+  FunctionVersion,
+  Runtime
+} from '../../../prisma/generated/client';
 import { lambdaNetworkConfig } from '../../env';
 import { getEgressGatewayProxyUrl } from './egressGateway';
 import { lambdaClient } from './lambda';
@@ -353,7 +360,10 @@ let prepareZip = async (d: {
   }
 
   let zip = await JSZip.loadAsync(zipBytes);
-  zip.file('metorial_deflector_wrapper.cjs', await buildNodeProxyWrapper(d.runtimeConfig.handler));
+  zip.file(
+    'metorial_deflector_wrapper.cjs',
+    await buildNodeProxyWrapper(d.runtimeConfig.handler)
+  );
 
   return {
     zipBytes: Buffer.from(await zip.generateAsync({ type: 'uint8array' })),
@@ -484,3 +494,18 @@ export let cloneFunctionVersion = async (d: {
     zipFile: d.zipFile,
     config: d.sourceFunctionVersion.configuration
   });
+
+export let deleteFunctionVersion = async (d: { functionVersion: FunctionVersion }) => {
+  // Without Lambda credentials (default provider switched away) the function is unreachable
+  // from here; failing would stall tenant purges forever.
+  if (!lambdaClient) return;
+
+  let providerData = d.functionVersion.providerData as { functionName?: string } | null;
+  let functionName = providerData?.functionName ?? `mtrl-fbay-func-${d.functionVersion.id}`;
+
+  try {
+    await lambdaClient.send(new DeleteFunctionCommand({ FunctionName: functionName }));
+  } catch (err) {
+    if (!(err instanceof ResourceNotFoundException)) throw err;
+  }
+};
