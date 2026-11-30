@@ -43,7 +43,8 @@ import {
   MANIFEST_SYNC_LIFETIME_MS,
   markRepositorySyncFailed,
   reportRepositorySyncFailure,
-  shouldRetryRepositorySyncContents
+  shouldRetryRepositorySyncContents,
+  activeTenantFilter
 } from './_lib';
 import { createPrRepositorySyncQueue } from './createPr';
 
@@ -209,7 +210,7 @@ let syncManifestContents = async (syncId: string) => {
 
   try {
     sync = await db.scmRepositorySync.findFirst({
-      where: { id: syncId, status: 'syncing_contents' },
+      where: { id: syncId, status: 'syncing_contents', tenant: activeTenantFilter },
       include: syncInclude
     });
     if (!sync) return;
@@ -444,7 +445,7 @@ let syncManifestContents = async (syncId: string) => {
     }
 
     let current = await db.scmRepositorySync.findFirst({
-      where: { id: syncId, status: 'syncing_contents' },
+      where: { id: syncId, status: 'syncing_contents', tenant: activeTenantFilter },
       include: syncInclude
     });
     if (!current) return;
@@ -526,7 +527,8 @@ export let syncContentsRepositorySyncQueueProcessor = syncContentsRepositorySync
       let sync = await db.scmRepositorySync.findFirst({
         where: {
           id: data.syncId,
-          status: 'syncing_contents'
+          status: 'syncing_contents',
+          tenant: activeTenantFilter
         },
         include: {
           codeBucket: true,

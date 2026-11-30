@@ -54,6 +54,10 @@ let degradedRepositorySyncFailures = [
 
 let Sentry = getSentry();
 
+// Suspended and deleted tenants keep their syncs parked; the recover cron resumes them once the
+// tenant is active again.
+export let activeTenantFilter = { status: 'active' } as const;
+
 export type RepositorySyncLogEntry = [number, string];
 
 export let getRepositorySyncRetry = (

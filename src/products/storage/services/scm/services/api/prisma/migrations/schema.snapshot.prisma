@@ -649,16 +649,26 @@ model ScmBackendSetupSession {
   @@index([state])
 }
 
+enum TenantStatus {
+  active
+  suspended
+  deleted
+}
+
 model Tenant {
   oid BigInt @id
   id  String @unique
 
-  identifier String @unique
+  identifier String       @unique
   name       String
+  status     TenantStatus @default(active)
 
   nebulaTenantId String?
 
-  createdAt DateTime @default(now())
+  createdAt      DateTime  @default(now())
+  deletedAt      DateTime?
+  purgeStartedAt DateTime?
+  purgedAt       DateTime?
 
   scmAccounts             ScmAccount[]
   scmBackends             ScmBackend[]

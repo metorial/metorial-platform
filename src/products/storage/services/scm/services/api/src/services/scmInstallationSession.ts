@@ -59,7 +59,7 @@ class ScmInstallationSessionServiceImpl {
 
   async getInstallationSessionPublic(d: { sessionId: string; allowExpired?: boolean }) {
     let session = await db.scmInstallationSession.findUnique({
-      where: { id: d.sessionId },
+      where: { id: d.sessionId, tenant: { status: 'active' } },
       include: { tenant: true, installation: true, selectedBackend: true }
     });
 
@@ -187,7 +187,7 @@ class ScmInstallationSessionServiceImpl {
 
   async getBackendSetupSessionPublic(d: { sessionId: string }) {
     let session = await db.scmBackendSetupSession.findUnique({
-      where: { id: d.sessionId },
+      where: { id: d.sessionId, tenant: { status: 'active' } },
       include: { parentInstallationSession: true, backend: true }
     });
 
