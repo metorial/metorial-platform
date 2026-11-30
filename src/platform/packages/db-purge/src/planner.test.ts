@@ -76,6 +76,24 @@ describe('parsePrismaSchema', () => {
   });
 });
 
+describe('parsePrismaSchema ignored models', () => {
+  it('leaves out models marked @@ignore, which have no client delegate', () => {
+    let parsed = parsePrismaSchema([
+      `model Legacy {
+  oid BigInt @id
+  instanceOid BigInt
+  @@ignore
+}
+
+model Live {
+  oid BigInt @id
+  instanceOid BigInt
+}`
+    ]);
+    expect(Object.keys(parsed)).toEqual(['Live']);
+  });
+});
+
 describe('createPurgePlan', () => {
   it('orders leaves first, skips the root and unrelated models, honours retain', () => {
     let plan = createPurgePlan({
@@ -163,5 +181,16 @@ describe('runPurgePage', () => {
     expect(deleted).toBe(3);
     expect(tables.message).toEqual([]);
     expect(tables.session).toEqual([]);
+  });
+
+  it.each([undefined, null, 0n, -1n, 1, '1'])('refuses root oid %s', async rootOid => {
+    let plan = createPurgePlan({ graph, rootModel: 'Instance', scopeFields: ['instanceOid'] });
+    let findMany = vi.fn(async () => []);
+    let client = { message: { findMany, deleteMany: vi.fn(), updateMany: vi.fn() } };
+
+    await expect(
+      runPurgePage({ client, plan, rootOid: rootOid as unknown as bigint })
+    ).rejects.toThrow(/valid root oid/);
+    expect(findMany).not.toHaveBeenCalled();
   });
 });

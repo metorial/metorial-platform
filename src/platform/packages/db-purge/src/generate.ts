@@ -1,5 +1,5 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { parsePrismaSchema } from './graph';
 
 let collectPrismaFiles = async (dir: string): Promise<string[]> => {
@@ -43,5 +43,6 @@ if (import.meta.main) {
     process.exit(1);
   }
 
+  await mkdir(dirname(outFile), { recursive: true });
   await writeFile(outFile, await renderPurgeGraphModule(schemaDir));
 }

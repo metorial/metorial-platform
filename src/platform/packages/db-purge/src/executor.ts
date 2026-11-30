@@ -22,6 +22,14 @@ let keyWhere = (step: PurgePlanStep, rows: Record<string, unknown>[]) => {
   };
 };
 
+let assertRootOid = (rootOid: unknown): asserts rootOid is bigint => {
+  if (typeof rootOid !== 'bigint' || rootOid <= 0n) {
+    throw new Error(
+      `db-purge: refusing to purge without a valid root oid (got ${String(rootOid)})`
+    );
+  }
+};
+
 let runStepChunks = async (d: {
   client: unknown;
   plan: PurgePlan;
@@ -33,6 +41,7 @@ let runStepChunks = async (d: {
   if (!delegate) throw new Error(`db-purge: client has no delegate ${d.step.delegate}`);
 
   let step = d.step;
+  assertRootOid(d.rootOid);
   let where = step.where(d.rootOid);
   let beforeDelete =
     step.kind === 'delete' ? d.plan.rules[step.model]?.beforeDelete : undefined;
@@ -79,6 +88,7 @@ export let runPurgePage = async (d: {
   cursor?: PurgeCursor | null;
   maxChunks?: number;
 }): Promise<{ hasMore: boolean; cursor: PurgeCursor; deleted: number }> => {
+  assertRootOid(d.rootOid);
   let index = d.cursor?.step ?? 0;
   let step = d.plan.steps[index];
   if (!step) return { hasMore: false, cursor: { step: index }, deleted: 0 };

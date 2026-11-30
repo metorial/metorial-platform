@@ -39,3 +39,14 @@ describe('purge coverage', () => {
     expect(summarize(integrationsPlans)).toMatchSnapshot();
   });
 });
+
+describe('purge plans match the generated Prisma client', () => {
+  it('only plan models the client can delete from', async () => {
+    let { db } = await import('@metorial/db');
+    let missing = Object.values(corePlans)
+      .flatMap(plan => plan.steps)
+      .filter(step => !(step.delegate in db))
+      .map(step => step.model);
+    expect([...new Set(missing)]).toEqual([]);
+  });
+});

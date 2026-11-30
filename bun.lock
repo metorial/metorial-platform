@@ -5683,6 +5683,7 @@
         "date-fns": "^4.4.0",
       },
       "devDependencies": {
+        "@metorial/e2e": "1.0.0",
         "@metorial/tsconfig": "^1.0.0",
         "typescript": "5.9.3",
         "vitest": "^5.0.4",

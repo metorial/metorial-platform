@@ -53,7 +53,9 @@ export let parsePrismaSchema = (sources: string[]): PurgeGraph => {
 
   let enums = new Set(collectBlocks(source, 'enum').map(block => block.name));
   let compositeTypes = new Set(collectBlocks(source, 'type').map(block => block.name));
-  let models = collectBlocks(source, 'model');
+  let models = collectBlocks(source, 'model').filter(
+    model => !/^\s*@@ignore\b/m.test(model.body)
+  );
   let modelNames = new Set(models.map(model => model.name));
 
   let graph: PurgeGraph = {};
