@@ -38,6 +38,7 @@ import {
 } from '@metorial/module-magic';
 import { Authenticator } from '@metorial/rest';
 import { authenticateAndResolveInstance } from './getSession';
+import { assertInstanceAccessible } from './integrationRuntime';
 import { type ConnectionMcpAgentClient, handleMcpRequest } from './mcp';
 import { useConnectionRequestContext } from './outpost';
 
@@ -245,6 +246,7 @@ export let resolveMagicMcpSubspaceSession = async (d: {
       : null;
 
   let instance = magicMcpTarget?.target.instance ?? d.instanceForTokenRouting;
+  if (instance) await assertInstanceAccessible(instance);
 
   let magicMcpToken = instance
     ? await magicMcpTokenService.getMagicMcpTokenBySecret({

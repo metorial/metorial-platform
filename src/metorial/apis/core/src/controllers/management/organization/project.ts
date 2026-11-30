@@ -159,7 +159,8 @@ export let projectManagementController = Controller.create(
     delete: organizationGroup
       .delete(organizationManagementPath('projects/:projectId', 'projects.delete'), {
         name: 'Delete organization project',
-        description: 'Remove an organization project'
+        description:
+          'Schedule a project for deletion. Metorial support can restore it until the grace period ends.'
       })
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))
       .output(projectPresenter)

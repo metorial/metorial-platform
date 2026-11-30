@@ -145,7 +145,7 @@ describe('AccessService', () => {
         orgScopes: ['organization:read', 'instance.provider:write'],
         restrictions: {
           type: 'organization',
-          organization: { id: 'org-1' } as any,
+          organization: { id: 'org-1', status: 'active' } as any,
           actor: { id: 'actor-1' } as any
         }
       };
@@ -192,8 +192,13 @@ describe('AccessService', () => {
         restrictions: {
           type: 'instance',
           ...instanceScopeFixture,
-          organization: { id: 'org-1' } as any,
-          instance: { id: 'ins-1', slug: 'ins-one', project: { id: 'prj-1' } } as any,
+          organization: { id: 'org-1', status: 'active' } as any,
+          instance: {
+            id: 'ins-1',
+            slug: 'ins-one',
+            status: 'active',
+            project: { id: 'prj-1', status: 'active' }
+          } as any,
           accessTagGrants: [
             {
               resourceType: 'subspace.session',
@@ -224,8 +229,13 @@ describe('AccessService', () => {
         restrictions: {
           type: 'instance',
           ...instanceScopeFixture,
-          organization: { id: 'org-1' } as any,
-          instance: { id: 'ins-1', slug: 'ins-one', project: { id: 'prj-1' } } as any,
+          organization: { id: 'org-1', status: 'active' } as any,
+          instance: {
+            id: 'ins-1',
+            slug: 'ins-one',
+            status: 'active',
+            project: { id: 'prj-1', status: 'active' }
+          } as any,
           accessTagGrants: [
             {
               resourceType: 'subspace.session',
@@ -257,8 +267,13 @@ describe('AccessService', () => {
         restrictions: {
           type: 'instance',
           ...instanceScopeFixture,
-          organization: { id: 'org-1' } as any,
-          instance: { id: 'ins-1', slug: 'ins-one', project: { id: 'prj-1' } } as any,
+          organization: { id: 'org-1', status: 'active' } as any,
+          instance: {
+            id: 'ins-1',
+            slug: 'ins-one',
+            status: 'active',
+            project: { id: 'prj-1', status: 'active' }
+          } as any,
           accessTagGrants: [
             {
               resourceType: 'subspace.session',
@@ -289,8 +304,13 @@ describe('AccessService', () => {
         restrictions: {
           type: 'instance',
           ...instanceScopeFixture,
-          organization: { id: 'org-1' } as any,
-          instance: { id: 'ins-1', slug: 'ins-one', project: { id: 'prj-1' } } as any,
+          organization: { id: 'org-1', status: 'active' } as any,
+          instance: {
+            id: 'ins-1',
+            slug: 'ins-one',
+            status: 'active',
+            project: { id: 'prj-1', status: 'active' }
+          } as any,
           accessTagGrants: [
             {
               resourceType: 'subspace.session',
@@ -315,7 +335,7 @@ describe('AccessService', () => {
     describe('for user auth', () => {
       it('should return organization access for valid user', async () => {
         let mockUser = { id: 'user-1', email: 'test@example.com' };
-        let mockOrg = { id: 'org-1', slug: 'test-org', name: 'Test Org' };
+        let mockOrg = { id: 'org-1', slug: 'test-org', status: 'active', name: 'Test Org' };
         let mockActor = { id: 'actor-1', organizationId: 'org-1' };
         let mockMember = { id: 'member-1', userId: 'user-1', organizationId: 'org-1' };
 
@@ -349,7 +369,7 @@ describe('AccessService', () => {
 
       it('should handle organization access by slug', async () => {
         let mockUser = { id: 'user-1' };
-        let mockOrg = { id: 'org-1', slug: 'test-org' };
+        let mockOrg = { id: 'org-1', slug: 'test-org', status: 'active' };
 
         vi.mocked(organizationService.getOrganizationByIdForUser).mockResolvedValue({
           organization: mockOrg,
@@ -396,7 +416,7 @@ describe('AccessService', () => {
 
     describe('for machine auth', () => {
       it('should return organization access for valid machine token by ID', async () => {
-        let mockOrg = { id: 'org-1', slug: 'test-org' };
+        let mockOrg = { id: 'org-1', slug: 'test-org', status: 'active' };
         let mockActor = { id: 'actor-1' };
 
         let authInfo: AuthInfo = {
@@ -427,7 +447,7 @@ describe('AccessService', () => {
       });
 
       it('should return organization access for valid machine token by slug', async () => {
-        let mockOrg = { id: 'org-1', slug: 'test-org' };
+        let mockOrg = { id: 'org-1', slug: 'test-org', status: 'active' };
         let mockActor = { id: 'actor-1' };
 
         let authInfo: AuthInfo = {
@@ -456,7 +476,7 @@ describe('AccessService', () => {
       });
 
       it('should throw not found error for mismatched organization ID', async () => {
-        let mockOrg = { id: 'org-1', slug: 'test-org' };
+        let mockOrg = { id: 'org-1', slug: 'test-org', status: 'active' };
 
         let authInfo: AuthInfo = {
           type: 'machine',
@@ -483,7 +503,7 @@ describe('AccessService', () => {
       });
 
       it('should throw not found error for mismatched organization slug', async () => {
-        let mockOrg = { id: 'org-1', slug: 'test-org' };
+        let mockOrg = { id: 'org-1', slug: 'test-org', status: 'active' };
 
         let authInfo: AuthInfo = {
           type: 'machine',
@@ -516,7 +536,7 @@ describe('AccessService', () => {
       it('should return instance access for valid user', async () => {
         let mockUser = { id: 'user-1' };
         let mockInstance = { id: 'inst-1', slug: 'test-instance' };
-        let mockOrg = { id: 'org-1', slug: 'test-org' };
+        let mockOrg = { id: 'org-1', slug: 'test-org', status: 'active' };
         let mockProject = { id: 'proj-1', name: 'Test Project' };
         let mockActor = { id: 'actor-1' };
         let mockMember = { id: 'member-1' };
@@ -602,7 +622,7 @@ describe('AccessService', () => {
 
     describe('for machine auth - organization_management', () => {
       it('should return instance access for organization_management token', async () => {
-        let mockOrg = { id: 'org-1', slug: 'test-org' };
+        let mockOrg = { id: 'org-1', slug: 'test-org', status: 'active' };
         let mockActor = { id: 'actor-1' };
         let mockInstance = {
           id: 'inst-1',
@@ -659,7 +679,7 @@ describe('AccessService', () => {
           orgScopes: ['instance.provider:read'],
           restrictions: {
             type: 'organization',
-            organization: { id: 'org-1' } as any,
+            organization: { id: 'org-1', status: 'active' } as any,
             actor: { id: 'actor-1' } as any
           }
         };
@@ -675,12 +695,13 @@ describe('AccessService', () => {
 
     describe('for machine auth - instance tokens', () => {
       it('should return instance access for valid instance token by ID', async () => {
-        let mockOrg = { id: 'org-1', slug: 'test-org' };
+        let mockOrg = { id: 'org-1', slug: 'test-org', status: 'active' };
         let mockActor = { id: 'actor-1' };
-        let mockProject = { id: 'proj-1', name: 'Test Project' };
+        let mockProject = { id: 'proj-1', name: 'Test Project', status: 'active' };
         let mockInstance = {
           id: 'inst-1',
           slug: 'test-instance',
+          status: 'active',
           project: mockProject
         };
 
@@ -722,9 +743,10 @@ describe('AccessService', () => {
       });
 
       it('should return instance access for valid instance token by slug', async () => {
-        let mockOrg = { id: 'org-1', slug: 'test-org' };
-        let mockProject = { id: 'proj-1' };
+        let mockOrg = { id: 'org-1', slug: 'test-org', status: 'active' };
+        let mockProject = { id: 'proj-1', status: 'active' };
         let mockInstance = {
+          status: 'active',
           id: 'inst-1',
           slug: 'test-instance',
           project: mockProject
@@ -802,7 +824,7 @@ describe('AccessService', () => {
           restrictions: {
             type: 'instance',
             ...instanceScopeFixture,
-            organization: { id: 'org-1' } as any,
+            organization: { id: 'org-1', status: 'active' } as any,
             actor: { id: 'actor-1' } as any,
             instance: mockInstance as any
           }
@@ -830,7 +852,7 @@ describe('AccessService', () => {
           orgScopes: ['instance.provider.listing:read'],
           restrictions: {
             type: 'organization', // Wrong restriction type
-            organization: { id: 'org-1' } as any,
+            organization: { id: 'org-1', status: 'active' } as any,
             actor: { id: 'actor-1' } as any
           }
         };
@@ -932,7 +954,7 @@ describe('AccessService', () => {
 
     it('should handle organization and instance access for same user', async () => {
       let mockUser = { id: 'user-1' };
-      let mockOrg = { id: 'org-1', slug: 'test-org' };
+      let mockOrg = { id: 'org-1', slug: 'test-org', status: 'active' };
       let mockInstance = { id: 'inst-1', slug: 'test-instance' };
 
       vi.mocked(organizationService.getOrganizationByIdForUser).mockResolvedValue({
@@ -1004,7 +1026,7 @@ describe('AccessService', () => {
         orgScopes: ['organization:read'],
         restrictions: {
           type: 'organization',
-          organization: { id: 'org-1', slug: 'test-org' } as any,
+          organization: { id: 'org-1', slug: 'test-org', status: 'active' } as any,
           actor: { id: 'actor-1' } as any
         }
       };

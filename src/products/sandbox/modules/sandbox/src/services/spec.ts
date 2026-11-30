@@ -1,4 +1,9 @@
-import { badRequestError, forbiddenError, notFoundError, ServiceError } from '@lowerdeck/error';
+import {
+  badRequestError,
+  forbiddenError,
+  notFoundError,
+  ServiceError
+} from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import { createLocallyCachedFunction } from '@metorial/cache';
@@ -78,7 +83,9 @@ class SandboxSpecServiceImpl {
     let { specId, specIdentifier, memoryGib, cpus } = d.selector;
     let hasSize = memoryGib !== undefined || cpus !== undefined;
 
-    if ([specId !== undefined, specIdentifier !== undefined, hasSize].filter(Boolean).length != 1) {
+    if (
+      [specId !== undefined, specIdentifier !== undefined, hasSize].filter(Boolean).length != 1
+    ) {
       throw new ServiceError(
         badRequestError({
           message: 'Provide exactly one of spec_id, spec_identifier, or memory_gib with cpus'
@@ -87,7 +94,8 @@ class SandboxSpecServiceImpl {
     }
 
     if (specId !== undefined) return await this.get({ specId });
-    if (specIdentifier !== undefined) return await this.getByIdentifier({ identifier: specIdentifier });
+    if (specIdentifier !== undefined)
+      return await this.getByIdentifier({ identifier: specIdentifier });
 
     if (memoryGib === undefined || cpus === undefined) {
       throw new ServiceError(
@@ -95,7 +103,9 @@ class SandboxSpecServiceImpl {
       );
     }
 
-    return await this.getByIdentifier({ identifier: sandboxSpecIdentifier({ memoryGib, cpus }) });
+    return await this.getByIdentifier({
+      identifier: sandboxSpecIdentifier({ memoryGib, cpus })
+    });
   }
 
   async resolve(d: {

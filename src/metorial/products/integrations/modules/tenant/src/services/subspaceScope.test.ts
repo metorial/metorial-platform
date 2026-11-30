@@ -14,6 +14,8 @@ let mocks = vi.hoisted(() => ({
   resourceActorFind: vi.fn(),
   resourceActorCreate: vi.fn(),
   projectFindFirst: vi.fn(),
+  projectFindUnique: vi.fn(),
+  instanceFindUnique: vi.fn(),
   projectFindUniqueOrThrow: vi.fn(),
   tenantUpsert: vi.fn(),
   environmentUpsert: vi.fn(),
@@ -77,10 +79,12 @@ vi.mock('../lib/metorialDb', () => ({
     project: {
       findUniqueOrThrow: mocks.projectFindUniqueOrThrow,
       findFirst: mocks.projectFindFirst,
+      findUnique: mocks.projectFindUnique,
       update: mocks.projectUpdate
     },
     instance: {
       findUniqueOrThrow: vi.fn(),
+      findUnique: mocks.instanceFindUnique,
       update: mocks.instanceUpdate
     },
     organization: {
@@ -174,6 +178,15 @@ let makeProject = (overrides: Record<string, unknown> = {}) =>
 describe('Subspace scope provisioning', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.projectFindUnique.mockResolvedValue({
+      status: 'active',
+      organization: { status: 'active' }
+    });
+    mocks.instanceFindUnique.mockResolvedValue({
+      status: 'active',
+      project: { status: 'active' },
+      organization: { status: 'active' }
+    });
     mocks.resourceTenantFind.mockResolvedValue(resourceTenant);
     mocks.resourceGroupFind.mockResolvedValue(resourceGroup);
     mocks.tenantUpsert.mockResolvedValue(canonicalTenant);
@@ -503,6 +516,31 @@ describe('Subspace scope provisioning', () => {
     await expect(subspaceScopeService.ensureForInstance(instance)).rejects.toThrow(
       'does not sit beneath tenant mte-pro-2'
     );
+    expect(mocks.environmentUpsert).not.toHaveBeenCalled();
+  });
+
+  it('refuses to provision a project whose organization is no longer active', async () => {
+    mocks.projectFindUnique.mockResolvedValue({
+      status: 'active',
+      organization: { status: 'banned' }
+    });
+
+    await expect(
+      subspaceScopeService.ensureForProject(makeProject({ internalTenantIdentifier: null }))
+    ).rejects.toThrow();
+    expect(mocks.tenantUpsert).not.toHaveBeenCalled();
+  });
+
+  it('refuses to provision an instance that is pending deletion', async () => {
+    mocks.instanceFindUnique.mockResolvedValue({
+      status: 'pending_deletion',
+      project: { status: 'active' },
+      organization: { status: 'active' }
+    });
+
+    await expect(
+      subspaceScopeService.ensureForInstance({ id: 'ins_1' } as any)
+    ).rejects.toThrow();
     expect(mocks.environmentUpsert).not.toHaveBeenCalled();
   });
 

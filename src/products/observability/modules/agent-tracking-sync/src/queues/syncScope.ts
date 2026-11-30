@@ -5,7 +5,33 @@ import { isAgentTrackingEnabledForOrganization } from '../lib/flag';
 import { unlinkInstance, unlinkOrganizationTree, unlinkProject } from '../lib/links';
 import { pushInstanceScope, pushOrganizationScope, pushProjectScope } from '../lib/scope';
 
-export type ScopeSyncTarget = { type: 'organization' | 'project' | 'instance'; id: string };
+export type ScopeSyncTarget = {
+  type: 'organization' | 'project' | 'instance';
+  id: string;
+  revive?: boolean;
+};
+
+// A restored scope was archived and unlinked in the service, but its ingest credentials still
+// live there, so it is pushed again without waiting for first use.
+let reviveInstances = async (where: { organizationOid?: bigint; projectOid?: bigint }) => {
+  let instances = await db.instance.findMany({
+    where: {
+      ...where,
+      status: 'active',
+      OR: [
+        { agentTrackingIngestSources: { some: { status: 'active' } } },
+        { agentTrackingIngestTokens: { some: { status: 'active' } } }
+      ]
+    },
+    orderBy: { oid: 'asc' },
+    take: 500,
+    select: { id: true }
+  });
+
+  await syncScopeQueue.addMany(
+    instances.map(instance => ({ type: 'instance' as const, id: instance.id, revive: true }))
+  );
+};
 
 export let syncScopeQueue = createQueue<ScopeSyncTarget>({
   name: 'agent-tracking/sync/scope',
@@ -29,9 +55,10 @@ export let syncScopeQueueProcessor = syncScopeQueue.process(async data => {
       return;
     }
 
-    if (organization.agentTrackingLinkedAt) {
+    if (organization.agentTrackingLinkedAt || data.revive) {
       await pushOrganizationScope({ agentTracking, organization });
     }
+    if (data.revive) await reviveInstances({ organizationOid: organization.oid });
     return;
   }
 
@@ -56,9 +83,10 @@ export let syncScopeQueueProcessor = syncScopeQueue.process(async data => {
       return;
     }
 
-    if (project.agentTrackingLinkedAt) {
+    if (project.agentTrackingLinkedAt || data.revive) {
       await pushProjectScope({ agentTracking, organization, project });
     }
+    if (data.revive) await reviveInstances({ projectOid: project.oid });
     return;
   }
 
@@ -86,7 +114,7 @@ export let syncScopeQueueProcessor = syncScopeQueue.process(async data => {
     return;
   }
 
-  if (instance.agentTrackingLinkedAt) {
+  if (instance.agentTrackingLinkedAt || data.revive) {
     await pushInstanceScope({ agentTracking, organization, project, instance });
   }
 });

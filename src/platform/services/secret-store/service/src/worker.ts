@@ -1,5 +1,6 @@
 import { runQueueProcessors } from '@lowerdeck/queue';
 import { cleanupSecretUseProcessors } from './queues/cleanupSecretUse';
+import { purgeDeletedTenantProcessors } from './queues/purgeDeletedTenant';
 import { purgeDisabledSecretsProcessors } from './queues/purgeDisabledSecrets';
 import {
   reconcileSecretPurposeProcessors,
@@ -9,6 +10,7 @@ import {
 await startSecretPurposeReconciliation();
 await runQueueProcessors([
   cleanupSecretUseProcessors,
+  purgeDeletedTenantProcessors,
   purgeDisabledSecretsProcessors,
   reconcileSecretPurposeProcessors
 ]);

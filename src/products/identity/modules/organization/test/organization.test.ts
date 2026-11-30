@@ -162,7 +162,14 @@ vi.mock('@metorial-subspace/module-tenant', () => ({
     syncOrganization: vi.fn(),
     syncProject: vi.fn(),
     syncInstance: vi.fn()
-  }
+  },
+  terminateTenantScope: vi.fn(),
+  setTenantScopeSuspended: vi.fn()
+}));
+
+vi.mock('../src/internal/resourceDeletionLedger', () => ({
+  scheduleResourceDeletion: vi.fn(),
+  cancelResourceDeletion: vi.fn()
 }));
 
 import { db, ID, withTransaction } from '@metorial/db';
@@ -174,7 +181,12 @@ import { organizationService } from '../src/services/organization';
 import { organizationActorService } from '../src/services/organizationActor';
 import { authBootstrapService } from '../src/services/authBootstrap';
 import { organizationMemberService } from '../src/services/organizationMember';
-import { metorialResourceService } from '@metorial-subspace/module-tenant';
+import {
+  metorialResourceService,
+  setTenantScopeSuspended,
+  terminateTenantScope
+} from '@metorial-subspace/module-tenant';
+import { scheduleResourceDeletion } from '../src/internal/resourceDeletionLedger';
 
 describe('OrganizationService', () => {
   beforeEach(() => {
@@ -1033,16 +1045,174 @@ describe('OrganizationService', () => {
   });
 
   describe('deleteOrganization', () => {
-    it('should throw not implemented error', async () => {
-      let mockOrg = { id: 'org-1', oid: 1, status: 'active' };
-      let mockPerformedBy = { id: 'actor-1', oid: 1 };
+    let setupDeleteTransaction = (updateCount: number) => {
+      let pendingOrg = {
+        id: 'org-1',
+        oid: 1,
+        name: 'Test Org',
+        status: 'pending_deletion',
+        type: 'default'
+      };
+      let updateMany = vi.fn().mockResolvedValue({ count: updateCount });
+      let findUniqueOrThrow = vi.fn().mockResolvedValue(pendingOrg);
+      vi.mocked(withTransaction).mockImplementation(async callback =>
+        callback({ organization: { updateMany, findUniqueOrThrow } } as any)
+      );
+      return { pendingOrg, updateMany, findUniqueOrThrow };
+    };
+
+    it('should schedule a grace-period deletion for an active organization', async () => {
+      let mockOrg = {
+        id: 'org-1',
+        oid: 1,
+        name: 'Test Org',
+        status: 'active',
+        type: 'default'
+      };
+      let auditScope = { organizationActorOid: 7n } as any;
+      let { pendingOrg, updateMany } = setupDeleteTransaction(1);
+      let deletion = { oid: 99n };
+      vi.mocked(scheduleResourceDeletion).mockResolvedValue(deletion as any);
+
+      let result = await organizationService.deleteOrganization({
+        organization: mockOrg as any,
+        auditScope
+      });
+
+      expect(result).toEqual({ organization: pendingOrg, deletion });
+      expect(Fabric.fire).toHaveBeenCalledWith('organization.deleted:before', {
+        organization: mockOrg,
+        source: 'dashboard',
+        auditScope
+      });
+      expect(updateMany).toHaveBeenCalledWith({
+        where: { oid: 1, status: 'active' },
+        data: { status: 'pending_deletion', deletedAt: expect.any(Date) }
+      });
+      expect(scheduleResourceDeletion).toHaveBeenCalledWith({
+        resourceType: 'organization',
+        resourceId: 'org-1',
+        nameSnapshot: 'Test Org',
+        organizationOid: 1,
+        source: 'dashboard',
+        reason: undefined,
+        immediate: undefined,
+        requestedByActorOid: 7n,
+        requestedByAdminId: undefined
+      });
+      expect(terminateTenantScope).toHaveBeenCalledWith({ organizationId: 'org-1' });
+      expect(setTenantScopeSuspended).toHaveBeenCalledWith({
+        organizationId: 'org-1',
+        suspended: true
+      });
+      expect(Fabric.fire).toHaveBeenCalledWith('organization.deleted:after', {
+        organization: pendingOrg,
+        auditScope
+      });
+      expect(metorialResourceService.syncOrganization).toHaveBeenCalledWith(pendingOrg);
+    });
+
+    it('should pass through source, reason and requester overrides', async () => {
+      let mockOrg = {
+        id: 'org-1',
+        oid: 1,
+        name: 'Test Org',
+        status: 'active',
+        type: 'default'
+      };
+      setupDeleteTransaction(1);
+      vi.mocked(scheduleResourceDeletion).mockResolvedValue({ oid: 99n } as any);
+
+      await organizationService.deleteOrganization({
+        organization: mockOrg as any,
+        auditScope: { organizationActorOid: 7n } as any,
+        source: 'admin',
+        reason: 'abuse',
+        immediate: true,
+        requestedByActorOid: 8n,
+        requestedByAdminId: 'admin-1'
+      } as any);
+
+      expect(Fabric.fire).toHaveBeenCalledWith(
+        'organization.deleted:before',
+        expect.objectContaining({ source: 'admin' })
+      );
+      expect(scheduleResourceDeletion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          source: 'admin',
+          reason: 'abuse',
+          immediate: true,
+          requestedByActorOid: 8n,
+          requestedByAdminId: 'admin-1'
+        })
+      );
+    });
+
+    it('should allow deleting a banned organization', async () => {
+      let mockOrg = {
+        id: 'org-1',
+        oid: 1,
+        name: 'Test Org',
+        status: 'banned',
+        type: 'default'
+      };
+      let { updateMany } = setupDeleteTransaction(1);
+      vi.mocked(scheduleResourceDeletion).mockResolvedValue({ oid: 99n } as any);
+
+      await organizationService.deleteOrganization({
+        organization: mockOrg as any,
+        auditScope: {} as any
+      });
+
+      expect(updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { oid: 1, status: 'banned' } })
+      );
+    });
+
+    it('should reject deleting a personal organization', async () => {
+      let mockOrg = { id: 'org-1', oid: 1, name: 'Me', status: 'active', type: 'user' };
 
       await expect(
         organizationService.deleteOrganization({
           organization: mockOrg as any,
           auditScope: {} as any
         })
-      ).rejects.toThrow(ServiceError);
+      ).rejects.toThrow('Personal organizations cannot be deleted');
+      expect(Fabric.fire).not.toHaveBeenCalled();
+      expect(scheduleResourceDeletion).not.toHaveBeenCalled();
+    });
+
+    it('should reject an organization already pending deletion', async () => {
+      let mockOrg = { id: 'org-1', oid: 1, status: 'pending_deletion', type: 'default' };
+
+      await expect(
+        organizationService.deleteOrganization({
+          organization: mockOrg as any,
+          auditScope: {} as any
+        })
+      ).rejects.toThrow('already scheduled for deletion');
+      expect(scheduleResourceDeletion).not.toHaveBeenCalled();
+    });
+
+    it('should throw a conflict when the compare-and-set update matches no row', async () => {
+      let mockOrg = {
+        id: 'org-1',
+        oid: 1,
+        name: 'Test Org',
+        status: 'active',
+        type: 'default'
+      };
+      setupDeleteTransaction(0);
+
+      await expect(
+        organizationService.deleteOrganization({
+          organization: mockOrg as any,
+          auditScope: {} as any
+        })
+      ).rejects.toThrow('changed concurrently');
+      expect(scheduleResourceDeletion).not.toHaveBeenCalled();
+      expect(terminateTenantScope).not.toHaveBeenCalled();
+      expect(metorialResourceService.syncOrganization).not.toHaveBeenCalled();
     });
 
     it('should throw forbidden error when organization is deleted', async () => {
@@ -1098,6 +1268,7 @@ describe('OrganizationService', () => {
       expect(db.organization.findFirst).toHaveBeenCalledWith({
         where: {
           OR: [{ id: 'org-1' }, { slug: 'org-1' }, { previousSlugs: { has: 'org-1' } }],
+          status: 'active',
           members: {
             some: {
               user: { id: 'user-1' },
@@ -1149,6 +1320,7 @@ describe('OrganizationService', () => {
             { slug: 'test-org' },
             { previousSlugs: { has: 'test-org' } }
           ],
+          status: 'active',
           members: {
             some: {
               user: { id: 'user-1' },
@@ -1556,6 +1728,7 @@ describe('OrganizationService', () => {
 
       expect(db.organization.findMany).toHaveBeenCalledWith({
         where: {
+          status: 'active',
           members: {
             some: {
               userOid: 1,
@@ -1807,7 +1980,7 @@ describe('OrganizationService', () => {
       expect(db.project.findMany).toHaveBeenCalledTimes(1);
       expect(db.project.findMany).toHaveBeenCalledWith({
         where: { organizationOid: { in: [1, 2] }, status: 'active' },
-        include: { instances: true }
+        include: { instances: { where: { status: 'active' } } }
       });
       expect(result.organizations[0].projects.map(project => project.id)).toEqual(['proj-1']);
       expect(result.organizations[1].projects.map(project => project.id)).toEqual(['proj-2']);

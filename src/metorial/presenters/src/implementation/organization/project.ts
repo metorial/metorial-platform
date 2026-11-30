@@ -26,9 +26,9 @@ export let v1ProjectPresenter = Presenter.create(projectType)
         description: `The project's unique identifier`,
         examples: ['prj_3bCdEfGhJkLmNpQr']
       }),
-      status: v.enumOf(['active', 'deleted'], {
+      status: v.enumOf(['active', 'pending_deletion', 'deleted'], {
         name: 'status',
-        description: `The project's status`
+        description: `The project's status. A project pending deletion can still be restored by Metorial support until its grace period ends`
       }),
       slug: v.string({
         name: 'slug',

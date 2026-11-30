@@ -202,9 +202,8 @@ describe('api-core dashboard: organizations', () => {
     );
   });
 
-  it('does not delete organizations', async () => {
+  it('does not let members or outsiders delete organizations', async () => {
     expectError(await member.clients.rest.delete(orgPath()), 403, 'forbidden');
-    expectError(await org.clients.rest.delete(orgPath()), 501, 'not_implemented');
     expectError(await outsider().delete(orgPath()), 404, 'not_found');
 
     expect(expectOk(await org.clients.rest.get(orgPath())).id).toBe(org.ids.organizationId);

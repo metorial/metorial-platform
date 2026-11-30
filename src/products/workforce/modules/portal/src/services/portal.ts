@@ -21,6 +21,7 @@ import {
   type EnrichedConsumerSurface
 } from '@metorial/module-consumer-core';
 import { type NamespacePropertyWithNamespace } from '@metorial/module-organization';
+import { accessibleInstanceWhere } from '@metorial/tenant-access';
 import {
   getPortalHost as resolvePortalHost,
   parsePortalIdFromHost as resolvePortalIdFromHost,
@@ -105,6 +106,7 @@ type PublicPortalLookup = {
 
 let getPublicPortalWhere = (d: PublicPortalLookup): Prisma.PortalWhereInput => ({
   status: 'active',
+  instance: accessibleInstanceWhere,
   surface: {
     status: 'active'
   },
@@ -147,6 +149,14 @@ let resolvePublicPortalOid = createCachedFunction({
     return portal.oid;
   }
 });
+
+export let clearPublicPortalCachesWhere = async (where: Prisma.PortalWhereInput) => {
+  let portals = await db.portal.findMany({ where, select: { oid: true } });
+
+  for (let portal of portals) {
+    await resolvePublicPortalOid.clearByTagAndWait(`portal:${portal.oid}`);
+  }
+};
 
 let toNullablePortalAllowedRedirectUrlFilters = (
   value: PortalAllowedRedirectUrlFilter[] | null | undefined

@@ -5,7 +5,6 @@ import {
   conflictError,
   forbiddenError,
   notFoundError,
-  notImplementedError,
   ServiceError
 } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
@@ -25,10 +24,20 @@ import {
   User,
   withTransaction
 } from '@metorial/db';
-import { Fabric } from '@metorial/fabric';
+import { Fabric, type FabricEvents } from '@metorial/fabric';
 import { generateCode } from '@metorial/id';
-import { metorialResourceService } from '@metorial-subspace/module-tenant';
+import {
+  metorialResourceService,
+  setTenantScopeSuspended,
+  terminateTenantScope
+} from '@metorial-subspace/module-tenant';
+import { accessibleInstanceWhere } from '@metorial/tenant-access';
 import { differenceInMinutes } from 'date-fns';
+import {
+  cancelResourceDeletion,
+  ResourceDeletionRequest,
+  scheduleResourceDeletion
+} from '../internal/resourceDeletionLedger';
 import { cleanupFileImage, resolveFileImage } from '../lib/fileImage';
 import { syncBrandOrganizationQueue } from '../queues/syncBrand';
 import { syncProfileQueue } from '../queues/syncProfile';
@@ -328,16 +337,200 @@ class OrganizationService {
     });
   }
 
-  async deleteOrganization(d: { organization: Organization; auditScope: AuditScope }) {
+  async deleteOrganization(
+    d: {
+      organization: Organization;
+      auditScope: AuditScope;
+      verification?: FabricEvents['organization.deleted:before']['verification'];
+    } & Partial<ResourceDeletionRequest>
+  ) {
+    if (d.organization.status !== 'active' && d.organization.status !== 'banned') {
+      throw new ServiceError(
+        forbiddenError({ message: 'This organization is already scheduled for deletion' })
+      );
+    }
+    if (d.organization.type === 'user') {
+      throw new ServiceError(
+        forbiddenError({ message: 'Personal organizations cannot be deleted' })
+      );
+    }
+
+    await Fabric.fire('organization.deleted:before', {
+      organization: d.organization,
+      source: d.source ?? 'dashboard',
+      verification: d.verification,
+      auditScope: d.auditScope
+    });
+
+    return await withTransaction(async db => {
+      let updated = await db.organization.updateMany({
+        where: { oid: d.organization.oid, status: d.organization.status },
+        data: { status: 'pending_deletion', deletedAt: new Date() }
+      });
+      if (!updated.count) {
+        throw new ServiceError(
+          conflictError({ message: 'The organization was changed concurrently, try again' })
+        );
+      }
+
+      let organization = await db.organization.findUniqueOrThrow({
+        where: { oid: d.organization.oid }
+      });
+
+      let deletion = await scheduleResourceDeletion({
+        resourceType: 'organization',
+        resourceId: organization.id,
+        nameSnapshot: organization.name,
+        organizationOid: organization.oid,
+        source: d.source ?? 'dashboard',
+        reason: d.reason,
+        immediate: d.immediate,
+        requestedByActorOid: d.requestedByActorOid ?? d.auditScope.organizationActorOid,
+        requestedByAdminId: d.requestedByAdminId
+      });
+
+      await addAfterTransactionHook(async () => {
+        await terminateTenantScope({ organizationId: organization.id });
+        await setTenantScopeSuspended({ organizationId: organization.id, suspended: true });
+      });
+      await addAfterTransactionHook(() =>
+        Fabric.fire('organization.deleted:after', { organization, auditScope: d.auditScope })
+      );
+      await addAwaitedAfterTransactionHook(() =>
+        metorialResourceService.syncOrganization(organization)
+      );
+
+      return { organization, deletion };
+    });
+  }
+
+  async restoreOrganization(d: { organization: Organization; auditScope: AuditScope }) {
+    if (d.organization.status !== 'pending_deletion') {
+      throw new ServiceError(
+        forbiddenError({ message: 'Only organizations pending deletion can be restored' })
+      );
+    }
+
+    await Fabric.fire('organization.restored:before', {
+      organization: d.organization,
+      auditScope: d.auditScope
+    });
+
+    return await withTransaction(async db => {
+      await cancelResourceDeletion({
+        resourceType: 'organization',
+        resourceId: d.organization.id
+      });
+
+      let organization = await db.organization.update({
+        where: { oid: d.organization.oid },
+        data: {
+          status: d.organization.bannedAt ? 'banned' : 'active',
+          deletedAt: null
+        }
+      });
+
+      if (organization.status === 'active') {
+        await addAfterTransactionHook(() =>
+          setTenantScopeSuspended({ organizationId: organization.id, suspended: false })
+        );
+      }
+      await addAfterTransactionHook(() =>
+        Fabric.fire('organization.restored:after', {
+          organization,
+          previousOrganization: d.organization,
+          auditScope: d.auditScope
+        })
+      );
+      await addAwaitedAfterTransactionHook(() =>
+        metorialResourceService.syncOrganization(organization)
+      );
+
+      return organization;
+    });
+  }
+
+  async banOrganization(d: {
+    organization: Organization;
+    reason: string;
+    auditScope: AuditScope;
+  }) {
     await this.ensureOrganizationActive(d.organization);
 
-    throw new ServiceError(
-      notImplementedError({
-        message: 'Deleting organizations is not supported yet'
-      })
-    );
+    await Fabric.fire('organization.banned:before', d);
 
-    return d.organization;
+    return await withTransaction(async db => {
+      let updated = await db.organization.updateMany({
+        where: { oid: d.organization.oid, status: 'active' },
+        data: { status: 'banned', bannedAt: new Date(), banReason: d.reason }
+      });
+      if (!updated.count) {
+        throw new ServiceError(
+          conflictError({ message: 'The organization was changed concurrently, try again' })
+        );
+      }
+
+      let organization = await db.organization.findUniqueOrThrow({
+        where: { oid: d.organization.oid }
+      });
+
+      await addAfterTransactionHook(async () => {
+        await terminateTenantScope({ organizationId: organization.id });
+        await setTenantScopeSuspended({ organizationId: organization.id, suspended: true });
+      });
+      await addAfterTransactionHook(() =>
+        Fabric.fire('organization.banned:after', {
+          organization,
+          reason: d.reason,
+          auditScope: d.auditScope
+        })
+      );
+      await addAwaitedAfterTransactionHook(() =>
+        metorialResourceService.syncOrganization(organization)
+      );
+
+      return organization;
+    });
+  }
+
+  async unbanOrganization(d: { organization: Organization; auditScope: AuditScope }) {
+    if (d.organization.status !== 'banned') {
+      throw new ServiceError(forbiddenError({ message: 'This organization is not banned' }));
+    }
+
+    return await withTransaction(async db => {
+      let updated = await db.organization.updateMany({
+        where: { oid: d.organization.oid, status: 'banned' },
+        data: { status: 'active', bannedAt: null, banReason: null }
+      });
+      if (!updated.count) {
+        throw new ServiceError(
+          conflictError({ message: 'The organization was changed concurrently, try again' })
+        );
+      }
+
+      let organization = await db.organization.findUniqueOrThrow({
+        where: { oid: d.organization.oid }
+      });
+
+      if (organization.status === 'active') {
+        await addAfterTransactionHook(() =>
+          setTenantScopeSuspended({ organizationId: organization.id, suspended: false })
+        );
+      }
+      await addAfterTransactionHook(() =>
+        Fabric.fire('organization.unbanned:after', {
+          organization,
+          previousOrganization: d.organization,
+          auditScope: d.auditScope
+        })
+      );
+      await addAwaitedAfterTransactionHook(() =>
+        metorialResourceService.syncOrganization(organization)
+      );
+
+      return organization;
+    });
   }
 
   async getOrganizationByIdForUser(d: { organizationId: string; user: { id: string } }) {
@@ -348,6 +541,7 @@ class OrganizationService {
           { slug: d.organizationId },
           { previousSlugs: { has: d.organizationId } }
         ],
+        status: 'active',
         members: {
           some: {
             user: { id: d.user.id },
@@ -425,6 +619,7 @@ class OrganizationService {
   async bootUser(d: { user: User }) {
     let orgs = await db.organization.findMany({
       where: {
+        status: 'active',
         members: {
           some: {
             userOid: d.user.oid,
@@ -490,7 +685,7 @@ class OrganizationService {
             organizationOid: { in: orgs.map(org => org.oid) },
             status: 'active'
           },
-          include: { instances: true }
+          include: { instances: { where: { status: 'active' } } }
         })
       : [];
 
@@ -535,8 +730,8 @@ class OrganizationService {
   }
 
   async bootConsumer(d: { consumerProfile: ConsumerProfile; user: User }) {
-    let instance = await db.instance.findUniqueOrThrow({
-      where: { oid: d.consumerProfile.instanceOid },
+    let instance = await db.instance.findFirst({
+      where: { oid: d.consumerProfile.instanceOid, ...accessibleInstanceWhere },
       include: {
         project: {
           include: {
@@ -545,6 +740,8 @@ class OrganizationService {
         }
       }
     });
+
+    if (!instance) throw new ServiceError(notFoundError('instance'));
 
     let org = instance.project.organization;
 

@@ -129,7 +129,8 @@ export let instanceManagementController = Controller.create(
     delete: organizationGroup
       .delete(organizationManagementPath('instances/:instanceId', 'instances.delete'), {
         name: 'Delete organization instance',
-        description: 'Remove an organization instance'
+        description:
+          'Schedule an instance for deletion. The last instance of a project cannot be deleted; delete the project instead. Metorial support can restore it until the grace period ends.'
       })
       .use(checkAccess({ possibleScopes: ['organization.instance:write'] }))
       .output(instancePresenter)

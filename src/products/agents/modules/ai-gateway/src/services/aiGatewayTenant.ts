@@ -1,9 +1,16 @@
 import { Service } from '@lowerdeck/service';
+import { assertTenantAccessible } from '@metorial/tenant-access';
 import { requireAiGateway } from '../lib/client';
 import { upsertInstanceScope, type ScopedInstance } from '../lib/scope';
 
 class AiGatewayTenantServiceImpl {
   async ensure(d: { instance: ScopedInstance }) {
+    assertTenantAccessible({
+      organization: d.instance.organization,
+      project: d.instance.project,
+      instance: d.instance
+    });
+
     let gateway = requireAiGateway();
 
     let gatewayInstanceId =

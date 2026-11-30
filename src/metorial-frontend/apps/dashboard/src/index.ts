@@ -181,7 +181,10 @@ export { ProviderSessionsTable } from './product/scenes/providerSessions/table';
 export { ProviderAuthErrorsTable } from './product/scenes/providerAuthErrors/table';
 export { ProviderAuthEventsTable } from './product/scenes/providerAuthEvents/table';
 export { DeletedRecordCallout } from './product/scenes/deletedRecordCallout';
-export { DeleteResourceDangerZone } from './product/scenes/deleteResourceDangerZone';
+export {
+  confirmDeleteResource,
+  DeleteResourceDangerZone
+} from './product/scenes/deleteResourceDangerZone';
 export { ProviderDeploymentTabSection } from './product/scenes/providerDeployments/tabSection';
 export {
   OpenExplorerButton,

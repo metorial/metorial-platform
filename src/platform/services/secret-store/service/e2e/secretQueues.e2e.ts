@@ -59,7 +59,7 @@ describe('nebula reconcile secret purpose', () => {
 });
 
 describe('nebula purge disabled secrets', () => {
-  it('marks disabled secrets as deleted', async () => {
+  it('marks disabled secrets as deleted and removes their ciphertext', async () => {
     let secret = await createStoredSecret();
     await db.secret.update({
       where: { oid: secret.oid },
@@ -71,6 +71,8 @@ describe('nebula purge disabled secrets', () => {
     let updated = await db.secret.findUniqueOrThrow({ where: { oid: secret.oid } });
     expect(updated.status).toBe('deleted');
     expect(updated.deletedAt).toBeInstanceOf(Date);
+    expect(updated.currentVersionOid).toBeNull();
+    expect(await db.secretVersion.count({ where: { secretOid: secret.oid } })).toBe(0);
   });
 
   it('ignores secrets that are not disabled', async () => {

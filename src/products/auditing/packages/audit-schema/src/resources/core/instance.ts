@@ -16,6 +16,7 @@ export let instanceResource = resource({
   actions: {
     create: true,
     update: true,
-    delete: true
+    delete: true,
+    restore: true
   }
 });
