@@ -3,6 +3,7 @@ import { createSystemAuditScope } from '@metorial/audit-scope';
 import { db } from '@metorial/db';
 import { Fabric } from '@metorial/fabric';
 import { defineDeletionHandler } from '../definitions/handler';
+import { getDeletionTarget } from '../lib/scope';
 
 let DELETED_NAME = '[deleted]';
 
@@ -26,15 +27,16 @@ export let tombstoneDeletionHandler = defineDeletionHandler({
       metadata: { resourceDeletionId: deletion.id }
     });
 
+    let target = getDeletionTarget(deletion);
     let instanceWhere =
-      deletion.resourceType === 'instance'
-        ? { oid: deletion.instanceOid! }
-        : deletion.resourceType === 'project'
-          ? { projectOid: deletion.projectOid! }
-          : { organizationOid: deletion.organizationOid };
+      target.type === 'instance'
+        ? { oid: target.instanceOid }
+        : target.type === 'project'
+          ? { projectOid: target.projectOid }
+          : {};
 
     let instances = await db.instance.findMany({
-      where: { ...instanceWhere, purgedAt: null },
+      where: { ...instanceWhere, organizationOid: target.organizationOid, purgedAt: null },
       include: { project: true }
     });
 
@@ -52,13 +54,14 @@ export let tombstoneDeletionHandler = defineDeletionHandler({
       });
     }
 
-    if (deletion.resourceType === 'instance') return { hasMore: false };
+    if (target.type === 'instance') return { hasMore: false };
 
     let projects = await db.project.findMany({
-      where:
-        deletion.resourceType === 'project'
-          ? { oid: deletion.projectOid!, purgedAt: null }
-          : { organizationOid: deletion.organizationOid, purgedAt: null }
+      where: {
+        ...(target.type === 'project' ? { oid: target.projectOid } : {}),
+        organizationOid: target.organizationOid,
+        purgedAt: null
+      }
     });
 
     for (let project of projects) {
@@ -74,7 +77,7 @@ export let tombstoneDeletionHandler = defineDeletionHandler({
       });
     }
 
-    if (deletion.resourceType === 'project') return { hasMore: false };
+    if (target.type === 'project') return { hasMore: false };
 
     let tombstoned = await db.organization.update({
       where: { oid: organization.oid },

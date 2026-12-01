@@ -1,4 +1,4 @@
-import type { PurgePlan, PurgePlanStep } from './planner';
+import type { PurgeCascadeGuard, PurgePlan, PurgePlanStep } from './planner';
 
 export let PURGE_CHUNK_SIZE = 500;
 
@@ -12,15 +12,75 @@ type Delegate = {
   updateMany: (args: Record<string, unknown>) => Promise<{ count: number }>;
 };
 
-let keyWhere = (step: PurgePlanStep, rows: Record<string, unknown>[]) => {
-  if (step.idFields.length === 1) {
-    let idField = step.idFields[0]!;
+let keyWhere = (idFields: string[], rows: Record<string, unknown>[]) => {
+  if (idFields.length === 1) {
+    let idField = idFields[0]!;
     return { [idField]: { in: rows.map(row => row[idField]) } };
   }
   return {
-    OR: rows.map(row => Object.fromEntries(step.idFields.map(field => [field, row[field]])))
+    OR: rows.map(row => Object.fromEntries(idFields.map(field => [field, row[field]])))
   };
 };
+
+let getDelegate = (client: unknown, name: string) => {
+  let delegate = (client as Record<string, Delegate>)[name];
+  if (!delegate) throw new Error(`db-purge: client has no delegate ${name}`);
+  return delegate;
+};
+
+// The database would delete every row that cascades from the rows we are about to delete. Each
+// of those rows must be part of the plan itself; anything else (another tenant's row, a shared
+// row, a retained row) aborts the purge before a single row is lost.
+let assertCascadesStayInScope = async (d: {
+  client: unknown;
+  step: PurgePlanStep & { kind: 'delete' };
+  rows: Record<string, unknown>[];
+  rootOid: bigint;
+}) => {
+  let targetKey = keyWhere(d.step.idFields, d.rows);
+
+  for (let guard of d.step.cascadeGuards) {
+    let delegate = getDelegate(d.client, guard.delegate);
+    let select = Object.fromEntries(guard.idFields.map(field => [field, true]));
+    let referencing = { [guard.field]: { is: targetKey } };
+
+    for (let skip = 0; ; skip += PURGE_CHUNK_SIZE) {
+      let dependents = await delegate.findMany({
+        where: referencing,
+        select,
+        orderBy: guard.idFields.map(field => ({ [field]: 'asc' })),
+        skip,
+        take: PURGE_CHUNK_SIZE
+      });
+      if (!dependents.length) break;
+
+      let inScope = guard.where
+        ? await delegate.findMany({
+            where: { AND: [keyWhere(guard.idFields, dependents), guard.where(d.rootOid)] },
+            select
+          })
+        : [];
+
+      if (inScope.length !== dependents.length) {
+        throw new CascadeOutOfScopeError(d.step.model, guard);
+      }
+      if (dependents.length < PURGE_CHUNK_SIZE) break;
+    }
+  }
+};
+
+export class CascadeOutOfScopeError extends Error {
+  override name = 'CascadeOutOfScopeError';
+
+  constructor(
+    readonly model: string,
+    readonly guard: PurgeCascadeGuard
+  ) {
+    super(
+      `db-purge: deleting ${model} would cascade into ${guard.model} rows (via ${guard.model}.${guard.field}) that are outside the purge scope`
+    );
+  }
+}
 
 let assertRootOid: (rootOid: unknown) => asserts rootOid is bigint = rootOid => {
   if (typeof rootOid !== 'bigint' || rootOid <= 0n) {
@@ -37,8 +97,7 @@ let runStepChunks = async (d: {
   rootOid: bigint;
   maxChunks: number;
 }) => {
-  let delegate = (d.client as Record<string, Delegate>)[d.step.delegate];
-  if (!delegate) throw new Error(`db-purge: client has no delegate ${d.step.delegate}`);
+  let delegate = getDelegate(d.client, d.step.delegate);
 
   let step = d.step;
   assertRootOid(d.rootOid);
@@ -64,12 +123,13 @@ let runStepChunks = async (d: {
 
     if (step.kind === 'nullify') {
       await delegate.updateMany({
-        where: keyWhere(step, rows),
+        where: keyWhere(step.idFields, rows),
         data: Object.fromEntries(step.fields.map(field => [field, null]))
       });
     } else {
+      await assertCascadesStayInScope({ client: d.client, step, rows, rootOid: d.rootOid });
       if (beforeDelete) await beforeDelete(rows);
-      let result = await delegate.deleteMany({ where: keyWhere(step, rows) });
+      let result = await delegate.deleteMany({ where: keyWhere(step.idFields, rows) });
       deleted += result.count;
     }
 

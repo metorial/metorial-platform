@@ -7,6 +7,7 @@ import {
 import { createQueue, QueueRetryError } from '@metorial/queue';
 import { subMinutes } from 'date-fns';
 import { getDeletionHandler, getOrderedDeletionHandlers } from '../definitions/handler';
+import { getDeletionTarget } from '../lib/scope';
 
 let MAX_ATTEMPTS = 8;
 let STALE_RUNNING_MINUTES = 15;
@@ -102,6 +103,16 @@ export let resourceDeletionStepProcessor = resourceDeletionStepQueue.process(asy
   ]);
 
   try {
+    getDeletionTarget(deletion);
+    if (
+      (project && project.organizationOid !== deletion.organizationOid) ||
+      (instance && instance.organizationOid !== deletion.organizationOid)
+    ) {
+      throw new Error(
+        `resource-deletion: deletion ${deletion.id} targets a resource outside its organization`
+      );
+    }
+
     let result = await handler.run({
       deletion,
       organization,

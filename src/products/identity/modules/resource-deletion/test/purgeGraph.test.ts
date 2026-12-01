@@ -3,7 +3,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { purgeGraph as coreGraph } from '../src/generated/corePurgeGraph';
 import { purgeGraph as integrationsGraph } from '../src/generated/integrationsPurgeGraph';
-import { corePlans, integrationsPlans } from '../src/lib/plans';
+import {
+  coreOwnership,
+  corePlans,
+  integrationsOwnership,
+  integrationsPlans
+} from '../src/lib/plans';
 
 let oss = join(__dirname, '../../../../..');
 
@@ -37,6 +42,89 @@ describe('purge coverage', () => {
 
   it('integrations', () => {
     expect(summarize(integrationsPlans)).toMatchSnapshot();
+  });
+});
+
+let json = (value: unknown) =>
+  JSON.stringify(value, (_key, v) => (typeof v === 'bigint' ? `${v}n` : v));
+
+// Tenant isolation is enforced by the plan filters, so these hold for every table in every plan:
+// a row that references a tenancy row outside the purged root is never selected, and every
+// database cascade into a deleted table is checked against the plan before a chunk is deleted.
+describe.each([
+  [
+    'core',
+    coreGraph,
+    corePlans,
+    coreOwnership,
+    ['Organization', 'Project', 'Instance', 'ResourceDeletion', 'ResourceDeletionStep']
+  ],
+  [
+    'integrations',
+    integrationsGraph,
+    integrationsPlans,
+    integrationsOwnership,
+    ['Organization', 'Project', 'Instance', 'Environment', 'Tenant']
+  ]
+] as const)('%s purge isolation invariants', (_name, graph, plans, ownership, kept) => {
+  let cases = Object.entries(plans).map(([root, plan]) => ({
+    root,
+    plan,
+    owners: (ownership as Record<string, Record<string, unknown>>)[root]!
+  }));
+
+  it.each(cases)(
+    '$root: every step is filtered by every tenancy reference',
+    ({ plan, owners }) => {
+      let missing = plan.steps.flatMap(step => {
+        let where = json(step.where(123n));
+        return graph[step.model]!.relations.filter(
+          relation => relation.target !== step.model && relation.target in owners
+        )
+          .filter(relation => !where.includes(`"${relation.field}":{"is":`))
+          .map(relation => `${step.kind}:${step.model}.${relation.field}`);
+      });
+      expect(missing).toEqual([]);
+    }
+  );
+
+  it.each(cases)('$root: every cascade into a deleted table is guarded', ({ plan }) => {
+    let unguarded = plan.steps.flatMap(step => {
+      if (step.kind !== 'delete') return [];
+      let guarded = new Set(step.cascadeGuards.map(guard => `${guard.model}.${guard.field}`));
+      return Object.values(graph).flatMap(model =>
+        model.relations
+          .filter(
+            relation => relation.target === step.model && relation.onDelete === 'Cascade'
+          )
+          .map(relation => `${model.name}.${relation.field}`)
+          .filter(edge => !guarded.has(edge))
+      );
+    });
+    expect(unguarded).toEqual([]);
+  });
+
+  it.each(cases)('$root: no unplanned table cascades from a deleted one', ({ plan }) => {
+    let blocking = plan.steps.flatMap(step =>
+      step.kind === 'delete'
+        ? step.cascadeGuards
+            .filter(guard => !guard.where)
+            .map(guard => `${guard.model}.${guard.field} -> ${step.model}`)
+        : []
+    );
+    expect(blocking).toEqual([]);
+  });
+
+  it.each(cases)('$root: never deletes a tenancy table or the deletion ledger', ({ plan }) => {
+    let deleted = plan.steps.filter(step => step.kind === 'delete').map(step => step.model);
+    expect(deleted.filter(model => (kept as readonly string[]).includes(model))).toEqual([]);
+  });
+
+  it.each(cases)('$root: every filter is anchored to the root oid', ({ plan }) => {
+    let unanchored = plan.steps
+      .filter(step => !json(step.where(987654321n)).includes('987654321n'))
+      .map(step => `${step.kind}:${step.model}`);
+    expect(unanchored).toEqual([]);
   });
 });
 
