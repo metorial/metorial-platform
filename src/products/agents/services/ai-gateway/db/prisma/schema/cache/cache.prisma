@@ -1,0 +1,48 @@
+enum ResponseCacheEntryStatus {
+  pending
+  ready
+}
+
+model ResponseCacheEntry {
+  oid BigInt @id
+  id  String @unique
+
+  keyHash String
+
+  status    ResponseCacheEntryStatus @default(pending)
+  objectKey String
+  sizeBytes Int?
+
+  sourceLogId   String
+  /// [ResponseCacheModel]
+  model         Json
+  /// [GatewayUsage]
+  usage         Json
+  billedCostUsd Float
+
+  hitCount  Int       @default(0)
+  lastHitAt DateTime?
+
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  tokenOid BigInt?
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@unique([instanceOid, keyHash])
+  @@index([instanceOid, tokenOid])
+  @@index([expiresAt])
+  @@index([status, createdAt])
+}
+
+model ResponseCacheGarbage {
+  oid BigInt @id
+
+  objectKey String
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

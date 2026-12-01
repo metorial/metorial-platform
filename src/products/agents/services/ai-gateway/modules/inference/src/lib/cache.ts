@@ -239,6 +239,7 @@ export let replayCachedResponse = async (d: {
     if (part.type != 'finish') return false;
 
     settled = true;
+    void d.hit.parts.return(undefined);
     d.onDone({ status: 'succeeded', collected: collector.result(), response: respond() });
     return true;
   };

@@ -26,7 +26,6 @@
     "@metorial/settings": "workspace:*",
     "@metorial/tenant-access": "^1.0.0",
     "@mtsrc/ai-gateway-client-internal": "workspace:*",
-    "@mtsrc/ai-gateway-client-internal": "workspace:*",
     "@mtsrc/ai-gateway-spec": "workspace:*"
   },
   "devDependencies": {

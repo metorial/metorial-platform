@@ -7108,7 +7108,6 @@
         "@lowerdeck/hono": "workspace:2.0.0",
         "@lowerdeck/ssrf": "workspace:2.0.0",
         "@lowerdeck/validation": "workspace:2.0.0",
-        "@mtsrc/slates-hub-db": "workspace:*",
         "@mtsrc/slates-hub-env": "workspace:*",
         "@mtsrc/slates-hub-module-instances": "workspace:*",
         "@mtsrc/slates-hub-module-invocations": "workspace:*",
@@ -7123,6 +7122,7 @@
       },
       "devDependencies": {
         "@lowerdeck/lock": "workspace:2.0.0",
+        "@mtsrc/slates-hub-db": "workspace:*",
         "vitest": "5.0.4",
       },
     },
@@ -7337,14 +7337,9 @@
       "name": "@mtsrc/slates-hub-module-tenants",
       "dependencies": {
         "@lowerdeck/error": "workspace:2.0.0",
-        "@lowerdeck/queue": "workspace:2.0.0",
-        "@lowerdeck/retention-runner": "workspace:2.0.0",
         "@lowerdeck/service": "workspace:2.0.0",
         "@mtsrc/slates-hub-db": "workspace:*",
-        "@mtsrc/slates-hub-env": "workspace:*",
         "@mtsrc/slates-hub-function-bay": "workspace:*",
-        "@mtsrc/slates-hub-module-invocations": "workspace:*",
-        "@mtsrc/slates-hub-storage": "workspace:*",
       },
       "devDependencies": {
         "vitest": "5.0.4",
