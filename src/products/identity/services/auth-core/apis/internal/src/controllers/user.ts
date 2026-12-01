@@ -1,6 +1,7 @@
 import { Paginator } from '@lowerdeck/pagination';
 import { v } from '@lowerdeck/validation';
 import { adminService } from '@mtsrc/auth-core-module-admin';
+import { sessionService } from '@mtsrc/auth-core-module-session';
 import { userService } from '@mtsrc/auth-core-module-user';
 import {
   userPresenter as authUserPresenter,
@@ -37,6 +38,17 @@ export let userController = internalApp.controller({
     .do(async ({ input }) => {
       let user = await adminService.getUser({ userId: input.id });
       return await authUserPresenter(user);
+    }),
+
+  setBanned: internalApp
+    .handler()
+    .input(v.object({ userId: v.string(), banned: v.boolean() }))
+    .do(async ({ input }) => {
+      let user = await sessionService.setUserBanned({
+        userId: input.userId,
+        banned: input.banned
+      });
+      return { id: user.id, status: user.status };
     }),
 
   getSyncSnapshot: internalApp

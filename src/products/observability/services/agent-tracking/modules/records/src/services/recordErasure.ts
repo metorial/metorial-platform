@@ -3,7 +3,12 @@ import { deleteInChunks } from '@lowerdeck/queue';
 import { Service } from '@lowerdeck/service';
 import { getStore, isStoreConfigured } from '@mtsrc/agent-tracking-store';
 import { getConfiguredSink } from '../lib/sink';
-import { eraseRecordsQueue, planScopeErasure, type EraseScope } from '../queues/eraseRecords';
+import {
+  eraseRecordsChunk,
+  eraseRecordsQueue,
+  planScopeErasure,
+  type EraseScope
+} from '../queues/eraseRecords';
 
 let chunkSize = 500;
 let maxChunksPerCall = 20;
@@ -21,6 +26,22 @@ class RecordErasureServiceImpl {
     readback?.erase(d.scope);
 
     if (isStoreConfigured()) await eraseRecordsQueue.addMany(planScopeErasure(d));
+  }
+
+  // A bounded slice of a scope's erasure for callers that drive the paging themselves: `step`
+  // indexes the collection plan and comes back pointing at the first collection not yet empty.
+  async eraseScopeStep(d: { scope: EraseScope; instanceIds: string[]; step: number }) {
+    if (d.step == 0) getConfiguredSink().readback?.erase(d.scope);
+    if (!isStoreConfigured()) return { hasMore: false, step: d.step };
+
+    let plan = planScopeErasure(d);
+
+    for (let step = d.step; step < plan.length; step++) {
+      let { hasMore } = await eraseRecordsChunk(plan[step]!);
+      if (hasMore) return { hasMore: true, step };
+    }
+
+    return { hasMore: false, step: plan.length };
   }
 
   // Stored content texts are keyed `<recordId>:<content index>`, so they go with their record.

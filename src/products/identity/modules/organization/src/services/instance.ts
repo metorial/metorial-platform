@@ -1,14 +1,11 @@
-import {
-  conflictError,
-  forbiddenError,
-  notFoundError,
-  notImplementedError,
-  ServiceError
-} from '@lowerdeck/error';
+import { conflictError, forbiddenError, notFoundError, ServiceError } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import { createSlugGenerator } from '@lowerdeck/slugify';
-import { metorialResourceService } from '@metorial-subspace/module-tenant';
+import {
+  metorialResourceService,
+  terminateTenantScope
+} from '@metorial-subspace/module-tenant';
 import type { AuditScope } from '@metorial/audit-scope';
 import {
   addAfterTransactionHook,
@@ -16,6 +13,7 @@ import {
   db,
   ID,
   Instance,
+  InstanceStatus,
   InstanceType,
   Organization,
   OrganizationActor,
@@ -27,7 +25,13 @@ import {
 } from '@metorial/db';
 import { Fabric } from '@metorial/fabric';
 import { generateCode } from '@metorial/id';
+import { accessibleInstanceWhere } from '@metorial/tenant-access';
 import { differenceInMinutes } from 'date-fns';
+import {
+  cancelResourceDeletion,
+  ResourceDeletionRequest,
+  scheduleResourceDeletion
+} from '../internal/resourceDeletionLedger';
 import { instancePortalSetupQueue } from '../queues/instancePortalSetup';
 
 let getInstanceSlug = createSlugGenerator(async slug => {
@@ -284,7 +288,8 @@ class InstanceService {
           }
         ],
         instance: {
-          organizationOid: d.organization.oid
+          organizationOid: d.organization.oid,
+          ...accessibleInstanceWhere
         }
       },
       include: {
@@ -491,26 +496,129 @@ class InstanceService {
     });
   }
 
-  async deleteInstance(d: {
-    instance: Instance & {
-      project: Project;
-    };
+  async deleteInstance(
+    d: {
+      instance: Instance & {
+        project: Project;
+      };
+      organization: Organization;
+      auditScope: AuditScope;
+    } & Partial<ResourceDeletionRequest>
+  ) {
+    await this.ensureInstanceActive(d.instance);
+
+    if ((d.source ?? 'dashboard') === 'dashboard') {
+      let activeInstances = await db.instance.count({
+        where: { projectOid: d.instance.project.oid, status: 'active' }
+      });
+      if (activeInstances <= 1) {
+        throw new ServiceError(
+          forbiddenError({
+            message:
+              'The last instance of a project cannot be deleted. Delete the project instead.'
+          })
+        );
+      }
+    }
+
+    await Fabric.fire('organization.project.instance.deleted:before', {
+      organization: d.organization,
+      project: d.instance.project,
+      instance: d.instance,
+      source: d.source ?? 'dashboard',
+      auditScope: d.auditScope
+    });
+
+    return await withTransaction(async db => {
+      let updated = await db.instance.updateMany({
+        where: { oid: d.instance.oid, status: 'active' },
+        data: { status: 'pending_deletion', deletedAt: new Date() }
+      });
+      if (!updated.count) {
+        throw new ServiceError(
+          conflictError({ message: 'The instance was changed concurrently, try again' })
+        );
+      }
+
+      let instance = await db.instance.findUniqueOrThrow({
+        where: { oid: d.instance.oid },
+        include: { sandbox: true }
+      });
+
+      await scheduleResourceDeletion({
+        resourceType: 'instance',
+        resourceId: instance.id,
+        nameSnapshot: instance.name,
+        organizationOid: d.organization.oid,
+        projectOid: d.instance.project.oid,
+        instanceOid: instance.oid,
+        source: d.source ?? 'dashboard',
+        reason: d.reason,
+        immediate: d.immediate,
+        requestedByActorOid: d.requestedByActorOid ?? d.auditScope.organizationActorOid,
+        requestedByAdminId: d.requestedByAdminId
+      });
+
+      await addAfterTransactionHook(() => terminateTenantScope({ instanceId: instance.id }));
+      await addAfterTransactionHook(() =>
+        Fabric.fire('organization.project.instance.deleted:after', {
+          organization: d.organization,
+          project: d.instance.project,
+          instance: { ...instance, organization: d.organization, project: d.instance.project },
+          auditScope: d.auditScope
+        })
+      );
+      await addAwaitedAfterTransactionHook(() =>
+        metorialResourceService.syncInstance(instance)
+      );
+
+      return {
+        ...instance,
+        project: d.instance.project,
+        organization: d.organization
+      };
+    });
+  }
+
+  async restoreInstance(d: {
+    instance: Instance & { project: Project };
     organization: Organization;
     auditScope: AuditScope;
   }) {
-    await this.ensureInstanceActive(d.instance);
+    if (d.instance.status !== 'pending_deletion') {
+      throw new ServiceError(
+        forbiddenError({ message: 'Only instances pending deletion can be restored' })
+      );
+    }
+    if (d.instance.project.status !== 'active') {
+      throw new ServiceError(
+        forbiddenError({ message: 'Restore the project before restoring this instance' })
+      );
+    }
 
-    throw new ServiceError(
-      notImplementedError({
-        message: 'Instance deletion is not supported yet'
-      })
-    );
+    return await withTransaction(async db => {
+      await cancelResourceDeletion({ resourceType: 'instance', resourceId: d.instance.id });
 
-    return {
-      ...d.instance,
-      organization: d.organization,
-      sandbox: null
-    };
+      let instance = await db.instance.update({
+        where: { oid: d.instance.oid },
+        data: { status: 'active', deletedAt: null },
+        include: { sandbox: true }
+      });
+
+      await addAfterTransactionHook(() =>
+        Fabric.fire('organization.project.instance.restored:after', {
+          organization: d.organization,
+          project: d.instance.project,
+          instance,
+          auditScope: d.auditScope
+        })
+      );
+      await addAwaitedAfterTransactionHook(() =>
+        metorialResourceService.syncInstance(instance)
+      );
+
+      return { ...instance, project: d.instance.project, organization: d.organization };
+    });
   }
 
   async getInstanceById(d: {
@@ -518,6 +626,7 @@ class InstanceService {
     instanceId: string;
     actor: OrganizationActor;
     member: OrganizationMember | undefined;
+    statuses?: InstanceStatus[];
   }) {
     let instance = await db.instance.findFirst({
       where: {
@@ -526,7 +635,8 @@ class InstanceService {
           { slug: d.instanceId },
           { previousSlugs: { has: d.instanceId } }
         ],
-        organizationOid: d.organization.oid
+        organizationOid: d.organization.oid,
+        ...(d.statuses ? { status: { in: d.statuses } } : accessibleInstanceWhere)
       },
       include: {
         organization: true,
@@ -651,7 +761,8 @@ class InstanceService {
               }
             ]
           : undefined,
-        organizationOid: d.organization.oid
+        organizationOid: d.organization.oid,
+        ...accessibleInstanceWhere
       },
       include: {
         organization: true,
@@ -671,7 +782,9 @@ class InstanceService {
               { previousSlugs: { hasSome: d.instanceIds } }
             ]
           : undefined,
+        ...accessibleInstanceWhere,
         organization: {
+          status: 'active',
           members: {
             some: {
               userOid: d.user.oid,
@@ -696,7 +809,9 @@ class InstanceService {
           { slug: d.instanceId },
           { previousSlugs: { has: d.instanceId } }
         ],
+        ...accessibleInstanceWhere,
         organization: {
+          status: 'active',
           members: {
             some: {
               userOid: d.user.oid,

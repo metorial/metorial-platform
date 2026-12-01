@@ -1,66 +1,38 @@
+import { createBackfill } from '@lowerdeck/backfill';
+import { getConfig } from '@metorial/config';
 import { db } from '@metorial/db';
-import {
-  combineQueueProcessors,
-  createQueue,
-  dailyPacedDelay,
-  QueueRetryError
-} from '@metorial/queue';
+import { QueueRetryError } from '@metorial/queue';
 import { instanceService } from '../services';
 
-export let RECONCILE_PROJECT_INSTANCES_BATCH_SIZE = 500;
+let pendingWhere = { status: 'active', hasBeenReconciled2: false } as const;
 
-export let startProjectInstanceReconciliation = async () => {
-  await reconcileProjectInstancesSearchQueue.add({}, { id: 'org-instances-reconcile-search' });
-};
+export let reconcileProjectInstancesBackfill = createBackfill({
+  db,
+  key: 'org/instances/slug/v1',
+  redisUrl: getConfig().redisUrl,
+  start: 'manual',
 
-export let reconcileProjectInstancesSearchQueue = createQueue<{ cursor?: string }>({
-  name: 'org/instances/reconcile/search'
-});
-
-export let reconcileProjectInstancesSearchQueueProcessor =
-  reconcileProjectInstancesSearchQueue.process(async data => {
-    let instances = await db.instance.findMany({
-      where: {
-        status: 'active',
-        id: data.cursor ? { gt: data.cursor } : undefined,
-        hasBeenReconciled2: false
-      },
+  scan: async ({ cursor, take }) => ({
+    items: await db.instance.findMany({
+      where: { ...pendingWhere, id: cursor ? { gt: cursor } : undefined },
       orderBy: { id: 'asc' },
-      take: RECONCILE_PROJECT_INSTANCES_BATCH_SIZE,
-      select: {
-        id: true
-      }
-    });
-    if (instances.length === 0) return;
+      take,
+      select: { id: true }
+    })
+  }),
 
-    await reconcileProjectInstancesQueue.addMany(
-      instances.map(instance => ({
-        instanceId: instance.id
-      }))
-    );
+  remaining: () => db.instance.count({ where: pendingWhere }),
 
-    if (instances.length === RECONCILE_PROJECT_INSTANCES_BATCH_SIZE) {
-      await reconcileProjectInstancesSearchQueue.add(
-        { cursor: instances[instances.length - 1]!.id },
-        dailyPacedDelay()
-      );
-    }
-  });
+  item: { concurrency: 5, limiter: { max: 10, duration: 1000 } },
 
-export let reconcileProjectInstancesQueue = createQueue<{ instanceId: string }>({
-  name: 'org/instances/reconcile/instance',
-  workerOpts: { concurrency: 5, limiter: { max: 10, duration: 1000 } }
-});
-
-export let reconcileProjectInstancesQueueProcessor = reconcileProjectInstancesQueue.process(
-  async data => {
+  process: async item => {
     let instance = await db.instance.findUnique({
-      where: { id: data.instanceId },
+      where: { id: item.id },
       include: { project: true, organization: true }
     });
     if (!instance) throw new QueueRetryError();
 
-    if (instance.oldSlug) return;
+    if (instance.oldSlug) return 'skipped';
 
     let slug = await instanceService.generateInstanceSlug({
       organization: instance.organization,
@@ -69,24 +41,18 @@ export let reconcileProjectInstancesQueueProcessor = reconcileProjectInstancesQu
     });
 
     await db.instance.updateMany({
-      where: {
-        id: data.instanceId,
-        oldSlug: null,
-        hasBeenReconciled2: false
-      },
+      where: { id: item.id, oldSlug: null, hasBeenReconciled2: false },
       data: {
         hasBeenReconciled2: true,
         slug,
         oldSlug: instance.slug,
-        previousSlugs: {
-          push: instance.slug
-        }
+        previousSlugs: { push: instance.slug }
       }
     });
   }
-);
+});
 
-export let reconcileProjectInstancesProcessors = combineQueueProcessors([
-  reconcileProjectInstancesSearchQueueProcessor,
-  reconcileProjectInstancesQueueProcessor
-]);
+export let startProjectInstanceReconciliation = () =>
+  reconcileProjectInstancesBackfill.start();
+
+export let reconcileProjectInstancesProcessors = reconcileProjectInstancesBackfill.processor;

@@ -294,7 +294,7 @@ class scmAuthServiceImpl {
 
   private async handleGitHubApprovalRequest(i: { state: string; code?: string }) {
     let session = await db.scmInstallationSession.findUnique({
-      where: { state: i.state },
+      where: { state: i.state, tenant: { status: 'active' } },
       include: { selectedBackend: true }
     });
     if (!session || session.expiresAt <= new Date() || !session.selectedBackend) {
@@ -387,7 +387,7 @@ class scmAuthServiceImpl {
 
     if (i.state) {
       let session = await db.scmInstallationSession.findUnique({
-        where: { state: i.state },
+        where: { state: i.state, tenant: { status: 'active' } },
         include: { selectedBackend: true }
       });
       if (!session || session.expiresAt <= new Date() || !session.selectedBackend) {
@@ -504,7 +504,8 @@ class scmAuthServiceImpl {
   async handleGitLabOAuthCallback(i: { provider: 'gitlab'; code: string; state: string }) {
     let session = await db.scmInstallationSession.findUnique({
       where: {
-        state: i.state
+        state: i.state,
+        tenant: { status: 'active' }
       },
       include: {
         tenant: true,
@@ -584,7 +585,7 @@ class scmAuthServiceImpl {
     state: string;
   }) {
     let session = await db.scmInstallationSession.findUnique({
-      where: { state: i.state },
+      where: { state: i.state, tenant: { status: 'active' } },
       include: { selectedBackend: true }
     });
     if (

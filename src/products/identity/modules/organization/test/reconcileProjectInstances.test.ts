@@ -1,34 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-process.env.REDIS_URL = 'redis://localhost:6379';
+let captured = vi.hoisted(() => ({ config: undefined as any, start: undefined as any }));
+
+vi.mock('@lowerdeck/backfill', () => ({
+  createBackfill: vi.fn(config => {
+    captured.config = config;
+    captured.start = vi.fn();
+    return { key: config.key, processor: { name: 'processor' }, start: captured.start };
+  })
+}));
 
 vi.mock('@metorial/db', () => ({
   db: {
     instance: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
-      updateMany: vi.fn()
+      updateMany: vi.fn(),
+      count: vi.fn()
     }
   }
 }));
 
 vi.mock('@metorial/config', () => ({
-  getConfig: () => ({
-    service: {
-      REDIS_URL: 'redis://localhost:6379'
-    }
-  })
+  getConfig: () => ({ redisUrl: 'redis://localhost:6379' })
 }));
 
 vi.mock('@metorial/queue', () => ({
-  createQueue: vi.fn().mockImplementation(config => ({
-    name: config.name,
-    add: vi.fn(),
-    addMany: vi.fn(),
-    process: vi.fn(handler => ({ handler }))
-  })),
-  combineQueueProcessors: vi.fn(processors => processors),
-  dailyPacedDelay: vi.fn(() => ({ delay: 1_000 })),
   QueueRetryError: class QueueRetryError extends Error {
     constructor(message?: string) {
       super(message);
@@ -45,88 +42,46 @@ vi.mock('../src/services', () => ({
 
 const { db } = await import('@metorial/db');
 const { instanceService } = await import('../src/services');
+const { startProjectInstanceReconciliation } =
+  await import('../src/queues/reconcileProjectInstances');
 
-let reconcileProjectInstancesModule:
-  | typeof import('../src/queues/reconcileProjectInstances')
-  | undefined;
-
-let getModule = async () => {
-  reconcileProjectInstancesModule ??= await import('../src/queues/reconcileProjectInstances');
-  return reconcileProjectInstancesModule;
-};
-
-describe('reconcileProjectInstances queues', () => {
+describe('reconcileProjectInstances backfill', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('exposes a manual entrypoint that enqueues the search queue', async () => {
-    let { startProjectInstanceReconciliation, reconcileProjectInstancesSearchQueue } =
-      await getModule();
+  it('is started manually through the backfill', async () => {
+    expect(captured.config.start).toBe('manual');
 
     await startProjectInstanceReconciliation();
 
-    expect(reconcileProjectInstancesSearchQueue.add).toHaveBeenCalledWith(
-      {},
-      { id: 'org-instances-reconcile-search' }
-    );
+    expect(captured.start).toHaveBeenCalledTimes(1);
   });
 
-  it('fans out active instances into single reconcile jobs', async () => {
-    let {
-      reconcileProjectInstancesQueue,
-      reconcileProjectInstancesSearchQueue,
-      reconcileProjectInstancesSearchQueueProcessor
-    } = await getModule();
+  it('scans active unreconciled instances by id cursor', async () => {
+    (db.instance.findMany as any).mockResolvedValue([{ id: 'instance-1' }]);
 
-    (db.instance.findMany as any).mockResolvedValue([
-      { id: 'instance-1' },
-      { id: 'instance-2' }
-    ] as any);
-
-    await (reconcileProjectInstancesSearchQueueProcessor as any).handler({});
+    let page = await captured.config.scan({ cursor: 'instance-0', take: 500 });
 
     expect(db.instance.findMany).toHaveBeenCalledWith({
-      where: {
-        status: 'active',
-        id: undefined,
-        hasBeenReconciled2: false
-      },
+      where: { status: 'active', hasBeenReconciled2: false, id: { gt: 'instance-0' } },
       orderBy: { id: 'asc' },
       take: 500,
       select: { id: true }
     });
-    expect(reconcileProjectInstancesQueue.addMany).toHaveBeenCalledWith([
-      { instanceId: 'instance-1' },
-      { instanceId: 'instance-2' }
-    ]);
-    expect(reconcileProjectInstancesSearchQueue.add).not.toHaveBeenCalled();
+    expect(page.items).toEqual([{ id: 'instance-1' }]);
   });
 
-  it('paces the next page when the page is full', async () => {
-    let {
-      RECONCILE_PROJECT_INSTANCES_BATCH_SIZE,
-      reconcileProjectInstancesSearchQueue,
-      reconcileProjectInstancesSearchQueueProcessor
-    } = await getModule();
+  it('counts remaining instances with the same predicate', async () => {
+    (db.instance.count as any).mockResolvedValue(3);
 
-    (db.instance.findMany as any).mockResolvedValue(
-      Array.from({ length: RECONCILE_PROJECT_INSTANCES_BATCH_SIZE }, (_, index) => ({
-        id: `instance-${index}`
-      })) as any
-    );
-
-    await (reconcileProjectInstancesSearchQueueProcessor as any).handler({});
-
-    expect(reconcileProjectInstancesSearchQueue.add).toHaveBeenCalledWith(
-      { cursor: `instance-${RECONCILE_PROJECT_INSTANCES_BATCH_SIZE - 1}` },
-      expect.objectContaining({ delay: expect.any(Number) })
-    );
+    expect(await captured.config.remaining()).toBe(3);
+    expect(db.instance.count).toHaveBeenCalledWith({
+      where: { status: 'active', hasBeenReconciled2: false }
+    });
   });
 
   it('reconciles a single instance by generating a slug and updating it', async () => {
-    let { reconcileProjectInstancesQueueProcessor } = await getModule();
-
     let instance = {
       id: 'instance-1',
       slug: 'old-slug',
@@ -135,12 +90,10 @@ describe('reconcileProjectInstances queues', () => {
       project: { id: 'project-1', name: 'Project One' }
     };
 
-    (db.instance.findUnique as any).mockResolvedValue(instance as any);
-    (instanceService.generateInstanceSlug as any).mockResolvedValue('new-slug' as any);
+    (db.instance.findUnique as any).mockResolvedValue(instance);
+    (instanceService.generateInstanceSlug as any).mockResolvedValue('new-slug');
 
-    await (reconcileProjectInstancesQueueProcessor as any).handler({
-      instanceId: 'instance-1'
-    });
+    await captured.config.process({ id: 'instance-1' });
 
     expect(db.instance.findUnique).toHaveBeenCalledWith({
       where: { id: 'instance-1' },
@@ -152,19 +105,26 @@ describe('reconcileProjectInstances queues', () => {
       input: instance
     });
     expect(db.instance.updateMany).toHaveBeenCalledWith({
-      where: {
-        id: 'instance-1',
-        oldSlug: null,
-        hasBeenReconciled2: false
-      },
+      where: { id: 'instance-1', oldSlug: null, hasBeenReconciled2: false },
       data: {
         hasBeenReconciled2: true,
         slug: 'new-slug',
         oldSlug: 'old-slug',
-        previousSlugs: {
-          push: 'old-slug'
-        }
+        previousSlugs: { push: 'old-slug' }
       }
     });
+  });
+
+  it('skips instances that already have an old slug', async () => {
+    (db.instance.findUnique as any).mockResolvedValue({ id: 'instance-1', oldSlug: 'x' });
+
+    expect(await captured.config.process({ id: 'instance-1' })).toBe('skipped');
+    expect(db.instance.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('retries when the instance is not found yet', async () => {
+    (db.instance.findUnique as any).mockResolvedValue(null);
+
+    await expect(captured.config.process({ id: 'instance-1' })).rejects.toThrow();
   });
 });

@@ -10,6 +10,7 @@ import type {
   OrganizationMember as MetorialOrganizationMember,
   Project as MetorialProject
 } from '@metorial/db';
+import { isTenantAccessible } from '@metorial/tenant-access';
 import { metorialDb } from '../lib/metorialDb';
 import {
   assertMirrorIdentity,
@@ -23,6 +24,32 @@ import { getOrganizationActorInternalActorIdentifier } from '../lib/scopeIds';
 import { subspaceScopeService } from './subspaceScope';
 import { tenantService } from './tenant';
 
+let mirrorInaccessibleProject = async (project: MetorialProject) => {
+  await db.project.updateMany({
+    where: { oid: project.oid },
+    data: {
+      status: project.status,
+      deletedAt: project.deletedAt,
+      updatedAt: project.updatedAt
+    }
+  });
+
+  return await db.project.findUnique({ where: { oid: project.oid } });
+};
+
+let mirrorInaccessibleInstance = async (instance: MetorialInstance) => {
+  await db.instance.updateMany({
+    where: { oid: instance.oid },
+    data: {
+      status: instance.status,
+      deletedAt: instance.deletedAt,
+      updatedAt: instance.updatedAt
+    }
+  });
+
+  return await db.instance.findUnique({ where: { oid: instance.oid } });
+};
+
 class metorialResourceServiceImpl {
   async syncOrganization(organization: MetorialOrganization) {
     return await upsertOrganizationMirror(organization);
@@ -33,6 +60,10 @@ class metorialResourceServiceImpl {
       where: { oid: project.organizationOid }
     });
     await this.syncOrganization(organization);
+
+    if (!isTenantAccessible({ organization, project })) {
+      return await mirrorInaccessibleProject(project);
+    }
 
     let { tenant } = await subspaceScopeService.ensureForProject(project);
     let mirrored = await upsertProjectMirror({ project, tenantOid: tenant.oid });
@@ -45,6 +76,15 @@ class metorialResourceServiceImpl {
     let project = await metorialDb.project.findUniqueOrThrow({
       where: { oid: instance.projectOid }
     });
+    let organization = await metorialDb.organization.findUniqueOrThrow({
+      where: { oid: instance.organizationOid }
+    });
+
+    if (!isTenantAccessible({ organization, project, instance })) {
+      await this.syncProject(project);
+      return await mirrorInaccessibleInstance(instance);
+    }
+
     await this.syncProject(project);
 
     let { tenant, environment } = await subspaceScopeService.ensureForInstance(instance);

@@ -6,6 +6,7 @@ import { db } from '@mtsrc/agent-tracking-db';
 import { snowflake } from '@mtsrc/agent-tracking-db';
 import { Events } from '@mtsrc/agent-tracking-events';
 import type { InstanceSettings } from '@mtsrc/agent-tracking-spec';
+import { scopeErasingError } from '../lib/errors';
 import { mergeClassification, mergeSettings } from '../lib/settings';
 
 let include = { project: true } as const;
@@ -120,6 +121,24 @@ class InstanceServiceImpl {
       include
     });
 
+    await this.fireArchived(instance);
+
+    return instance;
+  }
+
+  async markInstanceErasing(d: { instance: Instance }) {
+    if (d.instance.erasingAt) return;
+
+    let now = new Date();
+    let instance = await db.instance.update({
+      where: { oid: d.instance.oid },
+      data: { archivedAt: d.instance.archivedAt ?? now, erasingAt: now }
+    });
+
+    await this.fireArchived(instance);
+  }
+
+  private async fireArchived(instance: Instance) {
     let organization = await db.organization.findUniqueOrThrow({
       where: { oid: instance.organizationOid },
       select: { id: true }
@@ -130,14 +149,14 @@ class InstanceServiceImpl {
       instanceId: instance.id,
       change: 'archived'
     });
-
-    return instance;
   }
 
   private assertInstanceChangeable(
     instance: Instance,
     d: { organization: Organization; project: Project }
   ) {
+    if (instance.erasingAt) throw scopeErasingError('instance', instance.id);
+
     if (instance.organizationOid != d.organization.oid) {
       throw new ServiceError(
         conflictError({ message: 'The instance ref belongs to another organization.' })

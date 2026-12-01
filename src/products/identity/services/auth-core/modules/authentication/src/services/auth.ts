@@ -43,7 +43,11 @@ import {
   registeredDomainPolicyService,
   ssoDomainPolicyService
 } from '@mtsrc/auth-core-module-account';
-import { userService } from '@mtsrc/auth-core-module-user';
+import {
+  accessBlockService,
+  accountDisabledError,
+  userService
+} from '@mtsrc/auth-core-module-user';
 import {
   isValidPassword,
   passwordPolicyMessage,
@@ -397,6 +401,7 @@ class AuthServiceImpl {
       includeHidden: true
     });
     let user = await userService.findByEmailSafe({ email, app: d.app });
+    if (user) await accessBlockService.assertUserAllowed({ user, email });
     if (!user) {
       await registeredDomainPolicyService.assertSignupAllowed({
         app: d.app,
@@ -704,6 +709,22 @@ class AuthServiceImpl {
     let user = userIdentity.userOid
       ? await db.user.findUnique({ where: { oid: userIdentity.userOid } })
       : null;
+    let existingUser = user ?? matchedUser;
+    if (existingUser) {
+      await accessBlockService.assertUserAllowed({
+        user: existingUser,
+        email: socialRes.email
+      });
+    } else if (
+      !requiresEmailVerification &&
+      (await accessBlockService.isEmailBlocked({
+        email: socialRes.email,
+        appOid: d.app.oid
+      }))
+    ) {
+      throw accountDisabledError();
+    }
+
     if (user) {
       user = await userService.linkToAccount({ user });
       await markAresUserChanged({ userId: user.id });
@@ -811,6 +832,11 @@ class AuthServiceImpl {
       context: d.context
     });
 
+    await accessBlockService.assertEmailNotBlocked({
+      email: d.ssoUser.email,
+      appOid: d.app.oid
+    });
+
     let identityProvider = await db.userIdentityProvider.findFirst({
       where: { ssoTenantOid: d.ssoTenant.oid }
     });
@@ -885,6 +911,7 @@ class AuthServiceImpl {
 
     let user = await db.user.findUnique({ where: { oid: userIdentity.userOid! } });
     if (!user) throw new Error('User not found after SSO identity linking');
+    await accessBlockService.assertUserAllowed({ user, email: d.ssoUser.email });
     user = await userService.linkToAccount({ user });
     await markAresUserChanged({ userId: user.id });
 
@@ -943,14 +970,21 @@ class AuthServiceImpl {
         }
       });
 
-      if (i.type == 'email_code') await this.createAuthIntentCode({ step });
+      if (i.type == 'email_code') {
+        await this.createAuthIntentCode({ step, appOid: i.authIntent.appOid });
+      }
 
       return step;
     });
   }
 
-  async createAuthIntentCode(d: { step: AuthIntentStep }) {
+  async createAuthIntentCode(d: { step: AuthIntentStep; appOid: bigint }) {
     if (!d.step.email) throw new Error('Invalid step for code sending');
+
+    let isBlocked = await accessBlockService.isEmailBlocked({
+      email: d.step.email,
+      appOid: d.appOid
+    });
 
     return await withTransaction(async tdb => {
       let code = await tdb.authIntentCode.create({
@@ -968,10 +1002,12 @@ class AuthServiceImpl {
         }
       });
 
-      await sendAuthCodeEmail.send({
-        to: [d.step.email!],
-        data: { code: code.code }
-      });
+      if (!isBlocked) {
+        await sendAuthCodeEmail.send({
+          to: [d.step.email!],
+          data: { code: code.code }
+        });
+      }
 
       return code;
     });
@@ -1041,7 +1077,7 @@ class AuthServiceImpl {
         })
       );
 
-    await this.createAuthIntentCode({ step: d.step });
+    await this.createAuthIntentCode({ step: d.step, appOid: d.authIntent.appOid });
   }
 
   async requestAuthIntentEmailCode(d: { authIntent: AuthIntent; step: AuthIntentStep }) {
@@ -1084,7 +1120,7 @@ class AuthServiceImpl {
           where: { oid: intent.oid },
           data: { type: 'email_code' }
         });
-        await this.createAuthIntentCode({ step: switched });
+        await this.createAuthIntentCode({ step: switched, appOid: intent.appOid });
       });
     });
   }
@@ -1145,7 +1181,12 @@ class AuthServiceImpl {
         code: d.input.code
       }
     });
-    let success = !!code;
+    let success =
+      !!code &&
+      !(await accessBlockService.isEmailBlocked({
+        email: d.step.email ?? authIntent.identifier,
+        appOid: authIntent.appOid
+      }));
 
     await db.authIntentVerificationAttempt.create({
       data: {
@@ -1274,6 +1315,11 @@ class AuthServiceImpl {
 
     let context = { ip: d.authIntent.ip, ua: d.authIntent.ua ?? '' };
 
+    await accessBlockService.assertEmailNotBlocked({
+      email: d.authIntent.identifier,
+      appOid: d.app.oid
+    });
+
     await registeredDomainPolicyService.assertSignupAllowed({
       app: d.app,
       email: d.authIntent.identifier,
@@ -1342,6 +1388,8 @@ class AuthServiceImpl {
     redirectUrl: string;
     account?: Account | null;
   }) {
+    await accessBlockService.assertUserAllowed({ user: d.user });
+
     let user = await userService.linkToAccount({ user: d.user });
     let hasAccess = await accessGroupService.checkAppAccess({
       user,
@@ -1586,6 +1634,8 @@ class AuthServiceImpl {
     if (!user || !session) {
       throw new ServiceError(notFoundError('user'));
     }
+
+    await accessBlockService.assertUserAllowed({ user });
 
     return {
       user,

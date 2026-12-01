@@ -5,6 +5,7 @@ import { getSentry } from '@lowerdeck/sentry';
 import { db } from '@mtsrc/slates-hub-db/db';
 import { env } from '@mtsrc/slates-hub-env/env';
 import { snowflake } from '@mtsrc/slates-hub-db/id';
+import { scheduleOrphanedTargetCleanup } from '@mtsrc/slates-hub-module-tenants/webhookCleanup';
 import { triggerDeliveryConfigServiceInternal } from '../../internal/triggerDeliveryConfigServiceInternal';
 import { getWebhookUrl } from '@mtsrc/slates-hub-env/webhookUrl';
 import { secretService } from '@mtsrc/slates-hub-module-secrets/secret';
@@ -22,7 +23,6 @@ import {
   usingDeliveryRemovalLock
 } from '../trigger/_deliveryRoutes';
 import { createTriggerRegistrationInstanceError } from '../trigger/_instanceError';
-import { scheduleOrphanedTargetCleanup } from '../trigger/_orphanedTargets';
 import { saveWebhookProviderResult } from '../trigger/_providerResult';
 import { prepareTriggerInstanceStack } from '../trigger/_stack';
 import { triggerStateInstanceInclude, triggerStateLeaseMs } from '../trigger/_state';
@@ -34,6 +34,10 @@ import {
 } from '../trigger/_targetClaim';
 import { webhookTargetLock } from '../trigger/_webhookTargetLock';
 import { triggerWebhookRegisterQueue } from './webhookRegister';
+import {
+  callbacksEnabledTenantWhere,
+  areTenantCallbacksDisabled
+} from '../../lib/tenantCallbacks';
 
 let Sentry = getSentry();
 
@@ -57,7 +61,7 @@ export let triggerWebhookRenewQueueProcessor = triggerWebhookRenewQueue.process(
       !target ||
       target.status !== 'active' ||
       target.unregistrationStarted ||
-      target.tenant.disableCallbacks ||
+      areTenantCallbacksDisabled(target.tenant) ||
       !target.webhookRegistration ||
       !target.renewalNextAttemptAt ||
       target.renewalNextAttemptAt > now
@@ -78,7 +82,7 @@ export let triggerWebhookRenewQueueProcessor = triggerWebhookRenewQueue.process(
         webhookRegistrationOid: webhookRegistration.oid,
         renewalNextAttemptAt: { lte: now },
         renewalOperationId: target.renewalOperationId,
-        tenant: { disableCallbacks: false }
+        tenant: callbacksEnabledTenantWhere
       },
       data: { renewalOperationId: operationId }
     });
@@ -111,7 +115,7 @@ export let triggerWebhookRenewQueueProcessor = triggerWebhookRenewQueue.process(
             triggerRegistration: {
               tenantOid: target.tenantOid,
               status: 'active',
-              tenant: { disableCallbacks: false }
+              tenant: callbacksEnabledTenantWhere
             },
             webhooks: { some: { triggerWebhookTargetOid: target.oid } }
           },
@@ -217,7 +221,7 @@ export let triggerWebhookRenewQueueProcessor = triggerWebhookRenewQueue.process(
             unregistrationStarted: false,
             renewalOperationId: operationId,
             webhookRegistrationOid: webhookRegistration.oid,
-            tenant: { disableCallbacks: false },
+            tenant: callbacksEnabledTenantWhere,
             webhooks: {
               some: {
                 triggerRegistrationInstance: { triggerRegistration: { status: 'active' } }
@@ -293,7 +297,7 @@ export let triggerWebhookRenewSearchQueueProcessor = triggerWebhookRenewSearchQu
         status: 'active',
         renewalNextAttemptAt: { lte: new Date(data.cutoff) },
         id: data.cursor ? { gt: data.cursor } : undefined,
-        tenant: { disableCallbacks: false }
+        tenant: callbacksEnabledTenantWhere
       },
       orderBy: { id: 'asc' },
       take: TRIGGER_WEBHOOK_RENEW_BATCH_SIZE,
@@ -344,7 +348,7 @@ export let triggerWebhookRenewResultCleanupQueueProcessor =
       if (target.renewalClaimUntil && target.renewalClaimUntil > new Date()) return;
       if (
         ['creating', 'failed'].includes(target.status) &&
-        !target.tenant.disableCallbacks &&
+        !areTenantCallbacksDisabled(target.tenant) &&
         target.renewalOperationId === result.operationId
       ) {
         await triggerWebhookRegisterQueue.add({ triggerWebhookTargetId: target.id });
@@ -352,7 +356,7 @@ export let triggerWebhookRenewResultCleanupQueueProcessor =
       }
       if (
         target.status === 'active' &&
-        !target.tenant.disableCallbacks &&
+        !areTenantCallbacksDisabled(target.tenant) &&
         !target.unregistrationStarted &&
         target.renewalOperationId === result.operationId
       ) {

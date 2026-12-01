@@ -1,3 +1,4 @@
+import { accessibleInstanceWhere } from '@metorial/tenant-access';
 import { ServiceError, unauthorizedError } from '@lowerdeck/error';
 import { Context } from '@metorial/context';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -615,7 +616,8 @@ describe('AuthenticationService', () => {
             status: 'active',
             surface: {
               id: 'csf_1',
-              status: 'active'
+              status: 'active',
+              instance: accessibleInstanceWhere
             }
           }
         },

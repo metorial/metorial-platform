@@ -1,5 +1,6 @@
 enum ProjectStatus {
   active
+  pending_deletion
   deleted
 }
 
@@ -82,6 +83,7 @@ model Project {
 
   createdAt DateTime  @default(now())
   deletedAt DateTime?
+  purgedAt  DateTime?
   updatedAt DateTime  @default(now()) @updatedAt
 
   instances            Instance[]

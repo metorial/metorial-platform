@@ -44,6 +44,48 @@ export let recordOrganizationDeleted = async (
   });
 };
 
+export let recordOrganizationRestored = async (
+  event: FabricEvents['organization.restored:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(event.auditScope, 'organization', 'restore', {
+      payload: {
+        organization: event.organization
+      },
+      recordedAt
+    });
+  });
+};
+
+export let recordOrganizationBanned = async (
+  event: FabricEvents['organization.banned:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(event.auditScope, 'organization', 'ban', {
+      payload: {
+        organization: event.organization
+      },
+      recordedAt
+    });
+  });
+};
+
+export let recordOrganizationUnbanned = async (
+  event: FabricEvents['organization.unbanned:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(event.auditScope, 'organization', 'unban', {
+      payload: {
+        organization: event.organization
+      },
+      recordedAt
+    });
+  });
+};
+
 Fabric.listen('organization.initialized:after', recordOrganizationInitialized);
 Fabric.listen('organization.updated:after', recordOrganizationUpdated);
 Fabric.listen('organization.deleted:after', recordOrganizationDeleted);
+Fabric.listen('organization.restored:after', recordOrganizationRestored);
+Fabric.listen('organization.banned:after', recordOrganizationBanned);
+Fabric.listen('organization.unbanned:after', recordOrganizationUnbanned);

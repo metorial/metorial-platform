@@ -94,7 +94,14 @@ vi.mock('@metorial-subspace/module-tenant', () => ({
     syncOrganization: vi.fn(),
     syncProject: vi.fn(),
     syncInstance: vi.fn()
-  }
+  },
+  terminateTenantScope: vi.fn(),
+  setTenantScopeSuspended: vi.fn()
+}));
+
+vi.mock('../src/internal/resourceDeletionLedger', () => ({
+  scheduleResourceDeletion: vi.fn(),
+  cancelResourceDeletion: vi.fn()
 }));
 
 import { addAwaitedAfterTransactionHook, db, ID, withTransaction } from '@metorial/db';
@@ -102,9 +109,12 @@ import { Fabric } from '@metorial/fabric';
 import { isAiReviewConfigured } from '@metorial/shared-settings';
 import {
   metorialResourceService,
+  setTenantScopeSuspended,
   subspaceScopeService,
-  tenantService
+  tenantService,
+  terminateTenantScope
 } from '@metorial-subspace/module-tenant';
+import { scheduleResourceDeletion } from '../src/internal/resourceDeletionLedger';
 import { instanceService } from '../src/services/instance';
 import { projectService } from '../src/services/project';
 
@@ -331,7 +341,7 @@ describe('ProjectService', () => {
         status: 'active',
         hidePublicRemoteProviders: true
       } as any;
-      let afterCommit: (() => Promise<unknown>) | undefined;
+      let afterCommit: (() => Promise<unknown> | unknown) | undefined;
       vi.mocked(withTransaction).mockImplementation(async callback =>
         callback({ project: { update: vi.fn().mockResolvedValue(project) } } as any)
       );
@@ -606,27 +616,130 @@ describe('ProjectService', () => {
   });
 
   describe('deleteProject', () => {
-    it('should throw not implemented error', async () => {
-      let mockProject = {
+    let mockOrganization = { id: 'org-1', oid: 1 } as any;
+
+    let setupDeleteTransaction = (updateCount: number) => {
+      let pendingProject = {
         id: 'proj-1',
         oid: 1,
-        status: 'active'
+        name: 'Test Project',
+        status: 'pending_deletion'
       };
+      let updateMany = vi.fn().mockResolvedValue({ count: updateCount });
+      let findUniqueOrThrow = vi.fn().mockResolvedValue(pendingProject);
+      vi.mocked(withTransaction).mockImplementation(async callback =>
+        callback({ project: { updateMany, findUniqueOrThrow } } as any)
+      );
+      return { pendingProject, updateMany };
+    };
+
+    it('should schedule a grace-period deletion for an active project', async () => {
+      let mockProject = { id: 'proj-1', oid: 1, name: 'Test Project', status: 'active' };
+      let auditScope = { organizationActorOid: 7n } as any;
+      let { pendingProject, updateMany } = setupDeleteTransaction(1);
+      vi.mocked(scheduleResourceDeletion).mockResolvedValue({ oid: 99n } as any);
+
+      let result = await projectService.deleteProject({
+        project: mockProject as any,
+        organization: mockOrganization,
+        auditScope
+      });
+
+      expect(result).toEqual({ ...pendingProject, organization: mockOrganization });
+      expect(Fabric.fire).toHaveBeenCalledWith('organization.project.deleted:before', {
+        organization: mockOrganization,
+        project: mockProject,
+        source: 'dashboard',
+        auditScope
+      });
+      expect(updateMany).toHaveBeenCalledWith({
+        where: { oid: 1, status: 'active' },
+        data: { status: 'pending_deletion', deletedAt: expect.any(Date) }
+      });
+      expect(scheduleResourceDeletion).toHaveBeenCalledWith({
+        resourceType: 'project',
+        resourceId: 'proj-1',
+        nameSnapshot: 'Test Project',
+        organizationOid: 1,
+        projectOid: 1,
+        source: 'dashboard',
+        reason: undefined,
+        immediate: undefined,
+        requestedByActorOid: 7n,
+        requestedByAdminId: undefined
+      });
+      expect(terminateTenantScope).toHaveBeenCalledWith({ projectId: 'proj-1' });
+      expect(setTenantScopeSuspended).toHaveBeenCalledWith({
+        projectId: 'proj-1',
+        suspended: true
+      });
+      expect(Fabric.fire).toHaveBeenCalledWith('organization.project.deleted:after', {
+        organization: mockOrganization,
+        project: { ...pendingProject, organization: mockOrganization },
+        auditScope
+      });
+      expect(metorialResourceService.syncProject).toHaveBeenCalledWith(pendingProject);
+    });
+
+    it('should pass through source, reason and requester overrides', async () => {
+      let mockProject = { id: 'proj-1', oid: 1, name: 'Test Project', status: 'active' };
+      setupDeleteTransaction(1);
+      vi.mocked(scheduleResourceDeletion).mockResolvedValue({ oid: 99n } as any);
+
+      await projectService.deleteProject({
+        project: mockProject as any,
+        organization: mockOrganization,
+        auditScope: { organizationActorOid: 7n } as any,
+        source: 'admin',
+        reason: 'cleanup',
+        immediate: true,
+        requestedByActorOid: 8n,
+        requestedByAdminId: 'admin-1'
+      } as any);
+
+      expect(Fabric.fire).toHaveBeenCalledWith(
+        'organization.project.deleted:before',
+        expect.objectContaining({ source: 'admin' })
+      );
+      expect(scheduleResourceDeletion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          source: 'admin',
+          reason: 'cleanup',
+          immediate: true,
+          requestedByActorOid: 8n,
+          requestedByAdminId: 'admin-1'
+        })
+      );
+    });
+
+    it('should reject a project that is not active', async () => {
+      let mockProject = { id: 'proj-1', oid: 1, status: 'pending_deletion' };
 
       await expect(
         projectService.deleteProject({
           project: mockProject as any,
-          organization: { id: 'org-1', oid: 1 } as any,
+          organization: mockOrganization,
           auditScope: {} as any
         })
-      ).rejects.toThrow(ServiceError);
+      ).rejects.toThrow('Cannot perform this action on a deleted project');
+      expect(Fabric.fire).not.toHaveBeenCalled();
+      expect(scheduleResourceDeletion).not.toHaveBeenCalled();
+    });
+
+    it('should throw a conflict when the compare-and-set update matches no row', async () => {
+      let mockProject = { id: 'proj-1', oid: 1, name: 'Test Project', status: 'active' };
+      setupDeleteTransaction(0);
+
       await expect(
         projectService.deleteProject({
           project: mockProject as any,
-          organization: { id: 'org-1', oid: 1 } as any,
+          organization: mockOrganization,
           auditScope: {} as any
         })
-      ).rejects.toThrow('Project deletion is not supported yet');
+      ).rejects.toThrow('changed concurrently');
+      expect(scheduleResourceDeletion).not.toHaveBeenCalled();
+      expect(terminateTenantScope).not.toHaveBeenCalled();
+      expect(metorialResourceService.syncProject).not.toHaveBeenCalled();
     });
 
     it('should throw forbidden error for already deleted project', async () => {
@@ -669,7 +782,8 @@ describe('ProjectService', () => {
       expect(db.project.findFirst).toHaveBeenCalledWith({
         where: {
           OR: [{ id: 'proj-1' }, { slug: 'proj-1' }, { previousSlugs: { has: 'proj-1' } }],
-          organizationOid: 1
+          organizationOid: 1,
+          status: 'active'
         },
         include: {
           organization: true

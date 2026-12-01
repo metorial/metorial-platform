@@ -1,6 +1,6 @@
 import { combineQueueProcessors } from '@lowerdeck/queue';
 import {
-  reconcileManagedCredentialProviderManyQueueProcessor,
+  reconcileManagedCredentialProviderBackfill,
   reconcileManagedCredentialProviderSingleQueueProcessor
 } from './managedCredentialProvider';
 import {
@@ -12,7 +12,7 @@ export * from './managedCredentialProvider';
 export * from './tenantManagedBackings';
 
 export let reconcileQueues = combineQueueProcessors([
-  reconcileManagedCredentialProviderManyQueueProcessor,
+  reconcileManagedCredentialProviderBackfill.processor,
   reconcileManagedCredentialProviderSingleQueueProcessor,
   reconcileTenantManagedBackingsQueueProcessor,
   reconcileAllTenantsManagedBackingsQueueProcessor

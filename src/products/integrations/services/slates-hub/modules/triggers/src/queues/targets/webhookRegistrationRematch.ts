@@ -1,10 +1,11 @@
 import { createQueue } from '@lowerdeck/queue';
 import { db } from '@mtsrc/slates-hub-db/db';
 import { env } from '@mtsrc/slates-hub-env/env';
+import { triggerWebhookUnregisterQueue } from '@mtsrc/slates-hub-module-tenants/webhookCleanup';
 import { TRIGGER_DELIVERY_CONFIG_MISSING } from '../../internal/triggerDeliveryConfigServiceInternal';
 import { triggerRegistrationInstanceSetupQueue } from '../registration/setup';
 import { triggerWebhookRegisterQueue } from './webhookRegister';
-import { triggerWebhookUnregisterQueue } from './webhookUnregister';
+import { callbacksEnabledTenantWhere } from '../../lib/tenantCallbacks';
 
 let batchSize = 100;
 
@@ -30,7 +31,7 @@ let retryFailedTargets = async (d: {
       id: d.cursor ? { gt: d.cursor } : undefined,
       status: 'failed',
       tenantOid: d.tenantOid,
-      tenant: { disableCallbacks: false },
+      tenant: callbacksEnabledTenantWhere,
       triggerGroup: { slateOid: d.slateOid, key: d.triggerGroupKey }
     },
     orderBy: { id: 'asc' },

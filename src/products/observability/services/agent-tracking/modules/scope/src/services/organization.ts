@@ -3,6 +3,7 @@ import { Service } from '@lowerdeck/service';
 import type { Organization } from '@mtsrc/agent-tracking-db';
 import { db } from '@mtsrc/agent-tracking-db';
 import { snowflake } from '@mtsrc/agent-tracking-db';
+import { scopeErasingError } from '../lib/errors';
 import { mergeOrganizationSettings } from '../lib/settings';
 import { Events } from '@mtsrc/agent-tracking-events';
 import type { OrganizationSettings } from '@mtsrc/agent-tracking-spec';
@@ -12,6 +13,8 @@ class OrganizationServiceImpl {
     input: { ref: string; name?: string | null; settings?: OrganizationSettings };
   }) {
     let existing = await db.organization.findUnique({ where: { ref: d.input.ref } });
+    if (existing?.erasingAt) throw scopeErasingError('organization', existing.id);
+
     let settings = mergeOrganizationSettings(existing?.settings, d.input.settings);
 
     let organization = await db.organization.upsert({
@@ -52,6 +55,23 @@ class OrganizationServiceImpl {
     let organization = await db.organization.update({
       where: { oid: d.organization.oid },
       data: { archivedAt: new Date() }
+    });
+
+    await Events.fire('scope.organization.changed:after', {
+      organizationId: organization.id,
+      change: 'archived'
+    });
+
+    return organization;
+  }
+
+  async markOrganizationErasing(d: { organization: Organization }) {
+    if (d.organization.erasingAt) return d.organization;
+
+    let now = new Date();
+    let organization = await db.organization.update({
+      where: { oid: d.organization.oid },
+      data: { archivedAt: d.organization.archivedAt ?? now, erasingAt: now }
     });
 
     await Events.fire('scope.organization.changed:after', {

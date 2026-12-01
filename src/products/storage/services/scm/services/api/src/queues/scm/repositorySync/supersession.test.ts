@@ -40,6 +40,7 @@ vi.mock('../../../services/repositoryRemoteState', () => ({
 }));
 vi.mock('./createPr', () => ({ createPrRepositorySyncQueue: {} }));
 vi.mock('./_lib', () => ({
+  activeTenantFilter: { status: 'active' },
   logRepositorySyncQueueEvent: vi.fn(),
   logRepositorySyncQueueError: vi.fn(),
   appendRepositorySyncLog: vi.fn(),

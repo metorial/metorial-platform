@@ -22,6 +22,7 @@ export let createHandleRepoPushQueueProcessor = createHandleRepoPushQueue.proces
     let tenant = await db.tenant.findUniqueOrThrow({
       where: { oid: push.tenantOid }
     });
+    if (tenant.status !== 'active') return;
 
     // Sync all synced buckets for this repo and branch
     let syncedBuckets = await db.codeBucket.findMany({

@@ -2,6 +2,7 @@ import { userTwoFactorController } from './userTwoFactor';
 import { createServer, type InferClient } from '@lowerdeck/rpc-server';
 import { checkEdition } from '@metorial/editions';
 import { internalApp } from '../_app';
+import { accessController } from './access';
 import { appController } from './app';
 import { oauthController } from './oauth';
 import type { registeredDomainPolicyController as OnPremController } from './registeredDomainPolicy';
@@ -20,6 +21,7 @@ let registeredDomainPolicyController = (
 ) as typeof OnPremController;
 
 let rootController = internalApp.controller({
+  access: accessController,
   app: appController,
   tenant: tenantController,
   user: userController,

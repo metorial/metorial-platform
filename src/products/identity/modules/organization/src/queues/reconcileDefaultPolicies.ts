@@ -1,7 +1,7 @@
-import { createCron } from '@metorial/cron';
-import { db } from '@metorial/db';
-import { combineQueueProcessors, createQueue } from '@metorial/queue';
+import { createBackfill } from '@lowerdeck/backfill';
 import { createOrganizationActorAuditScope } from '@metorial/audit-scope';
+import { getConfig } from '@metorial/config';
+import { db, type Prisma } from '@metorial/db';
 import {
   defaultAdminScopesHash,
   defaultEveryoneScopesHash
@@ -10,74 +10,42 @@ import { accessPolicyService } from '../services/accessPolicy';
 import { authBootstrapService } from '../services/authBootstrap';
 import { organizationActorService } from '../services/organizationActor';
 
-export let reconcileDefaultPoliciesCron = createCron(
-  {
-    name: 'org/def-policy/rec/cron',
-    cron: '* * * * *'
-  },
-  async () => {
-    await reconcileDefaultPoliciesManyQueue.add({});
-  }
-);
+let outdatedWhere: Prisma.AccessPolicyWhereInput = {
+  hasBeenCustomized: false,
+  OR: [
+    { type: 'admin', autoUpdateScopesHash: { not: defaultAdminScopesHash } },
+    { type: 'everyone', autoUpdateScopesHash: { not: defaultEveryoneScopesHash } },
 
-export let reconcileDefaultPoliciesManyQueue = createQueue<{ cursor?: string }>({
-  name: 'org/def-policy/rec/many',
-  workerOpts: {
-    concurrency: 5
-  }
-});
+    { type: 'admin', autoUpdateScopesHash: null },
+    { type: 'everyone', autoUpdateScopesHash: null }
+  ]
+};
 
-let reconcileDefaultPoliciesManyQueueProcessor = reconcileDefaultPoliciesManyQueue.process(
-  async data => {
-    let accessPolicies = await db.accessPolicy.findMany({
-      where: {
-        id: data.cursor ? { gt: data.cursor } : undefined,
-        hasBeenCustomized: false,
-        OR: [
-          { type: 'admin', autoUpdateScopesHash: { not: defaultAdminScopesHash } },
-          { type: 'everyone', autoUpdateScopesHash: { not: defaultEveryoneScopesHash } },
+// The key carries the current default hashes, so changing the default scopes starts a new run.
+export let reconcileDefaultPoliciesBackfill = createBackfill({
+  db,
+  key: `org/def-policy/${defaultAdminScopesHash.slice(0, 10)}-${defaultEveryoneScopesHash.slice(0, 10)}`,
+  redisUrl: getConfig().redisUrl,
 
-          { type: 'admin', autoUpdateScopesHash: null },
-          { type: 'everyone', autoUpdateScopesHash: null }
-        ]
-      },
-      take: 100,
-      orderBy: { id: 'asc' }
-    });
+  scan: async ({ cursor, take }) => ({
+    items: await db.accessPolicy.findMany({
+      where: { ...outdatedWhere, id: cursor ? { gt: cursor } : undefined },
+      orderBy: { id: 'asc' },
+      take,
+      select: { id: true }
+    })
+  }),
 
-    if (accessPolicies.length == 0) return;
+  remaining: () => db.accessPolicy.count({ where: outdatedWhere }),
 
-    await reconcileDefaultPoliciesSingleQueue.addManyWithOps(
-      accessPolicies.map(accessPolicy => ({
-        data: { accessPolicyId: accessPolicy.id },
-        opts: { id: accessPolicy.id }
-      }))
-    );
+  item: { concurrency: 5, limiter: { max: 5, duration: 1000 } },
 
-    await reconcileDefaultPoliciesManyQueue.add({
-      cursor: accessPolicies[accessPolicies.length - 1].id
-    });
-  }
-);
-
-let reconcileDefaultPoliciesSingleQueue = createQueue<{ accessPolicyId: string }>({
-  name: 'org/def-policy/rec/single',
-  workerOpts: {
-    concurrency: 5,
-    limiter: {
-      max: 5,
-      duration: 1000
-    }
-  }
-});
-
-export let reconcileDefaultPoliciesSingleQueueProcessor =
-  reconcileDefaultPoliciesSingleQueue.process(async data => {
+  process: async item => {
     let accessPolicy = await db.accessPolicy.findUnique({
-      where: { id: data.accessPolicyId },
+      where: { id: item.id },
       include: { organization: true }
     });
-    if (!accessPolicy) return;
+    if (!accessPolicy) return 'skipped';
 
     let system = await organizationActorService.getSystemActor({
       organization: accessPolicy.organization
@@ -135,10 +103,7 @@ export let reconcileDefaultPoliciesSingleQueueProcessor =
         data: { autoUpdateScopesHash: defaultEveryoneScopesHash }
       });
     }
-  });
+  }
+});
 
-export let reconcileDefaultPoliciesProcessors = combineQueueProcessors([
-  reconcileDefaultPoliciesCron,
-  reconcileDefaultPoliciesManyQueueProcessor,
-  reconcileDefaultPoliciesSingleQueueProcessor
-]);
+export let reconcileDefaultPoliciesProcessors = reconcileDefaultPoliciesBackfill.processor;

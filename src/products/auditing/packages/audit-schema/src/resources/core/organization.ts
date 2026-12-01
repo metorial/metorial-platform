@@ -10,6 +10,9 @@ export let organizationResource = resource({
   actions: {
     create: true,
     update: true,
-    delete: true
+    delete: true,
+    restore: true,
+    ban: true,
+    unban: true
   }
 });

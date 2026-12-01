@@ -8,6 +8,7 @@ import { defaultBackend } from '../backends';
 import { db } from '../db';
 import { getId } from '../id';
 import { deleteRecordQueue, indexRecordQueue } from '../queues/record';
+import { tenantDeletedError } from './tenant';
 
 let include = {};
 
@@ -29,13 +30,14 @@ class recordServiceImpl {
           where: {
             OR: [{ id: { in: d.input.tenantIds } }, { identifier: { in: d.input.tenantIds } }]
           },
-          select: { oid: true }
+          select: { oid: true, status: true }
         }
       : undefined;
 
-    let tenantOids = tenantFilter
-      ? (await db.tenant.findMany(tenantFilter)).map(t => t.oid)
-      : [];
+    let existingTenants = tenantFilter ? await db.tenant.findMany(tenantFilter) : [];
+    if (existingTenants.some(t => t.status === 'deleted')) throw tenantDeletedError();
+
+    let tenantOids = existingTenants.map(t => t.oid);
 
     if (tenantOids.length !== uniqueTenants.length) {
       await db.tenant.createMany({

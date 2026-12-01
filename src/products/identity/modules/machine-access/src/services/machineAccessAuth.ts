@@ -4,7 +4,14 @@ import { Service } from '@lowerdeck/service';
 import { UnifiedApiKey } from '@metorial/api-keys';
 import { createLocallyCachedFunction } from '@lowerdeck/cache';
 import { Context } from '@metorial/context';
-import { db, Prisma } from '@metorial/db';
+import {
+  db,
+  Prisma,
+  type InstanceStatus,
+  type OrganizationStatus,
+  type ProjectStatus
+} from '@metorial/db';
+import { isTenantAccessible } from '@metorial/tenant-access';
 import { differenceInMinutes } from 'date-fns';
 
 let API_KEY_SECRET_CACHE_TTL_SECONDS = 10;
@@ -105,6 +112,16 @@ export type MachineAccessAuthResult =
       oauthToken: OAuthTokenWithAuthorization;
     };
 
+let isMachineAccessTenantAccessible = (machineAccess: {
+  organization?: { status: OrganizationStatus } | null;
+  instance?: { status: InstanceStatus; project: { status: ProjectStatus } } | null;
+}) =>
+  isTenantAccessible({
+    organization: machineAccess.organization,
+    project: machineAccess.instance?.project,
+    instance: machineAccess.instance
+  });
+
 class MachineAccessAuthService {
   async authenticateWithMachineAccessToken(d: {
     token: string;
@@ -121,7 +138,10 @@ class MachineAccessAuthService {
           include: oauthTokenInclude
         });
 
-        if (!oauthToken) {
+        if (
+          !oauthToken ||
+          !isMachineAccessTenantAccessible(oauthToken.oauthAuthorization.machineAccess)
+        ) {
           throw new ServiceError(
             unauthorizedError({
               message: 'Invalid OAuth access token'
@@ -166,7 +186,7 @@ class MachineAccessAuthService {
         token: d.token,
         secretSha512: await Hash.sha512(d.token)
       });
-      if (secret) {
+      if (secret && isMachineAccessTenantAccessible(secret.apiKey.machineAccess)) {
         if (
           secret.apiKey.status != 'active' ||
           secret.apiKey.machineAccess.status != 'active' ||

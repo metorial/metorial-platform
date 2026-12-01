@@ -50,7 +50,7 @@ vi.mock('./webhookRegister', () => ({
   triggerWebhookRegisterQueue: { addManyWithOps: mocks.register }
 }));
 
-vi.mock('./webhookUnregister', () => ({
+vi.mock('@mtsrc/slates-hub-module-tenants/webhookCleanup', () => ({
   triggerWebhookUnregisterQueue: { addManyWithOps: mocks.unregister }
 }));
 
@@ -102,7 +102,7 @@ describe('retry after a delivery config is set up', () => {
         id: undefined,
         status: 'failed',
         tenantOid: 1n,
-        tenant: { disableCallbacks: false },
+        tenant: { disableCallbacks: false, status: 'active' },
         triggerGroup: { slateOid: 7n, key: 'mail' }
       },
       orderBy: { id: 'asc' },

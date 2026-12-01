@@ -1,0 +1,45 @@
+{
+  "name": "@metorial/module-resource-deletion",
+  "version": "1.0.0",
+  "author": "Tobias Herber",
+  "license": "FSL-1.1",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "test:e2e": "metorial-e2e",
+    "lint": "prettier src/**/*.ts --check",
+    "prisma:generate": "bun run generate:purge-graphs",
+    "generate:purge-graphs": "bun ../../../../platform/packages/db-purge/src/generate.ts ../../../../platform/db/prisma/schema src/generated/corePurgeGraph.ts && bun ../../../../platform/packages/db-purge/src/generate.ts ../../../../products/integrations/db/prisma/schema src/generated/integrationsPurgeGraph.ts"
+  },
+  "dependencies": {
+    "@lowerdeck/error": "workspace:2.0.0",
+    "@lowerdeck/pagination": "workspace:2.0.0",
+    "@lowerdeck/service": "workspace:2.0.0",
+    "@metorial/audit-scope": "workspace:*",
+    "@metorial/config": "^1.0.0",
+    "@metorial/consumer-auth": "workspace:*",
+    "@metorial/cron": "^1.0.0",
+    "@metorial/db": "^1.0.0",
+    "@metorial/db-purge": "^1.0.0",
+    "@metorial/fabric": "^1.0.0",
+    "@metorial/module-agent-tracking-sync": "workspace:*",
+    "@metorial/module-ai-gateway": "workspace:*",
+    "@metorial/module-sandbox": "workspace:*",
+    "@metorial/module-search": "workspace:*",
+    "@metorial/module-secrets": "workspace:*",
+    "@metorial/module-event-delivery": "^1.0.0",
+    "@metorial/module-event-tracker": "^1.0.0",
+    "@metorial/module-file": "^1.0.0",
+    "@metorial/queue": "^1.0.0",
+    "@metorial-subspace/connection-utils": "^1.0.0",
+    "@metorial-subspace/db": "^1.0.0",
+    "@metorial-subspace/module-tenant": "^1.0.0",
+    "date-fns": "^4.4.0"
+  },
+  "devDependencies": {
+    "@metorial/e2e": "1.0.0",
+    "@metorial/tsconfig": "^1.0.0",
+    "typescript": "5.9.3",
+    "vitest": "^5.0.4"
+  }
+}

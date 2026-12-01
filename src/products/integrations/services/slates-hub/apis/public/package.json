@@ -11,6 +11,7 @@
     "@lowerdeck/hono": "workspace:2.0.0",
     "@lowerdeck/ssrf": "workspace:2.0.0",
     "@lowerdeck/validation": "workspace:2.0.0",
+    "@mtsrc/slates-hub-db": "workspace:*",
     "@mtsrc/slates-hub-env": "workspace:*",
     "@mtsrc/slates-hub-module-instances": "workspace:*",
     "@mtsrc/slates-hub-module-invocations": "workspace:*",
@@ -25,7 +26,6 @@
   },
   "devDependencies": {
     "@lowerdeck/lock": "workspace:2.0.0",
-    "@mtsrc/slates-hub-db": "workspace:*",
     "vitest": "5.0.4"
   }
 }

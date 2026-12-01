@@ -1788,6 +1788,59 @@ model SlatesSyncOAuthSetupEventCursor {
   createdAt DateTime @default(now())
 }
 
+enum BackfillStatus {
+  pending
+  running
+  paused
+  settling
+  completed
+  completed_with_failures
+  cancelled
+}
+
+model Backfill {
+  key String @id
+
+  status BackfillStatus @default(running)
+  pass   Int            @default(1)
+
+  cursor   String?
+  scanDone Boolean @default(false)
+
+  totalEstimate  BigInt?
+  enqueuedCount  BigInt  @default(0)
+  processedCount BigInt  @default(0)
+  skippedCount   BigInt  @default(0)
+  failedCount    BigInt  @default(0)
+
+  lastError String?
+
+  pendingAction String?
+
+  settleUntil DateTime?
+
+  startedAt      DateTime  @default(now())
+  lastProgressAt DateTime  @default(now())
+  completedAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([status, lastProgressAt])
+}
+
+model BackfillFailure {
+  backfillKey String
+  itemId      String
+
+  item     Json
+  error    String
+  attempts Int
+  failedAt DateTime @default(now())
+
+  @@id([backfillKey, itemId])
+}
+
 enum CallbackStatus {
   active
   archived
@@ -9737,6 +9790,7 @@ enum InstanceType {
 
 enum InstanceStatus {
   active
+  pending_deletion
   deleted
 }
 
@@ -10214,7 +10268,9 @@ enum OrganizationType {
 
 enum OrganizationStatus {
   active
+  pending_deletion
   deleted
+  banned
 }
 
 model Organization {
@@ -10320,6 +10376,7 @@ model OrganizationMember {
 
 enum ProjectStatus {
   active
+  pending_deletion
   deleted
 }
 

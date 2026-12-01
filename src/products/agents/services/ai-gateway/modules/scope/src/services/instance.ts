@@ -14,6 +14,7 @@ import {
   type GatewayLimit,
   type InstanceSettings
 } from '@mtsrc/ai-gateway-spec';
+import { scopeErasingError } from '../lib/errors';
 
 export let instanceInclude = { project: true } as const;
 
@@ -31,6 +32,7 @@ class InstanceServiceImpl {
   }) {
     let existing = await db.instance.findUnique({ where: { ref: d.input.ref } });
     if (existing) this.assertInstanceChangeable(existing, d);
+    if (existing?.erasingAt) throw scopeErasingError('instance', existing.id);
 
     let settings = mergeSettings(existing?.settings, d.input.settings);
 
@@ -95,6 +97,24 @@ class InstanceServiceImpl {
           })
       )
     );
+  }
+
+  async markInstanceErasing(d: { organization: Organization; instance: Instance }) {
+    if (d.instance.erasingAt) return d.instance;
+
+    let now = new Date();
+    let instance = await db.instance.update({
+      where: { oid: d.instance.oid },
+      data: { archivedAt: d.instance.archivedAt ?? now, erasingAt: now }
+    });
+
+    await Events.fire('scope.instance.changed:after', {
+      organizationId: d.organization.id,
+      instanceId: instance.id,
+      change: 'archived'
+    });
+
+    return instance;
   }
 
   async archiveInstance(d: { organization: Organization; instance: Instance }) {

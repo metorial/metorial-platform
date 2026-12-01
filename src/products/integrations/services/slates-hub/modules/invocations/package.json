@@ -4,6 +4,7 @@
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./attachmentCleanup": "./src/queues/attachment/cleanup.ts",
     "./attachmentEgress": "./src/lib/attachmentEgress.ts",
     "./attachmentLimits": "./src/lib/attachmentLimits.ts",
     "./attachmentSignature": "./src/lib/attachmentSignature.ts",

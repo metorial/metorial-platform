@@ -5,6 +5,11 @@ import {
 } from './queues/createNotification';
 import { organizationNotificationDigestProcessors } from './queues/createNotificationDigest';
 import { instancePortalSetupQueueProcessor } from './queues/instancePortalSetup';
+import {
+  organizationDeletionEmailManyProcessor,
+  organizationDeletionEmailSingleProcessor
+} from './queues/organizationDeletionEmail';
+import { organizationBackfillWatchdog } from './queues/organizationBackfillWatchdog';
 import { reconcileAuthVersionProcessors } from './queues/reconcileAuthVersion';
 import { reconcileDefaultPoliciesProcessors } from './queues/reconcileDefaultPolicies';
 import { reconcileProjectInstancesProcessors } from './queues/reconcileProjectInstances';
@@ -17,6 +22,8 @@ import {
 import { syncProfileQueueProcessor } from './queues/syncProfile';
 import { syncSubspaceTenantProcessors } from './queues/syncSubspaceTenant';
 export { syncSubspaceTenantQueue } from './queues/syncSubspaceTenant';
+
+import './listeners/organizationDeletion';
 
 export * from './definitions/config';
 export * from './definitions/configRegistry';
@@ -37,10 +44,14 @@ export let organizationQueueProcessor = combineQueueProcessors([
   sendOrganizationNotificationEmailProcessor,
   organizationNotificationDigestProcessors,
 
+  organizationDeletionEmailManyProcessor,
+  organizationDeletionEmailSingleProcessor,
+
   reconcileAuthVersionProcessors,
   reconcileDefaultPoliciesProcessors,
   reconcileProjectInstancesProcessors,
   reconcileProjectSubspaceConfigurationProcessors,
+  organizationBackfillWatchdog,
 
   syncSubspaceTenantProcessors,
 

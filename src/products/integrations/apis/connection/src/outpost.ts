@@ -17,6 +17,7 @@ import {
   OUTPOST_SIGNATURE_HEADER
 } from '@metorial-outpost/signature';
 import { isIP } from 'node:net';
+import { assertInstanceAccessible } from './integrationRuntime';
 import { getSentry } from '@lowerdeck/sentry';
 
 let Sentry = getSentry();
@@ -152,6 +153,10 @@ export let assertOutpostOAuthRouteAccess = async (
   c: Context,
   route: { projectOid?: bigint; instanceOid?: bigint }
 ) => {
+  if (route.instanceOid !== undefined) {
+    await assertInstanceAccessible({ oid: route.instanceOid });
+  }
+
   let outpostAuth = getOutpostAuth(c);
   if (outpostAuth && (route.projectOid === undefined || route.instanceOid === undefined)) {
     throw new Error('Outpost-authenticated OAuth route did not resolve an instance scope');

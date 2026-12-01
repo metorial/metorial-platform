@@ -885,6 +885,20 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "hemmingway/hemmingway-1": {
+    "decision": "defer",
+    "until": "2026-12-30",
+    "reason": "Hemmingway-1 is Hemmingway AI's own 27B open-weights writing model, fine-tuned from Qwen3.8-27B (per the lab's model card and blog), so it is not Qwen3.8-27B itself. The index has no Hemmingway entry yet.",
+    "by": "agent",
+    "at": "2026-11-30"
+  },
+  "hemmingway/hemmingway-1.5": {
+    "decision": "defer",
+    "until": "2026-12-30",
+    "reason": "Hemmingway-1.5 (released 2026-10-25) is a 27B model built by fine-tuning Hemmingway-1, per the lab's own pages; a distinct model with no entry in the index.",
+    "by": "agent",
+    "at": "2026-11-30"
+  },
   "hermes-high": {
     "decision": "router",
     "reason": "One of NanoGPT's Hermes compatibility tiers (same 0.6/1.1 rate and 1M context as hermes-low/medium); the vendor's own pages say the hermes tiers 'currently point to GLM 5.3' and are re-pointed as models change, so it is a tier alias, not one fixed model.",

@@ -1,3 +1,7 @@
+import {
+  scheduleOrphanedTargetCleanup,
+  triggerWebhookUnregisterQueue
+} from '@mtsrc/slates-hub-module-tenants/webhookCleanup';
 import { createCron } from '@lowerdeck/cron';
 import { createQueue, hourlyPacedDelay } from '@lowerdeck/queue';
 import type { Prisma } from '@mtsrc/slates-hub-db/client';
@@ -7,8 +11,6 @@ import {
   TRIGGER_WEBHOOK_TARGET_PRUNE_AFTER_MS,
   TRIGGER_WEBHOOK_TARGET_STALE_AFTER_MS
 } from '../trigger/_config';
-import { scheduleOrphanedTargetCleanup } from '../trigger/_orphanedTargets';
-import { triggerWebhookUnregisterQueue } from './webhookUnregister';
 
 let BATCH_SIZE = 500;
 

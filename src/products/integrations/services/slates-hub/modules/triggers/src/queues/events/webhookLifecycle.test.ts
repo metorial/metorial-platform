@@ -165,7 +165,7 @@ beforeEach(async () => {
     oid: 2n,
     status: 'active',
     tenantOid: 1n,
-    tenant: { oid: 1n },
+    tenant: { oid: 1n, status: 'active' },
     slate: {},
     instance: { id: 'provider-instance' },
     instanceConfig: { value: { setting: true } },
@@ -188,7 +188,7 @@ beforeEach(async () => {
     status: 'deleting',
     unregistrationStarted: false,
     tenantOid: 1n,
-    tenant: { oid: 1n },
+    tenant: { oid: 1n, status: 'active' },
     triggerGroupOid: 5n,
     triggerGroup: {
       key: 'events',
@@ -752,7 +752,10 @@ describe('shared targets with mixed webhook permissions', () => {
             where: {
               triggerRegistrationInstance: {
                 id: 'writer',
-                triggerRegistration: { status: 'active', tenant: { disableCallbacks: false } }
+                triggerRegistration: {
+                  status: 'active',
+                  tenant: { disableCallbacks: false, status: 'active' }
+                }
               }
             }
           })

@@ -8,6 +8,7 @@ import {
 } from '@mtsrc/slates-hub-module-instances';
 import { invocationQueueProcessor } from '@mtsrc/slates-hub-module-invocations';
 import { retentionQueueProcessor } from '@mtsrc/slates-hub-module-retention';
+import { tenantPurgeProcessors } from '@mtsrc/slates-hub-module-tenants/purge';
 import { triggerRoutingQueueProcessor } from '@mtsrc/slates-hub-module-trigger-routing';
 import {
   startTriggerGatewayManager,
@@ -26,5 +27,6 @@ await runQueueProcessors([
   retentionQueueProcessor,
   triggerQueueProcessor,
   triggerRoutingQueueProcessor,
-  callbackQueueProcessor
+  callbackQueueProcessor,
+  tenantPurgeProcessors
 ]);

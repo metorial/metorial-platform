@@ -10,6 +10,7 @@
     "lint": "prettier src/**/*.ts --check"
   },
   "dependencies": {
+    "@lowerdeck/backfill": "workspace:2.0.0",
     "@lowerdeck/canonicalize": "workspace:2.0.0",
     "@lowerdeck/cron": "workspace:2.0.0",
     "@lowerdeck/env": "workspace:2.0.0",

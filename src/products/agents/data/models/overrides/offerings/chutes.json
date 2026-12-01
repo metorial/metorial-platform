@@ -5,5 +5,12 @@
     "reason": "Chutes serves Qwen3.8 27B inside a Trusted Execution Environment; the TEE deployment is the same Alibaba checkpoint (functionally identical to standard Qwen 3.8 27B per Chutes/Venice docs), at Chutes' 0.039/1.25 rate.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "orcarouter/Qwen3.8-27B-Uncensored-TEE": {
+    "decision": "exclude",
+    "category": "fine-tune",
+    "reason": "Search results (OrcaRouter blog, SAVRN model card, Ollama listing) show this is an abliterated/refusal-removed rebuild of Qwen3.8-27B by OrcaRouter, not the stock Alibaba model; a post-training derivative, which also explains the far-below-median price.",
+    "by": "agent",
+    "at": "2026-11-30"
   }
 }

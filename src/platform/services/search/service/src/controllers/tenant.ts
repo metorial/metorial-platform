@@ -30,6 +30,15 @@ export let tenantController = app.controller({
       return tenantPresenter(tenant);
     }),
 
+  purge: app
+    .handler()
+    .input(
+      v.object({
+        tenantId: v.string()
+      })
+    )
+    .do(async ctx => await tenantService.purgeTenant({ tenantId: ctx.input.tenantId })),
+
   get: tenantApp
     .handler()
     .input(

@@ -1,14 +1,24 @@
+enum TenantStatus {
+  active
+  suspended
+  deleted
+}
+
 model Tenant {
   oid BigInt @id
   id  String @unique
 
-  identifier String @unique
+  identifier String       @unique
   name       String
+  status     TenantStatus @default(active)
 
   isServiceDefault Boolean @default(false)
   hasAutomaticEnclaveOverride Boolean @default(false)
 
   createdAt             DateTime               @default(now())
+  deletedAt             DateTime?
+  purgeStartedAt        DateTime?
+  purgedAt              DateTime?
   runtimeForgeWorkflows RuntimeForgeWorkflow[]
   functions             Function[]
   enclaves              Enclave[]

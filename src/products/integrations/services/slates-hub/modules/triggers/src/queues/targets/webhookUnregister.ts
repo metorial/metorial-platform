@@ -1,11 +1,13 @@
-import { createQueue, QueueRetryError } from '@lowerdeck/queue';
+import { QueueRetryError } from '@lowerdeck/queue';
 import { db } from '@mtsrc/slates-hub-db/db';
-import { env } from '@mtsrc/slates-hub-env/env';
 import { getId } from '@mtsrc/slates-hub-db/id';
 import { secretService } from '@mtsrc/slates-hub-module-secrets/secret';
 import { slateInvocationService } from '@mtsrc/slates-hub-module-invocations/slateInvocation';
+import {
+  TRIGGER_WEBHOOK_UNREGISTER_MAX_ATTEMPTS,
+  triggerWebhookUnregisterQueue
+} from '@mtsrc/slates-hub-module-tenants/webhookCleanup';
 import { generateWebhookRegistrationUrlKey } from '../../services/slateWebhookRegistration';
-import { TRIGGER_WEBHOOK_UNREGISTER_MAX_ATTEMPTS } from '../trigger/_config';
 import { isDeliveryShared, usingDeliveryRemovalLock } from '../trigger/_deliveryRoutes';
 import { prepareTriggerInstanceStack } from '../trigger/_stack';
 import {
@@ -31,16 +33,6 @@ let registrationInclude = {
   instanceConfig: true,
   authConfig: { include: { authMethod: true } }
 };
-
-export let triggerWebhookUnregisterQueue = createQueue<{
-  triggerWebhookTargetId: string;
-  triggerRegistrationId?: string;
-}>({
-  name: 'shub/trg/whk/unregister/1',
-  redisUrl: env.service.REDIS_URL,
-  jobOpts: { attempts: TRIGGER_WEBHOOK_UNREGISTER_MAX_ATTEMPTS, removeOnFail: true },
-  workerOpts: { concurrency: 5, limiter: { max: 10, duration: 1000 } }
-});
 
 export let triggerWebhookUnregisterQueueProcessor = triggerWebhookUnregisterQueue.process(
   async (data, job) =>

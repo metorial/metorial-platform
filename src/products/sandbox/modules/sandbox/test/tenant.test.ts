@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 let { db, genesis, fire, hooks } = vi.hoisted(() => ({
   db: {
     sandboxTenant: { findFirst: vi.fn(), create: vi.fn() },
-    project: { findFirstOrThrow: vi.fn() }
+    project: { findFirstOrThrow: vi.fn() },
+    instance: { findFirst: vi.fn() }
   },
   genesis: { tenant: { update: vi.fn() } },
   fire: vi.fn(),
@@ -23,7 +24,7 @@ vi.mock('../src/lib/regions', () => ({ getRegionClient: vi.fn(() => genesis) }))
 
 let { sandboxTenantService } = await import('../src/services/tenant');
 
-let instance = { projectOid: 2n, organizationOid: 3n } as any;
+let instance = { oid: 4n, id: 'inst_1', projectOid: 2n, organizationOid: 3n } as any;
 
 let region = { oid: 1n, id: 'aws:us-east-1' } as any;
 
@@ -43,6 +44,7 @@ describe('sandboxTenantService.ensure', () => {
 
     db.sandboxTenant.findFirst.mockResolvedValue(null);
     db.project.findFirstOrThrow.mockResolvedValue({ slug: 'project' });
+    db.instance.findFirst.mockResolvedValue({ oid: instance.oid });
     genesis.tenant.update.mockResolvedValue({ slug: 'project' });
     db.sandboxTenant.create.mockResolvedValue(tenant);
   });
@@ -78,6 +80,15 @@ describe('sandboxTenantService.ensure', () => {
     expect(await sandboxTenantService.ensure({ instance, region })).toEqual(tenant);
 
     expect(hooks).toHaveLength(0);
+  });
+
+  it('does not provision a tenant for an inaccessible instance', async () => {
+    db.instance.findFirst.mockResolvedValue(null);
+
+    await expect(sandboxTenantService.ensure({ instance, region })).rejects.toThrow();
+
+    expect(genesis.tenant.update).not.toHaveBeenCalled();
+    expect(db.sandboxTenant.create).not.toHaveBeenCalled();
   });
 
   it('propagates creation failures without announcing a tenant', async () => {

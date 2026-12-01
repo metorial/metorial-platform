@@ -6,11 +6,13 @@ import {
   credentialsQueueProcessor,
   startPlatformConnectionChecks
 } from '@mtsrc/ai-gateway-module-credentials';
+import { erasureQueueProcessor } from '@mtsrc/ai-gateway-module-erasure';
 
 await runQueueProcessors([
   catalogQueueProcessor,
   credentialsQueueProcessor,
-  billingQueueProcessor
+  billingQueueProcessor,
+  erasureQueueProcessor
 ]);
 
 startPlatformConnectionChecks();

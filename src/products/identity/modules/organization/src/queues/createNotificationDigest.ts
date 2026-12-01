@@ -88,7 +88,10 @@ let createOrganizationNotificationDigestCron = createCron(
       where: {
         emailStatus: 'pending',
         emailSendAfter: { lte: new Date() },
-        notification: { type: { severity: 'notification' } }
+        notification: {
+          type: { severity: 'notification' },
+          organization: { status: 'active' }
+        }
       },
       select: {
         member: { select: { id: true } },
@@ -119,7 +122,7 @@ export let flushOrganizationNotificationDigestProcessor =
     let member = await db.organizationMember.findFirst({
       where: {
         id: memberId,
-        organization: { id: organizationId },
+        organization: { id: organizationId, status: 'active' },
         status: 'active'
       },
       include: { organization: true }

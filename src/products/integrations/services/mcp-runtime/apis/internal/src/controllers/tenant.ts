@@ -60,6 +60,21 @@ export let tenantController = app.controller({
       })
     ),
 
+  suspend: app
+    .handler()
+    .input(v.object({ tenantId: v.string() }))
+    .do(async ctx => tenantPresenter(await tenantService.suspendTenant(ctx.input))),
+
+  resume: app
+    .handler()
+    .input(v.object({ tenantId: v.string() }))
+    .do(async ctx => tenantPresenter(await tenantService.resumeTenant(ctx.input))),
+
+  delete: app
+    .handler()
+    .input(v.object({ tenantId: v.string() }))
+    .do(async ctx => tenantService.deleteTenant(ctx.input)),
+
   get: tenantApp
     .handler()
     .input(

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let mocks = vi.hoisted(() => ({
   handlers: new Map<string, (job: any) => Promise<void>>(),
+  crons: new Map<string, () => Promise<void>>(),
   add: vi.fn(),
+  enqueueWatermarkScan: vi.fn(),
   ensureSkill: vi.fn(),
   ensureSlate: vi.fn(),
   providerVersion: vi.fn(),
@@ -21,8 +23,16 @@ vi.mock('@lowerdeck/queue', () => ({
   }),
   combineQueueProcessors: (processors: unknown[]) => processors
 }));
-vi.mock('@lowerdeck/cron', () => ({ createCron: () => ({}) }));
-vi.mock('@lowerdeck/queue-checkpoint', () => ({ createQueueCheckpoint: () => ({}) }));
+vi.mock('@lowerdeck/cron', () => ({
+  createCron: ({ name }: { name: string }, handler: () => Promise<void>) => {
+    mocks.crons.set(name, handler);
+    return {};
+  }
+}));
+vi.mock('@lowerdeck/queue-checkpoint', () => ({
+  createQueueCheckpoint: () => ({}),
+  enqueueWatermarkScan: mocks.enqueueWatermarkScan
+}));
 vi.mock('@metorial-subspace/db', () => ({
   db: {
     securityReviewRevision: { findFirst: mocks.revision },
@@ -66,6 +76,20 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('skill requests with automatic provider generation off', () => {
+  it('gates scheduled provider scans and keeps the skill scan scheduled', async () => {
+    for (let scan of ['deployment', 'discovery', 'first-use']) {
+      await mocks.crons.get(`sub/srev/scan/${scan}/cron`)!();
+      await mocks.handlers.get(`sub/srev/scan/${scan}/many`)!({});
+    }
+    await mocks.crons.get('sub/srev/remote/cron')!();
+
+    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.enqueueWatermarkScan).not.toHaveBeenCalled();
+
+    await mocks.crons.get('sub/srev/scan/skill-version/cron')!();
+    expect(mocks.enqueueWatermarkScan).toHaveBeenCalledTimes(1);
+  });
+
   it('also permits an explicitly requested provider review', async () => {
     mocks.ensureSlate.mockResolvedValue({ id: 'provider_review', oid: 2n, status: 'active' });
     mocks.providerVersion.mockResolvedValue({ oid: 3n, slateVersionOid: 4n });

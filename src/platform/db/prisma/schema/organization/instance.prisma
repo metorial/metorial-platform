@@ -59,6 +59,7 @@ enum InstanceType {
 
 enum InstanceStatus {
   active
+  pending_deletion
   deleted
 }
 
@@ -106,6 +107,7 @@ model Instance {
 
   createdAt DateTime  @default(now())
   deletedAt DateTime?
+  purgedAt  DateTime?
   updatedAt DateTime  @default(now()) @updatedAt
 
   machineAccesses                      MachineAccess[]
