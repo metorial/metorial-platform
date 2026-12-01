@@ -95,7 +95,10 @@ export type InferenceRunnerDependencies = {
     connection: ResolvedConnection;
   }) => LanguageModelV4;
   prepareOptions: (d: { providerSlug: string; options: CallOptions }) => CallOptions;
-  promptCaching: (providerSlug: string) => ProviderPromptCaching | null;
+  promptCaching: (
+    providerSlug: string,
+    vendorModelId?: string
+  ) => ProviderPromptCaching | null;
   countTokens: (d: {
     candidate: GatewayRouteCandidate;
     connection: ResolvedConnection;
@@ -423,7 +426,10 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
     });
 
     let costsOf = (candidate: GatewayRouteCandidate, usage: GatewayUsage) => {
-      let promptCaching = deps.promptCaching(candidate.providerSlug)?.pricing;
+      let promptCaching = deps.promptCaching(
+        candidate.providerSlug,
+        candidate.vendorModelId
+      )?.pricing;
 
       return {
         billedCost: {
@@ -661,7 +667,7 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
         candidate,
         options: applyPromptCaching({
           options,
-          caching: deps.promptCaching(candidate.providerSlug),
+          caching: deps.promptCaching(candidate.providerSlug, candidate.vendorModelId),
           mode: promptCacheMode,
           affinityKey
         }),

@@ -261,8 +261,7 @@ describe('selectCandidates', () => {
       rule({ slug: 'rr_b', providerSlug: 'azure', weight: 1 })
     ];
 
-    let firstFor = (key: string) =>
-      ruleOf(select({ rules, draw: routeDraw(key) })[0]!);
+    let firstFor = (key: string) => ruleOf(select({ rules, draw: routeDraw(key) })[0]!);
 
     for (let i = 0; i < 20; i++) {
       expect(firstFor(`conversation-${i}`)).toBe(firstFor(`conversation-${i}`));
@@ -295,6 +294,39 @@ describe('selectCandidates', () => {
 
     expect([draw('rr_a'), draw('rr_a')]).toEqual([0.3, 0.7]);
     random.mockRestore();
+  });
+
+  it('falls back to a lower-priority relay rule after the direct rule', () => {
+    let candidates = selectCandidates({
+      model: sonnet,
+      target: { kind: 'metorial' },
+      offerings: [
+        ...offerings,
+        {
+          id: 'of_cloudflare',
+          providerSlug: 'cloudflare-ai-gateway',
+          vendorModelId: 'anthropic/claude-sonnet-5',
+          pricing: pricing(3)
+        }
+      ],
+      connections: [],
+      rules: [
+        rule({
+          slug: 'anthropic-via-cloudflare',
+          providerSlug: 'cloudflare-ai-gateway',
+          priority: -10
+        }),
+        rule({ slug: 'anthropic-direct', providerSlug: 'anthropic' })
+      ],
+      metorialEnabled: true
+    });
+
+    expect(
+      candidates.map(candidate => [candidate.providerSlug, candidate.vendorModelId])
+    ).toEqual([
+      ['anthropic', 'claude-sonnet-5'],
+      ['cloudflare-ai-gateway', 'anthropic/claude-sonnet-5']
+    ]);
   });
 
   it('uses each platform connection once even when several rules point at it', () => {

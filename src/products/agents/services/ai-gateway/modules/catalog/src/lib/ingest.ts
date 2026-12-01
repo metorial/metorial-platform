@@ -2,6 +2,7 @@ import { db, getId } from '@mtsrc/ai-gateway-db';
 import { Events } from '@mtsrc/ai-gateway-events';
 import {
   decisionProviderDefinitions,
+  relayProviderDefinitions,
   supportedProviderSlugs
 } from '@mtsrc/ai-gateway-providers';
 import type { CatalogSyncCounts } from '@mtsrc/ai-gateway-spec';
@@ -60,7 +61,8 @@ export let syncCatalog = async (
     let projection = projectCatalog({
       catalog,
       supportedProviderSlugs,
-      decisionProviders: decisionProviderDefinitions
+      decisionProviders: decisionProviderDefinitions,
+      relayProviders: relayProviderDefinitions
     });
     let counts = await applyProjection(projection);
 

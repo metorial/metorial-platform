@@ -31,6 +31,11 @@ export type ProviderModelContext<Credentials, Config> = {
 
 export type ProviderKind = 'inference' | 'decision';
 
+export type ProviderUpstream = {
+  vendorSlug: string;
+  path: string;
+};
+
 export type ProviderDefinition<
   Credentials extends ProviderCredentials = ProviderCredentials,
   Config extends ProviderConnectionConfig = ProviderConnectionConfig
@@ -70,6 +75,10 @@ export type ProviderDefinition<
   enforcedProviderOptions?: SharedV4ProviderOptions;
 
   promptCaching?: ProviderPromptCaching;
+
+  // Gateways that relay to other catalog vendors have no catalog offerings of their own: they
+  // serve each upstream vendor's offerings under `<path>/<vendorModelId>`.
+  upstreams?: ProviderUpstream[];
 };
 
 export let defineProvider = <

@@ -1,7 +1,8 @@
 export type {
   ProviderDefinition,
   ProviderKind,
-  ProviderPromptCaching
+  ProviderPromptCaching,
+  ProviderUpstream
 } from './lib/definition';
 export { ProviderModelUnavailableError } from './lib/model';
 export { routeProviderTrafficThrough } from './lib/upstream';
@@ -20,5 +21,6 @@ export {
   providerDefinitions,
   providerKindOf,
   providerPromptCaching,
+  relayProviderDefinitions,
   supportedProviderSlugs
 } from './registry';

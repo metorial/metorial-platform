@@ -29,6 +29,10 @@ export type BuiltinProvider = {
   docs?: string;
 };
 
+export type RelayProvider = BuiltinProvider & {
+  upstreams: { vendorSlug: string; path: string }[];
+};
+
 export type LabRow = {
   slug: string;
   name: string;
@@ -139,6 +143,7 @@ export let projectCatalog = (d: {
   catalog: Catalog;
   supportedProviderSlugs: string[];
   decisionProviders?: BuiltinProvider[];
+  relayProviders?: RelayProvider[];
 }): CatalogProjection => {
   let { catalog } = d;
   let supported = new Set(d.supportedProviderSlugs);
@@ -225,6 +230,22 @@ export let projectCatalog = (d: {
       }))
   ];
 
+  let relays = (d.relayProviders ?? []).filter(relay => supported.has(relay.slug));
+
+  for (let relay of relays) {
+    if (providers.some(provider => provider.slug == relay.slug)) continue;
+
+    providers.push({
+      slug: relay.slug,
+      name: relay.name,
+      kind: 'aggregator',
+      website: relay.website ?? null,
+      docs: relay.docs ?? null,
+      logo: null,
+      status: 'active'
+    });
+  }
+
   let offeringModel = (offering: CatalogOffering) => {
     if (offering.modelId && modelSlugs.has(offering.modelId)) return offering.modelId;
     if (offering.pointerId) return pointerTargets.get(offering.pointerId) ?? null;
@@ -232,25 +253,43 @@ export let projectCatalog = (d: {
     return null;
   };
 
-  let offerings = catalog.offerings
-    .filter(offering => supported.has(offering.vendorId) && offering.kind != 'router')
-    .map((offering): OfferingRow => ({
-      catalogId: offering.id,
-      providerSlug: offering.vendorId,
-      modelSlug: offeringModel(offering),
-      vendorModelId: offering.vendorModelId,
-      name: offering.name,
-      status: offering.status,
-      apis: offering.apis,
-      pricing: offering.pricing,
-      pricingHash: pricingHash(offering.pricing),
-      contextTokens: offering.limits.contextTokens ?? offering.limits.inputTokens,
-      outputTokens: offering.limits.outputTokens,
-      inputModalities: offering.modalities.input,
-      outputModalities: offering.modalities.output,
-      capabilities: offering.capabilities,
-      variant: offering.variant
-    }));
+  let offeringRow = (
+    offering: CatalogOffering,
+    via?: { relay: RelayProvider; path: string }
+  ): OfferingRow => ({
+    catalogId: via ? `${offering.id}@${via.relay.slug}` : offering.id,
+    providerSlug: via ? via.relay.slug : offering.vendorId,
+    modelSlug: offeringModel(offering),
+    vendorModelId: via ? `${via.path}/${offering.vendorModelId}` : offering.vendorModelId,
+    name: offering.name,
+    status: offering.status,
+    apis: offering.apis,
+    pricing: offering.pricing,
+    pricingHash: pricingHash(offering.pricing),
+    contextTokens: offering.limits.contextTokens ?? offering.limits.inputTokens,
+    outputTokens: offering.limits.outputTokens,
+    inputModalities: offering.modalities.input,
+    outputModalities: offering.modalities.output,
+    capabilities: offering.capabilities,
+    variant: offering.variant
+  });
+
+  let routable = catalog.offerings.filter(offering => offering.kind != 'router');
+
+  // Relays pass inference prices through, so their offerings are the upstream vendors' offerings
+  // under the relay's own model ids.
+  let offerings = [
+    ...routable
+      .filter(offering => supported.has(offering.vendorId))
+      .map(offering => offeringRow(offering)),
+    ...relays.flatMap(relay =>
+      relay.upstreams.flatMap(upstream =>
+        routable
+          .filter(offering => offering.vendorId == upstream.vendorSlug)
+          .map(offering => offeringRow(offering, { relay, path: upstream.path }))
+      )
+    )
+  ];
 
   let aliases: AliasRow[] = [];
   for (let name of catalog.names) {
