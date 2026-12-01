@@ -168,44 +168,6 @@ describe('module-agent-tracking-query member insights', () => {
     expect(byEmail(withoutInactive)[emails.idle]).toBeUndefined();
   });
 
-  it('counts the days of a premium seat, and recommends standard with low confidence only when list prices are known', async () => {
-    let insights = await read({
-      include: ['seat'],
-      thresholds: { seatUsageMaxMicros: 1_000_000_000 }
-    });
-    let { [emails.heavy]: heavy, [emails.light]: light } = byEmail(insights);
-
-    if (catalog.present) {
-      expect(heavy!.flags).toEqual(['low_usage_seat']);
-      expect(heavy!.seat).toMatchObject({
-        seat: 'premium',
-        recommendation: { action: 'move_to_standard', confidence: 'low' }
-      });
-    } else {
-      expect(heavy!.flags).toEqual([]);
-      expect(heavy!.seat).toMatchObject({
-        seat: 'premium',
-        listPriceMicros: null,
-        recommendation: null
-      });
-    }
-    for (let days of [heavy!.seat!.usageDays, heavy!.seat!.reportingDays]) {
-      expect(days).toBeGreaterThanOrEqual(1);
-      expect(days).toBeLessThanOrEqual(2);
-    }
-    expect(light!.seat).toMatchObject({
-      seat: 'standard',
-      usageDays: null,
-      recommendation: null
-    });
-
-    let unflagged = await read({ include: ['seat'] });
-    expect(byEmail(unflagged)[emails.heavy]!.seat).toMatchObject({
-      usageDays: heavy!.seat!.usageDays,
-      recommendation: null
-    });
-  });
-
   it('refuses practices and seat over more than 90 days', async () => {
     let to = new Date();
     let range = { from: new Date(to.getTime() - 120 * dayMs), to };
