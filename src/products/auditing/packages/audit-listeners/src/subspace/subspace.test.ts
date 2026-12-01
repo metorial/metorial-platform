@@ -435,7 +435,7 @@ describe('subspace audit listeners', () => {
     let systemScope = {
       organizationOid: 1n,
       instanceOid: 3n,
-      actor: { type: 'system' as const, id: 'subspace/ephemeralManagedSession' },
+      actor: { type: 'system' as const, id: 'ephemeral_session_provisioning' },
       context: { ip: '' }
     };
 
@@ -462,7 +462,7 @@ describe('subspace audit listeners', () => {
     expect(resource).toBe('session');
     expect(action).toBe('create');
     expect(scope.actor.type).toBe('system');
-    expect(scope.actor.id).toBe('subspace/ephemeralManagedSession');
+    expect(scope.actor.id).toBe('ephemeral_session_provisioning');
     expect(payload.id).toBe('ses_1');
     expect(payload.isEphemeral).toBe(true);
   });
@@ -485,7 +485,7 @@ describe('subspace audit listeners', () => {
     // managed backings carry no instance, so the entry is filed at the organization
     let systemScope = {
       organizationOid: 1n,
-      actor: { type: 'system' as const, id: 'subspace/managedProviderAuthCredentials' },
+      actor: { type: 'system' as const, id: 'managed_credentials_sync' },
       context: { ip: '' }
     };
 

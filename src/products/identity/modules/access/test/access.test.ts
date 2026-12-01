@@ -138,7 +138,7 @@ describe('AccessService', () => {
         type: 'machine',
         auditScope: createSystemAuditScope({
           organization: { oid: 1n },
-          job: 'access-test'
+          job: 'system'
         }),
         apiKey: { id: 'key-1' } as any,
         machineAccess: { type: 'organization_management' } as any,
@@ -185,7 +185,7 @@ describe('AccessService', () => {
         type: 'fine_grained',
         auditScope: createSystemAuditScope({
           organization: { oid: 1n },
-          job: 'access-test'
+          job: 'system'
         }),
         fineGrainedKey: { id: 'fgk_1' } as any,
         orgScopes: ['instance.provider.session:read'],
@@ -217,7 +217,7 @@ describe('AccessService', () => {
         type: 'fine_grained',
         auditScope: createSystemAuditScope({
           organization: { oid: 1n },
-          job: 'access-test'
+          job: 'system'
         }),
         fineGrainedKey: { id: 'fgk_1' } as any,
         orgScopes: ['instance.provider.session:read'],
@@ -250,7 +250,7 @@ describe('AccessService', () => {
         type: 'fine_grained',
         auditScope: createSystemAuditScope({
           organization: { oid: 1n },
-          job: 'access-test'
+          job: 'system'
         }),
         fineGrainedKey: { id: 'fgk_1' } as any,
         orgScopes: ['organization.instance:read'],
@@ -282,7 +282,7 @@ describe('AccessService', () => {
         type: 'fine_grained',
         auditScope: createSystemAuditScope({
           organization: { oid: 1n },
-          job: 'access-test'
+          job: 'system'
         }),
         fineGrainedKey: { id: 'fgk_1' } as any,
         orgScopes: ['instance.provider.session:write'],
@@ -403,7 +403,7 @@ describe('AccessService', () => {
           type: 'machine',
           auditScope: createSystemAuditScope({
             organization: { oid: 1n },
-            job: 'access-test'
+            job: 'system'
           }),
           apiKey: { id: 'key-1' } as any,
           machineAccess: { type: 'organization_management' } as any,
@@ -434,7 +434,7 @@ describe('AccessService', () => {
           type: 'machine',
           auditScope: createSystemAuditScope({
             organization: { oid: 1n },
-            job: 'access-test'
+            job: 'system'
           }),
           apiKey: { id: 'key-1' } as any,
           machineAccess: { type: 'organization_management' } as any,
@@ -462,7 +462,7 @@ describe('AccessService', () => {
           type: 'machine',
           auditScope: createSystemAuditScope({
             organization: { oid: 1n },
-            job: 'access-test'
+            job: 'system'
           }),
           apiKey: { id: 'key-1' } as any,
           machineAccess: { type: 'organization_management' } as any,
@@ -489,7 +489,7 @@ describe('AccessService', () => {
           type: 'machine',
           auditScope: createSystemAuditScope({
             organization: { oid: 1n },
-            job: 'access-test'
+            job: 'system'
           }),
           apiKey: { id: 'key-1' } as any,
           machineAccess: { type: 'organization_management' } as any,
@@ -617,7 +617,7 @@ describe('AccessService', () => {
           type: 'machine',
           auditScope: createSystemAuditScope({
             organization: { oid: 1n },
-            job: 'access-test'
+            job: 'system'
           }),
           apiKey: { id: 'key-1' } as any,
           machineAccess: { type: 'organization_management' } as any,
@@ -652,7 +652,7 @@ describe('AccessService', () => {
           type: 'machine',
           auditScope: createSystemAuditScope({
             organization: { oid: 1n },
-            job: 'access-test'
+            job: 'system'
           }),
           apiKey: { id: 'key-1' } as any,
           machineAccess: { type: 'organization_management' } as any,
@@ -688,7 +688,7 @@ describe('AccessService', () => {
           type: 'machine',
           auditScope: createSystemAuditScope({
             organization: { oid: 1n },
-            job: 'access-test'
+            job: 'system'
           }),
           apiKey: { id: 'key-1' } as any,
           machineAccess: {
@@ -734,7 +734,7 @@ describe('AccessService', () => {
           type: 'machine',
           auditScope: createSystemAuditScope({
             organization: { oid: 1n },
-            job: 'access-test'
+            job: 'system'
           }),
           apiKey: { id: 'key-1' } as any,
           machineAccess: { type: 'instance_secret' } as any,
@@ -765,7 +765,7 @@ describe('AccessService', () => {
           type: 'machine',
           auditScope: createSystemAuditScope({
             organization: { oid: 1n },
-            job: 'access-test'
+            job: 'system'
           }),
           apiKey: { id: 'key-1' } as any,
           machineAccess: { type: 'instance_secret' } as any,
@@ -794,7 +794,7 @@ describe('AccessService', () => {
           type: 'machine',
           auditScope: createSystemAuditScope({
             organization: { oid: 1n },
-            job: 'access-test'
+            job: 'system'
           }),
           apiKey: { id: 'key-1' } as any,
           machineAccess: { type: 'instance_publishable' } as any,
@@ -821,7 +821,7 @@ describe('AccessService', () => {
           type: 'machine',
           auditScope: createSystemAuditScope({
             organization: { oid: 1n },
-            job: 'access-test'
+            job: 'system'
           }),
           apiKey: { id: 'key-1' } as any,
           machineAccess: {
@@ -997,7 +997,7 @@ describe('AccessService', () => {
         type: 'machine',
         auditScope: createSystemAuditScope({
           organization: { oid: 1n },
-          job: 'access-test'
+          job: 'system'
         }),
         apiKey: { id: 'key-1' } as any,
         machineAccess: { type: 'organization_management' } as any,

@@ -6,6 +6,7 @@ let mocks = vi.hoisted(() => ({
   findMany: vi.fn(),
   findUnique: vi.fn(),
   updateMany: vi.fn(),
+  backfillOptions: undefined as any,
   queues: {} as Record<string, { add: any; addManyWithOps: any; processor?: any }>
 }));
 
@@ -27,8 +28,16 @@ vi.mock('@metorial/queue', () => ({
   dailyPacedDelay: vi.fn(() => ({ delay: 1000 }))
 }));
 
-vi.mock('@metorial/cron', () => ({
-  createCron: vi.fn(() => ({ name: 'cron' }))
+vi.mock('@lowerdeck/backfill', () => ({
+  createBackfill: vi.fn(options => {
+    mocks.backfillOptions = options;
+    return { processor: {} };
+  }),
+  createBackfillWatchdog: vi.fn()
+}));
+
+vi.mock('@metorial/config', () => ({
+  getConfig: () => ({ redisUrl: 'redis://test' })
 }));
 
 vi.mock('@metorial/db', () => ({
@@ -50,7 +59,6 @@ vi.mock('@metorial/module-web', () => ({
 
 import '../src/queues/reconcileConsumerClientLogos';
 
-let manyName = 'coauth/client/logo/reconcile/many';
 let singleName = 'coauth/client/logo/reconcile/single';
 let applyName = 'coauth/client/logo/reconcile/apply';
 
@@ -78,11 +86,11 @@ describe('consumer client logo reconciliation', () => {
     }
   });
 
-  describe('many', () => {
+  describe('backfill scan', () => {
     it('only selects clients without a logo that were not reconciled', async () => {
       mocks.findMany.mockResolvedValue([{ id: 'cc_1' }, { id: 'cc_2' }]);
 
-      await mocks.queues[manyName]!.processor({});
+      let page = await mocks.backfillOptions.scan({ take: 500 });
 
       expect(mocks.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -90,24 +98,17 @@ describe('consumer client logo reconciliation', () => {
           select: { id: true }
         })
       );
-      expect(mocks.queues[singleName]!.addManyWithOps).toHaveBeenCalledWith([
-        { data: { consumerClientId: 'cc_1' }, opts: { id: 'cc_1' } },
-        { data: { consumerClientId: 'cc_2' }, opts: { id: 'cc_2' } }
-      ]);
-      expect(mocks.queues[manyName]!.add).not.toHaveBeenCalled();
+      expect(page.items).toEqual([{ id: 'cc_1' }, { id: 'cc_2' }]);
     });
 
-    it('continues with a cursor when the page was full', async () => {
-      mocks.findMany.mockResolvedValue(
-        Array.from({ length: 500 }, (_, index) => ({ id: `cc_${index}` }))
-      );
+    it('processes a client through the same logic as the single queue', async () => {
+      mocks.findUnique.mockResolvedValue(consumerClient());
+      mocks.discover.mockResolvedValue({ id: 'wdsc_1' });
 
-      await mocks.queues[manyName]!.processor({});
+      await mocks.backfillOptions.process({ id: 'cc_1' });
 
-      expect(mocks.queues[manyName]!.add).toHaveBeenCalledWith(
-        { cursor: 'cc_499' },
-        { delay: 1000 }
-      );
+      expect(mocks.discover).toHaveBeenCalledWith({ url: 'https://claude.ai' });
+      expect(mocks.updateMany).toHaveBeenCalledTimes(1);
     });
   });
 

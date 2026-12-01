@@ -1,11 +1,8 @@
 import { Context } from '@metorial/context';
+import type { SystemActorKey } from './systemActors';
 
 export type AuditActorType =
-  | 'org_actor'
-  | 'consumer_profile'
-  | 'resource_actor'
-  | 'system'
-  | 'fine_grained_token';
+  'org_actor' | 'consumer_profile' | 'resource_actor' | 'system' | 'fine_grained_token';
 
 export type AuditActorMetadataValue =
   | string
@@ -110,7 +107,7 @@ export type SystemAuditActor = AuditActor & {
 };
 
 export let createSystemAuditActor = (d: {
-  job: string;
+  job: SystemActorKey;
   metadata?: Record<string, AuditActorMetadataValue>;
 }): SystemAuditActor => ({
   type: 'system',
@@ -122,7 +119,7 @@ export let createSystemAuditScope = (d: {
   organization: { oid: bigint };
   instance?: { oid: bigint } | null;
   organizationActor?: { oid: bigint } | null;
-  job: string;
+  job: SystemActorKey;
   metadata?: Record<string, AuditActorMetadataValue>;
   context?: Context;
 }): AuditScope =>

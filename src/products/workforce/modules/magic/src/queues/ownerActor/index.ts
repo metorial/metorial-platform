@@ -1,71 +1,35 @@
+import { createBackfill } from '@lowerdeck/backfill';
 import { integrationInstanceService } from '@metorial-subspace/module-integration';
-import { createCron } from '@metorial/cron';
+import { getConfig } from '@metorial/config';
 import { db } from '@metorial/db';
-import { combineQueueProcessors, createQueue, dailyPacedDelay } from '@metorial/queue';
+import { combineQueueProcessors } from '@metorial/queue';
 import { getConsumerOwnerForProfile, getConsumerOwnerForServer } from '../../lib/backing';
 import { resolveOwnerActorOid } from '../../lib/ownerActor';
 
-let OWNER_RECONCILE_BATCH_SIZE = 500;
+let serverWhere = { ownerActorOid: null, status: 'active' as const };
+let endpointWhere = { ownerActorOid: null, consumerProfileOid: { not: null } };
 
-export let magicMcpServerOwnerReconcileCron = createCron(
-  {
-    name: 'magic/server/ownerActor/reconcile/cron',
-    cron: '0 * * * *'
-  },
-  async () => {
-    await reconcileMagicMcpServerOwnersManyQueue.add(
-      {},
-      { id: 'magic-server-owner-actor-reconcile' }
-    );
-  }
-);
-
-export let reconcileMagicMcpServerOwnersManyQueue = createQueue<{ cursor?: string }>({
-  name: 'magic/server/ownerActor/reconcile/many',
-  workerOpts: { concurrency: 1 }
-});
-
-export let reconcileMagicMcpServerOwnersManyQueueProcessor =
-  reconcileMagicMcpServerOwnersManyQueue.process(async data => {
-    let servers = await db.magicMcpServer.findMany({
-      where: {
-        ownerActorOid: null,
-        status: 'active',
-        id: data.cursor ? { gt: data.cursor } : undefined
-      },
+// Rows whose owner can't be resolved stay unset, so there is no remaining() check:
+// it would never reach zero.
+export let magicMcpServerOwnerActorBackfill = createBackfill({
+  db,
+  key: 'magic/server/ownerActor/v1',
+  redisUrl: getConfig().redisUrl,
+  scan: async ({ cursor, take }) => ({
+    items: await db.magicMcpServer.findMany({
+      where: { ...serverWhere, id: cursor ? { gt: cursor } : undefined },
       orderBy: { id: 'asc' },
-      take: OWNER_RECONCILE_BATCH_SIZE,
+      take,
       select: { id: true }
-    });
-    if (!servers.length) return;
-
-    await reconcileMagicMcpServerOwnerQueue.addManyWithOps(
-      servers.map(server => ({
-        data: { magicMcpServerId: server.id },
-        opts: { id: server.id }
-      }))
-    );
-
-    if (servers.length === OWNER_RECONCILE_BATCH_SIZE) {
-      await reconcileMagicMcpServerOwnersManyQueue.add(
-        { cursor: servers[servers.length - 1]!.id },
-        dailyPacedDelay()
-      );
-    }
-  });
-
-export let reconcileMagicMcpServerOwnerQueue = createQueue<{ magicMcpServerId: string }>({
-  name: 'magic/server/ownerActor/reconcile/single',
-  workerOpts: { concurrency: 5, limiter: { max: 10, duration: 1000 } }
-});
-
-export let reconcileMagicMcpServerOwnerQueueProcessor =
-  reconcileMagicMcpServerOwnerQueue.process(async data => {
+    })
+  }),
+  count: () => db.magicMcpServer.count({ where: serverWhere }),
+  process: async item => {
     let server = await db.magicMcpServer.findUnique({
-      where: { id: data.magicMcpServerId },
+      where: { id: item.id },
       include: { instance: true }
     });
-    if (!server || server.ownerActorOid) return;
+    if (!server || server.ownerActorOid) return 'skipped';
 
     let consumerOwner = await getConsumerOwnerForServer({
       instance: server.instance,
@@ -86,73 +50,34 @@ export let reconcileMagicMcpServerOwnerQueueProcessor =
       });
     }
 
-    if (!ownerActorOid) return;
+    if (!ownerActorOid) return 'skipped';
 
     await db.magicMcpServer.updateMany({
       where: { oid: server.oid, ownerActorOid: null },
       data: { ownerActorOid }
     });
-  });
-
-export let magicMcpEndpointOwnerReconcileCron = createCron(
-  {
-    name: 'magic/endpoint/ownerActor/reconcile/cron',
-    cron: '5 * * * *'
-  },
-  async () => {
-    await reconcileMagicMcpEndpointOwnersManyQueue.add(
-      {},
-      { id: 'magic-endpoint-owner-actor-reconcile' }
-    );
   }
-);
-
-export let reconcileMagicMcpEndpointOwnersManyQueue = createQueue<{ cursor?: string }>({
-  name: 'magic/endpoint/ownerActor/reconcile/many',
-  workerOpts: { concurrency: 1 }
 });
 
-export let reconcileMagicMcpEndpointOwnersManyQueueProcessor =
-  reconcileMagicMcpEndpointOwnersManyQueue.process(async data => {
-    let endpoints = await db.magicMcpEndpoint.findMany({
-      where: {
-        ownerActorOid: null,
-        consumerProfileOid: { not: null },
-        id: data.cursor ? { gt: data.cursor } : undefined
-      },
+export let magicMcpEndpointOwnerActorBackfill = createBackfill({
+  db,
+  key: 'magic/endpoint/ownerActor/v1',
+  redisUrl: getConfig().redisUrl,
+  scan: async ({ cursor, take }) => ({
+    items: await db.magicMcpEndpoint.findMany({
+      where: { ...endpointWhere, id: cursor ? { gt: cursor } : undefined },
       orderBy: { id: 'asc' },
-      take: OWNER_RECONCILE_BATCH_SIZE,
+      take,
       select: { id: true }
-    });
-    if (!endpoints.length) return;
-
-    await reconcileMagicMcpEndpointOwnerQueue.addManyWithOps(
-      endpoints.map(endpoint => ({
-        data: { magicMcpEndpointId: endpoint.id },
-        opts: { id: endpoint.id }
-      }))
-    );
-
-    if (endpoints.length === OWNER_RECONCILE_BATCH_SIZE) {
-      await reconcileMagicMcpEndpointOwnersManyQueue.add(
-        { cursor: endpoints[endpoints.length - 1]!.id },
-        dailyPacedDelay()
-      );
-    }
-  });
-
-export let reconcileMagicMcpEndpointOwnerQueue = createQueue<{ magicMcpEndpointId: string }>({
-  name: 'magic/endpoint/ownerActor/reconcile/single',
-  workerOpts: { concurrency: 5, limiter: { max: 10, duration: 1000 } }
-});
-
-export let reconcileMagicMcpEndpointOwnerQueueProcessor =
-  reconcileMagicMcpEndpointOwnerQueue.process(async data => {
+    })
+  }),
+  count: () => db.magicMcpEndpoint.count({ where: endpointWhere }),
+  process: async item => {
     let endpoint = await db.magicMcpEndpoint.findUnique({
-      where: { id: data.magicMcpEndpointId },
+      where: { id: item.id },
       include: { instance: true }
     });
-    if (!endpoint || endpoint.ownerActorOid) return;
+    if (!endpoint || endpoint.ownerActorOid) return 'skipped';
 
     let ownerActorOid = await resolveOwnerActorOid(
       await getConsumerOwnerForProfile({
@@ -160,19 +85,16 @@ export let reconcileMagicMcpEndpointOwnerQueueProcessor =
         consumerProfileOid: endpoint.consumerProfileOid
       })
     );
-    if (!ownerActorOid) return;
+    if (!ownerActorOid) return 'skipped';
 
     await db.magicMcpEndpoint.updateMany({
       where: { oid: endpoint.oid, ownerActorOid: null },
       data: { ownerActorOid }
     });
-  });
+  }
+});
 
 export let magicOwnerActorQueueProcessor = combineQueueProcessors([
-  magicMcpServerOwnerReconcileCron,
-  reconcileMagicMcpServerOwnersManyQueueProcessor,
-  reconcileMagicMcpServerOwnerQueueProcessor,
-  magicMcpEndpointOwnerReconcileCron,
-  reconcileMagicMcpEndpointOwnersManyQueueProcessor,
-  reconcileMagicMcpEndpointOwnerQueueProcessor
+  magicMcpServerOwnerActorBackfill.processor,
+  magicMcpEndpointOwnerActorBackfill.processor
 ]);

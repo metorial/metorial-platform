@@ -118,6 +118,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "inclusionai/ling-3.2-air": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "Ling-3.2-Air is a real new model: inclusionAI's 124B MoE (5.5B active) open-weight multimodal release of 2026-11-23 (HF inclusionAI/Ling-3.2-air, MIT), distinct from Ling 3.2 Flash. The index has no ling-3.2-air entry, so defer rather than link to ling-3.2-flash.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "inclusionai/ling-3.2-flash:free": {
     "decision": "defer",
     "until": "2026-12-14",
@@ -537,6 +544,13 @@
     "reason": "MiMo-V2.6-Pro-UltraSpeed is Xiaomi's fast-serving tier of the same 1T MiMo-V2.6-Pro checkpoint (same quality, ~10x output speed); still xiaomi/mimo-v2.6-pro at the 4.35/8.7 speed-tier price.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "z-ai/glm-5.2": {
+    "decision": "link",
+    "model": "zhipu/glm-5.2",
+    "reason": "The current link is right: the offering is Z.ai's GLM-5.2 flagship (753B open-weights, 1M context, released 2026-06-13 per Z.ai's announcement and NVIDIA NIM docs), matching zhipu/glm-5.2 in name, generation and 1,048,576-token context. The 0.007 input price is a Kilo gateway discount, not a different model; output 5.8 is a gateway-premium rate.",
+    "by": "agent",
+    "at": "2026-12-01"
   },
   "z-ai/glm-5.3-flashx-legal": {
     "decision": "defer",

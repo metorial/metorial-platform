@@ -104,7 +104,7 @@ describe('module-audit-tracker recording', () => {
         scope: createSystemAuditScope({
           organization: fixture.organization,
           instance: fixture.instance,
-          job: 'e2e/audit/job',
+          job: 'system',
           metadata: { attempt: 2 },
           context: { ip: '10.0.0.1', ua }
         }),
@@ -135,7 +135,7 @@ describe('module-audit-tracker recording', () => {
     let fineGrained = rows.find(row => row.actorType == 'fine_grained_token');
 
     expect(system).toMatchObject({
-      actorId: 'e2e/audit/job',
+      actorId: 'system',
       actorMetadata: { attempt: 2 },
       organizationOid: fixture.organization.oid,
       instanceOid: fixture.instance.oid,

@@ -90,7 +90,7 @@ let cleanupLogsSingleQueueProcessor = cleanupLogsSingleQueue.process(async data 
     deleted: { events: events.count, keyRotations: keyRotations.count },
     auditScope: createSystemAuditScope({
       organization: instance.outpost.organization,
-      job: 'outpost_instance_log_retention',
+      job: 'outpost_log_retention',
       metadata: { outpostId: instance.outpost.id, instanceIdentifier: instance.identifier },
       context: { ip: '0.0.0.0', ua: 'Metorial System' }
     })

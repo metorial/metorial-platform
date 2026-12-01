@@ -114,7 +114,7 @@ export let processSkillMergeRequestPerformJob = async (d: { skillMergeRequestId:
         auditScope: createSystemAuditScope({
           organization: { oid: mergeRequest.instance.organizationOid },
           instance: mergeRequest.instance,
-          job: 'skill-merge-request',
+          job: 'skill_merge_request',
           metadata: { skillMergeRequestId: mergeRequest.id }
         }),
         mergeRequest,

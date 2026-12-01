@@ -706,6 +706,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "stepfun/step-5": {
+    "decision": "defer",
+    "until": "2026-12-30",
+    "reason": "Offering is named 'Step 5' but the index only has stepfun/step-5-preview (1M context, text/image/video input, matching $1 input price). Search results show only Step 5 Preview exists; cannot confirm whether this is the preview under a shortened id or a newer final Step 5 the index lacks.",
+    "by": "agent",
+    "at": "2026-11-30"
+  },
   "tencent/hy-mt2-lite": {
     "decision": "link",
     "model": "tencent/hy-mt2-1.8b",

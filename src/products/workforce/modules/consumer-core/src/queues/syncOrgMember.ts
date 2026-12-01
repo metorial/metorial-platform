@@ -92,7 +92,7 @@ export let syncOrgMemberConsumerQueueProcessor = syncOrgMemberConsumerQueue.proc
         consumer,
         auditScope: createSystemAuditScope({
           organization: member.organization,
-          job: 'consumer/syncOrganizationMember'
+          job: 'consumer_member_sync'
         }),
         input: {
           name: member.actor.name,
@@ -138,7 +138,7 @@ export let createOrgMemberConsumerForInstanceQueueProcessor =
       auditScope: createSystemAuditScope({
         organization: member.organization,
         instance,
-        job: 'consumer/createOrganizationMemberConsumer'
+        job: 'consumer_member_provisioning'
       }),
       input: {
         name: member.actor.name,

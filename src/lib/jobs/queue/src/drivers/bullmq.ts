@@ -20,13 +20,16 @@ import type {
   DeduplicationOptions,
   Job,
   JobsOptions,
+  JobType,
   QueueOptions,
   WorkerOptions
 } from 'bullmq';
-import { Queue, QueueEvents, Worker } from 'bullmq';
+import { DelayedError, Queue, QueueEvents, Worker } from 'bullmq';
 import { getDatabaseConflictCode } from '../lib/databaseConflict';
+import { observeBullMqWorkerErrors } from '../lib/observeBullMqWorkerErrors';
 import { queueObserver } from '../lib/observer';
 import { QueueRetryError } from '../lib/queueRetryError';
+import { reportBullMqError } from '../lib/reportBullMqError';
 import type { IQueue } from '../types';
 
 // @ts-ignore
@@ -34,7 +37,9 @@ import SuperJson from 'superjson';
 
 let Sentry = getSentry();
 
-let log = (...any: any[]) => console.log('[QUEUE MANAGER]:', ...any);
+let debugLog = (message: string) => {
+  if (process.env.QUEUE_DEBUG_LOGGING === 'true') console.log('[QUEUE MANAGER]:', message);
+};
 
 let anyQueueStartedRef = { started: false };
 let tracer = trace.getTracer('lowerdeck.queue.bullmq');
@@ -82,6 +87,8 @@ let withQueueSpan = async <T>(
       try {
         return await cb();
       } catch (error) {
+        if (error instanceof DelayedError) throw error;
+
         span.recordException(error as Error);
         span.setStatus({
           code: SpanStatusCode.ERROR,
@@ -157,6 +164,7 @@ export interface BullMqQueueOptions {
 
 export interface BullMqCreateOptions {
   name: string;
+  globalConcurrency?: number;
   jobOpts?: JobsOptions;
   queueOpts?: Omit<QueueOptions, 'connection'>;
   workerOpts?: Omit<WorkerOptions, 'connection'>;
@@ -167,32 +175,34 @@ export let createBullMqQueue = <JobData>(
   opts: BullMqCreateOptions
 ): IQueue<JobData, BullMqQueueOptions> => {
   let redisOpts = parseRedisUrl(opts.redisUrl);
-  if (process.env.QUEUE_DEBUG_LOGGING)
-    console.log('Creating queue with connection', opts.name, opts.redisUrl, redisOpts);
-
   // Worker-only processes define hundreds of queues. Constructing every producer Queue
   // eagerly opens a Redis connection even when that process never publishes to it.
-  let useQueue = memo(
-    () =>
-      new Queue<JobData>(opts.name, {
-        ...opts.queueOpts,
-        connection: redisOpts,
-        defaultJobOptions: {
-          removeOnComplete: true,
-          removeOnFail: {
-            age: 60 * 60 * 24 // 1 day
-          },
-          backoff: {
-            type: 'custom'
-          },
-          attempts: 25,
-          keepLogs: 10,
-          ...opts.jobOpts
-        }
-      })
-  );
+  let useQueue = memo(() => {
+    let queue = new Queue<JobData>(opts.name, {
+      ...opts.queueOpts,
+      connection: redisOpts,
+      defaultJobOptions: {
+        removeOnComplete: true,
+        removeOnFail: {
+          age: 60 * 60 * 24 // 1 day
+        },
+        backoff: {
+          type: 'custom'
+        },
+        attempts: 25,
+        keepLogs: 10,
+        ...opts.jobOpts
+      }
+    });
+    queue.on('error', error => reportBullMqError(`Queue ${opts.name}`, error));
+    return queue;
+  });
 
-  let useQueueEvents = memo(() => new QueueEvents(opts.name, { connection: redisOpts }));
+  let useQueueEvents = memo(() => {
+    let queueEvents = new QueueEvents(opts.name, { connection: redisOpts });
+    queueEvents.on('error', error => reportBullMqError(`Queue events ${opts.name}`, error));
+    return queueEvents;
+  });
 
   let publishMany = async (
     payloads: Array<{
@@ -238,6 +248,17 @@ export let createBullMqQueue = <JobData>(
 
   return {
     name: opts.name,
+
+    getPendingJobCount: () =>
+      useQueue().getJobCountByTypes(
+        'waiting',
+        // BullMQ's count script supports the paused list, which JobType omits.
+        'paused' as JobType,
+        'active',
+        'delayed',
+        'prioritized',
+        'waiting-children'
+      ),
 
     add: async (payload, queueAddOpts) => {
       let job = await withExecutionContextOptional(async ctx => {
@@ -286,18 +307,20 @@ export let createBullMqQueue = <JobData>(
     },
 
     process: cb => {
-      let staredRef = { started: false };
+      let started = false;
 
-      setTimeout(() => {
-        if (anyQueueStartedRef.started && !staredRef.started) {
-          log(`Queue ${opts.name} was not started within 10 seconds, this is likely a bug`);
-        }
-      }, 10000);
+      if (process.env.QUEUE_DEBUG_LOGGING === 'true') {
+        setTimeout(() => {
+          if (anyQueueStartedRef.started && !started) {
+            debugLog(`Queue ${opts.name} was not started within 10 seconds`);
+          }
+        }, 10000);
+      }
 
       return {
         start: async () => {
-          log(`Starting queue ${opts.name} using bullmq`);
-          staredRef.started = true;
+          debugLog(`Starting queue ${opts.name} using BullMQ`);
+          started = true;
           anyQueueStartedRef.started = true;
 
           let runJob = async (job: Job<JobData>) => {
@@ -360,11 +383,25 @@ export let createBullMqQueue = <JobData>(
                       'messaging.message.retry.count': job.attemptsMade
                     }
                   },
-                  async () => await cb(payload as any, job)
+                  async () =>
+                    await cb(payload, job, {
+                      defer: async (delayMs, nextPayload) => {
+                        if (!job.token) throw new Error('Cannot defer a job without its lock');
+
+                        await job.updateData({
+                          ...data,
+                          payload: SuperJson.serialize(nextPayload)
+                        });
+                        await job.moveToDelayed(Date.now() + delayMs, job.token);
+                        throw new DelayedError();
+                      }
+                    })
                 );
 
                 observe('completed');
               } catch (e: any) {
+                if (e instanceof DelayedError) throw e;
+
                 observe('failed');
 
                 let conflictCode = getDatabaseConflictCode(e);
@@ -390,7 +427,7 @@ export let createBullMqQueue = <JobData>(
                   }
 
                   Sentry.captureException(e);
-                  console.error(e);
+                  reportBullMqError(`Job failed in queue ${opts.name}`, e);
                   throw e;
                 }
               }
@@ -399,7 +436,13 @@ export let createBullMqQueue = <JobData>(
 
           queueObserver.stats.set(opts.name, async () => {
             let queue = useQueue();
-            let counts = await queue.getJobCounts('waiting', 'active', 'delayed', 'failed', 'prioritized');
+            let counts = await queue.getJobCounts(
+              'waiting',
+              'active',
+              'delayed',
+              'failed',
+              'prioritized'
+            );
             let oldestWaitingAgeSeconds = 0;
 
             if ((counts.waiting ?? 0) > 0) {
@@ -436,10 +479,15 @@ export let createBullMqQueue = <JobData>(
             }
           );
 
+          observeBullMqWorkerErrors(worker, `Worker for queue ${opts.name}`);
+
           // Do not let the processor-composition layer move on to the next queue until
           // this worker has an established Redis connection.
           try {
             await worker.waitUntilReady();
+            if (opts.globalConcurrency !== undefined) {
+              await useQueue().setGlobalConcurrency(opts.globalConcurrency);
+            }
           } catch (error) {
             await worker.close(true);
             throw error;
@@ -451,7 +499,7 @@ export let createBullMqQueue = <JobData>(
                 queueOperation: 'run'
               }
             });
-            console.error(`Queue ${opts.name} stopped unexpectedly`, error);
+            reportBullMqError(`Queue ${opts.name} stopped unexpectedly`, error);
           });
 
           return {
