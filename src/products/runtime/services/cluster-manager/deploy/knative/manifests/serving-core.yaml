@@ -7170,7 +7170,7 @@ metadata:
 spec:
   # This is the Go import path for the binary that is containerized
   # and substituted here.
-  image: gcr.io/knative-releases/knative.dev/serving/cmd/queue@sha256:acbd28666cc7eef7f9a3ed2495fb6d9e8fac1180b35a9f22246e3bb69c87a891
+  image: gcr.io/knative-releases/knative.dev/serving/cmd/queue@sha256:97d1fcc83c4c4b900e86dd51ee66b78cd233b8641031a449bc32d49ba1c9d73c
 
 ---
 # Copyright 2018 The Knative Authors
@@ -8837,7 +8837,7 @@ spec:
         - name: activator
           # This is the Go import path for the binary that is containerized
           # and substituted here.
-          image: gcr.io/knative-releases/knative.dev/serving/cmd/activator@sha256:986b7623548a759d9736e59512f1fceee7beb3cd5c39093b95d17d77f818308a
+          image: gcr.io/knative-releases/knative.dev/serving/cmd/activator@sha256:f76dc52d6d8905c8c6c488509246ba8c7d7fcff78c52f826937c59ab567d755e
           # The numbers are based on performance test results from
           # https://github.com/knative/serving/issues/1625#issuecomment-511930023
           resources:
@@ -8993,7 +8993,7 @@ spec:
         - name: autoscaler
           # This is the Go import path for the binary that is containerized
           # and substituted here.
-          image: gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler@sha256:0fcd0d222ea7a8c6628136cd516e7ff1f4cab5a736445abdfd6a9ebc004b8dff
+          image: gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler@sha256:9f5e69ba05b6b8fe76943c721d98f6dc7709ffb809160d5d8ddab44017c7af35
           resources:
             requests:
               cpu: 100m
@@ -9118,7 +9118,7 @@ spec:
         - name: controller
           # This is the Go import path for the binary that is containerized
           # and substituted here.
-          image: gcr.io/knative-releases/knative.dev/serving/cmd/controller@sha256:9bf7db638f617e2d8086919cece028bb6b7598449039bc8eb4018cc599c324c4
+          image: gcr.io/knative-releases/knative.dev/serving/cmd/controller@sha256:0e914faca51088b1fc4d2ca6f331661e5b1b369aa522666f8dfcc8191f3f1a11
           resources:
             requests:
               cpu: 100m
@@ -9301,7 +9301,7 @@ spec:
         - name: webhook
           # This is the Go import path for the binary that is containerized
           # and substituted here.
-          image: gcr.io/knative-releases/knative.dev/serving/cmd/webhook@sha256:7cc4b7bc704086497cf2b5733e20856f6e2d8c95822212d1e06f1fb8697c9a08
+          image: gcr.io/knative-releases/knative.dev/serving/cmd/webhook@sha256:ca719a80b9c3f74b002ad646b53de4116a8e805eb9845dbd639cbd1aa2d46fcf
           resources:
             requests:
               cpu: 100m

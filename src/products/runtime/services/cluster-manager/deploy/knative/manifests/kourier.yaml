@@ -424,7 +424,7 @@ spec:
         app: net-kourier-controller
     spec:
       containers:
-        - image: gcr.io/knative-releases/knative.dev/net-kourier/cmd/kourier@sha256:98f5e7213a2bb1b2b50a06fba37d895c148d1f22af33199a2faf9b7b31b86cad
+        - image: gcr.io/knative-releases/knative.dev/net-kourier/cmd/kourier@sha256:4bce1338ac16c92048dcd128d54b4eb60b3ec6ee0c8f36c0e642b30eea67f684
           name: controller
           env:
             # CERTS_SECRET_NAMESPACE and CERTS_SECRET_NAME can also be configured from a ConfigMap.
