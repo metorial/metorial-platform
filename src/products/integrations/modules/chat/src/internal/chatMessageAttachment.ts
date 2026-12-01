@@ -358,7 +358,7 @@ class chatMessageAttachmentInternalServiceImpl {
             auditScope: createSystemAuditScope({
               organization: { oid: uploadedFile.instance.organizationOid },
               instance: uploadedFile.instance,
-              job: 'chat/attachment/cleanup'
+              job: 'chat_attachment_cleanup'
             })
           });
         }

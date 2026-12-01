@@ -230,7 +230,7 @@ describe('magic MCP endpoint server access revoked', () => {
           system: {
             organization: { oid: 1n },
             instance: { oid: 2n },
-            job: 'magicMcp/endpointServerAccessRevoked'
+            job: 'magic_mcp_endpoint_access_revocation'
           }
         }
       });

@@ -18,7 +18,7 @@ import { convertSkillDestinationRowsToManifestPaths } from './sync/_lib/rowPaths
 let pageSize = 500;
 let fileLookupChunkSize = 1_000;
 
-let migrateStorageJob = 'cargo/skill/destination/migrate-storage';
+let migrateStorageJob = 'skill_destination_storage_migration';
 
 let activeSyncStatuses = ['pending', 'processing', 'waiting_for_review'] as const;
 

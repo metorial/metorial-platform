@@ -436,7 +436,7 @@ class SkillExportServiceImpl {
       auditScope: createSystemAuditScope({
         organization: { oid: d.instance.organizationOid },
         instance: d.instance,
-        job: 'skill-export',
+        job: 'skill_export',
         metadata: { skillExportId: d.skillExport.id }
       }),
       purpose: purpose.slug,

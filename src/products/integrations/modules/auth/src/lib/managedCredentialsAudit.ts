@@ -9,7 +9,7 @@ export let recordManagedCredentialsAuditEvent = async (d: {
 }) => {
   try {
     let auditScope = await getSubspaceSystemAuditScope({
-      job: 'subspace/managedProviderAuthCredentials',
+      job: 'managed_credentials_sync',
       projectOid: d.projectOid,
       metadata: { providerAuthCredentialsId: d.authCredentials.id }
     });

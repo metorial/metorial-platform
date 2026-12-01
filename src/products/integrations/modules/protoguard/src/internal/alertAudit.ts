@@ -29,7 +29,7 @@ export let recordProtoGuardAlertAuditEvent = async (d: {
 }) => {
   try {
     let auditScope = await getSubspaceSystemAuditScope({
-      job: 'subspace/protoguard/persistMessageScan',
+      job: 'protoguard_scan',
       instanceOid: d.instanceOid,
       projectOid: d.projectOid,
       metadata: {

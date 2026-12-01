@@ -7,7 +7,7 @@ export let recordEphemeralSessionAuditEvent = async (d: {
   projectOid: bigint | null;
 }) => {
   let auditScope = await getSubspaceSystemAuditScope({
-    job: 'subspace/ephemeralManagedSession',
+    job: 'ephemeral_session_provisioning',
     instanceOid: d.instanceOid,
     projectOid: d.projectOid,
     metadata: { sessionId: d.session.id }

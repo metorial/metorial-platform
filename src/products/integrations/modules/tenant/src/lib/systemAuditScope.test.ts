@@ -20,7 +20,7 @@ beforeEach(() => {
 describe('getSubspaceSystemAuditScope', () => {
   it('files against the instance when there is one', async () => {
     let scope = await getSubspaceSystemAuditScope({
-      job: 'subspace/ephemeralManagedSession',
+      job: 'ephemeral_session_provisioning',
       instanceOid: 3n,
       projectOid: 4n
     });
@@ -28,7 +28,7 @@ describe('getSubspaceSystemAuditScope', () => {
     expect(scope).toMatchObject({
       organizationOid: 1n,
       instanceOid: 3n,
-      actor: { type: 'system', id: 'subspace/ephemeralManagedSession' },
+      actor: { type: 'system', id: 'ephemeral_session_provisioning' },
       context: { ip: '' }
     });
     // the project is not consulted when an instance resolves
@@ -37,7 +37,7 @@ describe('getSubspaceSystemAuditScope', () => {
 
   it('falls back to the project organization for records with no instance', async () => {
     let scope = await getSubspaceSystemAuditScope({
-      job: 'subspace/managedProviderAuthCredentials',
+      job: 'managed_credentials_sync',
       projectOid: 4n
     });
 
@@ -48,7 +48,7 @@ describe('getSubspaceSystemAuditScope', () => {
 
   it('carries the job metadata onto the actor', async () => {
     let scope = await getSubspaceSystemAuditScope({
-      job: 'subspace/ephemeralManagedSession',
+      job: 'ephemeral_session_provisioning',
       instanceOid: 3n,
       metadata: { sessionId: 'ses_1' }
     });
@@ -57,9 +57,9 @@ describe('getSubspaceSystemAuditScope', () => {
   });
 
   it('memoises the lookup rather than repeating it per row', async () => {
-    await getSubspaceSystemAuditScope({ job: 'j', instanceOid: 77n });
-    await getSubspaceSystemAuditScope({ job: 'j', instanceOid: 77n });
-    await getSubspaceSystemAuditScope({ job: 'j', instanceOid: 77n });
+    await getSubspaceSystemAuditScope({ job: 'system', instanceOid: 77n });
+    await getSubspaceSystemAuditScope({ job: 'system', instanceOid: 77n });
+    await getSubspaceSystemAuditScope({ job: 'system', instanceOid: 77n });
 
     expect(mocks.instance.findUnique).toHaveBeenCalledTimes(1);
   });
@@ -69,8 +69,8 @@ describe('getSubspaceSystemAuditScope', () => {
     mocks.project.findUnique.mockResolvedValue(null);
 
     expect(
-      await getSubspaceSystemAuditScope({ job: 'j', instanceOid: 900n, projectOid: 901n })
+      await getSubspaceSystemAuditScope({ job: 'system', instanceOid: 900n, projectOid: 901n })
     ).toBeNull();
-    expect(await getSubspaceSystemAuditScope({ job: 'j' })).toBeNull();
+    expect(await getSubspaceSystemAuditScope({ job: 'system' })).toBeNull();
   });
 });
