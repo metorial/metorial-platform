@@ -1,6 +1,7 @@
 import { ServiceError, validationError } from '@lowerdeck/error';
 import { type Context, createHono } from '@lowerdeck/hono';
 import { v, type ValidationType } from '@lowerdeck/validation';
+import { db } from '@mtsrc/slates-hub-db/db';
 import {
   MAX_ATTACHMENTS_PER_INVOCATION,
   maxTotalAttachmentBytesPerInvocation,

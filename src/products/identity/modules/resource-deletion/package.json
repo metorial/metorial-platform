@@ -9,7 +9,7 @@
     "test:e2e": "metorial-e2e",
     "lint": "prettier src/**/*.ts --check",
     "prisma:generate": "bun run generate:purge-graphs",
-    "generate:purge-graphs": "bun ../../../../platform/packages/db-purge/src/generate.ts ../../../../metorial/db/prisma/schema src/generated/corePurgeGraph.ts && bun ../../../../platform/packages/db-purge/src/generate.ts ../../../../metorial/products/integrations/db/prisma/schema src/generated/integrationsPurgeGraph.ts"
+    "generate:purge-graphs": "bun ../../../../platform/packages/db-purge/src/generate.ts ../../../../platform/db/prisma/schema src/generated/corePurgeGraph.ts && bun ../../../../platform/packages/db-purge/src/generate.ts ../../../../products/integrations/db/prisma/schema src/generated/integrationsPurgeGraph.ts"
   },
   "dependencies": {
     "@lowerdeck/error": "workspace:2.0.0",

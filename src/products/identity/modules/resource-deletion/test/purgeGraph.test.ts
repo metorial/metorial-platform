@@ -14,8 +14,8 @@ let oss = join(__dirname, '../../../../..');
 
 describe('generated purge graphs', () => {
   it.each([
-    ['core', coreGraph, 'metorial/db/prisma/schema'],
-    ['integrations', integrationsGraph, 'metorial/products/integrations/db/prisma/schema']
+    ['core', coreGraph, 'platform/db/prisma/schema'],
+    ['integrations', integrationsGraph, 'products/integrations/db/prisma/schema']
   ])(
     '%s graph matches the Prisma schema (run `bun run generate:purge-graphs`)',
     async (_name, graph, dir) => {

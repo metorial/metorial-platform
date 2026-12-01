@@ -4,8 +4,8 @@
     "prisma:generate": {
       "inputs": [
         "$TURBO_DEFAULT$",
-        "../../../../metorial/db/prisma/schema/**",
-        "../../../../metorial/products/integrations/db/prisma/schema/**",
+        "../../../../platform/db/prisma/schema/**",
+        "../../../../products/integrations/db/prisma/schema/**",
         "../../../../platform/packages/db-purge/src/**"
       ],
       "outputs": ["src/generated/**"]

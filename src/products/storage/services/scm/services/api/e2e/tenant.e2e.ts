@@ -44,8 +44,9 @@ describe('origin tenant', () => {
     let created = await origin.tenant.upsert({ identifier: uniqueId('tenant'), name: 'T' });
 
     expect(Object.keys(created).sort()).toEqual(
-      ['createdAt', 'id', 'identifier', 'name', 'object'].sort()
+      ['createdAt', 'deletedAt', 'id', 'identifier', 'name', 'object', 'status'].sort()
     );
+    expect(created).toMatchObject({ status: 'active', deletedAt: null });
   });
 
   it('rejects an unknown tenant', async () => {
