@@ -2,7 +2,7 @@ import { combineQueueProcessors } from '@lowerdeck/queue';
 import { agentFederationQueueProcessor } from '@metorial-subspace/module-agent/src/queues';
 import {
   authFederationQueueProcessor,
-  reconcileManagedCredentialProviderManyQueue
+  startManagedCredentialProviderReconciliation
 } from '@metorial-subspace/module-auth/src/queues';
 import { callbackFederationQueueProcessor } from '@metorial-subspace/module-callback/src/queues';
 import { catalogFederationQueueProcessor } from '@metorial-subspace/module-catalog/src/queues';
@@ -44,9 +44,8 @@ export let subspaceFederationQueueProcessor = combineQueueProcessors([
 
 export let startSubspaceFederationBootJobs = () => {
   setTimeout(() => {
-    reconcileManagedCredentialProviderManyQueue.add(
-      {},
-      { id: 'boot-reconcile-managed-provider' }
+    startManagedCredentialProviderReconciliation().catch(error =>
+      console.error('Failed to start managed credential provider reconciliation', error)
     );
   }, 10_000);
 };
