@@ -654,6 +654,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "scaledown/toolcall:free": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "ScaleDown Toolcall is a new alpha constrained-decoding model (docs.scaledown.ai, alpha since late 2026); the model index has no scaledown entry, so defer until it is cataloged",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "sourceful/riverflow-v2.6-pro": {
     "decision": "defer",
     "until": "2026-12-12",
