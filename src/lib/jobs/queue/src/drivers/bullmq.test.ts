@@ -11,6 +11,7 @@ let mocks = vi.hoisted(() => ({
   queueAddBulk: vi.fn(),
   queueSetGlobalConcurrency: vi.fn(),
   workerConstructed: vi.fn(),
+  workerOn: vi.fn(),
   workerWaitUntilReady: vi.fn(),
   workerRun: vi.fn(),
   workerClose: vi.fn(),
@@ -83,6 +84,7 @@ vi.mock('bullmq', async importOriginal => ({
       mocks.queueConstructed();
     }
 
+    on = vi.fn();
     add = mocks.queueAdd;
     addBulk = mocks.queueAddBulk;
     setGlobalConcurrency = mocks.queueSetGlobalConcurrency;
@@ -93,6 +95,9 @@ vi.mock('bullmq', async importOriginal => ({
       mocks.workerConstructed(handler);
     }
 
+    on = mocks.workerOn;
+    once = vi.fn();
+    isRunning = () => false;
     waitUntilReady = mocks.workerWaitUntilReady;
     run = mocks.workerRun;
     close = mocks.workerClose;
@@ -180,6 +185,39 @@ describe('createBullMqQueue', () => {
         })
       ]);
     }
+  });
+
+  it('limits repetitive worker errors across queues and logs a suppressed count', async () => {
+    let clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    let errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let warnLog = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await startWorker('first-worker', async () => {});
+    await startWorker('second-worker', async () => {});
+
+    let listeners = mocks.workerOn.mock.calls
+      .filter(([event]) => event === 'error')
+      .map(([, listener]) => listener);
+    expect(listeners).toHaveLength(2);
+
+    let error = new Error('OOM command not allowed\nlarge source excerpt');
+    for (let attempt = 0; attempt < 100; attempt++) {
+      listeners[attempt % listeners.length]!(error);
+    }
+
+    expect(errorLog).toHaveBeenCalledTimes(5);
+    expect(errorLog).toHaveBeenCalledWith(
+      '[BullMQ]',
+      'Worker for queue first-worker',
+      'OOM command not allowed'
+    );
+
+    clock.mockReturnValue(1_060_000);
+    listeners[0]!(error);
+
+    expect(warnLog).toHaveBeenCalledExactlyOnceWith('[BullMQ] Suppressed repeated errors', {
+      count: 95
+    });
+    expect(errorLog).toHaveBeenCalledTimes(6);
   });
 
   it('waits for the worker connection before reporting the processor as started', async () => {
