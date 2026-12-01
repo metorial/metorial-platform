@@ -28,6 +28,7 @@ import './listeners/organizationDeletion';
 export * from './definitions/config';
 export * from './definitions/configRegistry';
 export * from './definitions/layout';
+export * from './definitions/navigationConfigs';
 export * from './definitions/notifications';
 export * from './definitions/skillConfigs';
 export * from './definitions/userEmailVerification';
