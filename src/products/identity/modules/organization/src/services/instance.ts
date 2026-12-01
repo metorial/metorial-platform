@@ -667,9 +667,9 @@ class InstanceService {
           await db.instance.findMany({
             ...opts,
             where: {
+              ...accessibleInstanceWhere,
               organizationOid: d.organization.oid,
               projectOid: d.project?.oid,
-              status: 'active',
               type: d.filterType,
               id:
                 (d.projectIds !== undefined || d.instanceIds !== undefined) &&
@@ -897,8 +897,8 @@ class InstanceService {
             where: {
               status: 'active',
               instance: {
+                ...accessibleInstanceWhere,
                 organizationOid: d.organization.oid,
-                status: 'active',
                 type: 'development',
                 id:
                   (d.projectIds !== undefined || d.instanceIds !== undefined) &&

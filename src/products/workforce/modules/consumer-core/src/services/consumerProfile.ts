@@ -31,6 +31,7 @@ import { createLock } from '@metorial/lock';
 import { archiveDeletedConsumerProfileActorsQueue } from '@metorial/module-consumer-entities';
 import { namespaceService, organizationActorService } from '@metorial/module-organization';
 import { buildSearchFilter, searchConsumerIds } from '@metorial/module-search';
+import { accessibleInstanceWhere, accessibleOrganizationWhere } from '@metorial/tenant-access';
 import {
   consumerEmailEquals,
   normalizeConsumerEmail,
@@ -49,8 +50,6 @@ import type { EnrichedConsumerSurface } from './consumerSurface';
 import { consumerSurfaceInclude, consumerSurfaceService } from './consumerSurface';
 
 let serviceAccountEmailDomainSuffix = 'service-accounts.metorial.net';
-
-let DELETION_STATUSES: ('pending_deletion' | 'deleted')[] = ['pending_deletion', 'deleted'];
 
 let include = {
   consumer: {
@@ -1456,16 +1455,13 @@ class ConsumerProfileServiceImpl {
     let profileWhere = {
       status: 'active' as const,
       surfaceOid: d.consumerSurface?.oid,
-      instance: {
-        status: { notIn: DELETION_STATUSES },
-        project: { status: { notIn: DELETION_STATUSES } }
-      }
+      instance: accessibleInstanceWhere
     };
 
     return await db.consumer.findMany({
       where: {
         isServiceAccount: false,
-        organization: { status: { notIn: DELETION_STATUSES } },
+        organization: accessibleOrganizationWhere,
         OR: [
           { userOid: d.user.oid },
 

@@ -412,7 +412,7 @@ class ProjectService {
       },
       include: {
         organization: true,
-        instances: true
+        instances: { where: { status: 'active' } }
       }
     });
   }
