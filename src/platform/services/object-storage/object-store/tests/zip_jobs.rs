@@ -8,6 +8,7 @@ mod zip_support;
 
 use std::collections::HashSet;
 use std::io::{Cursor, Read};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
@@ -17,6 +18,7 @@ use object_store::zip::{ZipJobSpec, ZipSettings};
 use pipeline_support::*;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use tokio::sync::Semaphore;
 use zip_support::tools::{check_zip_crate, Expected};
 use zip_support::{command_exists, temp_dir};
 
@@ -879,29 +881,49 @@ async fn runs_at_most_max_concurrent_jobs_and_rejects_beyond_the_queue() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn many_waiters_all_get_the_result_promptly() {
-    let harness = setup().await;
-    let a = start(&harness, "a").await;
+    let harness = Harness::new().await;
+    let settings = ZipSettings {
+        // Local requests must wake by notification before the long-poll timeout.
+        wait_poll_interval: LIMIT,
+        ..job_settings()
+    };
+    let a = Instance::start(&harness.backend, "a", settings).await;
     let b = start(&harness, "b").await;
-    let spec = slow_spec(&harness, "crowd", 40);
+    let gate = Arc::new(Semaphore::new(0));
+    let mut source = Synthetic::new(Content::Text, 3, KIB);
+    source.read_gate = Some(gate.clone());
+    harness.add_generated("crowd", source);
+    let spec = spec(
+        ARCHIVE_BUCKET,
+        "crowd.zip",
+        vec![entry("crowd.txt", GENERATED_BUCKET, "crowd")],
+    );
 
     assert_eq!(a.put_job("crowd", &spec, None).await.status, 202);
+    let client = reqwest::Client::new();
     let waiters = (0..120).map(|index| {
         let instance = if index < 100 { &a } else { &b };
+        let client = &client;
         async move {
-            let reply = instance.get_job("crowd", Some(10.0)).await;
-            (reply, Utc::now())
+            let reply = client
+                .get(instance.job_url("crowd", Some(10.0)))
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(reply.status(), 200);
+            reply.json::<Value>().await.unwrap()
         }
     });
-    let replies = join_all(waiters).await;
+    let release = async {
+        a.wait_for_waiters(100, LIMIT).await;
+        b.wait_for_waiters(20, LIMIT).await;
+        gate.add_permits(1);
+    };
+    let (replies, ()) = tokio::join!(join_all(waiters), release);
 
-    let first = &replies[0].0.body;
-    assert_eq!(first["state"], "completed");
-    let finished = timestamp(&first["finishedAt"]);
-    for (reply, answered) in &replies {
-        assert_eq!(reply.status, 200);
-        assert_eq!(&reply.body, first);
-        let lag = *answered - finished;
-        assert!(lag < chrono::Duration::milliseconds(1000), "{lag}");
+    assert_eq!(replies[0]["state"], "completed");
+    for reply in &replies {
+        assert_eq!(reply, &replies[0]);
     }
 }
 
