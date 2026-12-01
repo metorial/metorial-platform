@@ -21,7 +21,7 @@ export let GatewayStatusBanner = ({
   if (config?.billingRestriction) {
     return (
       <>
-        <Callout color="yellow">
+        <Callout color="orange">
           Requests billed through Metorial are paused for this instance. Requests through your
           own provider connections keep working.
           {config.billingRestriction.reason ? ` ${config.billingRestriction.reason}` : ''}

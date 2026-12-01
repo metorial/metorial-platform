@@ -1,3 +1,4 @@
+import { checkEdition } from '@metorial/editions';
 import { renderWithLoader } from '@metorial/data-hooks';
 import { Paths } from '@metorial/frontend-config';
 import { ContentLayout } from '@metorial/layout';
@@ -29,6 +30,10 @@ export let getHomePathForProductPane = (
 
   if (pane === 'developer') {
     return Paths.instance.developer(organization, project, instance);
+  }
+
+  if (pane === 'sandbox') {
+    return Paths.instance.sandboxMachines(organization, project, instance);
   }
 
   if (pane === 'skills') {
@@ -81,7 +86,10 @@ export let InstanceRootRedirectPage = () => {
         <Navigate
           replace
           to={getHomePathForProductPane(
-            pane === 'aiGateway' && (flags.data.flags as any)['ai-gateway-enabled'] !== true
+            (pane === 'aiGateway' &&
+              (flags.data.flags as any)['ai-gateway-enabled'] !== true) ||
+              (pane === 'sandbox' &&
+                (!checkEdition('cloud') || !(flags.data.flags as any)['sandbox-enabled']))
               ? 'home'
               : pane,
             organization.data,

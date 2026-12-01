@@ -8,6 +8,7 @@ export * from './loaders/eventDelivery';
 export * from './loaders/eventDestination';
 export * from './loaders/eventDestinationListener';
 export * from './loaders/flags';
+export * from './loaders/globalNavigation';
 export * from './loaders/instance';
 export * from './loaders/organization';
 export * from './loaders/organizationInvite';

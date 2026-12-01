@@ -1215,10 +1215,20 @@ export let productDeveloperSlice = createSlice([
                 element: <ConfigurationsDeploymentNetworkPage />
               }
             ]
-          },
-
-          ...sandboxRoutes
+          }
         ]
+      }
+    ]
+  }
+]);
+
+export let productSandboxSlice = createSlice([
+  {
+    element: <ProductWrapper />,
+    children: [
+      {
+        element: <InstanceLayout />,
+        children: sandboxRoutes
       }
     ]
   }
@@ -1996,7 +2006,8 @@ export let productSlice = createSlice([
       ...productChatSlice.routes,
       ...productSkillsSlice.routes,
       ...productHomeSlice.routes,
-      ...productDeveloperSlice.routes
+      ...productDeveloperSlice.routes,
+      ...productSandboxSlice.routes
     ]
   },
   {

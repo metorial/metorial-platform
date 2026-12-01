@@ -16,6 +16,7 @@ export {
   productExplorerSlice,
   productHomeSlice,
   productDeveloperSlice,
+  productSandboxSlice,
   productIntegrationsSlice,
   productLogsSlice,
   productSkillsSlice,

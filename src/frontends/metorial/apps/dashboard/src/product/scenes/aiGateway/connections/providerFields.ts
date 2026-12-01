@@ -16,7 +16,12 @@ let keyHints: Record<string, string> = {
   anthropic: 'Starts with sk-ant-',
   groq: 'Starts with gsk_',
   xai: 'Starts with xai-',
-  'google-ai-studio': 'Starts with AIza'
+  'google-ai-studio': 'Starts with AIza',
+  'cloudflare-ai-gateway': 'A Cloudflare API token with the AI Gateway Run permission'
+};
+
+let keyLabels: Record<string, string> = {
+  'cloudflare-ai-gateway': 'API Token'
 };
 
 let keyPlaceholders: Record<string, string> = {
@@ -40,6 +45,27 @@ let configFields: Record<string, ProviderField[]> = {
       patternMessage:
         'Use 3 to 64 lowercase letters, digits and hyphens, without a hyphen at either end.'
     }
+  ],
+  'cloudflare-ai-gateway': [
+    {
+      key: 'accountId',
+      target: 'config',
+      label: 'Account ID',
+      placeholder: '0123456789abcdef0123456789abcdef',
+      description: 'The 32-character account ID shown in the Cloudflare dashboard.',
+      pattern: /^[a-f0-9]{32}$/,
+      patternMessage: 'Use the 32-character hex account ID.'
+    },
+    {
+      key: 'gatewayId',
+      target: 'config',
+      label: 'Gateway ID',
+      placeholder: 'default',
+      description:
+        'The AI Gateway that requests go through. It bills them with Unified Billing or the provider keys stored on it.',
+      pattern: /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/,
+      patternMessage: 'Use up to 64 letters, digits, hyphens and underscores.'
+    }
   ]
 };
 
@@ -48,7 +74,7 @@ export let getProviderFields = (providerSlug: string): ProviderField[] => [
   {
     key: 'apiKey',
     target: 'credentials',
-    label: 'API Key',
+    label: keyLabels[providerSlug] ?? 'API Key',
     placeholder: keyPlaceholders[providerSlug] ?? 'Paste your API key',
     description: keyHints[providerSlug],
     secret: true
