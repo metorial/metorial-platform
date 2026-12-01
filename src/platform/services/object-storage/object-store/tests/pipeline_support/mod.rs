@@ -24,6 +24,7 @@ use object_store_backends::{
     ObjectMetadata, ObjectPage, ObjectRangeData, PartReceipt, PublicUrlPurpose, PutOptions,
     RetryPolicy, SignedUrl, UploadLimits, UploadSettings, Uploader, WritePrecondition,
 };
+use tokio::sync::Semaphore;
 
 pub const KIB: u64 = 1024;
 pub const MIB: u64 = 1024 * KIB;
@@ -244,6 +245,7 @@ pub struct Synthetic {
     pub fail_every_connection_after: Option<u64>,
     /// Pause before each chunk.
     pub chunk_delay: Duration,
+    pub read_gate: Option<Arc<Semaphore>>,
     connections: u32,
 }
 
@@ -263,6 +265,7 @@ impl Synthetic {
             failures: VecDeque::new(),
             fail_every_connection_after: None,
             chunk_delay: Duration::ZERO,
+            read_gate: None,
             connections: 0,
         }
     }
@@ -341,7 +344,19 @@ impl Synthetic {
             Some((Ok(data), Some(position + len)))
         });
 
-        (etag, size, Box::pin(stream))
+        let stream: ByteStream = Box::pin(stream);
+        let stream = match self.read_gate.clone() {
+            Some(gate) => Box::pin(
+                futures::stream::once(async move {
+                    drop(gate.acquire().await.unwrap());
+                    stream
+                })
+                .flatten(),
+            ),
+            None => stream,
+        };
+
+        (etag, size, stream)
     }
 }
 

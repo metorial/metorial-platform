@@ -11,7 +11,11 @@ import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import { createSlugGenerator } from '@lowerdeck/slugify';
 import type { AuditScope } from '@metorial/audit-scope';
-import { createAuditScope, createOrganizationActorAuditScope } from '@metorial/audit-scope';
+import {
+  createAuditScope,
+  createOrganizationActorAuditScope,
+  createSystemAuditActor
+} from '@metorial/audit-scope';
 import { Context } from '@metorial/context';
 import {
   addAfterTransactionHook,
@@ -193,7 +197,10 @@ class OrganizationService {
         organization,
         auditScope: createAuditScope({
           organization,
-          actor: { type: 'system', id: d.performedBy.id },
+          actor: createSystemAuditActor({
+            job: 'organization_creation',
+            metadata: { userId: d.performedBy.id }
+          }),
           context: d.context
         })
       });

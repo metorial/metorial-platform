@@ -30,7 +30,7 @@ import {
   storeParticipantService,
   storeService
 } from '@metorial/module-store';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { consumerSkillService } from '../src';
 import {
   addToGroups,
@@ -697,17 +697,8 @@ describe('consumer store participants', () => {
 
 describe('store participants of members with a portal consumer', () => {
   let org = useOrganization();
-  let linkedConsumerOids: bigint[] = [];
 
-  afterEach(async () => {
-    await db.consumer.updateMany({
-      where: { oid: { in: linkedConsumerOids } },
-      data: { userOid: null }
-    });
-    linkedConsumerOids = [];
-  });
-
-  let setup = async () => {
+  let setup = async (d: { linkedToMember: boolean }) => {
     let fixture = await loadOrganizationFixture(org.ids);
     let author = await createProfile(fixture, await authoringSurface(fixture));
     let skill = await getSkill(
@@ -724,19 +715,17 @@ describe('store participants of members with a portal consumer', () => {
       project: fixture.project,
       organizationActorOid: fixture.actor.oid
     });
-    let portalProfile = await createProfile(fixture, await createSurface(fixture), {
-      email: uniqueEmail('member-portal-consumer')
+    let portalProfile = await consumerProfileService.ensureConsumerProfile({
+      surface: await createSurface(fixture),
+      email: d.linkedToMember ? fixture.user.email : uniqueEmail('member-portal-consumer'),
+      name: 'E2E Portal Consumer',
+      auditScope: fixture.auditScope,
+      member: d.linkedToMember ? fixture.member : undefined,
+      user: d.linkedToMember ? fixture.user : undefined
     });
 
     let use = async (actor: typeof memberActor) =>
       await skillService.markSkillUse({ ...scopeOf(fixture), skill, actor });
-    let linkToUser = async () => {
-      linkedConsumerOids.push(portalProfile.consumerOid);
-      await db.consumer.update({
-        where: { oid: portalProfile.consumerOid },
-        data: { userOid: fixture.user!.oid }
-      });
-    };
     let participantsOfUser = async () =>
       (
         await firstPage(
@@ -752,16 +741,15 @@ describe('store participants of members with a portal consumer', () => {
       portalActor: await profileActor(fixture, portalProfile),
       portalProfile,
       use,
-      linkToUser,
       participantsOfUser
     };
   };
 
   it('records a member under the portal consumer of the same user', async () => {
-    let { memberActor, portalActor, portalProfile, use, linkToUser, participantsOfUser } =
-      await setup();
+    let { memberActor, portalActor, portalProfile, use, participantsOfUser } = await setup({
+      linkedToMember: true
+    });
 
-    await linkToUser();
     await use(memberActor);
     await use(portalActor);
 
@@ -774,13 +762,18 @@ describe('store participants of members with a portal consumer', () => {
   });
 
   it('folds an earlier member participant into the consumer once it is linked', async () => {
-    let { memberActor, portalActor, portalProfile, use, linkToUser, participantsOfUser } =
-      await setup();
+    let { memberActor, portalActor, portalProfile, use, participantsOfUser } = await setup({
+      linkedToMember: true
+    });
 
     await use(memberActor);
-    expect(await participantsOfUser()).toHaveLength(1);
+    let [earlierParticipant] = await participantsOfUser();
 
-    await linkToUser();
+    // Recreate the participant state from before the member had a consumer.
+    await db.storeParticipant.update({
+      where: { oid: earlierParticipant!.oid },
+      data: { consumerOid: null }
+    });
     await use(portalActor);
 
     let participants = await participantsOfUser();
@@ -792,7 +785,9 @@ describe('store participants of members with a portal consumer', () => {
   });
 
   it('keeps a portal consumer of another user apart from the member', async () => {
-    let { memberActor, portalActor, use, participantsOfUser } = await setup();
+    let { memberActor, portalActor, use, participantsOfUser } = await setup({
+      linkedToMember: false
+    });
 
     await use(memberActor);
     await use(portalActor);

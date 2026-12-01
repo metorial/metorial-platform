@@ -71,7 +71,7 @@ export let syncUserConsumerQueueProcessor = syncUserConsumerQueue.process(async 
       consumer: instanceConsumer,
       auditScope: createSystemAuditScope({
         organization: { oid: instanceConsumer.instance.organizationOid },
-        job: 'consumer/syncUserConsumer'
+        job: 'consumer_user_sync'
       }),
       input: {
         name: user.name,

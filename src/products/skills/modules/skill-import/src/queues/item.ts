@@ -103,7 +103,7 @@ export let skillImportItemQueueProcessor = skillImportItemQueue.process(async da
     let auditScope = createSystemAuditScope({
       organization: { oid: item.skillImport.instance.organizationOid },
       instance: item.skillImport.instance,
-      job: 'skill-import',
+      job: 'skill_import',
       metadata: { skillImportId: item.skillImport.id }
     });
     createdSkill = await materializeImportedSkill({

@@ -247,7 +247,7 @@ let archiveLinkedMagicMcpServer = async (d: ServerCleanupSingleInput) => {
     auditScope: createSystemAuditScope({
       organization: magicMcpServer.instance.organization,
       instance: magicMcpServer.instance,
-      job: 'magicMcp/backingCleanup'
+      job: 'magic_mcp_backing_cleanup'
     })
   });
 };
