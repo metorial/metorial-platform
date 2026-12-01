@@ -186,7 +186,10 @@ class SsoDirectoryServiceImpl {
       where: {
         internalId: d.internalId,
         status: 'active',
-        connection: { status: 'active' }
+        connection: {
+          status: 'active',
+          tenant: { deletedAt: null, app: { status: 'active' } }
+        }
       },
       include: { connection: { include: { tenant: true } } }
     });
