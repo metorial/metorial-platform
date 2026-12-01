@@ -678,6 +678,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "scaledown/toolcall": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "ScaleDown's Toolcall is a real Constrained Decoding Model (alpha) that only returns schema-valid tool calls; the model index has no ScaleDown models to link it to.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "spacexai/grok-4.20-multi-agent-beta": {
     "decision": "link",
     "model": "xai/grok-4.20-multi-agent-0309",
