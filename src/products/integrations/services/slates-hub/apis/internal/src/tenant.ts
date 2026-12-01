@@ -1,5 +1,6 @@
 import { v } from '@lowerdeck/validation';
 import { tenantPresenter } from '@mtsrc/slates-hub-presenters';
+import { tenantDeletionService } from '@mtsrc/slates-hub-module-tenant-purge/tenantDeletion';
 import { tenantService } from '@mtsrc/slates-hub-module-tenants/tenant';
 import { app } from './_app';
 
@@ -54,7 +55,7 @@ export let tenantController = app.controller({
   delete: app
     .handler()
     .input(v.object({ tenantId: v.string() }))
-    .do(async ctx => tenantService.deleteTenant(ctx.input)),
+    .do(async ctx => tenantDeletionService.deleteTenant(ctx.input)),
 
   get: tenantApp
     .handler()

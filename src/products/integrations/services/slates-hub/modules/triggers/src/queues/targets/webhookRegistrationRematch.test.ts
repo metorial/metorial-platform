@@ -50,7 +50,7 @@ vi.mock('./webhookRegister', () => ({
   triggerWebhookRegisterQueue: { addManyWithOps: mocks.register }
 }));
 
-vi.mock('@mtsrc/slates-hub-module-tenants/webhookCleanup', () => ({
+vi.mock('./webhookUnregister', () => ({
   triggerWebhookUnregisterQueue: { addManyWithOps: mocks.unregister }
 }));
 

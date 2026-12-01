@@ -1,7 +1,7 @@
-import { scheduleOrphanedTargetCleanup } from '@mtsrc/slates-hub-module-tenants/webhookCleanup';
 import { createQueue } from '@lowerdeck/queue';
 import { db } from '@mtsrc/slates-hub-db/db';
 import { env } from '@mtsrc/slates-hub-env/env';
+import { scheduleOrphanedTargetCleanup } from '../trigger/_orphanedTargets';
 
 export let triggerRegistrationCleanupQueue = createQueue<{ triggerRegistrationId: string }>({
   name: 'shub/trg/cleanup/1',

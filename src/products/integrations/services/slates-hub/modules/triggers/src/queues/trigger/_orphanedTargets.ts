@@ -1,18 +1,5 @@
-import { createQueue } from '@lowerdeck/queue';
 import { db } from '@mtsrc/slates-hub-db/db';
-import { env } from '@mtsrc/slates-hub-env/env';
-
-export let TRIGGER_WEBHOOK_UNREGISTER_MAX_ATTEMPTS = 10;
-
-export let triggerWebhookUnregisterQueue = createQueue<{
-  triggerWebhookTargetId: string;
-  triggerRegistrationId?: string;
-}>({
-  name: 'shub/trg/whk/unregister/1',
-  redisUrl: env.service.REDIS_URL,
-  jobOpts: { attempts: TRIGGER_WEBHOOK_UNREGISTER_MAX_ATTEMPTS, removeOnFail: true },
-  workerOpts: { concurrency: 5, limiter: { max: 10, duration: 1000 } }
-});
+import { triggerWebhookUnregisterQueue } from '../targets/webhookUnregister';
 
 // Callers must keep their own links until this succeeds so a retry still finds the targets.
 export let scheduleOrphanedTargetCleanup = async (d: {

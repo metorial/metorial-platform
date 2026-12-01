@@ -6947,6 +6947,7 @@
         "@mtsrc/slates-hub-module-invocations": "workspace:*",
         "@mtsrc/slates-hub-module-secrets": "workspace:*",
         "@mtsrc/slates-hub-module-sessions": "workspace:*",
+        "@mtsrc/slates-hub-module-tenant-purge": "workspace:*",
         "@mtsrc/slates-hub-module-tenants": "workspace:*",
         "@mtsrc/slates-hub-module-triggers": "workspace:*",
         "@mtsrc/slates-hub-presenters": "workspace:*",
@@ -7168,6 +7169,23 @@
         "vitest": "5.0.4",
       },
     },
+    "src/products/integrations/services/slates-hub/modules/tenant-purge": {
+      "name": "@mtsrc/slates-hub-module-tenant-purge",
+      "dependencies": {
+        "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/retention-runner": "workspace:2.0.0",
+        "@lowerdeck/service": "workspace:2.0.0",
+        "@mtsrc/slates-hub-db": "workspace:*",
+        "@mtsrc/slates-hub-env": "workspace:*",
+        "@mtsrc/slates-hub-module-invocations": "workspace:*",
+        "@mtsrc/slates-hub-module-tenants": "workspace:*",
+        "@mtsrc/slates-hub-module-triggers": "workspace:*",
+        "@mtsrc/slates-hub-storage": "workspace:*",
+      },
+      "devDependencies": {
+        "vitest": "5.0.4",
+      },
+    },
     "src/products/integrations/services/slates-hub/modules/tenants": {
       "name": "@mtsrc/slates-hub-module-tenants",
       "dependencies": {
@@ -7347,7 +7365,7 @@
         "@mtsrc/slates-hub-module-instances": "workspace:*",
         "@mtsrc/slates-hub-module-invocations": "workspace:*",
         "@mtsrc/slates-hub-module-retention": "workspace:*",
-        "@mtsrc/slates-hub-module-tenants": "workspace:*",
+        "@mtsrc/slates-hub-module-tenant-purge": "workspace:*",
         "@mtsrc/slates-hub-module-trigger-routing": "workspace:*",
         "@mtsrc/slates-hub-module-triggers": "workspace:*",
         "@mtsrc/slates-hub-network": "workspace:*",
@@ -12196,6 +12214,8 @@
     "@mtsrc/slates-hub-module-secrets": ["@mtsrc/slates-hub-module-secrets@workspace:src/products/integrations/services/slates-hub/modules/secrets"],
 
     "@mtsrc/slates-hub-module-sessions": ["@mtsrc/slates-hub-module-sessions@workspace:src/products/integrations/services/slates-hub/modules/sessions"],
+
+    "@mtsrc/slates-hub-module-tenant-purge": ["@mtsrc/slates-hub-module-tenant-purge@workspace:src/products/integrations/services/slates-hub/modules/tenant-purge"],
 
     "@mtsrc/slates-hub-module-tenants": ["@mtsrc/slates-hub-module-tenants@workspace:src/products/integrations/services/slates-hub/modules/tenants"],
 

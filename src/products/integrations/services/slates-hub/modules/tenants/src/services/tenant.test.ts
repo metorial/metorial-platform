@@ -4,8 +4,7 @@ let mocks = vi.hoisted(() => ({
   findFirst: vi.fn(),
   findUnique: vi.fn(),
   upsert: vi.fn(),
-  update: vi.fn(),
-  start: vi.fn()
+  update: vi.fn()
 }));
 
 vi.mock('@mtsrc/slates-hub-db/db', () => ({
@@ -20,8 +19,6 @@ vi.mock('@mtsrc/slates-hub-db/db', () => ({
 }));
 
 vi.mock('@mtsrc/slates-hub-db/id', () => ({ getId: () => ({ oid: 1n, id: 'shtn_new' }) }));
-
-vi.mock('../queues/purge', () => ({ tenantPurgeJob: { start: mocks.start } }));
 
 mocks.findUnique.mockResolvedValue(null);
 mocks.upsert.mockResolvedValue({ oid: 0n, id: 'shtn_global' });
@@ -83,38 +80,5 @@ describe('tenantService lifecycle', () => {
     await expect(tenantService.resumeTenant({ tenantId: 'shtn_1' })).rejects.toMatchObject({
       data: { code: 'tenant_deleted' }
     });
-  });
-
-  it('reports unknown and purged tenants as deleted', async () => {
-    mocks.findFirst.mockResolvedValueOnce(null);
-    expect(await tenantService.deleteTenant({ tenantId: 'nope' })).toEqual({
-      status: 'deleted'
-    });
-
-    mocks.findFirst.mockResolvedValueOnce(tenant({ status: 'deleted', purgedAt: new Date() }));
-    expect(await tenantService.deleteTenant({ tenantId: 'shtn_1' })).toEqual({
-      status: 'deleted'
-    });
-    expect(mocks.start).not.toHaveBeenCalled();
-  });
-
-  it('marks the tenant deleted and starts the purge once', async () => {
-    mocks.findFirst.mockResolvedValueOnce(tenant());
-
-    expect(await tenantService.deleteTenant({ tenantId: 'shtn_1' })).toEqual({
-      status: 'deleting'
-    });
-    expect(mocks.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: 'deleted' }) })
-    );
-    expect(mocks.start).toHaveBeenCalledWith('shtn_1');
-
-    mocks.findFirst.mockResolvedValueOnce(
-      tenant({ status: 'deleted', deletedAt: new Date(), purgeStartedAt: new Date() })
-    );
-    expect(await tenantService.deleteTenant({ tenantId: 'shtn_1' })).toEqual({
-      status: 'deleting'
-    });
-    expect(mocks.start).toHaveBeenCalledTimes(1);
   });
 });

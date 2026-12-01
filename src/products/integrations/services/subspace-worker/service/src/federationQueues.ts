@@ -44,6 +44,8 @@ export let subspaceFederationQueueProcessor = combineQueueProcessors([
 
 export let startSubspaceFederationBootJobs = () => {
   setTimeout(() => {
-    startManagedCredentialProviderReconciliation();
+    startManagedCredentialProviderReconciliation().catch(error =>
+      console.error('Failed to start managed credential provider reconciliation', error)
+    );
   }, 10_000);
 };

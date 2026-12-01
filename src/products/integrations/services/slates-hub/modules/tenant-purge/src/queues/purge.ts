@@ -8,9 +8,9 @@ import {
 import type { Tenant } from '@mtsrc/slates-hub-db/client';
 import { db } from '@mtsrc/slates-hub-db/db';
 import { env } from '@mtsrc/slates-hub-env/env';
-import { invocationsBucketRecord, storage } from '@mtsrc/slates-hub-storage/storage';
 import { slateAttachmentCleanupSingleQueue } from '@mtsrc/slates-hub-module-invocations/attachmentCleanup';
-import { scheduleOrphanedTargetCleanup } from './webhookCleanup';
+import { scheduleOrphanedTargetCleanup } from '@mtsrc/slates-hub-module-triggers/orphanedTargets';
+import { invocationsBucketRecord, storage } from '@mtsrc/slates-hub-storage/storage';
 
 let MAX_WEBHOOK_TARGET_POLLS = 600;
 

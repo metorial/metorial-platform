@@ -5,7 +5,6 @@ import { getSentry } from '@lowerdeck/sentry';
 import { db } from '@mtsrc/slates-hub-db/db';
 import { env } from '@mtsrc/slates-hub-env/env';
 import { snowflake } from '@mtsrc/slates-hub-db/id';
-import { scheduleOrphanedTargetCleanup } from '@mtsrc/slates-hub-module-tenants/webhookCleanup';
 import { triggerDeliveryConfigServiceInternal } from '../../internal/triggerDeliveryConfigServiceInternal';
 import { getWebhookUrl } from '@mtsrc/slates-hub-env/webhookUrl';
 import { secretService } from '@mtsrc/slates-hub-module-secrets/secret';
@@ -23,6 +22,7 @@ import {
   usingDeliveryRemovalLock
 } from '../trigger/_deliveryRoutes';
 import { createTriggerRegistrationInstanceError } from '../trigger/_instanceError';
+import { scheduleOrphanedTargetCleanup } from '../trigger/_orphanedTargets';
 import { saveWebhookProviderResult } from '../trigger/_providerResult';
 import { prepareTriggerInstanceStack } from '../trigger/_stack';
 import { triggerStateInstanceInclude, triggerStateLeaseMs } from '../trigger/_state';

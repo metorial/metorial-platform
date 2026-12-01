@@ -2,21 +2,14 @@
   "name": "@mtsrc/slates-hub-module-tenants",
   "private": true,
   "exports": {
-    "./purge": "./src/queues/purge.ts",
     "./tenant": "./src/services/tenant.ts",
-    "./tenantIsolation": "./src/services/tenantIsolation.ts",
-    "./webhookCleanup": "./src/queues/webhookCleanup.ts"
+    "./tenantIsolation": "./src/services/tenantIsolation.ts"
   },
   "dependencies": {
     "@lowerdeck/error": "workspace:2.0.0",
-    "@lowerdeck/queue": "workspace:2.0.0",
-    "@lowerdeck/retention-runner": "workspace:2.0.0",
     "@lowerdeck/service": "workspace:2.0.0",
     "@mtsrc/slates-hub-db": "workspace:*",
-    "@mtsrc/slates-hub-env": "workspace:*",
-    "@mtsrc/slates-hub-function-bay": "workspace:*",
-    "@mtsrc/slates-hub-module-invocations": "workspace:*",
-    "@mtsrc/slates-hub-storage": "workspace:*"
+    "@mtsrc/slates-hub-function-bay": "workspace:*"
   },
   "devDependencies": {
     "vitest": "5.0.4"
