@@ -9,6 +9,7 @@ export type ProviderDeploymentsAuthCredentialsListOutput = {
     status: 'active' | 'archived' | 'deleted';
     isDefault: boolean;
     isManaged: boolean;
+    managedBy: 'metorial' | 'installation' | null;
     name: string | null;
     description: string | null;
     metadata: Record<string, any> | null;
@@ -31,7 +32,14 @@ export let mapProviderDeploymentsAuthCredentialsListOutput =
       7,
       [
         1,
-        ['is_default', 'is_managed', 'provider_id', 'created_at', 'updated_at']
+        [
+          'is_default',
+          'is_managed',
+          'managed_by',
+          'provider_id',
+          'created_at',
+          'updated_at'
+        ]
       ]
     ],
     1

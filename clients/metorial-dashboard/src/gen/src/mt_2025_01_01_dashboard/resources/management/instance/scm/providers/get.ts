@@ -15,12 +15,20 @@ export type ManagementInstanceScmProvidersGetOutput = {
   apiUrl: string | null;
   webUrl: string | null;
   isDefault: boolean;
+  isManaged: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
 
 export let mapManagementInstanceScmProvidersGetOutput =
   /* @__PURE__ */ mapObject<ManagementInstanceScmProvidersGetOutput>(
-    ['api_url', 'web_url', 'is_default', 'created_at', 'updated_at'],
+    [
+      'api_url',
+      'web_url',
+      'is_default',
+      'is_managed',
+      'created_at',
+      'updated_at'
+    ],
     1
   );

@@ -89,13 +89,15 @@ export class MetorialDashboardInstanceAgentTrackingMembersEndpoint {
     query?: DashboardInstanceAgentTrackingMembersInsightsQuery,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingMembersInsightsOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/members/insights`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/members/insights`;
 
     let request = {
       path,
 
       query: query
-        ? mapDashboardInstanceAgentTrackingMembersInsightsQuery.transformTo(query)
+        ? mapDashboardInstanceAgentTrackingMembersInsightsQuery.transformTo(
+            query
+          )
         : undefined,
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;

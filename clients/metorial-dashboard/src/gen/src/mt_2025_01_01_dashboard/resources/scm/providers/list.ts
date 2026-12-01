@@ -17,6 +17,7 @@ export type ScmProvidersListOutput = {
     apiUrl: string | null;
     webUrl: string | null;
     isDefault: boolean;
+    isManaged: boolean;
     createdAt: Date;
     updatedAt: Date;
   }[];
@@ -30,7 +31,20 @@ export type ScmProvidersListOutput = {
 
 export let mapScmProvidersListOutput =
   /* @__PURE__ */ createMapper<ScmProvidersListOutput>(
-    [7, [1, ['api_url', 'web_url', 'is_default', 'created_at', 'updated_at']]],
+    [
+      7,
+      [
+        1,
+        [
+          'api_url',
+          'web_url',
+          'is_default',
+          'is_managed',
+          'created_at',
+          'updated_at'
+        ]
+      ]
+    ],
     1
   );
 

@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceConsumerDeviceSettingsGetOutput,
@@ -58,7 +61,9 @@ export class MetorialDashboardInstanceConsumerDeviceSettingsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceConsumerDeviceSettingsGetOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceConsumerDeviceSettingsGetOutput
+    );
   }
 
   /**
@@ -81,7 +86,9 @@ export class MetorialDashboardInstanceConsumerDeviceSettingsEndpoint {
 
     let request = {
       path,
-      body: mapDashboardInstanceConsumerDeviceSettingsUpdateBody.transformTo(body),
+      body: mapDashboardInstanceConsumerDeviceSettingsUpdateBody.transformTo(
+        body
+      ),
 
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;

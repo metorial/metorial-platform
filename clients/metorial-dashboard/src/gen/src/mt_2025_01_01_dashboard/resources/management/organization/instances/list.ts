@@ -5,6 +5,7 @@ export type ManagementOrganizationInstancesListOutput = {
   items: {
     object: 'organization.instance';
     id: string;
+    status: 'active' | 'pending_deletion' | 'deleted';
     slug: string;
     name: string;
     organizationId: string;
@@ -15,7 +16,7 @@ export type ManagementOrganizationInstancesListOutput = {
     project: {
       object: 'organization.project';
       id: string;
-      status: 'active' | 'deleted';
+      status: 'active' | 'pending_deletion' | 'deleted';
       slug: string;
       name: string;
       assistantEnabled: boolean;

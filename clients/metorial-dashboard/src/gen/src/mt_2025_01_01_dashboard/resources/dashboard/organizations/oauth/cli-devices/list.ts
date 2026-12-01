@@ -13,7 +13,7 @@ export type DashboardOrganizationsOauthCliDevicesListOutput = {
     user: {
       object: 'user';
       id: string;
-      status: 'active' | 'deleted';
+      status: 'active' | 'deleted' | 'banned';
       type: 'user' | 'consumer';
       email: string;
       name: string;

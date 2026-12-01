@@ -1,4 +1,7 @@
-import { createMapper, mapObject } from '@metorial/util-resource-mapper/compact';
+import {
+  createMapper,
+  mapObject
+} from '@metorial/util-resource-mapper/compact';
 
 export type AiToolsListOutput = {
   object: 'list';
@@ -29,23 +32,24 @@ export type AiToolsListOutput = {
   };
 };
 
-export let mapAiToolsListOutput = /* @__PURE__ */ createMapper<AiToolsListOutput>(
-  [
-    7,
+export let mapAiToolsListOutput =
+  /* @__PURE__ */ createMapper<AiToolsListOutput>(
     [
-      1,
+      7,
       [
-        ['policy', 0, [1, ['decided_at']]],
-        'device_count',
-        'people_count',
-        'last_seen_at',
-        'actively_used',
-        'last_used_at'
+        1,
+        [
+          ['policy', 0, [1, ['decided_at']]],
+          'device_count',
+          'people_count',
+          'last_seen_at',
+          'actively_used',
+          'last_used_at'
+        ]
       ]
-    ]
-  ],
-  1
-);
+    ],
+    1
+  );
 
 export type AiToolsListQuery = {
   policyStatus?:

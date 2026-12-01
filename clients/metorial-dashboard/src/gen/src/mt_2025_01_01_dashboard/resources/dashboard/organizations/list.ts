@@ -6,6 +6,7 @@ export type DashboardOrganizationsListOutput = {
     object: 'organization';
     id: string;
     type: 'default';
+    status: 'active' | 'pending_deletion' | 'deleted' | 'banned';
     slug: string;
     name: string;
     imageUrl: string;

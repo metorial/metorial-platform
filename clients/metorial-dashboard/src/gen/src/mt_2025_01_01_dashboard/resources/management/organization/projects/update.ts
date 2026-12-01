@@ -3,7 +3,7 @@ import { mapObject } from '@metorial/util-resource-mapper/compact';
 export type ManagementOrganizationProjectsUpdateOutput = {
   object: 'organization.project';
   id: string;
-  status: 'active' | 'deleted';
+  status: 'active' | 'pending_deletion' | 'deleted';
   slug: string;
   name: string;
   assistantEnabled: boolean;

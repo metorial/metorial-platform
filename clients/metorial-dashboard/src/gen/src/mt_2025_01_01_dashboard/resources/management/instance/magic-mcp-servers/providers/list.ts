@@ -82,6 +82,7 @@ export type ManagementInstanceMagicMcpServersProvidersListOutput = {
       status: 'active' | 'archived' | 'deleted';
       isDefault: boolean;
       isManaged: boolean;
+      managedBy: 'metorial' | 'installation' | null;
       name: string | null;
       description: string | null;
       metadata: Record<string, any> | null;
@@ -168,6 +169,7 @@ export let mapManagementInstanceMagicMcpServersProvidersListOutput =
                     [
                       'is_default',
                       'is_managed',
+                      'managed_by',
                       'provider_id',
                       'created_at',
                       'updated_at'

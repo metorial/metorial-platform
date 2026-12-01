@@ -71,7 +71,7 @@ export class MetorialAgentTrackingSessionsEndpoint {
 
   /**
    * @name Get agent session
-   * @description Returns one session of the instance with its requests, tokens and cost per model. Results can be up to 30 seconds old.
+   * @description Returns one session of the instance with its requests, tokens and cost per model and its commits. Results can be up to 30 seconds old.
    *
    * @param `sessionId` - string
    * @param `opts` - { headers?: Record<string, string> }

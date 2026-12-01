@@ -9,7 +9,12 @@ export type DashboardInstanceAgentTrackingViewsUpdateOutput = {
   params: {
     version: '1';
     range?:
-      'today' | 'last_7_days' | 'last_30_days' | 'month_to_date' | 'last_month' | undefined;
+      | 'today'
+      | 'last_7_days'
+      | 'last_30_days'
+      | 'month_to_date'
+      | 'last_month'
+      | undefined;
     order?: 'asc' | 'desc' | undefined;
     modelIds?: string[] | undefined;
     seats?: string[] | undefined;
@@ -94,7 +99,11 @@ export let mapDashboardInstanceAgentTrackingViewsUpdateOutput =
           [
             'organization_id',
             'image_url',
-            ['teams', 0, [2, [1, ['assignment_id', 'created_at', 'updated_at']]]],
+            [
+              'teams',
+              0,
+              [2, [1, ['assignment_id', 'created_at', 'updated_at']]]
+            ],
             'created_at',
             'updated_at'
           ]
@@ -109,7 +118,8 @@ export let mapDashboardInstanceAgentTrackingViewsUpdateOutput =
 
 export type DashboardInstanceAgentTrackingViewsUpdateBody = {
   name?: string | undefined;
-  kind?: 'recent' | 'leaderboard' | 'by_model' | 'practices' | 'seats' | undefined;
+  kind?:
+    'recent' | 'leaderboard' | 'by_model' | 'practices' | 'seats' | undefined;
   params?:
     | {
         version: '1';

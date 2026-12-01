@@ -25,7 +25,14 @@ export type DashboardInstanceAgentTrackingSpendBreakdownOutput = {
     };
   };
   items: {
-    kind: 'member' | 'model' | 'repository' | 'branch' | 'ticket' | 'unknown' | 'other';
+    kind:
+      | 'member'
+      | 'model'
+      | 'repository'
+      | 'branch'
+      | 'ticket'
+      | 'unknown'
+      | 'other';
     key: string;
     member: {
       object: 'agent_tracking.member';

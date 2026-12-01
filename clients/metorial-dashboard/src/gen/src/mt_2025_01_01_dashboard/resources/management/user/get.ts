@@ -3,7 +3,7 @@ import { mapObject } from '@metorial/util-resource-mapper/compact';
 export type ManagementUserGetOutput = {
   object: 'user';
   id: string;
-  status: 'active' | 'deleted';
+  status: 'active' | 'deleted' | 'banned';
   type: 'user' | 'consumer';
   email: string;
   name: string;

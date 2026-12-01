@@ -160,7 +160,7 @@ export class MetorialDashboardOrganizationsEndpoint {
 
   /**
    * @name Delete organization
-   * @description Delete the current organization
+   * @description Schedule the organization for deletion. Personal organizations and organizations managed by an enterprise cannot be deleted this way. Metorial support can restore it until the grace period ends.
    *
    * @param `organizationId` - string
    * @param `opts` - { headers?: Record<string, string> }

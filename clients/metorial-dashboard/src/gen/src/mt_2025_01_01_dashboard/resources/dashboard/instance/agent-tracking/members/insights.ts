@@ -1,4 +1,7 @@
-import { createMapper, mapObject } from '@metorial/util-resource-mapper/compact';
+import {
+  createMapper,
+  mapObject
+} from '@metorial/util-resource-mapper/compact';
 
 export type DashboardInstanceAgentTrackingMembersInsightsOutput = {
   object: 'agent_tracking.member_insights';
@@ -160,7 +163,11 @@ export let mapDashboardInstanceAgentTrackingMembersInsightsOutput =
                 ]
               ],
               'last_activity_at',
-              ['models', 0, [1, ['cost_micros', 'cost_share', 'request_share']]],
+              [
+                'models',
+                0,
+                [1, ['cost_micros', 'cost_share', 'request_share']]
+              ],
               [
                 'practices',
                 0,
@@ -177,7 +184,11 @@ export let mapDashboardInstanceAgentTrackingMembersInsightsOutput =
                     'outdated_cost_micros',
                     'outdated_share',
                     'cache_hit_rate',
-                    ['outdated_models', 1, [2, [1, ['is_latest', 'cost_micros']]]]
+                    [
+                      'outdated_models',
+                      1,
+                      [2, [1, ['is_latest', 'cost_micros']]]
+                    ]
                   ]
                 ]
               ],
@@ -273,11 +284,21 @@ export type DashboardInstanceAgentTrackingMembersInsightsQuery = {
   order?: 'asc' | 'desc' | undefined;
 } & {
   range?:
-    'today' | 'last_7_days' | 'last_30_days' | 'month_to_date' | 'last_month' | undefined;
+    | 'today'
+    | 'last_7_days'
+    | 'last_30_days'
+    | 'month_to_date'
+    | 'last_month'
+    | undefined;
   from?: Date | undefined;
   to?: Date | undefined;
   timeZone?: string | undefined;
-  include?: 'models' | 'practices' | 'seat' | ('models' | 'practices' | 'seat')[] | undefined;
+  include?:
+    | 'models'
+    | 'practices'
+    | 'seat'
+    | ('models' | 'practices' | 'seat')[]
+    | undefined;
   modelId?: string | string[] | undefined;
   seat?: string | string[] | undefined;
   sort?:
@@ -304,28 +325,30 @@ export type DashboardInstanceAgentTrackingMembersInsightsQuery = {
 };
 
 export let mapDashboardInstanceAgentTrackingMembersInsightsQuery =
-  /* @__PURE__ */ createMapper<DashboardInstanceAgentTrackingMembersInsightsQuery>([
-    3,
+  /* @__PURE__ */ createMapper<DashboardInstanceAgentTrackingMembersInsightsQuery>(
     [
+      3,
       [
-        0,
         [
-          1,
+          0,
           [
-            ['from', 0, 4],
-            ['to', 0, 4],
-            'time_zone',
-            'model_id',
-            'include_inactive',
-            'flagged_only',
-            'model_share_min',
-            'high_effort_share_min',
-            'fast_share_min',
-            'outdated_share_min',
-            'cache_hit_rate_max',
-            'seat_usage_max_micros'
+            1,
+            [
+              ['from', 0, 4],
+              ['to', 0, 4],
+              'time_zone',
+              'model_id',
+              'include_inactive',
+              'flagged_only',
+              'model_share_min',
+              'high_effort_share_min',
+              'fast_share_min',
+              'outdated_share_min',
+              'cache_hit_rate_max',
+              'seat_usage_max_micros'
+            ]
           ]
         ]
       ]
     ]
-  ]);
+  );

@@ -20,7 +20,7 @@ import {
 
 /**
  * @name Agent Tracking Spend controller
- * @description What AI coding agents cost, over time and by member or model.
+ * @description What AI coding agents cost, over time and by member, model, repository, branch or ticket.
  *
  * @see https://metorial.com/api
  * @see https://metorial.com/docs
@@ -79,7 +79,7 @@ export class MetorialDashboardInstanceAgentTrackingSpendEndpoint {
 
   /**
    * @name Get spend breakdown
-   * @description Returns the cost of the instance over a range by member or by model: the top 10 with their share of the total, then everything else as one item. Results can be up to a minute old.
+   * @description Returns the cost of the instance over a range by member, model, repository, branch or ticket: the top 10 with their share of the total, then everything else as one item. Results can be up to a minute old.
    *
    * @param `instanceId` - string
    * @param `query` - DashboardInstanceAgentTrackingSpendBreakdownQuery
@@ -127,7 +127,7 @@ export class MetorialDashboardInstanceAgentTrackingSpendEndpoint {
     query?: DashboardInstanceAgentTrackingSpendReportQuery,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingSpendReportOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/spend/report`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/spend/report`;
 
     let request = {
       path,
@@ -138,6 +138,8 @@ export class MetorialDashboardInstanceAgentTrackingSpendEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceAgentTrackingSpendReportOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceAgentTrackingSpendReportOutput
+    );
   }
 }
