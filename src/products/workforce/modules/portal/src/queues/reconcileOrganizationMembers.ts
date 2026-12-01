@@ -187,7 +187,7 @@ export let reconcileOrganizationMembersSingleQueueProcessor =
       automatic: true,
       auditScope: createSystemAuditScope({
         organization: portal.organization,
-        job: 'portal/reconcileOrganizationMembers'
+        job: 'portal_member_reconciliation'
       })
     });
   });

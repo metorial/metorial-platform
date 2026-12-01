@@ -7,6 +7,7 @@ import type {
   SessionProvider,
   ToolCall
 } from '@metorial-subspace/db';
+import { createSystemAuditActor } from '@metorial/audit-scope';
 import { createAuditRecorder } from '@metorial/audit-stash';
 import { subspaceAuditResources } from '@metorial/audit-resources-subspace';
 import { getDataPlaneAuditScope, getParticipantAuditActor } from './scope';
@@ -106,7 +107,7 @@ export let recordConnectionAuditEvent = async (connection: AuditableConnection) 
       instanceOid: connection.instanceOid,
       actor: connection.participant
         ? getParticipantAuditActor(connection.participant)
-        : { type: 'system', id: 'subspace/connection' }
+        : createSystemAuditActor({ job: 'connection_handler' })
     });
     if (!scope) return;
 

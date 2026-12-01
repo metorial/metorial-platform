@@ -27,7 +27,7 @@ export let instancePortalSetupQueueProcessor = instancePortalSetupQueue.process(
     auditScope: createSystemAuditScope({
       organization: instance.organization,
       instance,
-      job: 'organization/instancePortalSetup',
+      job: 'portal_setup',
       context: data.context
     }),
     isDefaultPortal: true,

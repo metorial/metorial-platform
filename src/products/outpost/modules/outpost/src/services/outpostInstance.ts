@@ -343,7 +343,7 @@ class OutpostInstanceService {
   ) {
     return createSystemAuditScope({
       organization,
-      job: 'outpost_instance_registration',
+      job: 'outpost_registration',
       metadata,
       context: { ip: (metadata.ip as string) || '0.0.0.0', ua: 'Metorial Outpost' }
     });

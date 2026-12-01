@@ -1,5 +1,9 @@
 import { db } from '@metorial-subspace/db';
-import type { AuditActor, AuditScope } from '@metorial/audit-scope';
+import {
+  createSystemAuditActor,
+  type AuditScope,
+  type SystemActorKey
+} from '@metorial/audit-scope';
 import { LRUCache } from 'lru-cache';
 
 let ORGANIZATION_OID_CACHE_MAX_ENTRIES = 10_000;
@@ -39,22 +43,13 @@ export let resolveOrganizationOidForProject = async (projectOid: bigint) => {
   return project.organizationOid;
 };
 
-export let createSubspaceSystemAuditActor = (d: {
-  job: string;
-  metadata?: Record<string, string | number | boolean | null>;
-}): AuditActor => ({
-  type: 'system',
-  id: d.job,
-  ...(d.metadata ? { metadata: d.metadata } : {})
-});
-
 export let getSubspaceSystemAuditScope = async (d: {
-  job: string;
+  job: SystemActorKey;
   instanceOid?: bigint | null;
   projectOid?: bigint | null;
   metadata?: Record<string, string | number | boolean | null>;
 }): Promise<AuditScope | null> => {
-  let actor = createSubspaceSystemAuditActor({ job: d.job, metadata: d.metadata });
+  let actor = createSystemAuditActor({ job: d.job, metadata: d.metadata });
 
   if (d.instanceOid != null) {
     let organizationOid = await resolveOrganizationOidForInstance(d.instanceOid);

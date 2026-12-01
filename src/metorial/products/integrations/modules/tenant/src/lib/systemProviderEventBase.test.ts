@@ -21,7 +21,7 @@ beforeEach(() => {
   mocks.getSubspaceSystemAuditScope.mockResolvedValue({
     organizationOid: 1n,
     instanceOid: 3n,
-    actor: { type: 'system', id: 'subspace/providerSetupSession' },
+    actor: { type: 'system', id: 'provider_setup' },
     context: { ip: '' }
   });
 });
@@ -29,7 +29,7 @@ beforeEach(() => {
 describe('getSubspaceSystemProviderEventBase', () => {
   it('combines the Metorial instance with a system audit scope', async () => {
     let eventBase = await getSubspaceSystemProviderEventBase({
-      job: 'subspace/providerSetupSession',
+      job: 'provider_setup',
       instanceOid: 3n
     });
 
@@ -38,7 +38,7 @@ describe('getSubspaceSystemProviderEventBase', () => {
       auditScope: {
         organizationOid: 1n,
         instanceOid: 3n,
-        actor: { type: 'system', id: 'subspace/providerSetupSession' }
+        actor: { type: 'system', id: 'provider_setup' }
       }
     });
   });
@@ -46,7 +46,7 @@ describe('getSubspaceSystemProviderEventBase', () => {
   it('rejects event bases that cannot be tied to an instance', async () => {
     await expect(
       getSubspaceSystemProviderEventBase({
-        job: 'subspace/providerSetupSession',
+        job: 'provider_setup',
         instanceOid: null
       })
     ).rejects.toThrow('Cannot create provider Fabric event without an instance');

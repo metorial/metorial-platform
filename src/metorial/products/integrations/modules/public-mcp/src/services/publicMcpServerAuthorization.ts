@@ -367,7 +367,7 @@ class publicMcpServerAuthorizationServiceImpl {
     }
 
     let eventBase = await getSubspaceSystemProviderEventBase({
-      job: 'subspace/publicMcpAuthorization',
+      job: 'public_mcp_authorization',
       instanceOid: server.instanceOid
     });
     await Fabric.fire('provider.public_mcp_grant.created:before', {

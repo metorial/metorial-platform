@@ -1,9 +1,10 @@
+import type { SystemActorKey } from '@metorial/audit-scope';
 import type { ProviderEventBase } from '@metorial/fabric';
 import { metorialDb } from './metorialDb';
 import { getSubspaceSystemAuditScope } from './systemAuditScope';
 
 export let getSubspaceSystemProviderEventBase = async (d: {
-  job: string;
+  job: SystemActorKey;
   instanceOid: bigint | null;
   metadata?: Record<string, string | number | boolean | null>;
 }): Promise<ProviderEventBase> => {

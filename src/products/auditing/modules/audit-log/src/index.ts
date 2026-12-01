@@ -1,7 +1,10 @@
 import { combineQueueProcessors } from '@metorial/queue';
-import { auditLogCleanupQueueProcessor } from './queues';
+import { auditLogCleanupQueueProcessor, systemActorBackfillQueueProcessors } from './queues';
 
 export * from './queues';
 export * from './services';
 
-export let auditLogQueueProcessor = combineQueueProcessors([auditLogCleanupQueueProcessor]);
+export let auditLogQueueProcessor = combineQueueProcessors([
+  auditLogCleanupQueueProcessor,
+  systemActorBackfillQueueProcessors
+]);

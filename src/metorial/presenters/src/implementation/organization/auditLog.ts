@@ -38,6 +38,11 @@ let presentActorRecord = (
         name: string;
         identifier: string;
       }
+    | {
+        object: 'system_actor';
+        key: string;
+        name: string;
+      }
     | undefined
 ) => {
   if (!record) return null;
@@ -70,6 +75,14 @@ let presentActorRecord = (
       type: record.type,
       name: record.name,
       identifier: record.identifier
+    };
+  }
+
+  if (record.object == 'system_actor') {
+    return {
+      object: record.object,
+      id: record.key,
+      name: record.name
     };
   }
 
