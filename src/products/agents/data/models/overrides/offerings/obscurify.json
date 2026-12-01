@@ -5,5 +5,12 @@
     "reason": "HF repo meta-llama/Llama-3.3-70B-Instruct is this exact model; Obscurify's discount pricing explains the outlier.",
     "by": "agent",
     "at": "2026-11-14"
+  },
+  "z-ai/glm-5.3": {
+    "decision": "link",
+    "model": "zhipu/glm-5.3",
+    "reason": "Offering name, text-only input/output and 1M context window match GLM-5.3 (753B MoE from Z.ai, Aug 14 2026) exactly. The below-median price is a vendor-side discount, not evidence of a different model.",
+    "by": "agent",
+    "at": "2026-12-01"
   }
 }

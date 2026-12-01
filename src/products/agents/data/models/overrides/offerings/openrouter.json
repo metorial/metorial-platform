@@ -13,6 +13,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "amazon/ergo-1.0": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "OpenRouter lists Amazon Ergo (canonical slug amazon/ergo-1.0-20261201, HF repo Amazon-FMR/Ergo), Amazon's first open-weight agentic reasoning model released today. The model index has no ergo entry yet.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "amazon/titan-embed-image-v1": {
     "decision": "defer",
     "until": "2026-12-12",
