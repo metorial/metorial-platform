@@ -18,6 +18,7 @@ import { discover } from '../src/manifest';
 import * as commands from '../src/process';
 import * as ports from '../src/ports';
 import { logMaxBytes } from '../src/daemon/home';
+import * as reload from '../src/daemon/reload';
 import { LogStore, replayLines } from '../src/daemon/logs';
 import { linksFor, WorkspaceRuntime } from '../src/daemon/runtime';
 import { delay } from '../src/process';
@@ -617,6 +618,174 @@ describe('WorkspaceRuntime', () => {
     } finally {
       check.mockRestore();
       await runtime.stop();
+    }
+  });
+
+  test('restarting a unit re-reads definitions so it picks up changed env', async () => {
+    let { runtime, project, logs } = await build();
+    await runtime.start({ noDocker: true, noPrepare: true, noProxy: true });
+
+    let manifest = (value: string) =>
+      [
+        "name='api'",
+        '[run.dev]',
+        `command='echo "foo=$FOO"; exec sleep 300'`,
+        '[run.dev.env]',
+        `FOO='${value}'`
+      ].join('\n');
+    let output = () => logs.query({ units: ['api'] }).map(line => line.text);
+
+    try {
+      writeManifest(join(project.root, 'api'), manifest('one'));
+      await runtime.reloadDefinitions();
+      await until(() => output().includes('foo=one'), 'first value');
+
+      writeManifest(join(project.root, 'api'), manifest('two'));
+      await runtime.restartUnit('api');
+
+      await until(() => output().includes('foo=two'), 'restart with the new env');
+      expect(runtime.info().units.find(unit => unit.name === 'api')!.state).toBe('running');
+    } finally {
+      await runtime.stop();
+    }
+  }, 30_000);
+
+  test('restarting a unit falls back to the previous definition when the reload fails', async () => {
+    let { runtime, logs } = await build();
+    await runtime.start({ noDocker: true, noPrepare: true, noProxy: true });
+    let selection = spyOn(dev, 'selection').mockRejectedValue(new Error('half written'));
+    let delays = reload.reloadRetryDelays.splice(0);
+
+    try {
+      let before = runtime.info().units.find(unit => unit.name === 'api')!.pid;
+      await runtime.restartUnit('api');
+      await until(() => {
+        let pid = runtime.info().units.find(unit => unit.name === 'api')!.pid;
+
+        return !!pid && pid !== before;
+      }, 'restart with the previous definition');
+
+      expect(
+        logs
+          .query({ units: ['api'] })
+          .some(line => line.text.includes('restarting with the previous ones: half written'))
+      ).toBe(true);
+    } finally {
+      selection.mockRestore();
+      reload.reloadRetryDelays.push(...delays);
+      await runtime.stop();
+    }
+  }, 30_000);
+
+  test('retries a failed reload until it recovers and reports it as stale meanwhile', async () => {
+    let { runtime, logs } = await build();
+    await runtime.start({ noDocker: true, noPrepare: true, noProxy: true });
+    let selection = spyOn(dev, 'selection').mockRejectedValueOnce(new Error('half written'));
+    let delays = reload.reloadRetryDelays.splice(0, reload.reloadRetryDelays.length, 100);
+
+    try {
+      let result = await runtime.reloadDefinitions();
+
+      expect(result.failed).toBe('half written');
+      expect(runtime.info().definitionsStale).toBe('half written');
+
+      await until(() => runtime.info().definitionsStale === undefined, 'recovery');
+      expect(
+        logs
+          .query({ units: ['control'] })
+          .some(line => line.text.includes('retrying the definition reload in 0.1s'))
+      ).toBe(true);
+    } finally {
+      selection.mockRestore();
+      reload.reloadRetryDelays.splice(0, reload.reloadRetryDelays.length, ...delays);
+      await runtime.stop();
+    }
+  }, 30_000);
+
+  test('stops retrying after the last delay and clears the stale state on stop', async () => {
+    let { runtime, logs } = await build();
+    await runtime.start({ noDocker: true, noPrepare: true, noProxy: true });
+    let selection = spyOn(dev, 'selection').mockRejectedValue(new Error('still broken'));
+    let delays = reload.reloadRetryDelays.splice(0, reload.reloadRetryDelays.length, 50);
+
+    try {
+      await runtime.reloadDefinitions();
+
+      await until(
+        () =>
+          logs
+            .query({ units: ['control'] })
+            .some(line => line.text.includes('stay stale until a definition file changes')),
+        'giving up'
+      );
+      expect(selection.mock.calls.length).toBe(2);
+      expect(runtime.info().definitionsStale).toBe('still broken');
+
+      await runtime.stop();
+      expect(runtime.info().definitionsStale).toBeUndefined();
+    } finally {
+      selection.mockRestore();
+      reload.reloadRetryDelays.splice(0, reload.reloadRetryDelays.length, ...delays);
+      await runtime.stop();
+    }
+  }, 30_000);
+});
+
+describe('definition watching', () => {
+  let stops: (() => void)[] = [];
+  let nextChange = (targets: reload.WatchTarget[]) =>
+    new Promise<string>(resolve => {
+      let stop = reload.watchDefinitions(
+        targets,
+        file => {
+          stop();
+          resolve(file);
+        },
+        20
+      );
+      stops.push(stop);
+    });
+
+  test('watches the presets of the checkout being watched and its env.json', () => {
+    for (let kind of ['oss', 'enterprise'] as const) {
+      let project = checkout(kind);
+      let targets = reload.watchTargets(project, []);
+      let presets = join(project.oss, 'src', 'platform', 'packages', 'control', 'src');
+
+      expect(targets.map(target => target.directory)).toEqual([presets, project.root]);
+      expect(targets[0]!.accepts('presets/env.ts')).toBe(true);
+      expect(targets[0]!.accepts('notes.md')).toBe(false);
+      expect(targets[1]).toMatchObject({ recursive: false });
+      expect(targets[1]!.accepts('env.json')).toBe(true);
+      expect(targets[1]!.accepts('package.json')).toBe(false);
+    }
+  });
+
+  test('reports edits to presets and env.json but not unrelated files', async () => {
+    let project = checkout('enterprise');
+    let presets = join(
+      project.oss,
+      'src',
+      'platform',
+      'packages',
+      'control',
+      'src',
+      'presets'
+    );
+    mkdirSync(presets, { recursive: true });
+    let targets = reload.watchTargets(project, []);
+
+    try {
+      let changed = nextChange(targets);
+      writeFileSync(join(project.root, 'README.md'), 'ignored');
+      writeFileSync(join(presets, 'env.ts'), 'export let a = 1;');
+      expect(await changed).toBe(join(presets, 'env.ts'));
+
+      changed = nextChange(targets);
+      writeFileSync(join(project.root, 'env.json'), '{}');
+      expect(await changed).toBe(join(project.root, 'env.json'));
+    } finally {
+      for (let stop of stops.splice(0)) stop();
     }
   });
 });

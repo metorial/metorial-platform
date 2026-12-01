@@ -15,7 +15,13 @@ import { delay } from '../process';
 import { join, relative } from 'node:path';
 import { existsSync } from 'node:fs';
 import { paths, uiPort } from './home';
-import { jobKinds, type JobKind, type UnitInfo, type WorkspaceInfo } from './types';
+import {
+  jobKinds,
+  type JobKind,
+  type ReloadResult,
+  type UnitInfo,
+  type WorkspaceInfo
+} from './types';
 import { logFileName, replayLines, type LogLine } from './logs';
 import { definitions, hostAlias, parseStackMode, planStack, stackRunId } from '../stack/plan';
 import { discover } from '../manifest';
@@ -248,6 +254,14 @@ let status = async (args: DaemonArgs) => {
   console.log(
     `${info.kind === 'stack' ? 'stack' : 'workspace'} ${info.id} (${info.branch})  ${paint(info.phase === 'running' ? 32 : 33, info.phase, color)}${info.error ? `  ${info.error}` : ''}`
   );
+  if (info.definitionsStale)
+    console.log(
+      paint(
+        33,
+        `  definitions stale, still running the previous ones: ${info.definitionsStale}`,
+        color
+      )
+    );
   for (let link of info.links) console.log(`  ${link.label.padEnd(14)} ${link.url}`);
   console.log(`  ${'Control UI'.padEnd(14)} ${client.uiUrl()}`);
   if (info.units.length) console.log(`\n${table(unitRows(info, color))}`);
@@ -301,6 +315,33 @@ let restart = async (args: DaemonArgs) => {
     await client.api(path(id, `/units/${encodeURIComponent(unit)}/restart`), 'POST');
     console.log(`restarted ${unit}`);
   }
+};
+
+let reload = async (args: DaemonArgs) => {
+  await client.ensureDaemon();
+  let id = await workspaceId(args);
+  let result = await client.api<ReloadResult>(path(id, '/reload'), 'POST');
+  if (args.flags.has('json')) return console.log(JSON.stringify(result, null, 2));
+
+  if (result.failed) {
+    console.error(
+      `definition reload failed, keeping the running configuration: ${result.failed}`
+    );
+    process.exitCode = 1;
+
+    return;
+  }
+
+  let summary = [
+    result.restarted.length && `restarted ${result.restarted.join(', ')}`,
+    result.started.length && `started ${result.started.join(', ')}`,
+    result.removed.length && `stopped ${result.removed.join(', ')}`
+  ].filter(Boolean);
+  console.log(
+    summary.length
+      ? `definitions reloaded: ${summary.join('; ')}`
+      : 'definitions are up to date'
+  );
 };
 
 let logs = async (args: DaemonArgs) => {
@@ -917,6 +958,8 @@ export let dispatch = async (
       return status(args);
     case 'restart':
       return restart(args);
+    case 'reload':
+      return reload(args);
     case 'logs':
       return logs(args);
     case 'tui':

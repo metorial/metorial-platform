@@ -51,6 +51,14 @@ export interface WorkspaceInfo {
   jobs: JobInfo[];
   links: LinkInfo[];
   devLogin?: string;
+  definitionsStale?: string;
+}
+
+export interface ReloadResult {
+  restarted: string[];
+  started: string[];
+  removed: string[];
+  failed?: string;
 }
 
 export interface StartOptions {

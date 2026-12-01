@@ -1,5 +1,12 @@
 import type { LogStore } from './logs';
-import type { JobInfo, JobKind, Phase, StartOptions, WorkspaceInfo } from './types';
+import type {
+  JobInfo,
+  JobKind,
+  Phase,
+  ReloadResult,
+  StartOptions,
+  WorkspaceInfo
+} from './types';
 import type { ProjectRoot, WorkspaceMetadata, Environment } from '../types';
 
 export interface Runtime {
@@ -18,6 +25,7 @@ export interface Runtime {
   restartUnit(name: string): Promise<void>;
   stopServiceUnit(name: string): Promise<void>;
   startServiceUnit(name: string): Promise<void | unknown>;
+  reloadDefinitions?(): Promise<ReloadResult>;
   runJob(kind: JobKind, selectors?: string[]): JobInfo;
   shellContext(unit?: string): { cwd: string; env: Environment };
   shutdown(): Promise<void>;

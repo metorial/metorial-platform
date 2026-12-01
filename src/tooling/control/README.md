@@ -70,6 +70,7 @@ bun run control status          # units of this workspace
 bun run control logs -f api     # plain log list; a TUI on a terminal unless piped
 bun run control tui             # log TUI
 bun run control restart api     # one unit (infra included); no argument restarts the workspace
+bun run control reload          # re-read manifests, presets and env.json; restarts services whose definition changed
 bun run control job db:push     # db:generate | db:push | db:migrate | prepare
 bun run control open mail       # dashboard, mail, any declared link, or the web UI
 bun run control sh api          # shell with the environment of a unit
