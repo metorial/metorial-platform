@@ -168,18 +168,27 @@ describe('module-agent-tracking-query member insights', () => {
     expect(byEmail(withoutInactive)[emails.idle]).toBeUndefined();
   });
 
-  it('recommends standard for a low-usage premium seat, with low confidence on so little data', async () => {
+  it('counts the days of a premium seat, and recommends standard with low confidence only when list prices are known', async () => {
     let insights = await read({
       include: ['seat'],
       thresholds: { seatUsageMaxMicros: 1_000_000_000 }
     });
     let { [emails.heavy]: heavy, [emails.light]: light } = byEmail(insights);
 
-    expect(heavy!.flags).toEqual(['low_usage_seat']);
-    expect(heavy!.seat).toMatchObject({
-      seat: 'premium',
-      recommendation: { action: 'move_to_standard', confidence: 'low' }
-    });
+    if (catalog.present) {
+      expect(heavy!.flags).toEqual(['low_usage_seat']);
+      expect(heavy!.seat).toMatchObject({
+        seat: 'premium',
+        recommendation: { action: 'move_to_standard', confidence: 'low' }
+      });
+    } else {
+      expect(heavy!.flags).toEqual([]);
+      expect(heavy!.seat).toMatchObject({
+        seat: 'premium',
+        listPriceMicros: null,
+        recommendation: null
+      });
+    }
     for (let days of [heavy!.seat!.usageDays, heavy!.seat!.reportingDays]) {
       expect(days).toBeGreaterThanOrEqual(1);
       expect(days).toBeLessThanOrEqual(2);

@@ -26,6 +26,7 @@ vi.mock('@metorial/db', async () => {
   );
 });
 vi.mock('@metorial/fabric', async () => (await import('./_mocks')).fabricModule);
+vi.mock('@metorial/lock', async () => (await import('./_mocks')).lockModule);
 vi.mock(
   '@metorial/module-agent-tracking-sync',
   async () => (await import('./_mocks')).syncModule
@@ -466,6 +467,63 @@ describe('agentTrackingIngestSourceService', () => {
       mocks.enabled.value = false;
 
       await expectServiceError(rotate(), 'Agent tracking is not configured.');
+      expect(mocks.agentTracking.ingestSource.rotate).not.toHaveBeenCalled();
+    });
+
+    it('lets only one of two overlapping rotations reach the service', async () => {
+      let stored = createRecord();
+      vi.mocked(db.agentTrackingIngestSource.findUniqueOrThrow).mockImplementation(
+        async () => stored as any
+      );
+      vi.mocked(db.agentTrackingIngestSource.updateMany).mockImplementation(
+        async ({ data }: any) => {
+          stored = { ...stored, ...data, updatedAt: new Date('2026-11-18T12:00:00Z') };
+          return { count: 1 };
+        }
+      );
+
+      let loaded = createRecord();
+      let [first, second] = await Promise.allSettled([rotate(loaded), rotate(loaded)]);
+
+      expect(first).toMatchObject({ status: 'fulfilled', value: { secret: rotatedSecret } });
+      expect(second).toMatchObject({
+        status: 'rejected',
+        reason: { data: { status: 409, code: 'conflict' } }
+      });
+      expect(mocks.agentTracking.ingestSource.rotate).toHaveBeenCalledTimes(1);
+      expect(db.agentTrackingIngestSource.updateMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a rotation that cannot get the lock in time as a conflict', async () => {
+      mocks.lockContended.value = true;
+
+      await expect(rotate()).rejects.toMatchObject({
+        data: { status: 409, code: 'conflict' }
+      });
+      expect(mocks.fire).not.toHaveBeenCalled();
+      expect(mocks.agentTracking.ingestSource.rotate).not.toHaveBeenCalled();
+    });
+
+    it('refuses a key that was rotated after the caller loaded it', async () => {
+      vi.mocked(db.agentTrackingIngestSource.findUniqueOrThrow).mockResolvedValueOnce(
+        createRecord({ updatedAt: new Date('2026-11-18T12:00:00Z') }) as any
+      );
+
+      await expectServiceError(
+        rotate(),
+        'This ingestion key was rotated by another request at the same time.'
+      );
+      expect(mocks.fire).not.toHaveBeenCalled();
+      expect(mocks.agentTracking.ingestSource.rotate).not.toHaveBeenCalled();
+      expect(db.agentTrackingIngestSource.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses a key that was revoked after the caller loaded it', async () => {
+      vi.mocked(db.agentTrackingIngestSource.findUniqueOrThrow).mockResolvedValueOnce(
+        createRecord({ status: 'revoked', revokedAt: new Date() }) as any
+      );
+
+      await expectServiceError(rotate(), 'A revoked ingestion key cannot be rotated.');
       expect(mocks.agentTracking.ingestSource.rotate).not.toHaveBeenCalled();
     });
 

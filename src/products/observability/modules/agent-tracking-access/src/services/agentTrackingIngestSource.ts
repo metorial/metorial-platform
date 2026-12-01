@@ -1,4 +1,10 @@
-import { notFoundError, preconditionFailedError, ServiceError } from '@lowerdeck/error';
+import {
+  conflictError,
+  notFoundError,
+  preconditionFailedError,
+  ServiceError
+} from '@lowerdeck/error';
+import { LockAcquisitionError } from '@lowerdeck/lock';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import { UnifiedApiKey } from '@metorial/api-keys';
@@ -15,6 +21,7 @@ import {
   type Project
 } from '@metorial/db';
 import { Fabric } from '@metorial/fabric';
+import { createLock } from '@metorial/lock';
 import {
   agentTrackingSyncService,
   getAgentTracking,
@@ -34,6 +41,7 @@ import { issueCallOpts, issueInScope } from '../lib/issue';
 let orphanRevokeCallOpts: AgentTrackingCallOpts = { timeoutMs: 3_000 };
 // No retry and a long timeout: the new secret is committed before the response, so a lost response loses it.
 let rotateCallOpts: AgentTrackingCallOpts = { timeoutMs: 15_000, retry: false };
+let rotateLockOpts = { durationMs: 30_000, acquisitionTimeoutMs: 20_000, retryCount: 100 };
 let lastUsedAtCallOpts: AgentTrackingCallOpts = {
   timeoutMs: 2_000,
   retry: false,
@@ -43,6 +51,8 @@ let lastUsedAtCallOpts: AgentTrackingCallOpts = {
 let ingestSourceInclude = {
   instance: { include: { organization: true } }
 } as const;
+
+let rotateLock = createLock({ name: 'agent-tracking/ingest-source/rotate' });
 
 type IngestSourceLastUse = {
   lastUsedAt: Date | null;
@@ -61,6 +71,14 @@ let lastUseOf = (lastUsedAt: Date | null): IngestSourceLastUse =>
 let cannotRotateRevokedError = () =>
   new ServiceError(
     preconditionFailedError({ message: 'A revoked ingestion key cannot be rotated.' })
+  );
+
+let rotatedConcurrentlyError = () =>
+  new ServiceError(
+    conflictError({
+      message: 'This ingestion key was rotated by another request at the same time.',
+      hint: 'Reload the key and rotate it again if you still need a new secret.'
+    })
   );
 
 class AgentTrackingIngestSourceServiceImpl {
@@ -216,46 +234,70 @@ class AgentTrackingIngestSourceServiceImpl {
     let agentTracking = requireAgentTracking();
     let ingestUrl = requireIngestUrl();
 
-    await Fabric.fire('agent_tracking.ingest_source.rotated:before', {
-      ingestSource: d.ingestSource,
-      auditScope: d.auditScope
-    });
+    // Each rotation replaces the secret the one before it returned, so a caller that loaded the
+    // key before another rotation finished must not rotate it again.
+    try {
+      return await rotateLock.usingLock(
+        d.ingestSource.id,
+        async () => {
+          let current = await db.agentTrackingIngestSource.findUniqueOrThrow({
+            where: { oid: d.ingestSource.oid }
+          });
+          if (current.status != 'active') throw cannotRotateRevokedError();
+          if (current.updatedAt.getTime() != d.ingestSource.updatedAt.getTime()) {
+            throw rotatedConcurrentlyError();
+          }
 
-    let rotated = await agentTracking.ingestSource.rotate(
-      {
-        organizationId: d.ingestSource.instance.organization.id,
-        ingestSourceId: d.ingestSource.serviceIngestSourceId
-      },
-      rotateCallOpts
-    );
+          await Fabric.fire('agent_tracking.ingest_source.rotated:before', {
+            ingestSource: d.ingestSource,
+            auditScope: d.auditScope
+          });
 
-    let ingestSource = await withTransaction(async db => {
-      let updated = await db.agentTrackingIngestSource.updateMany({
-        where: { oid: d.ingestSource.oid, status: 'active' },
-        data: { secretRedacted: UnifiedApiKey.redact(rotated.secret) }
-      });
-      if (!updated.count) throw cannotRotateRevokedError();
+          let rotated = await agentTracking.ingestSource.rotate(
+            {
+              organizationId: d.ingestSource.instance.organization.id,
+              ingestSourceId: d.ingestSource.serviceIngestSourceId
+            },
+            rotateCallOpts
+          );
 
-      let ingestSource = await db.agentTrackingIngestSource.findUniqueOrThrow({
-        where: { oid: d.ingestSource.oid },
-        include: ingestSourceInclude
-      });
+          let ingestSource = await withTransaction(async db => {
+            let updated = await db.agentTrackingIngestSource.updateMany({
+              where: { oid: d.ingestSource.oid, status: 'active' },
+              data: { secretRedacted: UnifiedApiKey.redact(rotated.secret) }
+            });
+            if (!updated.count) throw cannotRotateRevokedError();
 
-      await Fabric.fire('agent_tracking.ingest_source.rotated:after', {
-        ingestSource,
-        previousIngestSource: d.ingestSource,
-        auditScope: d.auditScope
-      });
+            let ingestSource = await db.agentTrackingIngestSource.findUniqueOrThrow({
+              where: { oid: d.ingestSource.oid },
+              include: ingestSourceInclude
+            });
 
-      return ingestSource;
-    });
+            await Fabric.fire('agent_tracking.ingest_source.rotated:after', {
+              ingestSource,
+              previousIngestSource: d.ingestSource,
+              auditScope: d.auditScope
+            });
 
-    return {
-      ingestSource,
-      secret: rotated.secret,
-      ingestUrl,
-      ...lastUseOf(rotated.lastUsedAt)
-    };
+            return ingestSource;
+          });
+
+          return {
+            ingestSource,
+            secret: rotated.secret,
+            ingestUrl,
+            ...lastUseOf(rotated.lastUsedAt)
+          };
+        },
+        rotateLockOpts
+      );
+    } catch (error) {
+      if (error instanceof LockAcquisitionError && error.isContention) {
+        throw rotatedConcurrentlyError();
+      }
+
+      throw error;
+    }
   }
 
   private async describe(ingestSources: IngestSourceRecord[]) {

@@ -153,7 +153,11 @@ class AgentTrackingMemberInsightServiceImpl {
     let dayQueries = seat
       ? memberUsageDaysQueries(
           resolved,
-          seatRecommendationCandidates(usage!, requests ?? null)
+          seatRecommendationCandidates({
+            usage: usage!,
+            requests: requests ?? null,
+            include: d.include
+          })
         )
       : [];
     let dayResults = await runUsageQueries(

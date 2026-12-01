@@ -218,6 +218,37 @@ describe('module-agent-tracking-access ingestion keys', () => {
     });
   }, 120_000);
 
+  it('lets only one of two concurrent rotations through', async () => {
+    let fixture = await loadOrganizationFixture(org.ids);
+    let created = await createIngestSource(fixture);
+
+    let results = await Promise.allSettled([
+      rotate(fixture, created.ingestSource),
+      rotate(fixture, created.ingestSource)
+    ]);
+
+    let rotations = results.flatMap(result =>
+      result.status == 'fulfilled' ? [result.value] : []
+    );
+    let failures = results.flatMap(result =>
+      result.status == 'rejected' ? [result.reason] : []
+    );
+    expect(rotations).toHaveLength(1);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toMatchObject({ data: { status: 409, code: 'conflict' } });
+
+    let rotated = rotations[0]!;
+    let row = await db.agentTrackingIngestSource.findUniqueOrThrow({
+      where: { id: created.ingestSource.id }
+    });
+    expect(row.secretRedacted.endsWith(rotated.secret.slice(-4))).toBe(true);
+    await expectIngested(
+      await sendClaudeCodeRequests({ ingestUrl: created.ingestUrl, secret: rotated.secret }, [
+        claudeRequest()
+      ])
+    );
+  }, 120_000);
+
   it('refuses to rotate a revoked key without touching its secret', async () => {
     let fixture = await loadOrganizationFixture(org.ids);
     let created = await createIngestSource(fixture);

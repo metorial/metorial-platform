@@ -439,8 +439,16 @@ let outdatedModelsOf = (
   return { byMember, models };
 };
 
-let usedSelectedModels = ([, , , , , models]: CompactRow) =>
-  !!models && (models[1] > 0 || !!models[0]);
+let usedSelectedModels = (usage: Cells) => {
+  let [costMicros, requests] = compactModels({ usage, cost: spendFiguresOf(usage).cost });
+  return requests > 0 || !!costMicros;
+};
+
+let listedUsageRows = (usage: UsageResult, include: MemberInsightsGroup[]) =>
+  usage.rows.filter(
+    row =>
+      typeof row.user == 'string' && (!include.includes('models') || usedSelectedModels(row))
+  );
 
 let lastActivityByMember = (result: UsageResult) =>
   new Map(
@@ -451,23 +459,23 @@ let lastActivityByMember = (result: UsageResult) =>
     )
   );
 
-export let seatRecommendationCandidates = (
-  usage: UsageResult,
-  requests: UsageResult | null
-) => {
-  let listPrices = new Map(
-    usage.rows.flatMap(row =>
-      typeof row.user == 'string'
-        ? [[row.user, spendFiguresOf(row).cost.listPriceMicros ?? Infinity] as const]
-        : []
-    )
-  );
-  let listPriceOf = (id: string) => listPrices.get(id) ?? 0;
+export let seatRecommendationCandidates = (d: {
+  usage: UsageResult;
+  requests: UsageResult | null;
+  include: MemberInsightsGroup[];
+}) => {
+  let counts = requestCountsByMember(d.requests);
 
-  return [...requestCountsByMember(requests)]
-    .filter(([, counts]) => seatOf(counts)[0] == downgradableSeat)
-    .map(([id]) => id)
-    .sort((a, b) => listPriceOf(a) - listPriceOf(b) || byText(a, b));
+  return listedUsageRows(d.usage, d.include)
+    .flatMap(row => {
+      let id = row.user as string;
+      let memberCounts = counts.get(id);
+      if (!memberCounts || seatOf(memberCounts)[0] != downgradableSeat) return [];
+
+      return [{ id, listPrice: spendFiguresOf(row).cost.listPriceMicros ?? Infinity }];
+    })
+    .sort((a, b) => a.listPrice - b.listPrice || byText(a.id, b.id))
+    .map(candidate => candidate.id);
 };
 
 let usageDaysByMember = (results: UsageResult[]) => {
@@ -547,10 +555,9 @@ export let buildMemberInsights = (d: {
     ];
   };
 
-  let rows = d.usage.rows.flatMap(usage =>
-    typeof usage.user == 'string' ? [rowOf(usage.user, usage)] : []
+  let rows = listedUsageRows(d.usage, d.include).map(usage =>
+    rowOf(usage.user as string, usage)
   );
-  if (has('models')) rows = rows.filter(usedSelectedModels);
 
   let inactiveCut = false;
   if (d.inactive) {

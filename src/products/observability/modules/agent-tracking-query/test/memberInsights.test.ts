@@ -1139,6 +1139,43 @@ describe('member insights seat recommendations', () => {
     expect(dayQueryIds()).toEqual([['aten_ada', 'aten_bob', 'aten_cat']]);
   });
 
+  it('counts days only for members it lists, so unlisted premium seats take no room', async () => {
+    let unlisted = Array.from(
+      { length: 400 },
+      (_, index) => `aten_unlisted_${String(index).padStart(3, '0')}`
+    );
+    answer({
+      usage: [usageRow('aten_listed', 50)],
+      requests: [...unlisted, 'aten_listed'].map(user => seatRow(user, 'premium')),
+      usageDays: [...unlisted, 'aten_listed'].flatMap(user => daysOf(user, [10, 20, 30]))
+    });
+
+    let result = await read({
+      include: ['seat'],
+      range: { from: new Date('2026-04-02T00:00:00Z'), to: june.to },
+      thresholds
+    });
+
+    expect(dayQueryIds()).toEqual([['aten_listed']]);
+    expect(result.list.items.map(item => [item.id, item.seat?.usageDays])).toEqual([
+      ['aten_listed', 3]
+    ]);
+  });
+
+  it('counts days only for members who used the selected models when models are asked for', async () => {
+    answer({
+      usage: [
+        usageRow('aten_ada', 5, { models_cost: 1, models_requests: 2 }),
+        usageRow('aten_bob', 1, { models_cost: 0, models_requests: 0 })
+      ],
+      requests: ['aten_ada', 'aten_bob'].map(user => seatRow(user, 'premium'))
+    });
+
+    await read({ include: ['models', 'seat'], modelIds: ['claude-sonnet-4-5'], range: june });
+
+    expect(dayQueryIds()).toEqual([['aten_ada']]);
+  });
+
   it('keeps every count of days under the group cap, lowest usage first, the same every time', async () => {
     let users = Array.from(
       { length: 400 },

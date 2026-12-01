@@ -7440,6 +7440,7 @@
       "version": "1.0.0",
       "dependencies": {
         "@lowerdeck/error": "workspace:2.0.0",
+        "@lowerdeck/lock": "workspace:2.0.0",
         "@lowerdeck/pagination": "workspace:2.0.0",
         "@lowerdeck/service": "workspace:2.0.0",
         "@metorial/api-keys": "^1.0.0",
@@ -7447,6 +7448,7 @@
         "@metorial/cron": "^1.0.0",
         "@metorial/db": "^1.0.0",
         "@metorial/fabric": "^1.0.0",
+        "@metorial/lock": "^1.0.0",
         "@metorial/module-agent-tracking-sync": "workspace:*",
         "@metorial/queue": "^1.0.0",
         "@metorial/settings": "workspace:*",

@@ -1,4 +1,4 @@
-import { eventually, uniqueId, useOrganization } from '@metorial/e2e';
+import { eventually, uniqueEmail, uniqueId, useOrganization } from '@metorial/e2e';
 import {
   agentTracking,
   createConsumer,
@@ -6,9 +6,9 @@ import {
   storedLinks,
   trackedConsumer,
   trackedInstance,
-  trackedOrganization,
-  useAgentTrackingFlag
+  trackedOrganization
 } from '@metorial/agent-tracking-e2e';
+import { ID } from '@metorial/db';
 import { db, loadOrganizationFixture, type OrganizationFixture } from '@metorial/e2e/db';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { agentTrackingSettingsService, withInstanceScope } from '../src';
@@ -84,7 +84,6 @@ let waitForRosterBackfill = (organizationId: string, startedAfter: Date) =>
 
 describe('module-agent-tracking-sync reconcile of members and agents', () => {
   let org = useOrganization();
-  let flag = useAgentTrackingFlag();
 
   beforeAll(async () => {
     let issuedAt = new Date();
@@ -96,12 +95,15 @@ describe('module-agent-tracking-sync reconcile of members and agents', () => {
   it('creates a member whose sync never reached agent tracking', async () => {
     let fixture = await loadOrganizationFixture(org.ids);
 
-    flag.turnOff();
-    let consumer = await createConsumer(fixture);
-    await eventually(
-      async () => expect(flag.checksFor(org.ids.organizationId)).toBeGreaterThan(0),
-      waitOptions
-    );
+    // Written without the consumer services, so no lifecycle event or queue job syncs it.
+    let consumer = await db.consumer.create({
+      data: {
+        id: await ID.generateId('consumer'),
+        name: 'E2E Member',
+        email: uniqueEmail('agent-tracking-reconcile'),
+        organizationOid: fixture.organization.oid
+      }
+    });
     await expect(trackedConsumer(org.ids, consumer.id)).rejects.toMatchObject({
       data: { status: 404 }
     });
