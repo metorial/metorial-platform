@@ -23,7 +23,7 @@ export let tombstoneDeletionHandler = defineDeletionHandler({
   run: async ({ deletion, organization }) => {
     let auditScope = createSystemAuditScope({
       organization,
-      job: 'resource_deletion.tombstone',
+      job: 'resource_deletion',
       metadata: { resourceDeletionId: deletion.id }
     });
 
