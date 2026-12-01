@@ -18,7 +18,8 @@ import { convertSkillDestinationRowsToManifestPaths } from './sync/_lib/rowPaths
 let pageSize = 500;
 let fileLookupChunkSize = 1_000;
 
-let migrateStorageJob = 'skill_destination_storage_migration';
+let migrateStorageQueuePrefix = 'cargo/skill/destination/migrate-storage';
+let migrateStorageActor = 'skill_destination_storage_migration' as const;
 
 let activeSyncStatuses = ['pending', 'processing', 'waiting_for_review'] as const;
 
@@ -206,7 +207,7 @@ export let migrateSkillDestinationToManifest = async (d: {
         auditScope: createSystemAuditScope({
           organization: { oid: owner.organizationOid },
           instance: { oid: owner.instanceOid },
-          job: migrateStorageJob,
+          job: migrateStorageActor,
           metadata: { requestedBy: d.requestedBy }
         }),
         skillDestination: migrated,
@@ -236,7 +237,7 @@ export let migrateSkillDestinationToManifest = async (d: {
 };
 
 export let skillDestinationMigrateStorageCron = createCron(
-  { name: `${migrateStorageJob}/cron`, cron: '*/15 * * * *' },
+  { name: `${migrateStorageQueuePrefix}/cron`, cron: '*/15 * * * *' },
   async () => {
     if (!env.skillSync.SKILL_SYNC_RECONCILER_CRONS_ENABLED) return;
     await skillDestinationMigrateStorageManyQueue.add({});
@@ -247,7 +248,7 @@ export let skillDestinationMigrateStorageManyQueue = createQueue<{
   cursor?: string;
   organizationOid?: string;
 }>({
-  name: `${migrateStorageJob}/many`,
+  name: `${migrateStorageQueuePrefix}/many`,
   workerOpts: { concurrency: 1 }
 });
 
@@ -320,7 +321,7 @@ export let skillDestinationMigrateStorageSingleQueue = createQueue<{
   requestedBy: 'cron' | 'ops';
   skipDemoted?: boolean;
 }>({
-  name: `${migrateStorageJob}/single`,
+  name: `${migrateStorageQueuePrefix}/single`,
   workerOpts: { concurrency: 5, limiter: { max: 10, duration: 1000 } }
 });
 

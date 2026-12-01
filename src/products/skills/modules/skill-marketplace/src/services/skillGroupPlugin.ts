@@ -16,7 +16,7 @@ import {
 import { enqueueSkillPluginLifecycle } from '../queues/lifecycle/skillPlugin';
 import { type SkillPluginRecord, skillPluginInclude, skillPluginService } from './skillPlugin';
 
-let archiveJob = 'skill_group_plugin_lifecycle';
+let archiveJob = 'skill_group_plugin_lifecycle' as const;
 let maxSkillGroupMatches = 5;
 
 class SkillGroupPluginServiceImpl {
