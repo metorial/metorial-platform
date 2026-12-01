@@ -2,7 +2,7 @@ import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { agentTrackingMemberInsightService } from '../src/services/agentTrackingMemberInsight';
-import { buildMemberInsights } from '../src/lib/memberInsights';
+import { buildMemberInsights, expandMemberInsights } from '../src/lib/memberInsights';
 import { maxConsumerLookups } from '../src/lib/members';
 import { maxInsightMembers } from '../src/lib/queries';
 import { resolveRange } from '../src/lib/range';
@@ -31,7 +31,8 @@ type Answers = {
   requests?: Rows;
   requestTotals?: Record<string, unknown>;
   outdated?: Rows;
-  truncated?: 'usage' | 'sessions' | 'requests' | 'outdated';
+  usageDays?: Rows;
+  truncated?: 'usage' | 'sessions' | 'requests' | 'outdated' | 'days';
   usageWarnings?: { code: string }[];
 };
 
@@ -70,9 +71,11 @@ let kindOf = (query: any) =>
     ? 'sessions'
     : query.dataset == 'requests'
       ? 'requests'
-      : query.dimensions.length > 1
-        ? 'outdated'
-        : 'usage';
+      : query.dimensions.includes('time.day')
+        ? 'days'
+        : query.dimensions.length > 1
+          ? 'outdated'
+          : 'usage';
 
 let answer = (answers: Answers = {}) => {
   rpc.handlers['entity:list'] = ({ ids }) => ({
@@ -160,6 +163,11 @@ let answer = (answers: Answers = {}) => {
         },
         meta
       };
+    }
+    if (kind == 'days') {
+      let ids: string[] = query.where.and[1].value;
+      let rows = (answers.usageDays ?? []).filter(row => ids.includes(row.user as string));
+      return { rows, meta };
     }
 
     return {
@@ -706,16 +714,27 @@ describe('member insights cache, limits and access', () => {
   });
 
   it('says when any result set was capped', async () => {
+    let include: MemberInsightsGroup[] = ['practices', 'seat'];
+
     for (let kind of ['usage', 'sessions', 'requests', 'outdated'] as const) {
       resetMocks();
       answer({ truncated: kind });
 
-      expect((await read({ include: ['practices'] })).truncated, kind).toBe(true);
+      expect((await read({ include })).truncated, kind).toBe(true);
     }
 
     resetMocks();
     answer();
-    expect((await read({ include: ['practices'] })).truncated).toBe(false);
+    expect((await read({ include })).truncated).toBe(false);
+  });
+
+  it('never calls the list incomplete for a capped count of usage days', async () => {
+    answer({ truncated: 'days' });
+
+    let result = await read({ include: ['seat'] });
+
+    expect(queriesOf('days')).toHaveLength(1);
+    expect(result.truncated).toBe(false);
   });
 
   it('refuses practices and seat over more than 90 days, before asking', async () => {
@@ -997,7 +1016,209 @@ describe('member insights practices and seats', () => {
   });
 });
 
+describe('member insights seat recommendations', () => {
+  let june = { from: new Date('2026-06-01T00:00:00Z'), to: new Date('2026-07-01T00:00:00Z') };
+
+  let thresholds = { seatUsageMaxMicros: 1000 * dollar };
+
+  let seatRow = (user: string, seat: string | null) => ({
+    user,
+    'billing.seat': seat,
+    'billing.plan': 'team',
+    requests: 3
+  });
+
+  let daysOf = (user: string, days: number[]) =>
+    days.map(day => ({
+      user,
+      'time.day': `2026-06-${String(day).padStart(2, '0')}T00:00:00.000Z`,
+      requests: 1
+    }));
+
+  let recommendations = (result: Awaited<ReturnType<typeof read>>) =>
+    Object.fromEntries(result.list.items.map(item => [item.id, item.seat?.recommendation]));
+
+  let dayQueryIds = () => queriesOf('days').map(query => query.where.and[1].value);
+
+  beforeEach(() => {
+    resetMocks();
+    answer({
+      usage: ['ada', 'bob', 'cat', 'dan', 'eve'].map(name => usageRow(`aten_${name}`, 1)),
+      requests: [
+        seatRow('aten_ada', 'premium'),
+        seatRow('aten_bob', 'premium'),
+        seatRow('aten_cat', 'premium'),
+        seatRow('aten_dan', 'standard'),
+        seatRow('aten_eve', null)
+      ],
+      usageDays: [
+        ...daysOf('aten_ada', [5, 10, 15, 20, 25]),
+        ...daysOf('aten_bob', [20, 28]),
+        ...daysOf('aten_cat', [30]),
+        ...daysOf('aten_dan', [1, 2, 3, 4, 5, 6])
+      ]
+    });
+  });
+
+  it('moves a premium seat below the usage threshold to standard, as sure as its days allow', async () => {
+    let result = await read({ include: ['seat'], range: june, thresholds });
+    let byId = Object.fromEntries(result.list.items.map(item => [item.id, item.seat]));
+
+    expect(byId.aten_ada).toMatchObject({ usageDays: 5, reportingDays: 26 });
+    expect(byId.aten_bob).toMatchObject({ usageDays: 2, reportingDays: 11 });
+    expect(byId.aten_cat).toMatchObject({ usageDays: 1, reportingDays: 1 });
+    expect(byId.aten_dan).toMatchObject({ usageDays: null, reportingDays: null });
+    expect(byId.aten_eve).toMatchObject({ seat: null, usageDays: null, reportingDays: null });
+    expect(recommendations(result)).toEqual({
+      aten_ada: { action: 'move_to_standard', confidence: 'high' },
+      aten_bob: { action: 'move_to_standard', confidence: 'medium' },
+      aten_cat: { action: 'move_to_standard', confidence: 'low' },
+      aten_dan: null,
+      aten_eve: null
+    });
+  });
+
+  it('needs both the reporting days and the usage days of a confidence level', async () => {
+    let cases = [
+      ['aten_r21_u5', 21, 5, 'high'],
+      ['aten_r20_u5', 20, 5, 'medium'],
+      ['aten_r21_u4', 21, 4, 'medium'],
+      ['aten_r07_u7', 7, 7, 'medium'],
+      ['aten_r07_u2', 7, 2, 'medium'],
+      ['aten_r06_u2', 6, 2, 'low'],
+      ['aten_r07_u1', 7, 1, 'low']
+    ] as const;
+    answer({
+      usage: cases.map(([user]) => usageRow(user, 1)),
+      requests: cases.map(([user]) => seatRow(user, 'premium')),
+      usageDays: cases.flatMap(([user, reporting, used]) => {
+        let first = 31 - reporting;
+        return daysOf(user, [
+          first,
+          ...Array.from({ length: used - 1 }, (_, index) => 30 - index)
+        ]);
+      })
+    });
+
+    let result = await read({ include: ['seat'], range: june, thresholds });
+
+    for (let [user, reportingDays, usageDays, confidence] of cases) {
+      expect(result.list.items.find(item => item.id == user)!.seat, user).toMatchObject({
+        reportingDays,
+        usageDays,
+        recommendation: { confidence }
+      });
+    }
+  });
+
+  it('recommends nothing above the usage threshold or without one', async () => {
+    let above = await read({
+      include: ['seat'],
+      range: june,
+      thresholds: { seatUsageMaxMicros: 1 }
+    });
+    let unset = await read({ include: ['seat'], range: june });
+
+    for (let result of [above, unset]) {
+      expect(Object.values(recommendations(result)).every(item => item === null)).toBe(true);
+    }
+  });
+
+  it('counts days of usage only for premium seats, and only when seats are asked for', async () => {
+    await read({ include: ['practices'], range: june });
+    expect(queriesOf('days')).toHaveLength(0);
+
+    await read({ include: ['seat'], range: june });
+    let [days] = queriesOf('days');
+    expect(days).toMatchObject({
+      dataset: 'usage',
+      range: { from: june.from.toISOString(), to: june.to.toISOString() },
+      dimensions: ['user', 'time.day']
+    });
+    expect(days.where.and[0].or).toContainEqual({ field: 'requests', op: 'gt', value: 0 });
+    expect(dayQueryIds()).toEqual([['aten_ada', 'aten_bob', 'aten_cat']]);
+  });
+
+  it('keeps every count of days under the group cap, lowest usage first, the same every time', async () => {
+    let users = Array.from(
+      { length: 400 },
+      (_, index) => `aten_${String(index).padStart(3, '0')}`
+    );
+    let quarter = { from: new Date('2026-04-02T00:00:00Z'), to: june.to };
+    let answers = (order: 'asc' | 'desc') => ({
+      usage: users.map((user, index) => usageRow(user, index + 1)),
+      requests: (order == 'asc' ? users : [...users].reverse()).map(user =>
+        seatRow(user, 'premium')
+      ),
+      usageDays: users.flatMap(user => daysOf(user, [10, 20, 30]))
+    });
+
+    answer(answers('asc'));
+    let lowest = await read({
+      include: ['seat'],
+      range: quarter,
+      thresholds,
+      sort: 'seat_usage',
+      page: { order: 'asc', limit: 1 }
+    });
+    let highest = await read({
+      include: ['seat'],
+      range: quarter,
+      thresholds,
+      sort: 'seat_usage',
+      page: { order: 'desc', limit: 1 }
+    });
+    let counted = dayQueryIds();
+
+    expect(counted).toHaveLength(3);
+    for (let ids of counted) expect(ids.length * 91).toBeLessThanOrEqual(10_000);
+    expect(counted.flat()).toEqual(users.slice(0, counted.flat().length));
+
+    expect(lowest.list.items[0]).toMatchObject({
+      id: 'aten_000',
+      seat: { usageDays: 3, recommendation: { confidence: 'medium' } }
+    });
+    expect(highest.list.items[0]).toMatchObject({
+      id: 'aten_399',
+      seat: { usageDays: null, reportingDays: null, recommendation: { confidence: 'low' } }
+    });
+    expect(lowest.truncated).toBe(false);
+
+    resetMocks();
+    answer(answers('desc'));
+    await read({ include: ['seat'], range: quarter, thresholds });
+    expect(dayQueryIds()).toEqual(counted);
+  });
+});
+
 describe('member insights cache payload', () => {
+  it('reads a seat cached without day counts as not counted', () => {
+    let range = resolveRange({
+      preset: 'last_30_days',
+      from: null,
+      to: null,
+      timeZone: 'UTC'
+    });
+    let data = buildMemberInsights({
+      range,
+      now: new Date(),
+      include: ['seat'],
+      usage: { rows: [usageRow('aten_ada', 1)], totals: usageRow(null, 1) },
+      lastActivity: { rows: [] },
+      requests: null,
+      outdated: null,
+      usageDays: null,
+      inactive: null
+    });
+    let [row] = data.rows;
+    row![7] = row![7]!.slice(0, 2) as any;
+
+    expect(expandMemberInsights(data)[0]!.seat).toMatchObject({
+      usageDays: null,
+      reportingDays: null
+    });
+  });
+
   it('stays small for the largest list with every column group', () => {
     let models = Array.from({ length: 50 }, (_, index) => `claude-model-${index}-20250101`);
     let users = Array.from(
@@ -1050,6 +1271,18 @@ describe('member insights cache payload', () => {
           requests_fast: 12345,
           requests_with_speed: 12345
         }))
+      },
+      usageDays: {
+        memberIds: users,
+        results: [
+          {
+            rows: users.map(user => ({
+              user,
+              'time.day': '2026-11-01T00:00:00.000Z',
+              requests: 1
+            }))
+          }
+        ]
       },
       outdated: {
         rows: users.flatMap((user, index) =>

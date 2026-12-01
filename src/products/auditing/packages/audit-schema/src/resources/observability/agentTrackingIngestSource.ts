@@ -15,6 +15,7 @@ export let agentTrackingIngestSourceAuditResource = resource({
   presenter: undefined,
   actions: {
     create: true,
+    rotate: true,
     revoke: true
   }
 });

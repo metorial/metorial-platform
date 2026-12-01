@@ -7,7 +7,8 @@ import {
   expandMemberInsights,
   flagCountsOf,
   normalizeInclude,
-  rankMemberInsights
+  rankMemberInsights,
+  seatRecommendationCandidates
 } from '../lib/memberInsights';
 import { unique } from '../lib/entities';
 import { instanceConsumerMemberIds, lookupMembers } from '../lib/members';
@@ -18,6 +19,7 @@ import {
   lastActivityQuery,
   memberInsightsRequestsQuery,
   memberInsightsUsageQuery,
+  memberUsageDaysQueries,
   outdatedModelsQuery
 } from '../lib/queries';
 import {
@@ -148,6 +150,17 @@ class AgentTrackingMemberInsightServiceImpl {
       practices ? outdatedModelsQuery(resolved) : null
     ]);
 
+    let dayQueries = seat
+      ? memberUsageDaysQueries(
+          resolved,
+          seatRecommendationCandidates(usage!, requests ?? null)
+        )
+      : [];
+    let dayResults = await runUsageQueries(
+      d.scope,
+      dayQueries.map(item => item.query)
+    );
+
     let inactive =
       d.includeInactive && !d.include.includes('models')
         ? await fromService(() => instanceConsumerMemberIds({ scope: d.scope }))
@@ -161,6 +174,12 @@ class AgentTrackingMemberInsightServiceImpl {
       lastActivity: lastActivity!,
       requests: requests ?? null,
       outdated: outdated ?? null,
+      usageDays: seat
+        ? {
+            memberIds: dayQueries.flatMap(item => item.memberIds),
+            results: dayResults.filter(result => !!result)
+          }
+        : null,
       inactive
     });
   }

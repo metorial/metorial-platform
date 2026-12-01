@@ -423,6 +423,10 @@ export let AgentTrackingSetup = ({ instanceId }: { instanceId: string }) => {
                 instanceId={instanceId}
                 keys={keys}
                 canWrite={canWrite}
+                onRotated={ingestSource => {
+                  setCreated(ingestSource);
+                  setShowDeploy(true);
+                }}
                 onRevoked={revokedId =>
                   setCreated(current => (current?.id == revokedId ? null : current))
                 }

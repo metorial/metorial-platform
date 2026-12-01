@@ -54,6 +54,13 @@ export let useCreateAgentTrackingIngestSource =
     { disableToast: true }
   );
 
+export let useRotateAgentTrackingIngestSource =
+  agentTrackingIngestSourcesLoader.createExternalMutator(
+    (i: { instanceId: string; ingestSourceId: string }) =>
+      withAuth(sdk => sdk.agentTracking.ingestSources.rotate(i.instanceId, i.ingestSourceId)),
+    { disableToast: true }
+  );
+
 export let useRevokeAgentTrackingIngestSource =
   agentTrackingIngestSourcesLoader.createExternalMutator(
     (i: { instanceId: string; ingestSourceId: string }) =>

@@ -8,7 +8,7 @@ import { expect, vi } from 'vitest';
 
 export let mocks = {
   agentTracking: {
-    ingestSource: { create: vi.fn(), get: vi.fn(), revoke: vi.fn() },
+    ingestSource: { create: vi.fn(), get: vi.fn(), revoke: vi.fn(), rotate: vi.fn() },
     ingestToken: { create: vi.fn(), revoke: vi.fn() }
   },
   enabled: { value: true },

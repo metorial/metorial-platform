@@ -91,7 +91,8 @@ export type TeamViewColumn =
   | 'cacheHitRate'
   | 'seat'
   | 'plan'
-  | 'seatUsage';
+  | 'seatUsage'
+  | 'seatRecommendation';
 
 type TeamViewDefinition = {
   kind: TeamViewKind;
@@ -313,6 +314,7 @@ export let teamViewDefinitions: Record<TeamViewKind, TeamViewDefinition> = {
       { id: 'seat', header: 'Seat' },
       { id: 'plan', header: 'Plan' },
       { id: 'seatUsage', header: 'Usage at List Price', flag: 'low_usage_seat' },
+      { id: 'seatRecommendation', header: 'Recommendation' },
       { id: 'cost', header: 'Cost' },
       { id: 'lastActive', header: 'Last Active' }
     ]

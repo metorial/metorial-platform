@@ -1,4 +1,4 @@
-import { notFoundError, ServiceError } from '@lowerdeck/error';
+import { notFoundError, preconditionFailedError, ServiceError } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import { UnifiedApiKey } from '@metorial/api-keys';
@@ -20,6 +20,8 @@ import {
   getAgentTracking,
   getAgentTrackingIngestPublicUrl,
   ignoreNotFound,
+  requireAgentTracking,
+  requireIngestUrl,
   toServiceFamily,
   type AgentTracking,
   type AgentTrackingCallOpts,
@@ -30,6 +32,8 @@ import { issuedKeyContentPolicy } from '../lib/contentPolicy';
 import { issueCallOpts, issueInScope } from '../lib/issue';
 
 let orphanRevokeCallOpts: AgentTrackingCallOpts = { timeoutMs: 3_000 };
+// No retry and a long timeout: the new secret is committed before the response, so a lost response loses it.
+let rotateCallOpts: AgentTrackingCallOpts = { timeoutMs: 15_000, retry: false };
 let lastUsedAtCallOpts: AgentTrackingCallOpts = {
   timeoutMs: 2_000,
   retry: false,
@@ -48,6 +52,16 @@ type IngestSourceLastUse = {
 type IngestSourceRecord = AgentTrackingIngestSource & {
   instance: Instance & { organization: Organization };
 };
+
+let lastUseOf = (lastUsedAt: Date | null): IngestSourceLastUse =>
+  lastUsedAt
+    ? { lastUsedAt: new Date(lastUsedAt), lastUsedStatus: 'used' }
+    : { lastUsedAt: null, lastUsedStatus: 'never_used' };
+
+let cannotRotateRevokedError = () =>
+  new ServiceError(
+    preconditionFailedError({ message: 'A revoked ingestion key cannot be rotated.' })
+  );
 
 class AgentTrackingIngestSourceServiceImpl {
   async createIngestSource(d: {
@@ -196,6 +210,54 @@ class AgentTrackingIngestSourceServiceImpl {
     return await this.describeIngestSource({ ingestSource });
   }
 
+  async rotateIngestSource(d: { ingestSource: IngestSourceRecord; auditScope: AuditScope }) {
+    if (d.ingestSource.status != 'active') throw cannotRotateRevokedError();
+
+    let agentTracking = requireAgentTracking();
+    let ingestUrl = requireIngestUrl();
+
+    await Fabric.fire('agent_tracking.ingest_source.rotated:before', {
+      ingestSource: d.ingestSource,
+      auditScope: d.auditScope
+    });
+
+    let rotated = await agentTracking.ingestSource.rotate(
+      {
+        organizationId: d.ingestSource.instance.organization.id,
+        ingestSourceId: d.ingestSource.serviceIngestSourceId
+      },
+      rotateCallOpts
+    );
+
+    let ingestSource = await withTransaction(async db => {
+      let updated = await db.agentTrackingIngestSource.updateMany({
+        where: { oid: d.ingestSource.oid, status: 'active' },
+        data: { secretRedacted: UnifiedApiKey.redact(rotated.secret) }
+      });
+      if (!updated.count) throw cannotRotateRevokedError();
+
+      let ingestSource = await db.agentTrackingIngestSource.findUniqueOrThrow({
+        where: { oid: d.ingestSource.oid },
+        include: ingestSourceInclude
+      });
+
+      await Fabric.fire('agent_tracking.ingest_source.rotated:after', {
+        ingestSource,
+        previousIngestSource: d.ingestSource,
+        auditScope: d.auditScope
+      });
+
+      return ingestSource;
+    });
+
+    return {
+      ingestSource,
+      secret: rotated.secret,
+      ingestUrl,
+      ...lastUseOf(rotated.lastUsedAt)
+    };
+  }
+
   private async describe(ingestSources: IngestSourceRecord[]) {
     let ingestUrl = getAgentTrackingIngestPublicUrl();
 
@@ -227,9 +289,7 @@ class AgentTrackingIngestSourceServiceImpl {
         lastUsedAtCallOpts
       );
 
-      return remote.lastUsedAt
-        ? { lastUsedAt: new Date(remote.lastUsedAt), lastUsedStatus: 'used' }
-        : { lastUsedAt: null, lastUsedStatus: 'never_used' };
+      return lastUseOf(remote.lastUsedAt);
     } catch {
       return unknown;
     }

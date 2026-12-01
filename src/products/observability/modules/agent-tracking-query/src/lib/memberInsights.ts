@@ -14,16 +14,27 @@ import { spendFiguresOf, type Cells } from './spend';
 import type {
   AgentTrackingMemberInsightFigures,
   AgentTrackingMemberInsightsSummary,
+  AgentTrackingMemberSeatFigures,
   AgentTrackingModelUsageFigures,
   AgentTrackingPracticeFigures,
+  AgentTrackingSeatRecommendation,
   AgentTrackingSpendCost,
   MemberInsightsFlag,
   MemberInsightsGroup,
   MemberInsightsSort,
-  MemberInsightsThresholds
+  MemberInsightsThresholds,
+  SeatRecommendationAction,
+  SeatRecommendationConfidence
 } from './types';
 
 let maxOutdatedModels = 3;
+
+export let seatRecommendationConfidenceMinimums = {
+  high: { reportingDays: 21, usageDays: 5 },
+  medium: { reportingDays: 7, usageDays: 2 }
+};
+
+let downgradableSeat = 'premium';
 
 let clippedToleranceMs = 60 * 1000;
 
@@ -57,6 +68,16 @@ export let memberInsightsFlags = [
   'low_cache_hit_rate',
   'low_usage_seat'
 ] as const satisfies readonly MemberInsightsFlag[];
+
+export let seatRecommendationActions = [
+  'move_to_standard'
+] as const satisfies readonly SeatRecommendationAction[];
+
+export let seatRecommendationConfidences = [
+  'low',
+  'medium',
+  'high'
+] as const satisfies readonly SeatRecommendationConfidence[];
 
 let sortGroups = {
   cost: null,
@@ -129,7 +150,14 @@ type CompactRow = [
   lastActivityAt: number | null,
   models: [costMicros: number | null, requests: number] | null,
   practices: CompactPractices | null,
-  seat: [seat: number | null, plan: number | null] | null
+  seat:
+    | [
+        seat: number | null,
+        plan: number | null,
+        usageDays: number | null,
+        reportingDays: number | null
+      ]
+    | null
 ];
 
 type MemberInsightsData = {
@@ -143,8 +171,8 @@ type MemberInsightsData = {
 
 type MemberInsightRow = Omit<
   AgentTrackingMemberInsightFigures,
-  'rank' | 'flags' | 'lastActivityAt'
-> & { lastActivityAt: number | null };
+  'rank' | 'flags' | 'lastActivityAt' | 'seat'
+> & { lastActivityAt: number | null; seat: AgentTrackingMemberSeatFigures | null };
 
 type RequestCounts = {
   requests: number;
@@ -423,6 +451,43 @@ let lastActivityByMember = (result: UsageResult) =>
     )
   );
 
+export let seatRecommendationCandidates = (
+  usage: UsageResult,
+  requests: UsageResult | null
+) => {
+  let listPrices = new Map(
+    usage.rows.flatMap(row =>
+      typeof row.user == 'string'
+        ? [[row.user, spendFiguresOf(row).cost.listPriceMicros ?? Infinity] as const]
+        : []
+    )
+  );
+  let listPriceOf = (id: string) => listPrices.get(id) ?? 0;
+
+  return [...requestCountsByMember(requests)]
+    .filter(([, counts]) => seatOf(counts)[0] == downgradableSeat)
+    .map(([id]) => id)
+    .sort((a, b) => listPriceOf(a) - listPriceOf(b) || byText(a, b));
+};
+
+let usageDaysByMember = (results: UsageResult[]) => {
+  let byMember = new Map<string, { days: number; firstDay: number }>();
+
+  for (let row of results.flatMap(result => result.rows)) {
+    let day = typeof row['time.day'] == 'string' ? Date.parse(row['time.day']) : NaN;
+    if (typeof row.user != 'string' || Number.isNaN(day)) continue;
+
+    let entry = byMember.get(row.user) ?? { days: 0, firstDay: day };
+    entry.days += 1;
+    entry.firstDay = Math.min(entry.firstDay, day);
+    byMember.set(row.user, entry);
+  }
+
+  return byMember;
+};
+
+let reportingDaysOf = (firstDay: number, end: number) => Math.ceil((end - firstDay) / dayMs);
+
 export let buildMemberInsights = (d: {
   range: ResolvedRange;
   now: Date;
@@ -431,6 +496,7 @@ export let buildMemberInsights = (d: {
   lastActivity: UsageResult;
   requests: UsageResult | null;
   outdated: UsageResult | null;
+  usageDays: { memberIds: string[]; results: UsageResult[] } | null;
   inactive: { ids: string[]; capped: boolean } | null;
 }): MemberInsightsData => {
   let has = (group: MemberInsightsGroup) => d.include.includes(group);
@@ -440,6 +506,22 @@ export let buildMemberInsights = (d: {
   let { strings, intern } = interner();
   let outdated = outdatedModelsOf(d.outdated, intern);
   let lastActivity = lastActivityByMember(d.lastActivity);
+  let counted = new Set(d.usageDays?.memberIds);
+  let usageDays = usageDaysByMember(d.usageDays?.results ?? []);
+  let rangeEnd = Math.min(d.range.to.getTime(), d.now.getTime());
+
+  let seatOfMember = (id: string, counts: RequestCounts): NonNullable<CompactRow[7]> => {
+    let [seat, plan] = seatOf(counts);
+    if (!counted.has(id)) return [intern(seat), intern(plan), null, null];
+
+    let days = usageDays.get(id);
+    return [
+      intern(seat),
+      intern(plan),
+      days?.days ?? 0,
+      days ? reportingDaysOf(days.firstDay, rangeEnd) : 0
+    ];
+  };
 
   let rowOf = (id: string, usage: Cells): CompactRow => {
     let figures = spendFiguresOf(usage);
@@ -461,7 +543,7 @@ export let buildMemberInsights = (d: {
             outdatedModels: outdated.byMember.get(id) ?? []
           })
         : null,
-      has('seat') ? (seatOf(memberCounts).map(intern) as [number | null, number | null]) : null
+      has('seat') ? seatOfMember(id, memberCounts) : null
     ];
   };
 
@@ -556,7 +638,9 @@ export let expandMemberInsights = (data: MemberInsightsData): MemberInsightRow[]
           ? {
               seat: textAt(data.strings, seat[0]),
               plan: textAt(data.strings, seat[1]),
-              listPriceMicros: memberCost.listPriceMicros
+              listPriceMicros: memberCost.listPriceMicros,
+              usageDays: seat[2] ?? null,
+              reportingDays: seat[3] ?? null
             }
           : null
       };
@@ -585,6 +669,22 @@ let flagsOf = (
 
   return memberInsightsFlags.filter(flag => fired[flag]);
 };
+
+let confidenceOf = (seat: AgentTrackingMemberSeatFigures): SeatRecommendationConfidence => {
+  let { high, medium } = seatRecommendationConfidenceMinimums;
+  let backs = (min: { reportingDays: number; usageDays: number }) =>
+    (seat.reportingDays ?? 0) >= min.reportingDays && (seat.usageDays ?? 0) >= min.usageDays;
+
+  return backs(high) ? 'high' : backs(medium) ? 'medium' : 'low';
+};
+
+let seatRecommendationOf = (
+  seat: AgentTrackingMemberSeatFigures,
+  flags: MemberInsightsFlag[]
+): AgentTrackingSeatRecommendation | null =>
+  seat.seat == downgradableSeat && flags.includes('low_usage_seat')
+    ? { action: 'move_to_standard', confidence: confidenceOf(seat) }
+    : null;
 
 let sortValues: Record<MemberInsightsSort, (row: MemberInsightRow) => number | null> = {
   cost: row => row.cost.totalMicros,
@@ -625,12 +725,20 @@ export let rankMemberInsights = (d: {
     return byText(a.id, b.id);
   });
 
-  return sorted.map((row, index) => ({
-    ...row,
-    rank: index + 1,
-    lastActivityAt: row.lastActivityAt === null ? null : new Date(row.lastActivityAt),
-    flags: flagsOf(row, d.thresholds)
-  }));
+  return sorted.map((row, index) => {
+    let flags = flagsOf(row, d.thresholds);
+
+    return {
+      ...row,
+      rank: index + 1,
+      lastActivityAt: row.lastActivityAt === null ? null : new Date(row.lastActivityAt),
+      seat: row.seat && {
+        ...row.seat,
+        recommendation: seatRecommendationOf(row.seat, flags)
+      },
+      flags
+    };
+  });
 };
 
 export let flagCountsOf = (

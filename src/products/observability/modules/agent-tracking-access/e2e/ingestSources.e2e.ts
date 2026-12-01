@@ -39,6 +39,15 @@ let revoke = async (
     auditScope: fixture.auditScope
   });
 
+let rotate = async (
+  fixture: OrganizationFixture,
+  ingestSource: Awaited<ReturnType<typeof createIngestSource>>['ingestSource']
+) =>
+  await agentTrackingIngestSourceService.rotateIngestSource({
+    ingestSource,
+    auditScope: fixture.auditScope
+  });
+
 let listedIds = async (fixture: OrganizationFixture, statuses?: ('active' | 'revoked')[]) =>
   (
     await firstPage(
@@ -166,6 +175,76 @@ describe('module-agent-tracking-access ingestion keys', () => {
       intervalMs: 1_000
     });
   }, 120_000);
+
+  it('rotates a key to a new secret that is returned once and stored nowhere', async () => {
+    let fixture = await loadOrganizationFixture(org.ids);
+    let created = await createIngestSource(fixture);
+
+    let rotated = await rotate(fixture, created.ingestSource);
+    expect(rotated.ingestSource.id).toBe(created.ingestSource.id);
+    expect(rotated.ingestSource.status).toBe('active');
+    expect(rotated.secret.startsWith('metorial_agis_')).toBe(true);
+    expect(rotated.secret).not.toBe(created.secret);
+    expect(rotated.ingestUrl).toBe(created.ingestUrl);
+
+    let row = await db.agentTrackingIngestSource.findUniqueOrThrow({
+      where: { id: created.ingestSource.id }
+    });
+    expect(row.serviceIngestSourceId).toBe(created.ingestSource.serviceIngestSourceId);
+    expect(row.secretRedacted).not.toBe(created.ingestSource.secretRedacted);
+    expect(row.secretRedacted.endsWith(rotated.secret.slice(-4))).toBe(true);
+    expect(serialized(row)).not.toContain(rotated.secret);
+
+    let described = await agentTrackingIngestSourceService.describeIngestSource({
+      ingestSource: rotated.ingestSource
+    });
+    expect(described.secret).toBeNull();
+  });
+
+  it('refuses the old secret and accepts the new one once a key is rotated', async () => {
+    let fixture = await loadOrganizationFixture(org.ids);
+    let created = await createIngestSource(fixture);
+    let send = (secret: string) =>
+      sendClaudeCodeRequests({ ingestUrl: created.ingestUrl, secret }, [claudeRequest()]);
+
+    await expectIngested(await send(created.secret));
+
+    let rotated = await rotate(fixture, created.ingestSource);
+
+    await expectIngested(await send(rotated.secret));
+    await eventually(async () => expect((await send(created.secret)).status).toBe(401), {
+      timeoutMs: 30_000,
+      intervalMs: 1_000
+    });
+  }, 120_000);
+
+  it('refuses to rotate a revoked key without touching its secret', async () => {
+    let fixture = await loadOrganizationFixture(org.ids);
+    let created = await createIngestSource(fixture);
+    let remoteTarget = {
+      organizationId: org.ids.organizationId,
+      ingestSourceId: created.ingestSource.serviceIngestSourceId
+    };
+    let before = await agentTracking().ingestSource.get(remoteTarget);
+
+    await revoke(fixture, created.ingestSource);
+    let revoked = await agentTrackingIngestSourceService.getIngestSourceById({
+      instance: fixture.instance,
+      ingestSourceId: created.ingestSource.id
+    });
+
+    let error = await expectServiceError(rotate(fixture, revoked), 'precondition_failed');
+    expect(error.message).toBe('A revoked ingestion key cannot be rotated.');
+
+    let row = await db.agentTrackingIngestSource.findUniqueOrThrow({
+      where: { id: created.ingestSource.id }
+    });
+    expect(row).toMatchObject({
+      status: 'revoked',
+      secretRedacted: created.ingestSource.secretRedacted
+    });
+    expect((await agentTracking().ingestSource.get(remoteTarget)).prefix).toBe(before.prefix);
+  });
 
   it('keeps keys to their instance', async () => {
     let fixture = await loadOrganizationFixture(org.ids);

@@ -3,11 +3,18 @@ import {
   eventually,
   expectOk,
   listAll,
+  uniqueEmail,
   uniqueId,
   type RestClient
 } from '@metorial/e2e';
+import { db, type OrganizationFixture } from '@metorial/e2e/db';
+import {
+  consumerProfileService,
+  consumerSurfaceService
+} from '@metorial/module-consumer-core';
+import { applyEnabledFlags, defaultFlags, setFlagProvider } from '@metorial/module-flags';
 import { createAgentTrackingClient } from '@mtsrc/agent-tracking-client-internal';
-import { expect } from 'vitest';
+import { afterEach, expect } from 'vitest';
 
 type TrackedIds = { organizationId: string; instanceId: string };
 
@@ -126,6 +133,13 @@ export let sendClaudeCodeLogs = (target: IngestTarget, records: unknown[]) =>
     })
   });
 
+export let sendClaudeCodeHook = (target: IngestTarget, payload: Record<string, unknown>) =>
+  fetch(`${target.ingestUrl.replace(/\/+$/, '')}/v1/ingest/hooks/claude-code`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${target.secret}` },
+    body: JSON.stringify(payload)
+  });
+
 export let sendClaudeCodeRequests = (target: IngestTarget, requests: ClaudeCodeRequest[]) =>
   sendClaudeCodeLogs(target, requests.map(apiRequestRecord));
 
@@ -157,6 +171,75 @@ export let trackedDevice = (ids: Pick<TrackedIds, 'organizationId'>, deviceId: s
     source: 'metorial.device',
     ref: deviceId
   });
+
+export let createIngestKey = async (org: {
+  ids: Pick<TrackedIds, 'instanceId'>;
+  clients: { rest: RestClient };
+}) =>
+  expectOk(
+    await org.clients.rest.post(agentTrackingPath(org.ids.instanceId, '/ingest-sources'), {
+      name: uniqueId('Usage'),
+      client_family: 'claude_code'
+    })
+  );
+
+export let createConsumer = async (fixture: OrganizationFixture) => {
+  let surface = await consumerSurfaceService.createConsumerSurface({
+    organization: fixture.organization,
+    instance: fixture.instance,
+    context: fixture.context,
+    auditScope: fixture.auditScope,
+    type: 'portal',
+    input: { name: uniqueId('Surface'), sessionExpiryTimeInSeconds: 3600 }
+  });
+  let profile = await consumerProfileService.createConsumerProfile({
+    surface,
+    email: uniqueEmail('agent-tracking'),
+    name: 'E2E Profile',
+    auditScope: fixture.auditScope
+  });
+
+  return await db.consumer.findUniqueOrThrow({ where: { oid: profile.consumerOid } });
+};
+
+let stackFlags = () => applyEnabledFlags(defaultFlags, process.env.METORIAL_ENABLED_FLAGS);
+
+// Flags only change in this process; the stack's services and worker keep theirs.
+export let useAgentTrackingFlag = () => {
+  let checkedOrganizationIds: string[] = [];
+
+  afterEach(() => {
+    setFlagProvider(async () => stackFlags());
+  });
+
+  return {
+    turnOff: () => {
+      checkedOrganizationIds.length = 0;
+      setFlagProvider(async params => {
+        checkedOrganizationIds.push(params.organization.id);
+
+        return { ...stackFlags(), 'agent-tracking-enabled': false };
+      });
+    },
+    checksFor: (organizationId: string) =>
+      checkedOrganizationIds.filter(id => id == organizationId).length
+  };
+};
+
+export let storedLinks = async (fixture: OrganizationFixture) => {
+  let select = { agentTrackingLinkedAt: true };
+  let [organization, project, instance] = await Promise.all([
+    db.organization.findUniqueOrThrow({ where: { oid: fixture.organization.oid }, select }),
+    db.project.findUniqueOrThrow({ where: { oid: fixture.project.oid }, select }),
+    db.instance.findUniqueOrThrow({ where: { oid: fixture.instance.oid }, select })
+  ]);
+
+  return {
+    organization: organization.agentTrackingLinkedAt,
+    project: project.agentTrackingLinkedAt,
+    instance: instance.agentTrackingLinkedAt
+  };
+};
 
 export let serviceSessions = async (ids: TrackedIds) =>
   (
@@ -211,12 +294,7 @@ export let ingestFirstUsage = async (
     throw new Error('ingestFirstUsage needs an instance that never had an ingestion key.');
   }
 
-  let source = expectOk(
-    await org.clients.rest.post(sourcesPath, {
-      name: uniqueId('Usage'),
-      client_family: 'claude_code'
-    })
-  );
+  let source = await createIngestKey(org);
 
   await expectIngested(
     await sendClaudeCodeRequests(

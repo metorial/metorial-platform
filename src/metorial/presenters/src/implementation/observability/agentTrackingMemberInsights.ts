@@ -7,6 +7,9 @@ import {
   memberWindowDays,
   outdatedModelStatuses,
   requestRecordDays,
+  seatRecommendationActions,
+  seatRecommendationConfidenceMinimums,
+  seatRecommendationConfidences,
   type AgentTrackingModelUsageFigures,
   type AgentTrackingPracticeFigures
 } from '@metorial/module-agent-tracking-query';
@@ -40,6 +43,11 @@ let flagCount = (flag: (typeof memberInsightsFlags)[number]) =>
 
 let catalogNote =
   'Model status and latest come from the current model catalog, not from when the requests were made.';
+
+let { high: highConfidence, medium: mediumConfidence } = seatRecommendationConfidenceMinimums;
+
+let usageDaysNote =
+  '`null` when not counted: only members on a `premium` seat are counted, lowest `list_price_micros` first, up to a limit.';
 
 let requestsNote = `Counted from request records, which are kept for ${requestRecordDays} days and can differ slightly from requests counted from usage.`;
 
@@ -154,7 +162,13 @@ export let v1AgentTrackingMemberInsightsPresenter = Presenter.create(
       seat: item.seat && {
         seat: item.seat.seat,
         plan: item.seat.plan,
-        list_price_micros: item.seat.listPriceMicros
+        list_price_micros: item.seat.listPriceMicros,
+        usage_days: item.seat.usageDays,
+        reporting_days: item.seat.reportingDays,
+        recommendation: item.seat.recommendation && {
+          action: item.seat.recommendation.action,
+          confidence: item.seat.recommendation.confidence
+        }
       },
       flags: item.flags
     })),
@@ -284,11 +298,43 @@ export let v1AgentTrackingMemberInsightsPresenter = Presenter.create(
                 list_price_micros: agentTrackingNullableMicrosSchema(
                   'list_price_micros',
                   "The member's usage in the range at list prices, the same as `cost.list_price_micros`. `0` without usage. `null` when the member had requests and none of them had a list price."
+                ),
+                usage_days: v.nullable(
+                  count(
+                    'usage_days',
+                    `Days in the range on which this member had usage, in the time zone of the range. ${usageDaysNote}`
+                  )
+                ),
+                reporting_days: v.nullable(
+                  count(
+                    'reporting_days',
+                    `Days from the first day in the range on which this member had usage to the end of the range or now, whichever is earlier, counting a started day as a whole day. \`0\` without usage in the range. ${usageDaysNote}`
+                  )
+                ),
+                recommendation: v.nullable(
+                  v.object(
+                    {
+                      action: v.enumOf(seatRecommendationActions, {
+                        name: 'action',
+                        description:
+                          '`move_to_standard`: the member is on a `premium` seat and has the `low_usage_seat` flag.'
+                      }),
+                      confidence: v.enumOf(seatRecommendationConfidences, {
+                        name: 'confidence',
+                        description: `How much usage data backs the recommendation, \`low\` when the days were not counted. \`high\` with at least ${highConfidence.reportingDays} \`reporting_days\` and ${highConfidence.usageDays} \`usage_days\`, \`medium\` with at least ${mediumConfidence.reportingDays} and ${mediumConfidence.usageDays}, else \`low\`.`
+                      })
+                    },
+                    {
+                      name: 'recommendation',
+                      description:
+                        'A cheaper seat for this member. `null` when the `low_usage_seat` flag is not set or no cheaper seat type is known for `seat`.'
+                    }
+                  )
                 )
               },
               {
                 name: 'seat',
-                description: `The seat of the member and how much of it was used. \`null\` unless \`include\` has \`seat\`. Seat and plan come from request records, which are kept for ${requestRecordDays} days.`
+                description: `The seat of the member, how much of it was used and whether a cheaper seat fits. \`null\` unless \`include\` has \`seat\`. Seat and plan come from request records, which are kept for ${requestRecordDays} days.`
               }
             )
           ),

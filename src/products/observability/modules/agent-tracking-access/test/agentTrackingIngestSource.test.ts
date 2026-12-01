@@ -374,6 +374,114 @@ describe('agentTrackingIngestSourceService', () => {
     });
   });
 
+  describe('rotateIngestSource', () => {
+    let rotatedSecret =
+      'metorial_agis_9xK21LmQpWzYv0Ra_NewRotatedSecretPartThatIsLongEnough0000a1b2';
+
+    let rotate = (ingestSource = createRecord()) =>
+      agentTrackingIngestSourceService.rotateIngestSource({
+        ingestSource: ingestSource as any,
+        auditScope
+      });
+
+    beforeEach(() => {
+      mocks.agentTracking.ingestSource.rotate.mockResolvedValue({
+        id: 'atis_service_1',
+        secret: rotatedSecret,
+        lastUsedAt: '2026-11-18T11:00:00.000Z'
+      });
+      vi.mocked(db.agentTrackingIngestSource.updateMany).mockResolvedValue({ count: 1 });
+      vi.mocked(db.agentTrackingIngestSource.findUniqueOrThrow).mockResolvedValue(
+        createRecord({ secretRedacted: 'metorial_agis_9xK2...a1b2' }) as any
+      );
+    });
+
+    it('rotates the secret in the service once and mirrors the new redacted secret', async () => {
+      let previous = createRecord();
+
+      let result = await rotate(previous);
+
+      expect(mocks.agentTracking.ingestSource.rotate).toHaveBeenCalledWith(
+        { organizationId: 'org_1', ingestSourceId: 'atis_service_1' },
+        { timeoutMs: 15_000, retry: false }
+      );
+      expect(db.agentTrackingIngestSource.updateMany).toHaveBeenCalledWith({
+        where: { oid: 7n, status: 'active' },
+        data: { secretRedacted: 'metorial_agis_9xK2...a1b2' }
+      });
+      expect(result).toMatchObject({
+        secret: rotatedSecret,
+        ingestUrl: 'https://ingest.example.com',
+        lastUsedAt: new Date('2026-11-18T11:00:00.000Z'),
+        lastUsedStatus: 'used',
+        ingestSource: { id: 'atis_1', secretRedacted: 'metorial_agis_9xK2...a1b2' }
+      });
+    });
+
+    it('fires the before event ahead of the service call and never hands listeners the secret', async () => {
+      let previous = createRecord();
+
+      await rotate(previous);
+
+      expect(mocks.fire).toHaveBeenCalledWith('agent_tracking.ingest_source.rotated:before', {
+        ingestSource: previous,
+        auditScope
+      });
+      expect(mocks.fire).toHaveBeenCalledWith('agent_tracking.ingest_source.rotated:after', {
+        ingestSource: expect.objectContaining({ id: 'atis_1' }),
+        previousIngestSource: previous,
+        auditScope
+      });
+      expect(mocks.fire.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.agentTracking.ingestSource.rotate.mock.invocationCallOrder[0]!
+      );
+      for (let [, payload] of mocks.fire.mock.calls) {
+        expect(serialize(payload)).not.toContain('NewRotatedSecretPart');
+      }
+    });
+
+    it('refuses a revoked key without touching the service', async () => {
+      await expectServiceError(
+        rotate(createRecord({ status: 'revoked', revokedAt: new Date() })),
+        'A revoked ingestion key cannot be rotated.'
+      );
+
+      expect(mocks.fire).not.toHaveBeenCalled();
+      expect(mocks.agentTracking.ingestSource.rotate).not.toHaveBeenCalled();
+      expect(db.agentTrackingIngestSource.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses when the key was revoked while it rotated', async () => {
+      vi.mocked(db.agentTrackingIngestSource.updateMany).mockResolvedValue({ count: 0 });
+
+      await expectServiceError(rotate(), 'A revoked ingestion key cannot be rotated.');
+
+      expect(mocks.fire).not.toHaveBeenCalledWith(
+        'agent_tracking.ingest_source.rotated:after',
+        expect.anything()
+      );
+    });
+
+    it('rejects while agent tracking is not configured', async () => {
+      mocks.enabled.value = false;
+
+      await expectServiceError(rotate(), 'Agent tracking is not configured.');
+      expect(mocks.agentTracking.ingestSource.rotate).not.toHaveBeenCalled();
+    });
+
+    it('reports a key without usage as never used', async () => {
+      mocks.agentTracking.ingestSource.rotate.mockResolvedValueOnce({
+        id: 'atis_service_1',
+        secret: rotatedSecret,
+        lastUsedAt: null
+      });
+
+      let result = await rotate();
+
+      expect(result).toMatchObject({ lastUsedAt: null, lastUsedStatus: 'never_used' });
+    });
+  });
+
   describe('revokeIngestSource', () => {
     it('marks the mirror revoked first and revokes in the service from a queue', async () => {
       let previous = createRecord();

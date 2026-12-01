@@ -152,7 +152,13 @@ describe('module-agent-tracking-query member insights', () => {
       cost: { totalMicros: 0 },
       lastActivityAt: null,
       practices: { requestsMeasured: 0, highEffortShare: null, cacheHitRate: null },
-      seat: { seat: null, listPriceMicros: 0 },
+      seat: {
+        seat: null,
+        listPriceMicros: 0,
+        usageDays: null,
+        reportingDays: null,
+        recommendation: null
+      },
       flags: ['low_usage_seat']
     });
     expect(idle!.rank).toBeGreaterThan(byEmail(insights)[emails.light]!.rank);
@@ -160,6 +166,35 @@ describe('module-agent-tracking-query member insights', () => {
 
     let withoutInactive = await read({ include: ['practices', 'seat'] });
     expect(byEmail(withoutInactive)[emails.idle]).toBeUndefined();
+  });
+
+  it('recommends standard for a low-usage premium seat, with low confidence on so little data', async () => {
+    let insights = await read({
+      include: ['seat'],
+      thresholds: { seatUsageMaxMicros: 1_000_000_000 }
+    });
+    let { [emails.heavy]: heavy, [emails.light]: light } = byEmail(insights);
+
+    expect(heavy!.flags).toEqual(['low_usage_seat']);
+    expect(heavy!.seat).toMatchObject({
+      seat: 'premium',
+      recommendation: { action: 'move_to_standard', confidence: 'low' }
+    });
+    for (let days of [heavy!.seat!.usageDays, heavy!.seat!.reportingDays]) {
+      expect(days).toBeGreaterThanOrEqual(1);
+      expect(days).toBeLessThanOrEqual(2);
+    }
+    expect(light!.seat).toMatchObject({
+      seat: 'standard',
+      usageDays: null,
+      recommendation: null
+    });
+
+    let unflagged = await read({ include: ['seat'] });
+    expect(byEmail(unflagged)[emails.heavy]!.seat).toMatchObject({
+      usageDays: heavy!.seat!.usageDays,
+      recommendation: null
+    });
   });
 
   it('refuses practices and seat over more than 90 days', async () => {
