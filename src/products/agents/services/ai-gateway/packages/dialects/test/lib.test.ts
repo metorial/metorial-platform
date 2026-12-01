@@ -65,7 +65,7 @@ describe('collector', () => {
       ],
       finishReason: { unified: 'stop', raw: 'end_turn' },
       usage: {
-        input: { total: 10, noCache: 6, cacheRead: 4, cacheWrite: 0 },
+        input: { total: 10, noCache: 6, cacheRead: 4, cacheWrite: { total: 0, byTtl: [] } },
         output: { total: 6, text: 4, reasoning: 2 }
       },
       finished: true,

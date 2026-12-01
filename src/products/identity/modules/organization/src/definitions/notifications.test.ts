@@ -45,6 +45,12 @@ it('upserts the explicit notification type catalog at startup', async () => {
       name: 'Billing Alert',
       severity: 'alert',
       sendEmail: true
+    },
+    {
+      identifier: 'ai_gateway_spend_alert',
+      name: 'AI Gateway Spend Alert',
+      severity: 'alert',
+      sendEmail: true
     }
   ]);
 });

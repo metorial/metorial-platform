@@ -38,6 +38,7 @@ let platformBackend = {
 
 vi.mock('../src/lib/lookup', () => ({
   findActiveVirtualModel: vi.fn(),
+  findVirtualModelVersion: vi.fn(),
   getTargetProfiles: async (d: { targets: string[] }) =>
     Object.fromEntries(
       d.targets.map(target => [
@@ -68,9 +69,19 @@ vi.mock('../src/lib/memo', () => ({
 }));
 
 let { virtualModelRoutingService } = await import('../src/services/virtualModelRouting');
+let lookup = await import('../src/lib/lookup');
 
 let principal = (allowedModels: string[] = []): GatewayPrincipal => ({
-  token: { id: 'agtk_1', consumerRef: null, allowedModels, limits: [], metadata: {} },
+  token: {
+    id: 'agtk_1',
+    kind: 'standard',
+    consumerRef: null,
+    allowedModels,
+    limits: [],
+    metadata: {},
+    playground: null
+  },
+  consumer: null,
   organization: { id: 'org', ref: 'org' },
   project: {
     id: 'prj',
@@ -86,9 +97,12 @@ let principal = (allowedModels: string[] = []): GatewayPrincipal => ({
     limits: [],
     settings: {
       contentLogging: { enabled: false, retentionDays: 30 },
-      metorialProviderEnabled: true,
+      metorialModelsEnabled: true,
       fallbacksEnabled: true,
-      zdrRequired: false
+      zdrRequired: false,
+      caching: { enabled: false, ttlSeconds: 3600, scope: 'token' },
+      promptCaching: { mode: 'off', affinity: 'instance' },
+      guardrails: null
     }
   }
 });
@@ -210,7 +224,7 @@ describe('routeVirtual', () => {
       summary: textRequest,
       metadata: {},
       useCaches: true,
-      random: () => 0.5
+      draw: () => 0.5
     });
 
     expect(route.virtualModel).toMatchObject({
@@ -327,7 +341,7 @@ describe('routeVirtual', () => {
       summary: imageRequest,
       metadata: {},
       useCaches: true,
-      random: () => 0.5
+      draw: () => 0.5
     });
 
     expect(route.candidates.map(candidate => candidate.model.slug)).toEqual(['lab/vision']);
@@ -357,6 +371,97 @@ describe('routeVirtual', () => {
         useCaches: true
       })
     ).resolves.toBeTruthy();
+  });
+});
+
+describe('forced signals', () => {
+  it('skips the decision model when every signal is forced', async () => {
+    let route = await virtualModelRoutingService.routeVirtual({
+      principal: principal(),
+      virtualModel: virtualModel(),
+      summary: textRequest,
+      metadata: {},
+      useCaches: true,
+      draw: () => 0.5,
+      forcedSignals: { complexity: { type: 'score', level: 'Hard' } }
+    });
+
+    expect(mocks.runDecision).not.toHaveBeenCalled();
+    expect(route.virtualModel).toMatchObject({
+      ruleId: 'hard',
+      decision: { source: null, cached: false, costUsd: 0, forced: ['complexity'] }
+    });
+  });
+
+  it('rejects a forced value the definition does not have', async () => {
+    await expect(
+      virtualModelRoutingService.routeVirtual({
+        principal: principal(),
+        virtualModel: virtualModel(),
+        summary: textRequest,
+        metadata: {},
+        useCaches: true,
+        forcedSignals: { complexity: { type: 'score', level: 9 } }
+      })
+    ).rejects.toThrow(/no level/);
+  });
+});
+
+describe('playground sessions', () => {
+  let playgroundPrincipal = (): GatewayPrincipal => {
+    let base = principal();
+    return {
+      ...base,
+      token: {
+        ...base.token,
+        id: 'agtk_play',
+        kind: 'playground',
+        playground: {
+          actorRef: 'usr_1',
+          metadata: { session: 'from-playground' },
+          virtualModel: {
+            id: 'agvm_1',
+            draftDefinition: { rules: [], default: { models: [{ model: 'lab/draft' }] } },
+            forcedSignals: undefined
+          }
+        }
+      }
+    };
+  };
+
+  it('routes the pinned slug through the draft definition', async () => {
+    vi.mocked(lookup.findVirtualModelVersion).mockResolvedValue(virtualModel());
+
+    let route = await virtualModelRoutingService.route({
+      principal: playgroundPrincipal(),
+      model: 'smart',
+      dialect: 'openai_chat',
+      body: { messages: [{ role: 'user', content: 'hi' }] },
+      metadata: {},
+      draw: () => 0.5
+    });
+
+    expect(lookup.findActiveVirtualModel).not.toHaveBeenCalled();
+    expect(route.virtualModel).toMatchObject({ versionNumber: 0 });
+    expect(route.virtualModel!.versionId).toMatch(/^draft_/);
+    expect(route.candidates.map(candidate => candidate.requestedModel)).toEqual(['lab/draft']);
+  });
+
+  it('leaves other models alone', async () => {
+    vi.mocked(lookup.findVirtualModelVersion).mockResolvedValue(virtualModel());
+    vi.mocked(lookup.findActiveVirtualModel).mockResolvedValue(null);
+
+    let route = await virtualModelRoutingService.route({
+      principal: playgroundPrincipal(),
+      model: 'lab/standard',
+      dialect: 'openai_chat',
+      body: { messages: [{ role: 'user', content: 'hi' }] },
+      metadata: {},
+      draw: () => 0.5
+    });
+
+    expect(route.virtualModel).toBeNull();
+    expect(route.candidates.map(candidate => candidate.model.slug)).toEqual(['lab/standard']);
   });
 });
 

@@ -1,5 +1,7 @@
 import { v } from '@lowerdeck/validation';
+import type { ResolvedGuardrailPolicy } from './guardrails';
 import type { GatewayLimit, PlatformLimit } from './limits';
+import type { GatewayTokenKind, PlaygroundSession } from './playground';
 import type { ResolvedInstanceSettings } from './settings';
 import type { GatewayTokenLimits, GatewayTokenMetadata } from './token';
 
@@ -12,11 +14,14 @@ export type ProjectRestriction = { reason: string | null } | null;
 export type GatewayPrincipal = {
   token: {
     id: string;
+    kind: GatewayTokenKind;
     consumerRef: string | null;
     allowedModels: string[];
     limits: GatewayTokenLimits;
     metadata: GatewayTokenMetadata;
+    playground: (PlaygroundSession & { actorRef: string | null }) | null;
   };
+  consumer: { ref: string; limits: GatewayLimit[] } | null;
 
   organization: { id: string; ref: string };
   project: {
@@ -33,4 +38,6 @@ export type GatewayPrincipal = {
     settings: ResolvedInstanceSettings;
     limits: GatewayLimit[];
   };
+
+  guardrails?: ResolvedGuardrailPolicy | null;
 };

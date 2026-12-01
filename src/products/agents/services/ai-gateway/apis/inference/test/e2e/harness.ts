@@ -15,7 +15,8 @@ import {
   countProviderTokens,
   createProviderLanguageModel,
   prepareProviderCallOptions,
-  providerCountsTokens
+  providerCountsTokens,
+  providerPromptCaching
 } from '@mtsrc/ai-gateway-providers';
 import type { GatewayPrincipal, Pricing } from '@mtsrc/ai-gateway-spec';
 import {
@@ -55,7 +56,10 @@ let pricing: Pricing = {
     input: 3,
     output: 15,
     cacheRead: 0.3,
-    cacheWrite: [{ ttl: '5m', price: 3.75 }],
+    cacheWrite: [
+      { ttl: '5m', price: 3.75 },
+      { ttl: '1h', price: 6 }
+    ],
     reasoning: null
   },
   image: null,
@@ -67,7 +71,16 @@ let pricing: Pricing = {
 };
 
 export let principal: GatewayPrincipal = {
-  token: { id: 'agtk_e2e', consumerRef: null, allowedModels: [], limits: [], metadata: {} },
+  token: {
+    id: 'agtk_e2e',
+    kind: 'standard',
+    consumerRef: null,
+    allowedModels: [],
+    limits: [],
+    metadata: {},
+    playground: null
+  },
+  consumer: null,
   organization: { id: 'agor_e2e', ref: 'org' },
   project: {
     id: 'agpr_e2e',
@@ -83,9 +96,12 @@ export let principal: GatewayPrincipal = {
     limits: [],
     settings: {
       contentLogging: { enabled: false, retentionDays: 7 },
-      metorialProviderEnabled: true,
+      metorialModelsEnabled: true,
       fallbacksEnabled: true,
-      zdrRequired: false
+      zdrRequired: false,
+      caching: { enabled: false, ttlSeconds: 3600, scope: 'token' },
+      promptCaching: { mode: 'off', affinity: 'instance' },
+      guardrails: null
     }
   }
 };
@@ -181,6 +197,7 @@ export let createGateway = (d: {
       }),
     prepareOptions: ({ providerSlug, options }) =>
       prepareProviderCallOptions({ providerSlug, options }),
+    promptCaching: providerPromptCaching,
     countTokens: async ({ candidate, connection, body, signal }) =>
       providerCountsTokens(candidate.providerSlug)
         ? await countProviderTokens({

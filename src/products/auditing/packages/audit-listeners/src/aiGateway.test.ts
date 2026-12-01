@@ -17,7 +17,16 @@ vi.mock('@metorial/fabric', () => ({
 
 import {
   recordAiGatewayConfigUpdated,
+  recordAiGatewayConsumerLimitsUpdated,
+  recordAiGatewayExportCreated,
+  recordAiGatewayLogDrainCreated,
+  recordAiGatewayLogDrainDeleted,
+  recordAiGatewayLogDrainSecretRotated,
+  recordAiGatewayLogDrainUpdated,
   recordAiGatewayProviderConnectionArchived,
+  recordAiGatewaySpendAlertCreated,
+  recordAiGatewaySpendAlertDeleted,
+  recordAiGatewaySpendAlertUpdated,
   recordAiGatewayTokenCreated,
   recordAiGatewayTokenRevoked,
   recordAiGatewayVirtualModelUpdated
@@ -116,5 +125,117 @@ describe('ai gateway audit listeners', () => {
         previousPayload: expect.objectContaining({ versionNumber: 1 })
       })
     );
+  });
+
+  it('records export creation with its frozen query', async () => {
+    let exportPayload = {
+      id: 'fil_1',
+      kind: 'logs' as const,
+      format: 'jsonl' as const,
+      from: new Date('2026-11-01T00:00:00Z'),
+      to: new Date('2026-11-08T00:00:00Z'),
+      query: { filter: { tokenIds: ['agtk_1'] } },
+      includeContent: true,
+      expiresAt: new Date('2026-11-15T00:00:00Z')
+    };
+
+    await recordAiGatewayExportCreated({ auditScope, export: exportPayload } as any);
+
+    expect(recordEvent).toHaveBeenCalledWith(auditScope, 'ai_gateway_export', 'create', {
+      payload: exportPayload,
+      recordedAt: expect.any(Date)
+    });
+  });
+
+  it('records consumer limit changes with the previous limits', async () => {
+    let consumerLimits = {
+      consumerId: 'con_1',
+      limits: [
+        { id: 'budget', metric: 'spend_usd', amount: 10, interval: '1mo', mode: 'enforce' }
+      ]
+    };
+
+    await recordAiGatewayConsumerLimitsUpdated({
+      auditScope,
+      consumerLimits,
+      previousConsumerLimits: { consumerId: 'con_1', limits: [] }
+    } as any);
+
+    expect(recordEvent).toHaveBeenCalledWith(
+      auditScope,
+      'ai_gateway_consumer_limits',
+      'update',
+      {
+        payload: consumerLimits,
+        previousPayload: { consumerId: 'con_1', limits: [] },
+        recordedAt: expect.any(Date)
+      }
+    );
+  });
+
+  it('records the spend alert lifecycle', async () => {
+    let spendAlert = {
+      id: 'agsa_1',
+      scope: 'instance',
+      limitId: 'budget',
+      tokenId: null,
+      consumerId: null,
+      thresholds: [80, 100],
+      notifyAdmins: true,
+      memberIds: [],
+      enabled: true
+    };
+
+    await recordAiGatewaySpendAlertCreated({ auditScope, spendAlert } as any);
+    await recordAiGatewaySpendAlertUpdated({
+      auditScope,
+      spendAlert: { ...spendAlert, thresholds: [50] },
+      previousSpendAlert: spendAlert
+    } as any);
+    await recordAiGatewaySpendAlertDeleted({ auditScope, spendAlert } as any);
+
+    expect(recordEvent.mock.calls.map(call => [call[1], call[2]])).toEqual([
+      ['ai_gateway_spend_alert', 'create'],
+      ['ai_gateway_spend_alert', 'update'],
+      ['ai_gateway_spend_alert', 'delete']
+    ]);
+    expect(recordEvent.mock.calls[1]![3]).toMatchObject({
+      payload: { thresholds: [50] },
+      previousPayload: { thresholds: [80, 100] }
+    });
+  });
+
+  it('records the log drain lifecycle with secret hints only', async () => {
+    let logDrain = {
+      id: 'agld_1',
+      name: 'Datadog',
+      provider: 'datadog',
+      config: { site: 'datadoghq.com' },
+      secretHint: '…1234',
+      filter: {},
+      includeContent: false,
+      status: 'active'
+    };
+
+    await recordAiGatewayLogDrainCreated({ auditScope, logDrain } as any);
+    await recordAiGatewayLogDrainUpdated({
+      auditScope,
+      logDrain: { ...logDrain, status: 'paused_by_user' },
+      previousLogDrain: logDrain
+    } as any);
+    await recordAiGatewayLogDrainSecretRotated({ auditScope, logDrain } as any);
+    await recordAiGatewayLogDrainDeleted({ auditScope, logDrain } as any);
+
+    expect(recordEvent.mock.calls.map(call => [call[1], call[2]])).toEqual([
+      ['ai_gateway_log_drain', 'create'],
+      ['ai_gateway_log_drain', 'update'],
+      ['ai_gateway_log_drain', 'rotate_secret'],
+      ['ai_gateway_log_drain', 'delete']
+    ]);
+    expect(recordEvent.mock.calls[1]![3]).toMatchObject({
+      payload: { status: 'paused_by_user' },
+      previousPayload: { status: 'active' }
+    });
+    expect(recordEvent.mock.calls[2]![3].payload).toEqual(logDrain);
   });
 });

@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceAgentTrackingFilterValuesListOutput,
@@ -50,13 +53,15 @@ export class MetorialDashboardInstanceAgentTrackingFilterValuesEndpoint {
     query?: DashboardInstanceAgentTrackingFilterValuesListQuery,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingFilterValuesListOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/filter-values`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/filter-values`;
 
     let request = {
       path,
 
       query: query
-        ? mapDashboardInstanceAgentTrackingFilterValuesListQuery.transformTo(query)
+        ? mapDashboardInstanceAgentTrackingFilterValuesListQuery.transformTo(
+            query
+          )
         : undefined,
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;

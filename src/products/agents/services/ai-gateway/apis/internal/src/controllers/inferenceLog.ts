@@ -1,21 +1,25 @@
 import { v } from '@lowerdeck/validation';
 import { inferenceLogService, usageIntervalSlugs } from '@mtsrc/ai-gateway-module-logs';
-import { instanceService } from '@mtsrc/ai-gateway-module-scope';
+import {
+  logFilterSchema,
+  usageFilterSchema,
+  usageGroupBys,
+  usageOrderBys,
+  usageTimelineGroupBys
+} from '@mtsrc/ai-gateway-spec';
 import { inferenceLogPresenter } from '../presenters/inferenceLog';
 import { app, instanceApp, organizationApp } from './_app';
 
 export let inferenceLogController = app.controller({
-  list: organizationApp
+  list: instanceApp
     .handler()
     .input(
       v.object({
         organizationId: v.string(),
-        instanceId: v.optional(v.string()),
-        gatewayTokenId: v.optional(v.string()),
-        consumerRef: v.optional(v.string()),
-        modelSlug: v.optional(v.string()),
-        virtualModelId: v.optional(v.string()),
-        status: v.optional(v.enumOf(['succeeded', 'failed', 'cancelled', 'rejected'])),
+        instanceId: v.string(),
+        filter: v.optional(logFilterSchema),
+        requestId: v.optional(v.string({ modifiers: [v.minLength(1), v.maxLength(200)] })),
+        after: v.optional(v.string()),
         before: v.optional(v.string()),
         limit: v.optional(
           v.number({ modifiers: [v.integer(), v.minValue(1), v.maxValue(100)] })
@@ -23,30 +27,19 @@ export let inferenceLogController = app.controller({
       })
     )
     .do(async ctx => {
-      let instance = ctx.input.instanceId
-        ? await instanceService.getInstanceById({
-            organization: ctx.organization,
-            instanceId: ctx.input.instanceId,
-            includeArchived: true
-          })
-        : undefined;
-
       let page = await inferenceLogService.listLogs({
-        organizationId: ctx.organization.id,
-        instanceId: instance?.id,
-        tokenId: ctx.input.gatewayTokenId,
-        consumerRef: ctx.input.consumerRef,
-        modelSlug: ctx.input.modelSlug,
-        virtualModelId: ctx.input.virtualModelId,
-        status: ctx.input.status,
+        instance: ctx.instance,
+        filter: ctx.input.filter,
+        requestId: ctx.input.requestId,
+        after: ctx.input.after,
         before: ctx.input.before,
         limit: ctx.input.limit
       });
 
       return {
         items: page.items.map(log => inferenceLogPresenter(log)),
-        hasMore: page.hasMore,
-        nextCursor: page.nextCursor
+        pagination: page.pagination,
+        cursors: page.cursors
       };
     }),
 
@@ -69,35 +62,51 @@ export let inferenceLogController = app.controller({
       return inferenceLogPresenter(log, ctx.input.includeContent ? content : undefined);
     }),
 
+  usageBreakdown: instanceApp
+    .handler()
+    .input(
+      v.object({
+        organizationId: v.string(),
+        instanceId: v.string(),
+        filter: usageFilterSchema,
+        groupBy: v.optional(v.enumOf(usageGroupBys)),
+        orderBy: v.optional(v.enumOf(usageOrderBys)),
+        limit: v.optional(
+          v.number({ modifiers: [v.integer(), v.minValue(1), v.maxValue(100)] })
+        ),
+        compareToPrevious: v.optional(v.boolean())
+      })
+    )
+    .do(async ctx => ({
+      object: 'ai_gateway#usage_breakdown',
+      ...(await inferenceLogService.usageBreakdown({
+        instance: ctx.instance,
+        filter: ctx.input.filter,
+        groupBy: ctx.input.groupBy,
+        orderBy: ctx.input.orderBy,
+        limit: ctx.input.limit,
+        compareToPrevious: ctx.input.compareToPrevious
+      }))
+    })),
+
   usageTimeline: instanceApp
     .handler()
     .input(
       v.object({
         organizationId: v.string(),
         instanceId: v.string(),
-
-        from: v.date(),
-        to: v.date(),
+        filter: usageFilterSchema,
         interval: v.optional(v.enumOf(usageIntervalSlugs)),
-
-        gatewayTokenId: v.optional(v.string()),
-        consumerRef: v.optional(v.string()),
-        modelSlug: v.optional(v.string()),
-        virtualModelId: v.optional(v.string())
+        groupBy: v.optional(v.enumOf(usageTimelineGroupBys))
       })
     )
     .do(async ctx => ({
       object: 'ai_gateway#usage_timeline',
       ...(await inferenceLogService.usageTimeline({
-        organizationId: ctx.organization.id,
-        instanceId: ctx.instance.id,
-        from: ctx.input.from,
-        to: ctx.input.to,
+        instance: ctx.instance,
+        filter: ctx.input.filter,
         interval: ctx.input.interval,
-        tokenId: ctx.input.gatewayTokenId,
-        consumerRef: ctx.input.consumerRef,
-        modelSlug: ctx.input.modelSlug,
-        virtualModelId: ctx.input.virtualModelId
+        groupBy: ctx.input.groupBy
       }))
     }))
 });

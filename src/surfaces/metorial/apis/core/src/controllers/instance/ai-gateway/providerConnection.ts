@@ -163,7 +163,10 @@ export let aiGatewayProviderConnectionController = Controller.create(
           provider: v.string({
             description: 'The slug of the provider to connect, e.g. openai or anthropic'
           }),
-          name: nameValidator,
+          name: v.optional(nameValidator, {
+            description:
+              "A name for the connection. Defaults to the provider's name, with a number added when another connection already uses it."
+          }),
           description: v.optional(descriptionValidator),
           priority: v.optional(priorityValidator),
           credentials: credentialsValidator,

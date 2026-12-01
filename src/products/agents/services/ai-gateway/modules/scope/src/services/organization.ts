@@ -3,9 +3,14 @@ import { Service } from '@lowerdeck/service';
 import { db, snowflake, type Organization } from '@mtsrc/ai-gateway-db';
 import { Events } from '@mtsrc/ai-gateway-events';
 import { scopeErasingError } from '../lib/errors';
+import { retryOnUniqueViolation } from '../lib/retryOnUniqueViolation';
 
 class OrganizationServiceImpl {
   async upsertOrganization(d: { input: { ref: string; name?: string | null } }) {
+    return await retryOnUniqueViolation(() => this.upsertOrganizationOnce(d));
+  }
+
+  private async upsertOrganizationOnce(d: { input: { ref: string; name?: string | null } }) {
     let existing = await db.organization.findUnique({ where: { ref: d.input.ref } });
     if (existing?.erasingAt) throw scopeErasingError('organization', existing.id);
 

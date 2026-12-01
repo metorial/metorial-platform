@@ -1,4 +1,4 @@
-import { weightedOrder } from '@mtsrc/ai-gateway-module-routing';
+import { weightedOrder, type RouteDraw } from '@mtsrc/ai-gateway-module-routing';
 import type { RequestSummary } from '@mtsrc/ai-gateway-request-features';
 import type { VirtualModelTarget } from '@mtsrc/ai-gateway-spec';
 
@@ -36,7 +36,7 @@ export let orderTargets = (d: {
   targets: VirtualModelTarget[];
   profiles: Map<string, TargetProfile>;
   summary: RequestSummary;
-  random: () => number;
+  draw: RouteDraw;
 }) => {
   let skipped: SkippedTarget[] = [];
 
@@ -52,7 +52,7 @@ export let orderTargets = (d: {
 
   let ordered = weightedOrder(
     compatible.map(target => ({ ...target, weight: target.weight ?? 1 })),
-    d.random
+    target => d.draw(target.model)
   );
 
   return { ordered, skipped };

@@ -165,6 +165,7 @@ export let requirePrices = (data: PublishedPrice[], source: string) =>
           previousThreshold = tier.minInputTokens;
           for (let value of [tier.input, tier.output, tier.cacheRead])
             if (value !== null) amount(value);
+          for (let write of tier.cacheWrite) amount(write.price);
         }
 
         let key = `${normalizeKey(price.model)}:${price.modality}:${price.endpoint ?? ''}:${price.serving ?? ''}`;

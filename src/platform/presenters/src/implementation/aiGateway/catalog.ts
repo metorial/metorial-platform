@@ -118,7 +118,7 @@ let maxOutputTokensSchema = v.nullable(
   v.number({ description: 'The most tokens a single response can have. Null when unknown.' })
 );
 
-let presentModel = (model: AiGatewayModel) => ({
+let presentModel = (model: Omit<AiGatewayModel, 'availability' | 'pricing'>) => ({
   object: 'ai_gateway.model' as const,
 
   id: model.id,
@@ -139,7 +139,7 @@ let presentModel = (model: AiGatewayModel) => ({
   capabilities: presentCapabilities(model.capabilities)
 });
 
-let modelSchema = v.object({
+let modelFields = {
   object: v.literal('ai_gateway.model', {
     description: "String representing the object's type"
   }),
@@ -180,7 +180,9 @@ let modelSchema = v.object({
   max_output_tokens: maxOutputTokensSchema,
   modalities: modalitiesSchema,
   capabilities: capabilitiesSchema
-});
+};
+
+let modelSchema = v.object(modelFields);
 
 export let v1AiGatewayLabPresenter = Presenter.create(aiGatewayLabType)
   .presenter(async ({ lab }) => ({
@@ -227,6 +229,7 @@ export let v1AiGatewayProviderPresenter = Presenter.create(aiGatewayProviderType
     status: provider.status,
 
     supported: provider.supported,
+    model_count: provider.modelCount,
     features: {
       zdr: provider.features.includes('zdr')
     }
@@ -266,6 +269,10 @@ export let v1AiGatewayProviderPresenter = Presenter.create(aiGatewayProviderType
         description:
           'Whether the gateway can send requests to the provider, i.e. whether you can create a provider connection for it'
       }),
+      model_count: v.number({
+        description:
+          'How many catalog models the provider offers that are in preview, active or deprecated'
+      }),
       features: v.object(
         {
           zdr: v.boolean({
@@ -279,8 +286,72 @@ export let v1AiGatewayProviderPresenter = Presenter.create(aiGatewayProviderType
   .build();
 
 export let v1AiGatewayModelPresenter = Presenter.create(aiGatewayModelType)
-  .presenter(async ({ model }) => presentModel(model))
-  .schema(modelSchema)
+  .presenter(async ({ model }) => ({
+    ...presentModel(model),
+    availability: {
+      via: model.availability.via,
+      providers: model.availability.providers
+    },
+    pricing: model.pricing
+      ? {
+          currency: 'USD' as const,
+          input: model.pricing.input,
+          output: model.pricing.output,
+          provider: model.pricing.provider,
+          available: model.pricing.available
+        }
+      : null
+  }))
+  .schema(
+    v.object({
+      ...modelFields,
+      availability: v.object(
+        {
+          via: v.array(v.enumOf(['connection', 'metorial']), {
+            description:
+              'How requests from this instance can reach the model. `connection` means through one of your provider connections, `metorial` means through Metorial models. Empty when the model is unavailable.'
+          }),
+          providers: v.array(v.string(), {
+            description:
+              'Slugs of the providers that can serve the model for this instance, e.g. `openai` for your OpenAI connection. Metorial models are listed as `metorial`.'
+          })
+        },
+        {
+          description:
+            'Whether requests from this instance can be routed to the model right now, based on your valid or pending provider connections and whether Metorial models are enabled.'
+        }
+      ),
+      pricing: v.nullable(
+        v.object(
+          {
+            currency: v.literal('USD', { description: 'The currency of every price.' }),
+            input: v.nullable(
+              v.number({
+                description: 'USD per million input tokens. `null` when input is not priced.'
+              })
+            ),
+            output: v.nullable(
+              v.number({
+                description: 'USD per million output tokens. `null` when output is not priced.'
+              })
+            ),
+            provider: v.string({
+              description:
+                'Slug of the provider that charges this price, e.g. `anthropic`. `metorial` for Metorial models.'
+            }),
+            available: v.boolean({
+              description:
+                'Whether this instance can route to the model at this price right now. `false` when the price is the cheapest catalog offering because no route is available.'
+            })
+          },
+          {
+            description:
+              'Text token price of the cheapest route this instance can use for the model, as it would be billed: your connection price overrides and Metorial pricing apply. Falls back to the cheapest catalog offering when no route is available. Input and output always come from the same route. Use the model offerings for full pricing. `null` when no offering has text token prices.'
+          }
+        )
+      )
+    })
+  )
   .build();
 
 export let v1AiGatewayModelOfferingPresenter = Presenter.create(aiGatewayModelOfferingType)

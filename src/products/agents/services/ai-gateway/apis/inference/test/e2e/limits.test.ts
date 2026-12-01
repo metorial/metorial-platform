@@ -9,14 +9,20 @@ import { createGateway, principal, providerCases } from './harness';
 
 let hello: Script = { steps: [{ type: 'text', text: 'Hello.' }] };
 
+type LimitInput = Omit<GatewayLimit, 'id' | 'mode'> &
+  Partial<Pick<GatewayLimit, 'id' | 'mode'>>;
+
+let withIds = (limits: LimitInput[] = [], prefix: string): GatewayLimit[] =>
+  limits.map((limit, i) => ({ id: `${prefix}_${i}`, mode: 'enforce', ...limit }));
+
 let limited = (d: {
-  token?: GatewayLimit[];
-  instance?: GatewayLimit[];
+  token?: LimitInput[];
+  instance?: LimitInput[];
   platform?: PlatformLimit[];
 }): GatewayPrincipal => ({
   ...principal,
-  token: { ...principal.token, limits: d.token ?? [] },
-  instance: { ...principal.instance, limits: d.instance ?? [] },
+  token: { ...principal.token, limits: withIds(d.token, 'token') },
+  instance: { ...principal.instance, limits: withIds(d.instance, 'instance') },
   project: { ...principal.project, platformLimits: d.platform ?? [] }
 });
 
@@ -130,7 +136,7 @@ describe('request limits reach clients as their own rate limit errors', () => {
 
   it('shares an instance limit across gateway tokens', async () => {
     let limiter = newLimiter();
-    let instanceLimit: GatewayLimit[] = [{ metric: 'requests', amount: 1, interval: '1m' }];
+    let instanceLimit: LimitInput[] = [{ metric: 'requests', amount: 1, interval: '1m' }];
     let tokenA = createGateway({
       providers: ['openai'],
       upstream: hello,

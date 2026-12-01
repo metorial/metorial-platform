@@ -1,25 +1,56 @@
 import { notFoundError, preconditionFailedError, ServiceError } from '@lowerdeck/error';
 import { Service } from '@lowerdeck/service';
-import { ID } from '@mtsrc/ai-gateway-db';
+import { ID, type Instance } from '@mtsrc/ai-gateway-db';
+import type {
+  LogFilter,
+  UsageFilter,
+  UsageGroupBy,
+  UsageOrderBy,
+  UsageTimelineGroupBy
+} from '@mtsrc/ai-gateway-spec';
 import {
   getStore,
   isStoreConfigured,
   type InferenceContentDocument,
-  type InferenceLogDocument,
-  type InferenceStatus
+  type InferenceLogDocument
 } from '@mtsrc/ai-gateway-store';
 import { createBufferedWriter } from '../lib/bufferedWriter';
+import { splitLogCost } from '../lib/cost';
 import {
+  decodeLogCursor,
+  encodeLogCursor,
+  newerThanCursor,
+  olderThanCursor
+} from '../lib/cursor';
+import { usageFilterMatch } from '../lib/filter';
+import { resolveUsageLabels } from '../lib/labels';
+import {
+  buildUsageBreakdown,
   buildUsageTimeline,
+  clampUsageFilter,
+  noneSeriesKey,
+  otherSeriesKey,
+  previousUsageFilter,
   resolveUsageRange,
-  usageBucketStages,
-  type UsageInterval
+  timelineSeriesLimit,
+  usageGroupStages,
+  usageTimelineLatencyStages,
+  usageTimelineStages,
+  usageTtftStages,
+  type UsageGroupDocument,
+  type UsageInterval,
+  type UsageTimelineDocument,
+  type UsageTimelineLatencyDocument,
+  type UsageTtftDocument
 } from '../lib/usage';
 
 let dayMs = 24 * 60 * 60 * 1000;
 let maxListLimit = 100;
+let defaultBreakdownLimit = 10;
 
 type PendingLog = { log: InferenceLogDocument; content?: InferenceContentDocument };
+
+type LogInstance = Pick<Instance, 'oid' | 'id' | 'logRetentionDays'>;
 
 let writer = createBufferedWriter<PendingLog>({
   flushIntervalMs: 1000,
@@ -61,7 +92,7 @@ class InferenceLogServiceImpl {
   }
 
   record(d: {
-    log: Omit<InferenceLogDocument, 'expiresAt' | 'hasContent'>;
+    log: Omit<InferenceLogDocument, 'expiresAt' | 'hasContent' | 'cost'>;
     retentionDays: number;
     content?: { request: unknown; response?: unknown; retentionDays: number };
   }) {
@@ -72,6 +103,7 @@ class InferenceLogServiceImpl {
     writer.push({
       log: {
         ...d.log,
+        cost: splitLogCost(d.log),
         hasContent: !!d.content,
         expiresAt: new Date(now.getTime() + d.retentionDays * dayMs)
       },
@@ -95,14 +127,13 @@ class InferenceLogServiceImpl {
     await writer.close();
   }
 
+  // Newest first. A request id matches the client's `x-request-id` or the log id and ignores every
+  // other filter, so support can paste either.
   async listLogs(d: {
-    organizationId: string;
-    instanceId?: string;
-    tokenId?: string;
-    consumerRef?: string;
-    modelSlug?: string;
-    virtualModelId?: string;
-    status?: InferenceStatus;
+    instance: LogInstance;
+    filter?: LogFilter;
+    requestId?: string;
+    after?: string;
     before?: string;
     limit?: number;
   }) {
@@ -111,25 +142,54 @@ class InferenceLogServiceImpl {
 
     let limit = Math.min(Math.max(d.limit ?? 50, 1), maxListLimit);
 
-    let logs = await store.inferenceLogs
-      .find({
-        organizationId: d.organizationId,
-        instanceId: d.instanceId,
-        tokenId: d.tokenId,
-        consumerRef: d.consumerRef,
-        'model.slug': d.modelSlug,
-        'virtualModel.id': d.virtualModelId,
-        status: d.status,
-        _id: d.before ? { $lt: d.before } : undefined
-      })
-      .sort({ _id: -1 })
+    let match = d.requestId
+      ? {
+          instanceId: d.instance.id,
+          $or: [{ requestId: d.requestId }, { _id: d.requestId }]
+        }
+      : usageFilterMatch({
+          instanceId: d.instance.id,
+          filter: this.resolveLogFilter({ instance: d.instance, filter: d.filter })
+        });
+
+    let backward = !!d.before && !d.after;
+    let cursor = d.after
+      ? decodeLogCursor(d.after)
+      : d.before
+        ? decodeLogCursor(d.before)
+        : null;
+    let order: 1 | -1 = backward ? 1 : -1;
+
+    let found = await store.inferenceLogs
+      .find(
+        cursor
+          ? { $and: [match, backward ? newerThanCursor(cursor) : olderThanCursor(cursor)] }
+          : match
+      )
+      .sort({ 'timing.receivedAt': order, _id: order })
       .limit(limit + 1)
       .lean<InferenceLogDocument[]>();
 
-    let hasMore = logs.length > limit;
-    let items = logs.slice(0, limit);
+    let hasMore = found.length > limit;
+    let items = found.slice(0, limit);
+    if (backward) items.reverse();
 
-    return { items, hasMore, nextCursor: hasMore ? items[items.length - 1]!._id : null };
+    let pagination = {
+      hasMoreBefore: backward ? hasMore : !!cursor,
+      hasMoreAfter: backward ? true : hasMore
+    };
+
+    return {
+      items,
+      pagination,
+      cursors: {
+        before: pagination.hasMoreBefore && items[0] ? encodeLogCursor(items[0]) : null,
+        after:
+          pagination.hasMoreAfter && items.length
+            ? encodeLogCursor(items[items.length - 1]!)
+            : null
+      }
+    };
   }
 
   async getLog(d: { organizationId: string; logId: string; includeContent?: boolean }) {
@@ -151,47 +211,142 @@ class InferenceLogServiceImpl {
     return { log, content };
   }
 
-  async usageTimeline(d: {
-    organizationId: string;
-    instanceId: string;
-    from: Date;
-    to: Date;
-    interval?: UsageInterval;
-    tokenId?: string;
-    consumerRef?: string;
-    modelSlug?: string;
-    virtualModelId?: string;
+  async usageBreakdown(d: {
+    instance: LogInstance;
+    filter: UsageFilter;
+    groupBy?: UsageGroupBy;
+    orderBy?: UsageOrderBy;
+    limit?: number;
+    compareToPrevious?: boolean;
   }) {
-    let range = resolveUsageRange(d);
+    let filter = clampUsageFilter(d.filter, { retentionDays: d.instance.logRetentionDays });
+
+    let [current, previous] = await Promise.all([
+      this.aggregateBreakdown({
+        instance: d.instance,
+        filter,
+        groupBy: d.groupBy,
+        orderBy: d.orderBy ?? 'cost',
+        limit: d.groupBy ? (d.limit ?? defaultBreakdownLimit) : 0
+      }),
+      d.compareToPrevious
+        ? this.aggregateBreakdown({
+            instance: d.instance,
+            filter: previousUsageFilter(filter),
+            orderBy: 'cost',
+            limit: 0
+          })
+        : null
+    ]);
+
+    let labels = d.groupBy
+      ? await resolveUsageLabels({
+          instanceOid: d.instance.oid,
+          groupBy: d.groupBy,
+          keys: current.rows.map(row => row.key)
+        })
+      : new Map<string | null, string | null>();
+
+    return {
+      from: filter.from,
+      to: filter.to,
+      groupBy: d.groupBy ?? null,
+      rows: current.rows.map(row => ({ ...row, label: labels.get(row.key) ?? null })),
+      other: current.other,
+      total: current.total,
+      previousTotal: previous?.total ?? null
+    };
+  }
+
+  async usageTimeline(d: {
+    instance: LogInstance;
+    filter: UsageFilter;
+    interval?: UsageInterval;
+    groupBy?: UsageTimelineGroupBy;
+  }) {
+    let filter = clampUsageFilter(d.filter, { retentionDays: d.instance.logRetentionDays });
+    let range = resolveUsageRange({ from: filter.from, to: filter.to, interval: d.interval });
 
     let store = assertStore();
     await store.ready();
 
-    let filters = {
-      tokenId: d.tokenId,
-      consumerRef: d.consumerRef,
-      'model.slug': d.modelSlug,
-      'virtualModel.id': d.virtualModelId
+    let top = d.groupBy
+      ? await this.usageBreakdown({
+          instance: d.instance,
+          filter,
+          groupBy: d.groupBy,
+          limit: timelineSeriesLimit
+        })
+      : null;
+
+    let match = {
+      $match: usageFilterMatch({
+        instanceId: d.instance.id,
+        filter: { ...filter, from: range.from }
+      })
     };
 
-    // Unlike `find`, `aggregate` sends undefined filter values as null, which matches missing fields.
-    let match = Object.fromEntries(
-      Object.entries(filters).filter(([, value]) => value !== undefined)
-    );
-
-    let rows = await store.inferenceLogs.aggregate([
-      {
-        $match: {
-          ...match,
-          organizationId: d.organizationId,
-          instanceId: d.instanceId,
-          'timing.receivedAt': { $gte: range.from, $lt: range.to }
-        }
-      },
-      ...usageBucketStages(range.intervalMs)
+    let [rows, latency] = await Promise.all([
+      store.inferenceLogs.aggregate<UsageTimelineDocument>([
+        match,
+        ...usageTimelineStages({ intervalMs: range.intervalMs, groupBy: d.groupBy })
+      ]),
+      store.inferenceLogs.aggregate<UsageTimelineLatencyDocument>([
+        match,
+        ...usageTimelineLatencyStages({ intervalMs: range.intervalMs })
+      ])
     ]);
 
-    return buildUsageTimeline(range, rows);
+    let timeline = buildUsageTimeline({
+      range,
+      rows,
+      latency,
+      seriesKeys: top?.rows.map(row => row.key)
+    });
+
+    return {
+      ...timeline,
+      groupBy: d.groupBy ?? null,
+      keys: top
+        ? [
+            ...top.rows.map(row => ({ key: row.key ?? noneSeriesKey, label: row.label })),
+            ...(top.other ? [{ key: otherSeriesKey, label: null }] : [])
+          ]
+        : []
+    };
+  }
+
+  private resolveLogFilter(d: { instance: LogInstance; filter?: LogFilter }): UsageFilter {
+    let to = d.filter?.to ?? new Date();
+    let from = d.filter?.from ?? new Date(to.getTime() - d.instance.logRetentionDays * dayMs);
+
+    return clampUsageFilter(
+      { ...d.filter, from, to },
+      { retentionDays: d.instance.logRetentionDays }
+    );
+  }
+
+  private async aggregateBreakdown(d: {
+    instance: LogInstance;
+    filter: UsageFilter;
+    groupBy?: UsageGroupBy;
+    orderBy: UsageOrderBy;
+    limit: number;
+  }) {
+    let store = assertStore();
+    await store.ready();
+
+    let match = { $match: usageFilterMatch({ instanceId: d.instance.id, filter: d.filter }) };
+
+    let [groups, ttft] = await Promise.all([
+      store.inferenceLogs.aggregate<UsageGroupDocument>([
+        match,
+        ...usageGroupStages(d.groupBy)
+      ]),
+      store.inferenceLogs.aggregate<UsageTtftDocument>([match, ...usageTtftStages(d.groupBy)])
+    ]);
+
+    return buildUsageBreakdown({ groups, ttft, orderBy: d.orderBy, limit: d.limit });
   }
 }
 

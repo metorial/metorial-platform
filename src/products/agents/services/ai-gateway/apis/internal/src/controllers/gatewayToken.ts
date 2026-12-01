@@ -2,7 +2,16 @@ import { Paginator } from '@lowerdeck/pagination';
 import { v } from '@lowerdeck/validation';
 import { gatewayTokenService } from '@mtsrc/ai-gateway-module-access';
 import { instanceService } from '@mtsrc/ai-gateway-module-scope';
-import { gatewayTokenLimitsSchema, gatewayTokenMetadataSchema } from '@mtsrc/ai-gateway-spec';
+import { playgroundSessionService } from '@mtsrc/ai-gateway-module-virtual-models';
+import {
+  forcedSignalsSchema,
+  gatewayTokenLimitsSchema,
+  gatewayTokenMetadataSchema,
+  gatewayTokenStatuses,
+  guardrailPolicySchema,
+  requestMetadataSchema,
+  virtualModelDefinitionSchema
+} from '@mtsrc/ai-gateway-spec';
 import { gatewayTokenPresenter } from '../presenters/gatewayToken';
 import { app, instanceApp, organizationApp } from './_app';
 
@@ -27,6 +36,7 @@ export let gatewayTokenController = app.controller({
         allowedModels: v.optional(allowedModelsSchema),
         limits: v.optional(gatewayTokenLimitsSchema),
         metadata: v.optional(gatewayTokenMetadataSchema),
+        guardrails: v.optional(v.nullable(guardrailPolicySchema)),
 
         expiresAt: v.optional(v.date())
       })
@@ -41,11 +51,48 @@ export let gatewayTokenController = app.controller({
           allowedModels: ctx.input.allowedModels,
           limits: ctx.input.limits,
           metadata: ctx.input.metadata,
+          guardrails: ctx.input.guardrails,
           expiresAt: ctx.input.expiresAt
         }
       });
 
       return { ...gatewayTokenPresenter(gatewayToken), secret };
+    }),
+
+  createPlaygroundSession: instanceApp
+    .handler()
+    .input(
+      v.object({
+        organizationId: v.string(),
+        instanceId: v.string(),
+        actorRef: v.optional(v.string({ modifiers: [v.maxLength(200)] })),
+
+        virtualModel: v.optional(
+          v.object({
+            id: v.string(),
+            versionId: v.optional(v.string()),
+            draftDefinition: v.optional(virtualModelDefinitionSchema),
+            forcedSignals: v.optional(forcedSignalsSchema)
+          })
+        ),
+        metadata: v.optional(requestMetadataSchema)
+      })
+    )
+    .do(async ctx => {
+      let { gatewayToken, secret, session } = await playgroundSessionService.createSession({
+        scope: { organization: ctx.organization, instance: ctx.instance },
+        actorRef: ctx.input.actorRef,
+        input: { virtualModel: ctx.input.virtualModel, metadata: ctx.input.metadata }
+      });
+
+      return {
+        object: 'ai_gateway#playground_session',
+        id: gatewayToken.id,
+        secret,
+        session,
+        expiresAt: gatewayToken.expiresAt!,
+        createdAt: gatewayToken.createdAt
+      };
     }),
 
   get: organizationApp
@@ -60,6 +107,25 @@ export let gatewayTokenController = app.controller({
       return gatewayTokenPresenter(gatewayToken);
     }),
 
+  getMany: instanceApp
+    .handler()
+    .input(
+      v.object({
+        organizationId: v.string(),
+        instanceId: v.string(),
+        gatewayTokenIds: v.array(v.string(), { modifiers: [v.maxLength(200)] })
+      })
+    )
+    .do(async ctx => {
+      let gatewayTokens = await gatewayTokenService.findGatewayTokensByIds({
+        organization: ctx.organization,
+        instance: ctx.instance,
+        gatewayTokenIds: ctx.input.gatewayTokenIds
+      });
+
+      return { items: gatewayTokens.map(gatewayTokenPresenter) };
+    }),
+
   list: organizationApp
     .handler()
     .input(
@@ -67,7 +133,9 @@ export let gatewayTokenController = app.controller({
         v.object({
           organizationId: v.string(),
           instanceId: v.optional(v.string()),
-          consumerRef: v.optional(v.string())
+          consumerRef: v.optional(v.string()),
+          statuses: v.optional(v.array(v.enumOf(gatewayTokenStatuses))),
+          search: v.optional(v.string({ modifiers: [v.maxLength(200)] }))
         })
       )
     )
@@ -83,7 +151,9 @@ export let gatewayTokenController = app.controller({
       let paginator = await gatewayTokenService.listGatewayTokens({
         organization: ctx.organization,
         instance,
-        consumerRef: ctx.input.consumerRef
+        consumerRef: ctx.input.consumerRef,
+        statuses: ctx.input.statuses,
+        search: ctx.input.search
       });
       let list = await paginator.run(ctx.input);
 
@@ -101,6 +171,7 @@ export let gatewayTokenController = app.controller({
         allowedModels: v.optional(allowedModelsSchema),
         limits: v.optional(gatewayTokenLimitsSchema),
         metadata: v.optional(gatewayTokenMetadataSchema),
+        guardrails: v.optional(v.nullable(guardrailPolicySchema)),
 
         expiresAt: v.optional(v.nullable(v.date()))
       })
@@ -118,6 +189,7 @@ export let gatewayTokenController = app.controller({
           allowedModels: ctx.input.allowedModels,
           limits: ctx.input.limits,
           metadata: ctx.input.metadata,
+          guardrails: ctx.input.guardrails,
           expiresAt: ctx.input.expiresAt
         }
       });

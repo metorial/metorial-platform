@@ -1,16 +1,25 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type AiGatewayInferenceLogsListOutput = {
+  object: 'list';
   items: {
     object: 'ai_gateway.inference_log';
     id: string;
     tokenId: string;
+    token: {
+      object: 'ai_gateway.token#preview';
+      id: string;
+      name: string;
+      prefix: string;
+    } | null;
     consumer: {
       object: 'consumer#preview';
       id: string;
       name: string;
       email: string;
     } | null;
+    source: 'api' | 'playground';
+    actorId: string | null;
     dialect: 'openai_chat' | 'anthropic_messages' | 'open_responses';
     operation: 'generate' | 'stream' | 'embed' | 'count_tokens';
     requestId: string | null;
@@ -30,6 +39,7 @@ export type AiGatewayInferenceLogsListOutput = {
         model: string;
         source: 'customer' | 'platform' | null;
         cached: boolean;
+        forced: string[];
         latencyMs: number;
         inputTokens: number;
         costUsd: number;
@@ -77,13 +87,25 @@ export type AiGatewayInferenceLogsListOutput = {
         total: number;
         noCache: number;
         cacheRead: number;
-        cacheWrite: number;
+        cacheWrite: {
+          total: number;
+          byTtl: { ttl: string | null; tokens: number }[];
+        };
       };
       output: { total: number; text: number; reasoning: number };
     } | null;
     cost: {
+      totalUsd: number;
+      customerUsd: number;
+      metorialUsd: number;
+      decisionUsd: number;
+    };
+    billedCost: {
       currency: 'USD';
       priced: boolean;
+      unpricedComponents: (
+        'input' | 'cache_read' | 'cache_write' | 'output' | 'reasoning'
+      )[];
       totalUsd: number;
       components: {
         input: number;
@@ -93,6 +115,35 @@ export type AiGatewayInferenceLogsListOutput = {
         reasoning: number;
       };
       pricingSource: 'offering' | 'connection' | 'routing_rule';
+    } | null;
+    cache: {
+      hit: boolean;
+      sourceLogId: string;
+      ageMs: number;
+      savedUsd: number;
+      servedUsage: {
+        input: {
+          total: number;
+          noCache: number;
+          cacheRead: number;
+          cacheWrite: {
+            total: number;
+            byTtl: { ttl: string | null; tokens: number }[];
+          };
+        };
+        output: { total: number; text: number; reasoning: number };
+      };
+    } | null;
+    guardrails: {
+      blocked: boolean;
+      matches: {
+        check: 'pii' | 'secrets' | 'blocked_terms';
+        type: string;
+        direction: 'input' | 'output';
+        action: 'block' | 'redact' | 'flag';
+        count: number;
+      }[];
+      truncated: boolean;
     } | null;
     timing: {
       receivedAt: Date;
@@ -114,10 +165,16 @@ export type AiGatewayInferenceLogsListOutput = {
       request: Record<string, any>;
       response: Record<string, any> | null;
     } | null;
+    replayBody: Record<string, any> | null;
     expiresAt: Date;
     createdAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapAiGatewayInferenceLogsListOutput =
@@ -128,6 +185,7 @@ export let mapAiGatewayInferenceLogsListOutput =
         1,
         [
           'token_id',
+          'actor_id',
           'request_id',
           'requested_model',
           ['model', 0, [1, ['lab_slug']]],
@@ -174,17 +232,72 @@ export let mapAiGatewayInferenceLogsListOutput =
           [
             'usage',
             0,
-            [1, [['input', 0, [1, ['no_cache', 'cache_read', 'cache_write']]]]]
+            [
+              1,
+              [
+                [
+                  'input',
+                  0,
+                  [
+                    1,
+                    [
+                      'no_cache',
+                      'cache_read',
+                      ['cache_write', 1, [1, ['by_ttl']]]
+                    ]
+                  ]
+                ]
+              ]
+            ]
           ],
           [
             'cost',
             0,
+            [1, ['total_usd', 'customer_usd', 'metorial_usd', 'decision_usd']]
+          ],
+          [
+            'billed_cost',
+            1,
             [
               1,
               [
+                'unpriced_components',
                 'total_usd',
                 ['components', 0, [1, ['cache_read', 'cache_write']]],
                 'pricing_source'
+              ]
+            ]
+          ],
+          [
+            'cache',
+            0,
+            [
+              1,
+              [
+                'source_log_id',
+                'age_ms',
+                'saved_usd',
+                [
+                  'served_usage',
+                  1,
+                  [
+                    1,
+                    [
+                      [
+                        'input',
+                        0,
+                        [
+                          1,
+                          [
+                            'no_cache',
+                            'cache_read',
+                            ['cache_write', 1, [1, ['by_ttl']]]
+                          ]
+                        ]
+                      ]
+                    ]
+                  ]
+                ]
               ]
             ]
           ],
@@ -213,6 +326,7 @@ export let mapAiGatewayInferenceLogsListOutput =
             ]
           ],
           'has_content',
+          'replay_body',
           'expires_at',
           'created_at'
         ]
@@ -228,15 +342,51 @@ export type AiGatewayInferenceLogsListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
-  tokenId?: string | undefined;
-  consumerId?: string | undefined;
-  model?: string | undefined;
-  virtualModelId?: string | undefined;
-  status?: 'succeeded' | 'failed' | 'cancelled' | 'rejected' | undefined;
+  tokenId?: string | string[] | undefined;
+  consumerId?: string | string[] | undefined;
+  model?: string | string[] | undefined;
+  virtualModelId?: string | string[] | undefined;
+  ruleId?: string | string[] | undefined;
+  provider?: string | string[] | undefined;
+  providerConnectionId?: string | string[] | undefined;
+  status?:
+    | 'succeeded'
+    | 'failed'
+    | 'cancelled'
+    | 'rejected'
+    | ('succeeded' | 'failed' | 'cancelled' | 'rejected')[]
+    | undefined;
+  source?: 'api' | 'playground' | ('api' | 'playground')[] | undefined;
+  cacheHit?: boolean | undefined;
+  guardrailCheck?: string | undefined;
+  guardrailAction?: 'block' | 'redact' | 'flag' | undefined;
+  from?: Date | undefined;
+  to?: Date | undefined;
+  requestId?: string | undefined;
 };
 
 export let mapAiGatewayInferenceLogsListQuery =
   /* @__PURE__ */ createMapper<AiGatewayInferenceLogsListQuery>([
     3,
-    [[0, [1, ['token_id', 'consumer_id', 'virtual_model_id']]]]
+    [
+      [
+        0,
+        [
+          1,
+          [
+            'token_id',
+            'consumer_id',
+            'virtual_model_id',
+            'rule_id',
+            'provider_connection_id',
+            'cache_hit',
+            'guardrail_check',
+            'guardrail_action',
+            ['from', 0, 4],
+            ['to', 0, 4],
+            'request_id'
+          ]
+        ]
+      ]
+    ]
   ]);

@@ -204,7 +204,18 @@ export let openaiResponsesEvents = (script: Script, model: string): WireEvent[] 
       incomplete_details: incompleteReason ? { reason: incompleteReason } : null,
       usage: {
         input_tokens: usage.input + usage.cacheRead + usage.cacheWrite,
-        input_tokens_details: { cached_tokens: usage.cacheRead },
+        input_tokens_details: {
+          cached_tokens: usage.cacheRead,
+          ...(usage.cacheWrite ? { cache_write_tokens: usage.cacheWrite } : {}),
+          ...(Object.keys(usage.cacheWriteTtls).length
+            ? {
+                cache_write_tokens_details: {
+                  ttl_30m_tokens: usage.cacheWriteTtls['30m'] ?? 0,
+                  ttl_12h_tokens: usage.cacheWriteTtls['12h'] ?? 0
+                }
+              }
+            : {})
+        },
         output_tokens: usage.output,
         output_tokens_details: { reasoning_tokens: usage.reasoning },
         total_tokens: usage.input + usage.cacheRead + usage.cacheWrite + usage.output

@@ -11,6 +11,11 @@ datasource db {
   provider = "postgresql"
 }
 
+enum GatewayTokenKind {
+  standard
+  playground
+}
+
 model GatewayToken {
   oid BigInt @id
   id  String @unique
@@ -18,8 +23,10 @@ model GatewayToken {
   prefix     String @unique
   secretHash String
 
-  name        String
-  consumerRef String?
+  kind         GatewayTokenKind @default(standard)
+  createdByRef String?
+
+  name String
 
   allowedModels String[]
 
@@ -28,6 +35,14 @@ model GatewayToken {
 
   /// [GatewayTokenMetadata]
   metadata Json @default("{}")
+
+  /// [PlaygroundSession]
+  playground Json?
+
+  /// [GuardrailPolicy]
+  guardrails Json?
+
+  lastUsedUserAgent String?
 
   lastUsedAt DateTime?
   expiresAt  DateTime?
@@ -41,8 +56,110 @@ model GatewayToken {
   instanceOid BigInt
   instance    Instance @relation(fields: [instanceOid], references: [oid])
 
+  consumerOid BigInt?
+  consumer    Consumer? @relation(fields: [consumerOid], references: [oid])
+
+  spendAlerts SpendAlert[]
+
   @@index([organizationOid])
+  @@index([instanceOid, kind])
+  @@index([kind, expiresAt])
+  @@index([consumerOid])
+}
+
+// A core instance consumer, mirrored when a gateway resource first references it and kept in
+// sync from the core. Deleted consumers stay so logs and exports can still name them.
+model Consumer {
+  oid BigInt @id
+  id  String @unique
+
+  ref       String
+  parentRef String
+
+  name  String
+  email String
+
+  /// [GatewayLimits]
+  limits Json @default("[]")
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  gatewayTokens GatewayToken[]
+  spendAlerts   SpendAlert[]
+
+  @@unique([instanceOid, ref])
+  @@index([parentRef])
+  @@index([deletedAt, oid])
+}
+
+enum SpendAlertScope {
+  instance
+  token
+  consumer
+}
+
+model SpendAlert {
+  oid BigInt @id
+  id  String @unique
+
+  scope   SpendAlertScope
+  limitId String
+
+  thresholds   Int[]
+  notifyAdmins Boolean  @default(true)
+  memberRefs   String[]
+
+  enabled Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tokenOid BigInt?
+  token    GatewayToken? @relation(fields: [tokenOid], references: [oid], onDelete: Cascade)
+
+  consumerOid BigInt?
+  consumer    Consumer? @relation(fields: [consumerOid], references: [oid], onDelete: Cascade)
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  triggers SpendAlertTrigger[]
+
   @@index([instanceOid])
+  @@index([tokenOid])
+  @@index([consumerOid])
+}
+
+model SpendAlertTrigger {
+  oid BigInt @id
+  id  String @unique
+
+  windowStart DateTime
+  windowEnd   DateTime
+  threshold   Int
+
+  usedUsd  Float
+  limitUsd Float
+  enforced Boolean
+
+  // False when a higher threshold crossed in the same evaluation was sent instead.
+  notified      Boolean   @default(false)
+  deliveredAt   DateTime?
+  deliveryError String?
+
+  createdAt DateTime @default(now())
+
+  alertOid BigInt
+  alert    SpendAlert @relation(fields: [alertOid], references: [oid], onDelete: Cascade)
+
+  @@unique([alertOid, windowStart, threshold])
+  @@index([deliveredAt])
+  @@index([createdAt])
 }
 
 enum BillingWindowStatus {
@@ -71,6 +188,55 @@ model BillingWindow {
   @@unique([projectOid, windowStart])
   @@index([windowStart, id])
   @@index([status, windowEnd])
+}
+
+enum ResponseCacheEntryStatus {
+  pending
+  ready
+}
+
+model ResponseCacheEntry {
+  oid BigInt @id
+  id  String @unique
+
+  keyHash String
+
+  status    ResponseCacheEntryStatus @default(pending)
+  objectKey String
+  sizeBytes Int?
+
+  sourceLogId   String
+  /// [ResponseCacheModel]
+  model         Json
+  /// [GatewayUsage]
+  usage         Json
+  billedCostUsd Float
+
+  hitCount  Int       @default(0)
+  lastHitAt DateTime?
+
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  tokenOid BigInt?
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@unique([instanceOid, keyHash])
+  @@index([instanceOid, tokenOid])
+  @@index([expiresAt])
+  @@index([status, createdAt])
+}
+
+model ResponseCacheGarbage {
+  oid BigInt @id
+
+  objectKey String
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model CatalogSync {
@@ -263,6 +429,12 @@ enum ProviderConnectionStatus {
   disabled
 }
 
+enum ProviderConnectionCheckOutcome {
+  valid
+  invalid
+  unreachable
+}
+
 model ProviderConnection {
   oid BigInt @id
   id  String @unique
@@ -283,9 +455,10 @@ model ProviderConnection {
   nebulaSecretId String
   credentialHint String?
 
-  status              ProviderConnectionStatus @default(pending)
+  status              ProviderConnectionStatus        @default(pending)
   statusMessage       String?
-  consecutiveFailures Int                      @default(0)
+  lastCheckOutcome    ProviderConnectionCheckOutcome?
+  consecutiveFailures Int                             @default(0)
 
   lastCheckedAt DateTime?
   lastValidAt   DateTime?
@@ -309,6 +482,139 @@ model ProviderConnection {
   @@index([nextCheckAt])
 }
 
+enum LogDrainProvider {
+  webhook
+  otlp
+  datadog
+  splunk
+  s3
+}
+
+enum LogDrainStatus {
+  active
+  paused_by_user
+  paused_by_error
+}
+
+model LogDrain {
+  oid BigInt @id
+  id  String @unique
+
+  name     String
+  provider LogDrainProvider
+
+  /// [LogDrainConfig]
+  config Json
+
+  nebulaSecretId String
+  secretHint     String?
+
+  /// [LogDrainFilter]
+  filter         Json    @default("{}")
+  includeContent Boolean @default(false)
+
+  status        LogDrainStatus @default(active)
+  statusMessage String?
+
+  lastDeliveredAt DateTime?
+  lagSeconds      Int?
+
+  // Deleted drains are kept so the drain service sees the deletion through changesSince.
+  deletedAt DateTime?
+  // Set on every change but delivery progress, which the drain service already knows about.
+  changedAt DateTime  @default(now())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  organizationOid BigInt
+  organization    Organization @relation(fields: [organizationOid], references: [oid])
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@index([instanceOid])
+  @@index([status, oid])
+  @@index([changedAt, oid])
+}
+
+// Collected only; nothing consumes these yet and they expire after the cleanup retention.
+model GatewayEventOutbox {
+  oid BigInt @id
+  id  String @unique
+
+  type String
+
+  /// [GatewayEventPayload]
+  payload Json
+
+  createdAt DateTime @default(now())
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@index([createdAt])
+}
+
+enum GatewayExportStatus {
+  queued
+  running
+  completed
+  failed
+  cancelled
+}
+
+model GatewayExport {
+  oid BigInt @id
+  id  String @unique
+
+  status GatewayExportStatus @default(queued)
+  kind   String
+  format String
+
+  rangeFrom DateTime
+  rangeTo   DateTime
+  /// [GatewayExportFilter]
+  filter    Json     @default("{}")
+  groupBy   String?
+  interval  String?
+
+  includeContent Boolean @default(false)
+
+  objectKey    String
+  uploadId     String?
+  /// [GatewayExportParts]
+  parts        Json    @default("[]")
+  cursor       String?
+  /// Encoded bytes past the end of the last part, written at the start of the next one.
+  carry        Bytes?
+  carryKey     String?
+  readComplete Boolean @default(false)
+  rows         BigInt  @default(0)
+  bytes        BigInt  @default(0)
+  truncated    Boolean @default(false)
+
+  leaseOwner     String?
+  leaseExpiresAt DateTime?
+  attempts       Int       @default(0)
+  error          String?
+
+  fileRef String
+
+  /// [GatewayExportActor]
+  createdBy   Json
+  completedAt DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@index([instanceOid, createdAt])
+  @@index([status, leaseExpiresAt])
+  @@index([expiresAt, id])
+}
+
 model Organization {
   oid BigInt @id
   id  String @unique
@@ -328,6 +634,7 @@ model Organization {
   gatewayTokens       GatewayToken[]
   providerConnections ProviderConnection[]
   virtualModels       VirtualModel[]
+  logDrains           LogDrain[]
 }
 
 model Project {
@@ -387,9 +694,15 @@ model Instance {
   projectOid BigInt
   project    Project @relation(fields: [projectOid], references: [oid])
 
-  gatewayTokens       GatewayToken[]
-  providerConnections ProviderConnection[]
-  virtualModels       VirtualModel[]
+  gatewayTokens        GatewayToken[]
+  providerConnections  ProviderConnection[]
+  virtualModels        VirtualModel[]
+  consumers            Consumer[]
+  spendAlerts          SpendAlert[]
+  responseCacheEntries ResponseCacheEntry[]
+  logDrains            LogDrain[]
+  gatewayEvents        GatewayEventOutbox[]
+  exports              GatewayExport[]
 
   @@index([organizationOid])
   @@index([projectOid])

@@ -164,8 +164,10 @@ describe('ai-gateway provider connection api', () => {
 
     expect(checked.status).toBe('valid');
     expect(upstream.modelLists).toHaveLength(1);
-    expect(new Date(checked.lastCheckedAt!).getTime()).toBeGreaterThanOrEqual(
-      new Date(connection.lastCheckedAt!).getTime()
+    expect(checked.lastCheck).toMatchObject({ status: 'valid' });
+    expect(checked.modelCount).toBeGreaterThan(0);
+    expect(new Date(checked.lastCheck!.checkedAt).getTime()).toBeGreaterThanOrEqual(
+      new Date(connection.lastCheck!.checkedAt).getTime()
     );
   });
 

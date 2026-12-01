@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type AiGatewayLabsListOutput = {
+  object: 'list';
   items: {
     object: 'ai_gateway.lab';
     id: string;
@@ -11,7 +12,12 @@ export type AiGatewayLabsListOutput = {
     logo: string | null;
     status: 'active' | 'retired';
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapAiGatewayLabsListOutput =

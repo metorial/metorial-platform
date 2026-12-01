@@ -51,7 +51,7 @@ export class MetorialAiGatewayTokensEndpoint {
 
   /**
    * @name List AI gateway tokens
-   * @description Returns a paginated list of tokens, including revoked ones.
+   * @description Returns a paginated list of tokens. Expired and revoked tokens are included unless you filter by `status`.
    *
    * @param `query` - DashboardInstanceAiGatewayTokensListQuery
    * @param `opts` - { headers?: Record<string, string> }
@@ -136,7 +136,7 @@ export class MetorialAiGatewayTokensEndpoint {
 
   /**
    * @name Update AI gateway token
-   * @description Updates the name, allowed models, limits, metadata or expiry of a token.
+   * @description Updates the name, allowed models, limits, metadata, guardrails or expiry of a token.
    *
    * @param `tokenId` - string
    * @param `body` - DashboardInstanceAiGatewayTokensUpdateBody

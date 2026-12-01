@@ -7,6 +7,8 @@ import {
 import type { CatalogSyncCounts } from '@mtsrc/ai-gateway-spec';
 import { env } from '../env';
 import { applyProjection } from './apply';
+import { forgetProviderModelCounts } from './modelCounts';
+import { forgetModelListPrices } from './modelOrder';
 import { parseArchive } from './parse';
 import { projectCatalog } from './project';
 import { fetchArchive, fetchFingerprint } from './source';
@@ -74,6 +76,7 @@ export let syncCatalog = async (
       }
     });
 
+    await Promise.all([forgetProviderModelCounts(), forgetModelListPrices()]);
     await Events.fire('catalog.synced:after', { fingerprint: fingerprint.fingerprint });
 
     return { status: 'applied', fingerprint: fingerprint.fingerprint, counts };

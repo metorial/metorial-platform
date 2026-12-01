@@ -25,11 +25,14 @@ export let routingController = app.controller({
       let principal: GatewayPrincipal = {
         token: {
           id: 'preview',
+          kind: 'standard',
           consumerRef: null,
           allowedModels: [],
           limits: [],
-          metadata: {}
+          metadata: {},
+          playground: null
         },
+        consumer: null,
         organization: { id: ctx.organization.id, ref: ctx.organization.ref },
         project: {
           id: ctx.instance.project.id,

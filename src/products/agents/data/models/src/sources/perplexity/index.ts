@@ -77,7 +77,8 @@ export let parsePerplexity = (raw: unknown) =>
                 minInputTokens: input.min,
                 input: input.high,
                 output: output.high,
-                cacheRead: cache.high
+                cacheRead: cache.high,
+                cacheWrite: []
               }
             ];
         }

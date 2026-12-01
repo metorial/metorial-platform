@@ -1,6 +1,22 @@
 import { Service } from '@lowerdeck/service';
-import { requireAiGateway } from '../lib/client';
+import { requireAiGateway, type AiGateway, type AiGatewayInput } from '../lib/client';
 import { createGatewayPaginator } from '../lib/paginator';
+import type { ScopedInstance } from '../lib/scope';
+import { aiGatewayTenantService } from './aiGatewayTenant';
+
+type ListModelsInput = AiGatewayInput<AiGateway['catalog']['listModels']>;
+
+export type AiGatewayModelListFilter = Pick<
+  ListModelsInput,
+  | 'labSlug'
+  | 'kind'
+  | 'search'
+  | 'capabilities'
+  | 'inputModalities'
+  | 'providerSlugs'
+  | 'available'
+  | 'orderBy'
+>;
 
 class AiGatewayCatalogServiceImpl {
   listLabs() {
@@ -11,14 +27,20 @@ class AiGatewayCatalogServiceImpl {
     return createGatewayPaginator(page => requireAiGateway().catalog.listProviders(page));
   }
 
-  listModels(d: { labSlug?: string; kind?: string; search?: string }) {
-    return createGatewayPaginator(page =>
-      requireAiGateway().catalog.listModels({ ...d, ...page })
-    );
+  listModels(d: { instance: ScopedInstance } & AiGatewayModelListFilter) {
+    let { instance, ...filter } = d;
+
+    return createGatewayPaginator(async page => {
+      let { gateway, scope } = await aiGatewayTenantService.ensure({ instance });
+
+      return await gateway.catalog.listModels({ ...scope, ...filter, ...page });
+    });
   }
 
-  async getModel(d: { modelId: string }) {
-    return await requireAiGateway().catalog.getModel({ modelId: d.modelId });
+  async getModel(d: { instance: ScopedInstance; modelId: string }) {
+    let { gateway, scope } = await aiGatewayTenantService.ensure(d);
+
+    return await gateway.catalog.getModel({ ...scope, modelId: d.modelId });
   }
 
   listOfferings(d: { modelId?: string; providerSlug?: string }) {

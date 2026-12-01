@@ -17,7 +17,7 @@ describe('xai pricing', () => {
     expect(price.endpoint).toBe('us');
     expect(price.rates).toMatchObject({ input: 2.2, output: 6.6, cacheRead: 0.55 });
     expect(price.contextTiers).toEqual([
-      { minInputTokens: 200001, input: 4.4, output: 13.2, cacheRead: 1.1 }
+      { minInputTokens: 200001, input: 4.4, output: 13.2, cacheRead: 1.1, cacheWrite: [] }
     ]);
   });
 
@@ -44,7 +44,9 @@ describe('xai pricing', () => {
 
   it('aborts when the response shape changes or no published rates remain', () => {
     expect(() => parseXai({ wrong: true })).toThrow(ExtractionError);
-    expect(() => parseXai('# Pricing\n\nNo published rates.')).toThrow('no supported pricing rows');
+    expect(() => parseXai('# Pricing\n\nNo published rates.')).toThrow(
+      'no supported pricing rows'
+    );
   });
 
   it('aborts on a per-model rate table that is not marked as a non-public variant', () => {

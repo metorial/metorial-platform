@@ -61,7 +61,6 @@ describe('api-core ai-gateway: provider connections', () => {
     it('rejects malformed bodies before contacting a provider', async () => {
       for (let invalid of [
         { provider: undefined },
-        { name: undefined },
         { credentials: undefined },
         { name: '' },
         { name: 'x'.repeat(201) },

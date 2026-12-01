@@ -6,7 +6,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { createInferenceApp, type InferenceDependencies } from '../src/app';
 
 let principal: GatewayPrincipal = {
-  token: { id: 'agtk_1', consumerRef: null, allowedModels: [], limits: [], metadata: {} },
+  token: {
+    id: 'agtk_1',
+    kind: 'standard',
+    consumerRef: null,
+    allowedModels: [],
+    limits: [],
+    metadata: {},
+    playground: null
+  },
+  consumer: null,
   organization: { id: 'agor_1', ref: 'org' },
   project: {
     id: 'agpr_1',
@@ -22,9 +31,12 @@ let principal: GatewayPrincipal = {
     limits: [],
     settings: {
       contentLogging: { enabled: false, retentionDays: 7 },
-      metorialProviderEnabled: true,
+      metorialModelsEnabled: true,
       fallbacksEnabled: true,
-      zdrRequired: false
+      zdrRequired: false,
+      caching: { enabled: false, ttlSeconds: 3600, scope: 'token' },
+      promptCaching: { mode: 'off', affinity: 'instance' },
+      guardrails: null
     }
   }
 };
@@ -48,7 +60,7 @@ let setup = (overrides: Partial<InferenceDependencies> = {}) => {
   let deps: InferenceDependencies = {
     extractToken: headers =>
       headers.authorization?.replace(/^Bearer /, '') ?? headers.apiKey ?? undefined,
-    authenticate: vi.fn(async token => {
+    authenticate: vi.fn(async ({ token }) => {
       if (token != 'good') throw new ServiceError(invalidToken());
       return principal;
     }),
@@ -112,11 +124,14 @@ describe('authentication', () => {
 
     await request('/v1/messages', {
       method: 'POST',
-      headers: { 'x-api-key': 'good' },
+      headers: { 'x-api-key': 'good', 'user-agent': 'anthropic-sdk/1.0' },
       json: { model: 'claude' }
     });
 
-    expect(deps.authenticate).toHaveBeenCalledWith('good');
+    expect(deps.authenticate).toHaveBeenCalledWith({
+      token: 'good',
+      userAgent: 'anthropic-sdk/1.0'
+    });
   });
 });
 
@@ -146,6 +161,7 @@ describe('inference endpoints', () => {
       dialect,
       body,
       metadata: {},
+      cache: { mode: 'default' },
       countTokens: undefined,
       requestId: 'req_9',
       userAgent: 'sdk/1.0',
@@ -339,6 +355,66 @@ describe('inference endpoints', () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: { code: 'invalid_metadata' } });
     expect(deps.run).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{}, { mode: 'default' }],
+    [{ 'x-metorial-cache': 'skip' }, { mode: 'skip' }],
+    [
+      { 'x-metorial-cache': 'Refresh', 'x-metorial-cache-ttl': '120' },
+      { mode: 'refresh', ttlSeconds: 120 }
+    ]
+  ])('passes cache headers %j to the runner', async (headers, cache) => {
+    let { request, deps } = setup();
+
+    await request('/v1/chat/completions', {
+      method: 'POST',
+      headers: { authorization: 'Bearer good', ...headers },
+      json: { model: 'smart', messages: [] }
+    });
+
+    expect(deps.run).toHaveBeenCalledWith(expect.objectContaining({ cache }));
+  });
+
+  it.each([
+    [{ 'x-metorial-cache': 'always' }],
+    [{ 'x-metorial-cache-ttl': '0' }],
+    [{ 'x-metorial-cache-ttl': '1.5' }],
+    [{ 'x-metorial-cache-ttl': 'soon' }]
+  ])('rejects invalid cache headers %j', async headers => {
+    let { request, deps } = setup();
+
+    let response = await request('/v1/chat/completions', {
+      method: 'POST',
+      headers: { authorization: 'Bearer good', ...headers },
+      json: { model: 'smart', messages: [] }
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: 'invalid_cache_header' } });
+    expect(deps.run).not.toHaveBeenCalled();
+  });
+
+  it('lets browsers read the cache headers', async () => {
+    let { request } = setup({
+      run: vi.fn(async () => ({
+        type: 'json' as const,
+        body: { ok: true },
+        headers: { 'x-metorial-cache': 'hit', 'x-metorial-cache-age': '12' }
+      }))
+    });
+
+    let response = await request('/v1/chat/completions', {
+      method: 'POST',
+      headers: { authorization: 'Bearer good', origin: 'https://app.example.com' },
+      json: { model: 'smart', messages: [] }
+    });
+
+    expect(response.headers.get('x-metorial-cache')).toBe('hit');
+    expect(response.headers.get('x-metorial-cache-age')).toBe('12');
+    expect(response.headers.get('access-control-expose-headers')).toContain(
+      'x-metorial-cache'
+    );
   });
 
   it('rejects bodies declared larger than the limit', async () => {

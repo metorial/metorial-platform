@@ -259,7 +259,9 @@ describe('ai-gateway /v1/chat/completions', () => {
 
   it('rate limit headers appear when limits apply', async () => {
     let token = await createToken(tenant, {
-      limits: [{ metric: 'requests', amount: 50, interval: '1d' }]
+      limits: [
+        { id: 'daily', metric: 'requests', amount: 50, interval: '1d', mode: 'enforce' }
+      ]
     });
 
     let response = await inferenceRest(token.secret).post('/v1/chat/completions', {

@@ -45,7 +45,7 @@ describe('ai-gateway inference routing', () => {
 
   it('uses connections in priority order', async () => {
     let { tenant, token } = await setup({
-      settings: { metorialProvider: { enabled: false } }
+      settings: { metorialModels: { enabled: false } }
     });
     await createConnection(tenant, { priority: 1, credentials: { apiKey: 'low-key' } });
     await createConnection(tenant, { priority: 9, credentials: { apiKey: 'high-key' } });
@@ -72,7 +72,7 @@ describe('ai-gateway inference routing', () => {
 
   it('falls back after authentication failures and rate limits', async () => {
     let { tenant, token } = await setup({
-      settings: { metorialProvider: { enabled: false } }
+      settings: { metorialModels: { enabled: false } }
     });
     await createConnection(tenant, { priority: 3, credentials: { apiKey: 'revoked-key' } });
     await createConnection(tenant, { priority: 2, credentials: { apiKey: 'throttled-key' } });
@@ -103,7 +103,7 @@ describe('ai-gateway inference routing', () => {
 
   it('reports the last failure once every candidate failed', async () => {
     let { tenant, token } = await setup({
-      settings: { metorialProvider: { enabled: false } }
+      settings: { metorialModels: { enabled: false } }
     });
     await createConnection(tenant, { credentials: { apiKey: 'down-key' } });
     upstream.respond(failing(503, 'overloaded'));
@@ -116,7 +116,7 @@ describe('ai-gateway inference routing', () => {
 
   it('names the customer provider when its credentials are rejected', async () => {
     let { tenant, token } = await setup({
-      settings: { metorialProvider: { enabled: false } }
+      settings: { metorialModels: { enabled: false } }
     });
     await createConnection(tenant, { credentials: { apiKey: 'expired-key' } });
     upstream.respond(failing(401, 'invalid x-api-key'));
@@ -170,7 +170,7 @@ describe('ai-gateway inference routing', () => {
   });
 
   it('answers 404 when no provider serves the model', async () => {
-    let { token } = await setup({ settings: { metorialProvider: { enabled: false } } });
+    let { token } = await setup({ settings: { metorialModels: { enabled: false } } });
 
     let response = await chat(token.secret, catalogModels.haiku);
 

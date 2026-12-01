@@ -39,6 +39,7 @@ export type ManagementInstanceAiGatewayVirtualModelsTestOutput = {
       model: 'clef-flash' | 'clef' | 'jev';
       source: 'customer' | 'platform' | null;
       cached: boolean;
+      forced: string[];
       latencyMs: number;
       inputTokens: number;
       costUsd: number;
@@ -119,6 +120,7 @@ export type ManagementInstanceAiGatewayVirtualModelsTestOutput = {
             input: number | null;
             output: number | null;
             cacheRead: number | null;
+            cacheWrite: { ttl: string | null; price: number }[];
           }[];
           units: {
             modality: 'text' | 'image' | 'audio' | 'video';
@@ -183,6 +185,7 @@ export type ManagementInstanceAiGatewayVirtualModelsTestOutput = {
             input: number | null;
             output: number | null;
             cacheRead: number | null;
+            cacheWrite: { ttl: string | null; price: number }[];
           }[];
           units: {
             modality: 'text' | 'image' | 'audio' | 'video';
@@ -273,7 +276,17 @@ export let mapManagementInstanceAiGatewayVirtualModelsTestOutput =
                           [
                             'context_tiers',
                             1,
-                            [2, [1, ['min_input_tokens', 'cache_read']]]
+                            [
+                              2,
+                              [
+                                1,
+                                [
+                                  'min_input_tokens',
+                                  'cache_read',
+                                  'cache_write'
+                                ]
+                              ]
+                            ]
                           ],
                           ['web_search_per_1k', 'webSearchPer1K'],
                           [
@@ -373,6 +386,14 @@ export type ManagementInstanceAiGatewayVirtualModelsTestBody = {
   dialect: 'openai_chat' | 'anthropic_messages' | 'open_responses';
   request: Record<string, any>;
   metadata?: Record<string, string> | undefined;
+  forcedSignals?:
+    | Record<
+        string,
+        | { type: 'boolean'; value: boolean }
+        | { type: 'choice'; choice: string }
+        | { type: 'score'; level: number | string }
+      >
+    | undefined;
 };
 
 export let mapManagementInstanceAiGatewayVirtualModelsTestBody =
@@ -437,5 +458,6 @@ export let mapManagementInstanceAiGatewayVirtualModelsTestBody =
         ]
       ]
     ],
-    'token_id'
+    'token_id',
+    'forced_signals'
   ]);

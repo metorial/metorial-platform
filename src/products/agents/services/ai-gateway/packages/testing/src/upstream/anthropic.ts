@@ -30,7 +30,15 @@ export let anthropicEvents = (script: Script, model: string): WireEvent[] => {
         input_tokens: usage.input,
         output_tokens: 1,
         cache_creation_input_tokens: usage.cacheWrite,
-        cache_read_input_tokens: usage.cacheRead
+        cache_read_input_tokens: usage.cacheRead,
+        ...(Object.keys(usage.cacheWriteTtls).length
+          ? {
+              cache_creation: {
+                ephemeral_5m_input_tokens: usage.cacheWriteTtls['5m'] ?? 0,
+                ephemeral_1h_input_tokens: usage.cacheWriteTtls['1h'] ?? 0
+              }
+            }
+          : {})
       }
     }
   });

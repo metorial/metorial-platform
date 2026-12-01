@@ -17,10 +17,37 @@ let farFuture = () => Date.now() + 60_000;
 
 export let storeContract: StoreContractCase[] = [
   {
+    name: 'claims a key once until it expires',
+    run: async (store, ns) => {
+      let expiresAt = Date.now() + 200;
+
+      assert.equal(await store.claim({ key: `${ns}:claim`, expiresAt }), true);
+      assert.equal(await store.claim({ key: `${ns}:claim`, expiresAt }), false);
+      assert.equal(await store.claim({ key: `${ns}:other`, expiresAt }), true);
+
+      await sleep(300);
+      assert.equal(await store.claim({ key: `${ns}:claim`, expiresAt: farFuture() }), true);
+    }
+  },
+
+  {
     name: 'reads missing counters as zero',
     run: async (store, ns) => {
       assert.deepEqual(await store.read([`${ns}:a`, `${ns}:b`]), [0, 0]);
       assert.deepEqual(await store.read([]), []);
+    }
+  },
+
+  {
+    name: 'reads many counters at once, in order, with missing ones as zero',
+    run: async (store, ns) => {
+      let expiresAt = farFuture();
+      await store.increment([
+        { key: `${ns}:x`, by: 2, expiresAt },
+        { key: `${ns}:z`, by: 9, expiresAt }
+      ]);
+
+      assert.deepEqual(await store.read([`${ns}:z`, `${ns}:missing`, `${ns}:x`]), [9, 0, 2]);
     }
   },
 

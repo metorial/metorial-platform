@@ -1,4 +1,7 @@
-import type { ProviderConnectionStatus } from '@mtsrc/ai-gateway-db';
+import type {
+  ProviderConnectionCheckOutcome,
+  ProviderConnectionStatus
+} from '@mtsrc/ai-gateway-db';
 import type { ConnectionCheckResult } from '@mtsrc/ai-gateway-spec';
 
 let minuteMs = 60_000;
@@ -19,6 +22,7 @@ export type ConnectionCheckState = {
 export type ConnectionCheckUpdate = {
   status: ProviderConnectionStatus;
   statusMessage: string | null;
+  lastCheckOutcome: ProviderConnectionCheckOutcome;
   consecutiveFailures: number;
   lastCheckedAt: Date;
   lastValidAt?: Date;
@@ -37,6 +41,7 @@ export let applyCheckResult = (d: {
     return {
       status: 'valid',
       statusMessage: null,
+      lastCheckOutcome: 'valid',
       consecutiveFailures: 0,
       lastCheckedAt: d.now,
       lastValidAt: d.now,
@@ -50,6 +55,7 @@ export let applyCheckResult = (d: {
     return {
       status: 'invalid',
       statusMessage: d.result.message ?? 'The provider rejected the credentials.',
+      lastCheckOutcome: 'invalid',
       consecutiveFailures: failures,
       lastCheckedAt: d.now,
       nextCheckAt: failures >= maxInvalidChecks ? null : at(invalidRecheckMs)
@@ -64,6 +70,7 @@ export let applyCheckResult = (d: {
   return {
     status: d.current.status,
     statusMessage: d.result.message ?? 'The provider could not be reached.',
+    lastCheckOutcome: 'unreachable',
     consecutiveFailures: failures,
     lastCheckedAt: d.now,
     nextCheckAt: at(backoffMs)

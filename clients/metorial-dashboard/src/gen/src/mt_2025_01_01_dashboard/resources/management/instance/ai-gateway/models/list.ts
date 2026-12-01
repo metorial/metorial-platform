@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ManagementInstanceAiGatewayModelsListOutput = {
+  object: 'list';
   items: {
     object: 'ai_gateway.model';
     id: string;
@@ -29,8 +30,21 @@ export type ManagementInstanceAiGatewayModelsListOutput = {
       } | null;
       attachments: boolean;
     };
+    availability: { via: ('connection' | 'metorial')[]; providers: string[] };
+    pricing: {
+      currency: 'USD';
+      input: number | null;
+      output: number | null;
+      provider: string;
+      available: boolean;
+    } | null;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapManagementInstanceAiGatewayModelsListOutput =
@@ -63,7 +77,44 @@ export type ManagementInstanceAiGatewayModelsListQuery = {
   lab?: string | undefined;
   kind?: string | undefined;
   search?: string | undefined;
+  capability?:
+    | 'tools'
+    | 'structured_output'
+    | 'reasoning'
+    | 'prompt_caching'
+    | 'attachments'
+    | 'temperature'
+    | (
+        | 'tools'
+        | 'structured_output'
+        | 'reasoning'
+        | 'prompt_caching'
+        | 'attachments'
+        | 'temperature'
+      )[]
+    | undefined;
+  inputModality?:
+    | 'text'
+    | 'image'
+    | 'audio'
+    | 'video'
+    | 'pdf'
+    | 'file'
+    | ('text' | 'image' | 'audio' | 'video' | 'pdf' | 'file')[]
+    | undefined;
+  provider?: string | string[] | undefined;
+  available?: boolean | undefined;
+  orderBy?:
+    | 'name'
+    | 'context'
+    | 'released'
+    | 'input_price'
+    | 'output_price'
+    | undefined;
 };
 
 export let mapManagementInstanceAiGatewayModelsListQuery =
-  /* @__PURE__ */ createMapper<ManagementInstanceAiGatewayModelsListQuery>(0);
+  /* @__PURE__ */ createMapper<ManagementInstanceAiGatewayModelsListQuery>([
+    3,
+    [[0, [1, ['input_modality', 'order_by']]]]
+  ]);

@@ -16,7 +16,7 @@ let virtualModelOwner = 'virtual';
 inferenceService.setLimiter(limitsService);
 
 export let inferenceApp = createInferenceApp({
-  authenticate: token => gatewayCredentialService.verify({ token }),
+  authenticate: d => gatewayCredentialService.verify(d),
   extractToken: extractGatewayToken,
   run: request => inferenceService.run(request),
   listModels: async d => {

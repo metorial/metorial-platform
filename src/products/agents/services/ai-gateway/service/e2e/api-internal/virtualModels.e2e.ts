@@ -2,7 +2,7 @@ import { expectServiceError, uniqueId } from '@metorial/e2e';
 import { catalogModels } from '@mtsrc/ai-gateway-testing';
 import { describe, expect, it } from 'vitest';
 import { gateway } from '../support/client';
-import { createToken, useCatalog, useTenant } from '../support/fixtures';
+import { createTenant, createToken, useCatalog, useTenant } from '../support/fixtures';
 
 let longPrompt = 'lorem ipsum '.repeat(2500);
 
@@ -61,6 +61,18 @@ describe('ai-gateway virtual model api', () => {
     expect(created.currentVersion!.targetModelSlugs).toEqual(
       expect.arrayContaining([catalogModels.sonnet, catalogModels.haiku])
     );
+  });
+
+  it('derives a free slug and a default definition from the name', async () => {
+    let name = `Support Router ${uniqueId('vm')}`;
+
+    let first = await gateway.virtualModel.create({ ...tenant.scope, name });
+    let second = await gateway.virtualModel.create({ ...tenant.scope, name });
+
+    expect(first.slug).toMatch(/^support-router-/);
+    expect(second.slug).toBe(`${first.slug}-2`);
+    expect(first.currentVersion).toMatchObject({ number: 1 });
+    expect(first.currentVersion!.targetModelSlugs.length).toBeGreaterThan(0);
   });
 
   it('gets and lists virtual models', async () => {
@@ -179,6 +191,81 @@ describe('ai-gateway virtual model api', () => {
     }
   });
 
+  describe('checking a definition', () => {
+    it('accepts a definition the gateway can use without saving it', async () => {
+      let before = await gateway.virtualModel.list({ ...tenant.scope, limit: 100 });
+
+      let check = await gateway.virtualModel.checkDefinition({
+        ...tenant.scope,
+        definition: definitionWith()
+      });
+
+      expect(check).toMatchObject({
+        object: 'ai_gateway#virtual_model_check',
+        valid: true,
+        errors: []
+      });
+
+      let after = await gateway.virtualModel.list({ ...tenant.scope, limit: 100 });
+      expect(after.items).toHaveLength(before.items.length);
+    });
+
+    it('reports every problem with its path', async () => {
+      let target = { model: catalogModels.haiku };
+
+      let check = await gateway.virtualModel.checkDefinition({
+        ...tenant.scope,
+        definition: {
+          rules: [
+            { id: 'broken', when: 'request.input_tokens >', models: [target] },
+            { id: 'broken', when: 'true', models: [{ model: 'nobody/nothing' }] }
+          ],
+          default: { models: [target] }
+        }
+      });
+
+      expect(check.valid).toBe(false);
+      expect(check.errors.map(error => error.path)).toEqual(
+        expect.arrayContaining([
+          ['rules', 1, 'id'],
+          ['rules', 0, 'when'],
+          ['rules', 1, 'models', 0, 'model']
+        ])
+      );
+    });
+
+    it('reports a malformed definition as errors', async () => {
+      let check = await gateway.virtualModel.checkDefinition({
+        ...tenant.scope,
+        definition: { rules: [], default: { models: [] } }
+      });
+
+      expect(check.valid).toBe(false);
+      expect(check.errors[0]).toMatchObject({ path: ['default', 'models'] });
+      expect(check.warnings).toEqual([]);
+    });
+
+    it('warns about targets no connection can serve', async () => {
+      let own = await createTenant({ settings: { metorialModels: { enabled: false } } });
+
+      let check = await gateway.virtualModel.checkDefinition({
+        ...own.scope,
+        definition: definitionWith()
+      });
+
+      expect(check.valid).toBe(true);
+      expect(check.warnings).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: 'model_unavailable',
+            model: catalogModels.sonnet,
+            path: ['rules', 0, 'models', 0, 'model']
+          })
+        ])
+      );
+    });
+  });
+
   it('does not expose a virtual model through another instance', async () => {
     let created = await createVirtualModel();
     let other = await gateway.instance.upsert({
@@ -204,6 +291,15 @@ describe('ai-gateway virtual model api', () => {
       expect(templates.items.map(template => template.slug)).toEqual(
         expect.arrayContaining(['complexity-tiers', 'long-context', 'task-specialists'])
       );
+      for (let template of templates.items) {
+        for (let parameter of template.parameters) {
+          expect(typeof parameter.available).toBe('boolean');
+          if (!parameter.suggestedModels.includes(parameter.suggestedModel)) {
+            expect(parameter.available).toBe(true);
+          }
+        }
+        expect(template.decision === null).toBe(!template.usesDecisionModel);
+      }
     });
 
     it('creates a virtual model from a template', async () => {
@@ -212,7 +308,7 @@ describe('ai-gateway virtual model api', () => {
         templateSlug: 'long-context',
         slug: slug(),
         name: 'From template',
-        models: { standard: catalogModels.haiku, long_context: catalogModels.sonnet }
+        parameters: { standard: catalogModels.haiku, long_context: catalogModels.sonnet }
       });
 
       expect(created.currentVersion!.number).toBe(1);
@@ -221,14 +317,32 @@ describe('ai-gateway virtual model api', () => {
       );
     });
 
-    it('rejects unknown templates', async () => {
+    it('fills parameters that are not given with the suggested models', async () => {
+      let created = await gateway.virtualModel.createFromTemplate({
+        ...tenant.scope,
+        templateSlug: 'long-context',
+        name: 'Suggested'
+      });
+
+      expect(created.currentVersion!.number).toBe(1);
+      expect(created.currentVersion!.targetModelSlugs.length).toBeGreaterThan(0);
+    });
+
+    it('rejects unknown templates and parameters', async () => {
       await expect(
         gateway.virtualModel.createFromTemplate({
           ...tenant.scope,
           templateSlug: 'no-such-template',
           slug: slug(),
+          name: 'Nope'
+        })
+      ).rejects.toThrow();
+      await expect(
+        gateway.virtualModel.createFromTemplate({
+          ...tenant.scope,
+          templateSlug: 'long-context',
           name: 'Nope',
-          models: {}
+          parameters: { not_a_parameter: catalogModels.haiku }
         })
       ).rejects.toThrow();
     });

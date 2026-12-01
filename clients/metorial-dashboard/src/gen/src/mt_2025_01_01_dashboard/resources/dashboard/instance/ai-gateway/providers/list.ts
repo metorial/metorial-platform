@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type DashboardInstanceAiGatewayProvidersListOutput = {
+  object: 'list';
   items: {
     object: 'ai_gateway.provider';
     id: string;
@@ -19,14 +20,21 @@ export type DashboardInstanceAiGatewayProvidersListOutput = {
     logo: string | null;
     status: 'active' | 'retired';
     supported: boolean;
+    modelCount: number;
     features: { zdr: boolean };
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapDashboardInstanceAiGatewayProvidersListOutput =
   /* @__PURE__ */ createMapper<DashboardInstanceAiGatewayProvidersListOutput>([
-    7, 0
+    7,
+    [1, ['model_count']]
   ]);
 
 export type DashboardInstanceAiGatewayProvidersListQuery = {

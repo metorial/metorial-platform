@@ -9,6 +9,7 @@ export {
 export {
   deploySlice,
   productAgentTrackingSlice,
+  productAiGatewaySlice,
   productCallbacksSlice,
   productChatSlice,
   productDocumentSlice,
@@ -28,6 +29,7 @@ export {
   useSavedTeamViewsSidebarGroups,
   useTeamViewSidebarChildren
 } from './product/scenes/agentTracking/views/sidebar';
+export { GatewaySpendWidget } from './product/scenes/aiGateway/common/spendWidget';
 export { useSkillsSidebarGroups } from './product/scenes/skills/navigation/sidebarGroups';
 export { useSkillMarketplacesNav } from './product/scenes/skills/navigation/useSkillMarketplacesNav';
 export {

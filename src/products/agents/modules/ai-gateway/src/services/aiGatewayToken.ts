@@ -4,21 +4,57 @@ import type { AuditScope } from '@metorial/audit-scope';
 import { Fabric } from '@metorial/fabric';
 import { toAuditToken } from '../lib/audit';
 import type { AiGateway, AiGatewayInput, AiGatewayToken } from '../lib/client';
+import { withOptionalLimitIds, type AiGatewayLimitInput } from '../lib/limits';
 import { createGatewayPaginator } from '../lib/paginator';
 import type { ScopedInstance } from '../lib/scope';
+import { aiGatewayConsumerService } from './aiGatewayConsumer';
+import { aiGatewayGuardrailService } from './aiGatewayGuardrail';
 import { aiGatewayTenantService } from './aiGatewayTenant';
 
+export type AiGatewayTokenStatus = NonNullable<
+  AiGatewayInput<AiGateway['gatewayToken']['list']>['statuses']
+>[number];
+
+export type AiGatewayTokenPreview = Pick<AiGatewayToken, 'id' | 'name' | 'prefix'>;
+
+export class AiGatewayTokenLookup {
+  constructor(private readonly gatewayTokens: Map<string, AiGatewayTokenPreview>) {}
+
+  get(id: string | null | undefined) {
+    return (id ? this.gatewayTokens.get(id) : undefined) ?? null;
+  }
+}
+
 class AiGatewayTokenServiceImpl {
-  list(d: { instance: ScopedInstance; consumerRef?: string }) {
+  list(d: {
+    instance: ScopedInstance;
+    consumerRef?: string;
+    statuses?: AiGatewayTokenStatus[];
+    search?: string;
+  }) {
     return createGatewayPaginator(async page => {
       let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
       return await gateway.gatewayToken.list({
         ...scope,
         consumerRef: d.consumerRef,
+        statuses: d.statuses,
+        search: d.search,
         ...page
       });
     });
+  }
+
+  async findForIds(d: { instance: ScopedInstance; ids: (string | null | undefined)[] }) {
+    let ids = [...new Set(d.ids.filter((id): id is string => !!id))];
+    if (!ids.length) return new AiGatewayTokenLookup(new Map());
+
+    let { gateway, scope } = await aiGatewayTenantService.ensure(d);
+    let { items } = await gateway.gatewayToken.getMany({ ...scope, gatewayTokenIds: ids });
+
+    return new AiGatewayTokenLookup(
+      new Map(items.map(gatewayToken => [gatewayToken.id, gatewayToken]))
+    );
   }
 
   async get(d: { instance: ScopedInstance; gatewayTokenId: string }) {
@@ -38,11 +74,32 @@ class AiGatewayTokenServiceImpl {
   async create(d: {
     instance: ScopedInstance;
     auditScope: AuditScope;
-    input: AiGatewayInput<AiGateway['gatewayToken']['create']>;
+    input: Omit<
+      AiGatewayInput<AiGateway['gatewayToken']['create']>,
+      'limits' | 'consumerRef'
+    > & {
+      consumerId?: string;
+      limits?: AiGatewayLimitInput[];
+    };
   }) {
+    await aiGatewayGuardrailService.assertAvailableFor({
+      instance: d.instance,
+      policy: d.input.guardrails
+    });
+
+    let { consumerId, ...input } = d.input;
+    let consumer = consumerId
+      ? await aiGatewayConsumerService.ensure({ instance: d.instance, consumerId })
+      : undefined;
+
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
-    let gatewayToken = await gateway.gatewayToken.create({ ...d.input, ...scope });
+    let gatewayToken = await gateway.gatewayToken.create({
+      ...input,
+      ...scope,
+      consumerRef: consumer?.id,
+      limits: withOptionalLimitIds(input.limits)
+    });
 
     await Fabric.fire('ai_gateway.token.created:after', {
       auditScope: d.auditScope,
@@ -57,14 +114,23 @@ class AiGatewayTokenServiceImpl {
     instance: ScopedInstance;
     gatewayToken: AiGatewayToken;
     auditScope: AuditScope;
-    input: Omit<AiGatewayInput<AiGateway['gatewayToken']['update']>, 'gatewayTokenId'>;
+    input: Omit<
+      AiGatewayInput<AiGateway['gatewayToken']['update']>,
+      'gatewayTokenId' | 'limits'
+    > & { limits?: AiGatewayLimitInput[] };
   }) {
+    await aiGatewayGuardrailService.assertAvailableFor({
+      instance: d.instance,
+      policy: d.input.guardrails
+    });
+
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
     let gatewayToken = await gateway.gatewayToken.update({
       ...d.input,
       organizationId: scope.organizationId,
-      gatewayTokenId: d.gatewayToken.id
+      gatewayTokenId: d.gatewayToken.id,
+      limits: withOptionalLimitIds(d.input.limits)
     });
 
     await Fabric.fire('ai_gateway.token.updated:after', {

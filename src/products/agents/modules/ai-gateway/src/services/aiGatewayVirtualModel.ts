@@ -157,6 +157,15 @@ class AiGatewayVirtualModelServiceImpl {
     });
   }
 
+  async checkDefinition(d: {
+    instance: ScopedInstance;
+    input: AiGatewayInput<AiGateway['virtualModel']['checkDefinition']>;
+  }) {
+    let { gateway, scope } = await aiGatewayTenantService.ensure(d);
+
+    return await gateway.virtualModel.checkDefinition({ ...d.input, ...scope });
+  }
+
   async replay(d: {
     instance: ScopedInstance;
     virtualModel: AiGatewayVirtualModel;

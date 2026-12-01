@@ -51,7 +51,7 @@ describe('ai-gateway routing api', () => {
   });
 
   it('orders customer connections by priority', async () => {
-    let tenant = await createTenant({ settings: { metorialProvider: { enabled: false } } });
+    let tenant = await createTenant({ settings: { metorialModels: { enabled: false } } });
     let low = await createConnection(tenant, { priority: 1 });
     let high = await createConnection(tenant, { priority: 10 });
 
@@ -64,7 +64,7 @@ describe('ai-gateway routing api', () => {
   });
 
   it('skips disabled connections', async () => {
-    let tenant = await createTenant({ settings: { metorialProvider: { enabled: false } } });
+    let tenant = await createTenant({ settings: { metorialModels: { enabled: false } } });
     let connection = await createConnection(tenant);
     await gateway.providerConnection.setEnabled({
       ...tenant.scope,
@@ -76,7 +76,7 @@ describe('ai-gateway routing api', () => {
   });
 
   it('only offers a model through providers that serve it', async () => {
-    let tenant = await createTenant({ settings: { metorialProvider: { enabled: false } } });
+    let tenant = await createTenant({ settings: { metorialModels: { enabled: false } } });
     await createConnection(tenant, { providerSlug: 'anthropic' });
 
     await expectServiceError(preview(tenant, catalogModels.gpt), 'model_unavailable');
@@ -87,7 +87,7 @@ describe('ai-gateway routing api', () => {
   });
 
   it('can turn the Metorial provider off for an instance', async () => {
-    let tenant = await createTenant({ settings: { metorialProvider: { enabled: false } } });
+    let tenant = await createTenant({ settings: { metorialModels: { enabled: false } } });
 
     await expectServiceError(preview(tenant, catalogModels.haiku), 'model_unavailable');
   });

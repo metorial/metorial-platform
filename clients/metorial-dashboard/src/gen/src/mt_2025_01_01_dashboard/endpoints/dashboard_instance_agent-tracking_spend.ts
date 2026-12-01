@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceAgentTrackingSpendBreakdownOutput,
@@ -58,7 +61,7 @@ export class MetorialDashboardInstanceAgentTrackingSpendEndpoint {
     query?: DashboardInstanceAgentTrackingSpendTimelineQuery,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingSpendTimelineOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/spend/timeline`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/spend/timeline`;
 
     let request = {
       path,
@@ -69,7 +72,9 @@ export class MetorialDashboardInstanceAgentTrackingSpendEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceAgentTrackingSpendTimelineOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceAgentTrackingSpendTimelineOutput
+    );
   }
 
   /**
@@ -88,18 +93,22 @@ export class MetorialDashboardInstanceAgentTrackingSpendEndpoint {
     query?: DashboardInstanceAgentTrackingSpendBreakdownQuery,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingSpendBreakdownOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/spend/breakdown`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/spend/breakdown`;
 
     let request = {
       path,
 
       query: query
-        ? mapDashboardInstanceAgentTrackingSpendBreakdownQuery.transformTo(query)
+        ? mapDashboardInstanceAgentTrackingSpendBreakdownQuery.transformTo(
+            query
+          )
         : undefined,
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceAgentTrackingSpendBreakdownOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceAgentTrackingSpendBreakdownOutput
+    );
   }
 
   /**

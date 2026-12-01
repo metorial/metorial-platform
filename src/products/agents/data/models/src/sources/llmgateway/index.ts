@@ -93,7 +93,12 @@ export let parseLlmGateway = (raw: unknown) =>
           input: amount(tier.prompt, scale),
           output: amount(tier.completion, scale),
           cacheRead:
-            tier.input_cache_read == null ? null : amount(tier.input_cache_read, scale)
+            tier.input_cache_read == null ? null : amount(tier.input_cache_read, scale),
+          cacheWrite: ['input_cache_write', 'input_cache_write_1h'].flatMap((key, position) =>
+            tier[key] == null
+              ? []
+              : [{ ttl: position ? '1h' : null, price: amount(tier[key], scale) }]
+          )
         }));
       }
       if (p.peak) {

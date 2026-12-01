@@ -43,7 +43,7 @@ export class MetorialDashboardInstanceAiGatewayInferenceLogsEndpoint {
 
   /**
    * @name List AI gateway inference logs
-   * @description Returns inference logs, newest first, without request and response content. Pages only go towards older logs: pass the after cursor of the previous page. before cursors are rejected.
+   * @description Returns inference logs, newest first, without request and response content. after pages towards older logs and before towards newer ones.
    *
    * @param `instanceId` - string
    * @param `query` - DashboardInstanceAiGatewayInferenceLogsListQuery

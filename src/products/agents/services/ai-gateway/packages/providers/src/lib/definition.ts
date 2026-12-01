@@ -2,10 +2,18 @@ import type { LanguageModelV4, SharedV4ProviderOptions } from '@ai-sdk/provider'
 import type { ValidationType } from '@lowerdeck/validation';
 import type {
   ConnectionCheckResult,
+  PromptCachePricing,
   ProviderConnectionConfig,
   ProviderCredentials,
   ProviderFeature
 } from '@mtsrc/ai-gateway-spec';
+
+// `automatic` is how the gateway turns on provider caching for requests that didn't ask for it:
+// Anthropic's request-level `cache_control`, or OpenAI's `prompt_cache_key` routing hint.
+export type ProviderPromptCaching = {
+  pricing: PromptCachePricing;
+  automatic: 'anthropic_cache_control' | 'openai_prompt_cache_key' | null;
+};
 
 export type ProviderCheckContext<Credentials, Config> = {
   credentials: Credentials;
@@ -60,6 +68,8 @@ export type ProviderDefinition<
   // Applied on top of whatever the request asked for, so gateway-wide behaviour (never storing
   // generations upstream) cannot be switched back on by a caller.
   enforcedProviderOptions?: SharedV4ProviderOptions;
+
+  promptCaching?: ProviderPromptCaching;
 };
 
 export let defineProvider = <

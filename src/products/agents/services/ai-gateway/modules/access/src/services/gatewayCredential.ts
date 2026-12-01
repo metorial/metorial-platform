@@ -11,11 +11,15 @@ import {
 } from '../lib/tokenSecret';
 
 let lastUsedWriteIntervalMs = 60_000;
+let maxUserAgentLength = 200;
 
 class GatewayCredentialServiceImpl {
   private lastUsedWrites = new Map<string, number>();
 
-  async verify(d: { token: string | undefined }): Promise<GatewayPrincipal> {
+  async verify(d: {
+    token: string | undefined;
+    userAgent?: string;
+  }): Promise<GatewayPrincipal> {
     if (!d.token) throw new ServiceError(missingCredentialError());
 
     let parsed = parseGatewayToken(d.token);
@@ -33,7 +37,9 @@ class GatewayCredentialServiceImpl {
       throw new ServiceError(invalidCredentialError());
     }
 
-    this.touchLastUsed(cached.id);
+    if (cached.kind != 'playground') {
+      this.touchLastUsed({ id: cached.id, userAgent: d.userAgent });
+    }
 
     return cached.principal;
   }
@@ -42,16 +48,22 @@ class GatewayCredentialServiceImpl {
     await clearCachedTokenScope(d);
   }
 
-  private touchLastUsed(id: string) {
+  private touchLastUsed(d: { id: string; userAgent?: string }) {
     let now = Date.now();
-    let previous = this.lastUsedWrites.get(id);
+    let previous = this.lastUsedWrites.get(d.id);
 
     if (previous !== undefined && now - previous < lastUsedWriteIntervalMs) return;
 
-    this.lastUsedWrites.set(id, now);
+    this.lastUsedWrites.set(d.id, now);
 
     db.gatewayToken
-      .update({ where: { id }, data: { lastUsedAt: new Date(now) } })
+      .update({
+        where: { id: d.id },
+        data: {
+          lastUsedAt: new Date(now),
+          lastUsedUserAgent: d.userAgent?.slice(0, maxUserAgentLength) || undefined
+        }
+      })
       .catch(error => console.error('Failed to record gateway token usage', error));
   }
 }

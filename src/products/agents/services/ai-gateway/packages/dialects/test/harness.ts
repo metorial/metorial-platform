@@ -58,8 +58,10 @@ export let runDialect = async (d: {
   dialect: Dialect;
   body: unknown;
   script: MockModelScript | MockModelScript[];
+  costOf?: ResponseContext['costOf'];
 }): Promise<DialectRun> => {
   let adapter = dialectAdapters[d.dialect];
+  let runContext: ResponseContext = d.costOf ? { ...context, costOf: d.costOf } : context;
   let request = adapter.parseRequest(d.body);
   let model = createMockModel(d.script);
   let { stream } = await model.doStream(request.options);
@@ -67,7 +69,7 @@ export let runDialect = async (d: {
   let call = model.calls[0]!;
 
   if (request.stream) {
-    let encoder = adapter.createStreamEncoder({ context, request });
+    let encoder = adapter.createStreamEncoder({ context: runContext, request });
     let events = parts.flatMap(part =>
       part.type == 'error' ? encoder.fail(streamFailure) : encoder.push(part)
     );
@@ -83,7 +85,11 @@ export let runDialect = async (d: {
     request,
     call,
     parts,
-    response: adapter.toResponse({ collected: collector.result(), context, request })
+    response: adapter.toResponse({
+      collected: collector.result(),
+      context: runContext,
+      request
+    })
   };
 };
 

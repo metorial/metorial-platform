@@ -9,6 +9,7 @@ import {
   fromEnv,
   mergeEnv,
   mongodb,
+  objectStorage,
   postgres,
   project,
   redis,
@@ -47,10 +48,14 @@ export default project({
       'api',
       'NEBULA_API_URL',
       'http://{{HOSTNAME}}:{{PORT}}/metorial-nebula'
-    )
+    ),
+    dependency('@metorial/object-storage')
+      .noStart()
+      .env('api', 'OBJECT_STORAGE_URL', 'http://{{HOSTNAME}}:{{PORT}}')
   ],
   resources: [redis({ REDIS_URL: 'redis://{{HOSTNAME}}:{{PORT}}/0' })],
   dev: dev({
+    run: ['dev:start'],
     env: mergeEnv(baseDevEnv('oss'), {
       NEBULA_CONSUMER_TOKEN: 'local-dev-nebula-ai-gateway-registration-secret',
       ...Object.fromEntries(
@@ -78,8 +83,10 @@ export default project({
       AI_GATEWAY_CATALOG_URL: 'http://localhost:52199',
       AI_GATEWAY_UPSTREAM_PROXY_URL: 'http://localhost:52198',
       AI_GATEWAY_PLATFORM_ANTHROPIC_API_KEY: 'e2e-platform-anthropic-key',
-      AI_GATEWAY_PLATFORM_OPENAI_API_KEY: 'e2e-platform-openai-key'
-    }
+      AI_GATEWAY_PLATFORM_OPENAI_API_KEY: 'e2e-platform-openai-key',
+      OBJECT_STORAGE_URL: 'http://services:52010'
+    },
+    resources: [objectStorage()]
   }),
   ci: {
     images: [

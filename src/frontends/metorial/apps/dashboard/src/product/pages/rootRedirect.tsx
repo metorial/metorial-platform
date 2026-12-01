@@ -4,6 +4,7 @@ import { ContentLayout } from '@metorial/layout';
 import {
   lastProductPaneByInstanceStore,
   useCurrentInstance,
+  useDashboardFlags,
   useCurrentOrganization,
   useCurrentProject,
   type LastProductPane
@@ -38,6 +39,10 @@ export let getHomePathForProductPane = (
     return Paths.instance.workforce(organization, project, instance);
   }
 
+  if (pane === 'aiGateway') {
+    return Paths.instance.aiGateway.overview(organization, project, instance);
+  }
+
   return Paths.instance.home(organization, project, instance);
 };
 
@@ -45,6 +50,7 @@ export let InstanceRootRedirectPage = () => {
   let organization = useCurrentOrganization();
   let project = useCurrentProject();
   let instance = useCurrentInstance();
+  let flags = useDashboardFlags();
   let [pane, setPane] = useState<LastProductPane | null | undefined>(undefined);
 
   useEffect(() => {
@@ -61,8 +67,8 @@ export let InstanceRootRedirectPage = () => {
     };
   }, [instance.data?.id]);
 
-  return renderWithLoader({ organization, project, instance })(
-    ({ organization, project, instance }) => {
+  return renderWithLoader({ organization, project, instance, flags })(
+    ({ organization, project, instance, flags }) => {
       if (pane === undefined) {
         return (
           <ContentLayout>
@@ -74,7 +80,14 @@ export let InstanceRootRedirectPage = () => {
       return (
         <Navigate
           replace
-          to={getHomePathForProductPane(pane, organization.data, project.data, instance.data)}
+          to={getHomePathForProductPane(
+            pane === 'aiGateway' && (flags.data.flags as any)['ai-gateway-enabled'] !== true
+              ? 'home'
+              : pane,
+            organization.data,
+            project.data,
+            instance.data
+          )}
         />
       );
     }

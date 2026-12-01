@@ -2,9 +2,11 @@ import { v } from '@lowerdeck/validation';
 import type {
   AiGatewayConsumer,
   aiGatewayCatalogService,
+  AiGatewayLimitUsage,
   AiGatewayModelOffering,
   aiGatewayRoutingService,
-  AiGatewayToken
+  AiGatewayToken,
+  AiGatewayTokenPreview
 } from '@metorial/module-ai-gateway';
 
 type Pricing = NonNullable<AiGatewayModelOffering['pricing']>;
@@ -20,11 +22,14 @@ export type AiGatewayLimit = AiGatewayToken['limits'][number];
 
 let modalities = ['text', 'image', 'audio', 'video'] as const;
 
+let presentCacheWrites = (rates: TokenRates['cacheWrite']) =>
+  rates.map(rate => ({ ttl: rate.ttl, price: rate.price }));
+
 let presentTokenRates = (rates: TokenRates) => ({
   input: rates.input,
   output: rates.output,
   cache_read: rates.cacheRead,
-  cache_write: rates.cacheWrite.map(rate => ({ ttl: rate.ttl, price: rate.price })),
+  cache_write: presentCacheWrites(rates.cacheWrite),
   reasoning: rates.reasoning
 });
 
@@ -41,7 +46,8 @@ export let presentAiGatewayPricing = (pricing: Pricing) => ({
     min_input_tokens: tier.minInputTokens,
     input: tier.input,
     output: tier.output,
-    cache_read: tier.cacheRead
+    cache_read: tier.cacheRead,
+    cache_write: presentCacheWrites(tier.cacheWrite ?? [])
   })),
   units: pricing.units.map(unit => ({
     modality: unit.modality,
@@ -60,19 +66,22 @@ export let presentAiGatewayPricing = (pricing: Pricing) => ({
 
 let rate = (description: string) => v.nullable(v.number({ description }));
 
-let tokenRatesFields = {
-  input: rate('USD per million input tokens'),
-  output: rate('USD per million output tokens'),
-  cache_read: rate('USD per million input tokens read from the prompt cache'),
-  cache_write: v.array(
+let cacheWriteRates = (description: string) =>
+  v.array(
     v.object({
       ttl: v.nullable(
         v.string({ description: 'The cache lifetime this rate applies to, e.g. 5m or 1h' })
       ),
       price: v.number({ description: 'USD per million tokens written to the prompt cache' })
     }),
-    { description: 'Prompt cache write rates, by cache lifetime' }
-  ),
+    { description }
+  );
+
+let tokenRatesFields = {
+  input: rate('USD per million input tokens'),
+  output: rate('USD per million output tokens'),
+  cache_read: rate('USD per million input tokens read from the prompt cache'),
+  cache_write: cacheWriteRates('Prompt cache write rates, by cache lifetime'),
   reasoning: rate('USD per million reasoning tokens. Null when reasoning is billed as output.')
 };
 
@@ -99,7 +108,10 @@ export let aiGatewayPricingSchema = v.object(
         }),
         input: rate('USD per million input tokens in this tier'),
         output: rate('USD per million output tokens in this tier'),
-        cache_read: rate('USD per million cached input tokens in this tier')
+        cache_read: rate('USD per million cached input tokens in this tier'),
+        cache_write: cacheWriteRates(
+          'Prompt cache write rates in this tier, by cache lifetime. Empty when the text rates apply.'
+        )
       }),
       { description: 'Rates that replace the text rates for long prompts' }
     ),
@@ -126,25 +138,59 @@ export let aiGatewayPricingSchema = v.object(
   { description: 'Prices in USD. Token rates are per million tokens.' }
 );
 
-export let presentAiGatewayLimit = (limit: AiGatewayLimit) => ({
+export let presentAiGatewayLimitUsage = (usage: AiGatewayLimitUsage | null | undefined) => ({
+  used: usage?.used ?? null,
+  window_start: usage?.windowStart ?? null,
+  resets_at: usage?.resetsAt ?? null
+});
+
+export let aiGatewayLimitUsageFields = {
+  used: v.nullable(
+    v.number({
+      description:
+        'How much of the amount the current window has used. Requests still streaming are counted when they finish, so this can trail live traffic by a few seconds. Null when usage could not be read.'
+    })
+  ),
+  window_start: v.nullable(v.date({ description: 'When the current window started' })),
+  resets_at: v.nullable(
+    v.date({ description: 'When the current window ends and usage starts again from zero' })
+  )
+};
+
+export let presentAiGatewayLimit = (
+  limit: AiGatewayLimit,
+  usage?: AiGatewayLimitUsage[] | null
+) => ({
+  id: limit.id,
   metric: limit.metric,
   amount: limit.amount,
-  interval: limit.interval
+  interval: limit.interval,
+  mode: limit.mode,
+  ...presentAiGatewayLimitUsage(usage?.find(entry => entry.limitId == limit.id))
 });
 
 export let aiGatewayLimitSchema = v.object({
+  id: v.string({
+    description:
+      'Identifies the limit within its list. Spend alerts refer to a limit by this id.'
+  }),
   metric: v.enumOf(['requests', 'tokens', 'spend_usd'], {
     description: 'What the limit counts. spend_usd counts what Metorial bills for requests.'
   }),
   amount: v.number({ description: 'The most that can be used per interval' }),
   interval: v.enumOf(['1m', '1h', '1d', '1mo'], {
     description: 'The window the amount applies to'
-  })
+  }),
+  mode: v.enumOf(['enforce', 'monitor'], {
+    description:
+      '`enforce` rejects requests once the amount is reached. `monitor` only counts usage, e.g. as a budget for spend alerts, and never rejects.'
+  }),
+  ...aiGatewayLimitUsageFields
 });
 
 export let aiGatewayLimitsSchema = v.array(aiGatewayLimitSchema, {
   description:
-    'Limits that reject requests once reached. Every limit is enforced independently.'
+    'Limits on usage per window. Every limit is counted independently, and the lowest enforced limit for a metric and window applies.'
 });
 
 export let presentAiGatewayModelRequest = (request: ModelRequest) =>
@@ -245,6 +291,33 @@ export let presentAiGatewayConsumer = (consumer: AiGatewayConsumer | null) =>
         email: consumer.email
       }
     : null;
+
+export let presentAiGatewayTokenPreview = (gatewayToken: AiGatewayTokenPreview | null) =>
+  gatewayToken
+    ? {
+        object: 'ai_gateway.token#preview' as const,
+        id: gatewayToken.id,
+        name: gatewayToken.name,
+        prefix: gatewayToken.prefix
+      }
+    : null;
+
+export let aiGatewayTokenPreviewSchema = (description: string) =>
+  v.nullable(
+    v.object(
+      {
+        object: v.literal('ai_gateway.token#preview', {
+          description: 'String representing the object’s type.'
+        }),
+        id: v.string({ description: 'Unique ID.', examples: ['agtk_0mabc123'] }),
+        name: v.string({ description: 'Display name.' }),
+        prefix: v.string({
+          description: 'The first characters of the secret, to recognize the token by.'
+        })
+      },
+      { description }
+    )
+  );
 
 export let aiGatewayConsumerSchema = (description: string) =>
   v.nullable(

@@ -28,6 +28,14 @@ export type AiGatewayModelsGetOutput = {
     } | null;
     attachments: boolean;
   };
+  availability: { via: ('connection' | 'metorial')[]; providers: string[] };
+  pricing: {
+    currency: 'USD';
+    input: number | null;
+    output: number | null;
+    provider: string;
+    available: boolean;
+  } | null;
 };
 
 export let mapAiGatewayModelsGetOutput =

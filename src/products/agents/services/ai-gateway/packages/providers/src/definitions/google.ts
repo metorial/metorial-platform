@@ -23,5 +23,6 @@ export let googleAiStudioProvider = defineProvider({
     createGoogle({ apiKey: ctx.credentials.apiKey, baseURL: baseUrl, fetch: ctx.fetch })(
       ctx.modelId
     ),
-  providerOptionsKey: 'google'
+  providerOptionsKey: 'google',
+  promptCaching: { pricing: { defaultWriteTtl: null }, automatic: null }
 });

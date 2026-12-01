@@ -3,6 +3,7 @@ import {
   applyCreatedListenerDraft,
   CHAT_EVENT_CATALOG,
   createListenerDraft,
+  eventTypeLabel,
   getCallbackTriggersLoading,
   getEventSelectionMode,
   getListenerDraftOperations,
@@ -14,6 +15,14 @@ import {
 } from './listenerEditor';
 
 describe('listener draft editor', () => {
+  it('labels system event types, keeping the AI gateway acronym', () => {
+    expect(eventTypeLabel('organization.created')).toBe('Organization created');
+    expect(eventTypeLabel('ai_gateway.limit.tripped')).toBe('AI gateway limit tripped');
+    expect(eventTypeLabel('ai_gateway.provider_connection.status_changed')).toBe(
+      'AI gateway provider connection status changed'
+    );
+  });
+
   it('keeps the frontend chat event catalog aligned with accepted backend keys', () => {
     expect(CHAT_EVENT_CATALOG.map(event => event.id)).toEqual([
       'chat.message.received',
@@ -100,9 +109,10 @@ describe('listener draft editor', () => {
       )
     ).toBe('all');
     expect(
-      getEventSelectionMode([{ id: 'issue.created' }, { id: 'issue.updated' }], [
-        'issue.created'
-      ])
+      getEventSelectionMode(
+        [{ id: 'issue.created' }, { id: 'issue.updated' }],
+        ['issue.created']
+      )
     ).toBe('custom');
   });
 

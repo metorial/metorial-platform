@@ -3,18 +3,26 @@ import { createServer, rpcMux, type InferClient } from '@lowerdeck/rpc-server';
 import { app } from './_app';
 import { billingController } from './billing';
 import { catalogController } from './catalog';
+import { consumerController } from './consumer';
+import { exportController } from './export';
 import { gatewayTokenController } from './gatewayToken';
+import { guardrailController } from './guardrail';
 import { inferenceLogController } from './inferenceLog';
+import { consumerLimitsController, limitsController } from './limits';
+import { logDrainController } from './logDrain';
 import { platformLimitController } from './platformLimit';
 import { providerConnectionController } from './providerConnection';
+import { responseCacheController } from './responseCache';
 import { routingController } from './routing';
 import { instanceController, organizationController, projectController } from './scope';
+import { spendAlertController } from './spendAlert';
 import { virtualModelController } from './virtualModel';
 
 export let rootController = app.controller({
   organization: organizationController,
   project: projectController,
   instance: instanceController,
+  consumer: consumerController,
   gatewayToken: gatewayTokenController,
   providerConnection: providerConnectionController,
   routing: routingController,
@@ -22,7 +30,14 @@ export let rootController = app.controller({
   catalog: catalogController,
   inferenceLog: inferenceLogController,
   platformLimit: platformLimitController,
-  billing: billingController
+  limits: limitsController,
+  consumerLimits: consumerLimitsController,
+  spendAlert: spendAlertController,
+  billing: billingController,
+  logDrain: logDrainController,
+  export: exportController,
+  responseCache: responseCacheController,
+  guardrail: guardrailController
 });
 
 export let AiGatewayRPC = createServer({})(rootController);

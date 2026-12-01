@@ -26,7 +26,7 @@ describe('ai-gateway inference log api', () => {
       let page = await gateway.inferenceLog.list({
         organizationId: tenant.organization.id,
         instanceId: tenant.instance.id,
-        ...filter
+        filter
       });
       items = page.items;
       expect(items).toHaveLength(count);
@@ -56,21 +56,65 @@ describe('ai-gateway inference log api', () => {
       organizationId: tenant.organization.id,
       projectId: tenant.project.id,
       instanceId: tenant.instance.id,
-      tokenId: token.id,
+      token_id: token.id,
       consumerRef: 'user_7',
+      source: 'api',
+      actor_id: null,
       dialect: 'openai_chat',
-      requestedModel: catalogModels.haiku,
+      requested_model: catalogModels.haiku,
       model: { slug: catalogModels.haiku },
       metadata: { team: 'search' },
       status: 'succeeded',
-      finishReason: 'stop',
+      finish_reason: 'stop',
       error: null,
-      virtualModel: null,
-      hasContent: false
+      virtual_model: null,
+      has_content: false,
+      replay_body: null
     });
     expect(log!.usage).toMatchObject({ input: { total: 30 }, output: { total: 10 } });
-    expect(log!.timing.totalMs).toBeGreaterThanOrEqual(0);
-    expect(new Date(log!.expiresAt).getTime()).toBeGreaterThan(Date.now());
+    expect(log!.timing.total_ms).toBeGreaterThanOrEqual(0);
+    expect(new Date(log!.expires_at).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('records playground requests with their source and actor', async () => {
+    let tenant = await createTenant();
+    let session = await gateway.gatewayToken.createPlaygroundSession({
+      ...tenant.scope,
+      actorRef: 'mem_1'
+    });
+
+    await chat(session.secret, catalogModels.haiku);
+    let [log] = await logsOf(tenant, 1, { sources: ['playground'] });
+
+    expect(log).toMatchObject({
+      source: 'playground',
+      actor_id: 'mem_1',
+      token_id: session.id
+    });
+    expect(await logsOf(tenant, 0, { sources: ['api'] })).toEqual([]);
+  });
+
+  it('routes a playground session through its draft definition', async () => {
+    let tenant = await createTenant();
+    let virtualModel = await gateway.virtualModel.create({
+      ...tenant.scope,
+      slug: uniqueId('router').toLowerCase(),
+      name: 'Router',
+      definition: { rules: [], default: { models: [{ model: catalogModels.haiku }] } }
+    });
+    let session = await gateway.gatewayToken.createPlaygroundSession({
+      ...tenant.scope,
+      virtualModel: {
+        id: virtualModel.id,
+        draftDefinition: { rules: [], default: { models: [{ model: catalogModels.sonnet }] } }
+      }
+    });
+
+    await chat(session.secret, virtualModel.slug);
+    let [log] = await logsOf(tenant, 1);
+
+    expect(log!.model).toMatchObject({ slug: catalogModels.sonnet });
+    expect(log!.virtual_model).toMatchObject({ id: virtualModel.id, version_number: 0 });
   });
 
   it('hides which provider key served Metorial traffic', async () => {
@@ -80,12 +124,21 @@ describe('ai-gateway inference log api', () => {
     await chat(token.secret, catalogModels.haiku);
     let [log] = await logsOf(tenant, 1);
 
-    expect(log!.route).toEqual({ provider: 'metorial', connectionOwner: 'platform' });
+    expect(log!.route).toEqual({
+      provider: 'metorial',
+      connection_owner: 'platform',
+      connection_id: null,
+      vendor_model_id: null
+    });
     expect(log!.attempts).toMatchObject([
-      { provider: 'metorial', connectionOwner: 'platform', outcome: 'succeeded' }
+      {
+        provider: 'metorial',
+        connection_owner: 'platform',
+        connection_id: null,
+        vendor_model_id: null,
+        outcome: 'succeeded'
+      }
     ]);
-    expect(JSON.stringify(log)).not.toContain('connectionId');
-    expect(JSON.stringify(log)).not.toContain('vendorModelId');
   });
 
   it('names the customer connection that served a request', async () => {
@@ -98,9 +151,9 @@ describe('ai-gateway inference log api', () => {
 
     expect(log!.route).toEqual({
       provider: 'anthropic',
-      connectionOwner: 'customer',
-      connectionId: connection.id,
-      vendorModelId: 'claude-haiku-5'
+      connection_owner: 'customer',
+      connection_id: connection.id,
+      vendor_model_id: 'claude-haiku-5'
     });
   });
 
@@ -115,10 +168,13 @@ describe('ai-gateway inference log api', () => {
 
     expect(log!.status).toBe('succeeded');
     expect(log!.attempts).toHaveLength(2);
-    expect(log!.attempts[0]).toMatchObject({ connectionOwner: 'customer', outcome: 'failed' });
+    expect(log!.attempts[0]).toMatchObject({
+      connection_owner: 'customer',
+      outcome: 'failed'
+    });
     expect(log!.attempts[0]!.error).toBeTruthy();
     expect(log!.attempts[1]).toMatchObject({
-      connectionOwner: 'platform',
+      connection_owner: 'platform',
       outcome: 'succeeded'
     });
   });
@@ -140,18 +196,20 @@ describe('ai-gateway inference log api', () => {
   it('records requests the gateway rejected', async () => {
     let tenant = await createTenant();
     let token = await createToken(tenant, {
-      limits: [{ metric: 'requests', amount: 1, interval: '1d' }]
+      limits: [
+        { id: 'requests', metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }
+      ]
     });
 
     await chat(token.secret, catalogModels.haiku);
     await chat(token.secret, catalogModels.haiku);
 
-    let rejected = await logsOf(tenant, 1, { status: 'rejected' });
+    let rejected = await logsOf(tenant, 1, { statuses: ['rejected'] });
     expect(rejected[0]).toMatchObject({
       status: 'rejected',
       error: { code: 'rate_limit_exceeded' }
     });
-    expect(await logsOf(tenant, 1, { status: 'succeeded' })).toHaveLength(1);
+    expect(await logsOf(tenant, 1, { statuses: ['succeeded'] })).toHaveLength(1);
   });
 
   it('records streamed requests with their usage', async () => {
@@ -182,7 +240,9 @@ describe('ai-gateway inference log api', () => {
     await chat(token.secret, catalogModels.haiku);
     let [log] = await logsOf(tenant, 1);
 
-    expect(log!.cost!.totalUsd).toBeCloseTo(1.41e-4, 9);
+    expect(log!.billed_cost!.total_usd).toBeCloseTo(1.41e-4, 9);
+    expect(log!.cost).toMatchObject({ customer_usd: 0, decision_usd: 0 });
+    expect(log!.cost.metorial_usd).toBeCloseTo(1.41e-4, 9);
   });
 
   it('prices customer traffic with the connection pricing override', async () => {
@@ -193,7 +253,9 @@ describe('ai-gateway inference log api', () => {
     await chat(token.secret, catalogModels.haiku);
     let [log] = await logsOf(tenant, 1);
 
-    expect(log!.cost!.totalUsd).toBeCloseTo(2.82e-4, 9);
+    expect(log!.billed_cost!.total_usd).toBeCloseTo(2.82e-4, 9);
+    expect(log!.cost.customer_usd).toBeCloseTo(2.82e-4, 9);
+    expect(log!.cost.metorial_usd).toBe(0);
   });
 
   describe('listing', () => {
@@ -209,13 +271,28 @@ describe('ai-gateway inference log api', () => {
       await chat(bob.secret, catalogModels.haiku);
       await logsOf(tenant, 3);
 
-      expect(await logsOf(tenant, 2, { gatewayTokenId: alice.id })).toHaveLength(2);
-      expect(await logsOf(tenant, 1, { consumerRef: 'bob' })).toHaveLength(1);
-      expect(await logsOf(tenant, 2, { modelSlug: catalogModels.haiku })).toHaveLength(2);
-      expect(await logsOf(tenant, 0, { status: 'failed' })).toEqual([]);
+      expect(await logsOf(tenant, 2, { tokenIds: [alice.id] })).toHaveLength(2);
+      expect(await logsOf(tenant, 1, { consumerRefs: ['bob'] })).toHaveLength(1);
+      expect(await logsOf(tenant, 2, { modelSlugs: [catalogModels.haiku] })).toHaveLength(2);
+      expect(await logsOf(tenant, 3, { sources: ['api'] })).toHaveLength(3);
+      expect(await logsOf(tenant, 0, { statuses: ['failed'] })).toEqual([]);
     });
 
-    it('pages newest first', async () => {
+    it('finds a log by its request id', async () => {
+      let tenant = await createTenant();
+      let token = await createToken(tenant);
+      let requestId = uniqueId('req');
+      await chat(token.secret, catalogModels.haiku, {}, { 'x-request-id': uniqueId('req') });
+      await chat(token.secret, catalogModels.haiku, {}, { 'x-request-id': requestId });
+      let [newest] = await logsOf(tenant, 2);
+      expect(newest!.request_id).toBe(requestId);
+
+      let page = await gateway.inferenceLog.list({ ...tenant.scope, requestId });
+
+      expect(page.items.map(log => log.id)).toEqual([newest!.id]);
+    });
+
+    it('pages newest first in both directions', async () => {
       let tenant = await createTenant();
       let token = await createToken(tenant);
       for (let request = 0; request < 3; request++)
@@ -228,16 +305,25 @@ describe('ai-gateway inference log api', () => {
         limit: 2
       });
       expect(first.items.map(log => log.id)).toEqual(all.slice(0, 2).map(log => log.id));
-      expect(first.hasMore).toBe(true);
+      expect(first.cursors.after).toBeTruthy();
 
       let second = await gateway.inferenceLog.list({
         organizationId: tenant.organization.id,
         instanceId: tenant.instance.id,
         limit: 2,
-        before: first.nextCursor!
+        after: first.cursors.after!
       });
       expect(second.items.map(log => log.id)).toEqual([all[2]!.id]);
-      expect(second.hasMore).toBe(false);
+      expect(second.cursors.after).toBeNull();
+      expect(second.cursors.before).toBeTruthy();
+
+      let back = await gateway.inferenceLog.list({
+        organizationId: tenant.organization.id,
+        instanceId: tenant.instance.id,
+        limit: 2,
+        before: second.cursors.before!
+      });
+      expect(back.items.map(log => log.id)).toEqual(all.slice(0, 2).map(log => log.id));
     });
 
     it('keeps logs inside their organization', async () => {
@@ -247,8 +333,12 @@ describe('ai-gateway inference log api', () => {
       let [log] = await logsOf(tenant, 1);
       let other = await gateway.organization.upsert({ ref: uniqueId('org') });
 
-      expect((await gateway.inferenceLog.list({ organizationId: other.id })).items).toEqual(
-        []
+      await expectServiceError(
+        gateway.inferenceLog.list({
+          organizationId: other.id,
+          instanceId: tenant.instance.id
+        }),
+        'not_found'
       );
       await expectServiceError(
         gateway.inferenceLog.get({ organizationId: other.id, inferenceLogId: log!.id }),
@@ -270,8 +360,9 @@ describe('ai-gateway inference log api', () => {
         includeContent: true
       });
 
-      expect(fetched.hasContent).toBe(false);
+      expect(fetched.has_content).toBe(false);
       expect(fetched.content).toBeNull();
+      expect(fetched.replay_body).toBeNull();
     });
 
     it('stores the prompt and response when content logging is on', async () => {
@@ -285,7 +376,7 @@ describe('ai-gateway inference log api', () => {
         messages: [{ role: 'user', content: 'The secret question' }]
       });
       let [log] = await logsOf(tenant, 1);
-      expect(log!.hasContent).toBe(true);
+      expect(log!.has_content).toBe(true);
       expect(log).not.toHaveProperty('content', expect.anything());
 
       let fetched = await gateway.inferenceLog.get({
@@ -295,12 +386,16 @@ describe('ai-gateway inference log api', () => {
       });
       expect(JSON.stringify(fetched.content!.request)).toContain('The secret question');
       expect(JSON.stringify(fetched.content!.response)).toContain('The secret answer');
+      expect(fetched.replay_body).toMatchObject({
+        model: catalogModels.haiku,
+        messages: [{ role: 'user', content: 'The secret question' }]
+      });
 
       let withoutContent = await gateway.inferenceLog.get({
         organizationId: tenant.organization.id,
         inferenceLogId: log!.id
       });
-      expect(withoutContent.content).toBeUndefined();
+      expect(withoutContent.content).toBeNull();
     });
   });
 
@@ -312,19 +407,19 @@ describe('ai-gateway inference log api', () => {
       await chat(token.secret, catalogModels.haiku);
       let [log] = await logsOf(tenant, 1);
 
-      let expiresInDays = (new Date(log!.expiresAt).getTime() - Date.now()) / 86_400_000;
+      let expiresInDays = (new Date(log!.expires_at).getTime() - Date.now()) / 86_400_000;
       expect(expiresInDays).toBeGreaterThan(1.9);
       expect(expiresInDays).toBeLessThan(2.1);
     });
   });
 
-  describe('usage timeline', () => {
+  describe('usage', () => {
     let range = () => ({
       from: new Date(Date.now() - 3_600_000),
       to: new Date(Date.now() + 3_600_000)
     });
 
-    it('aggregates requests, tokens and cost', async () => {
+    it('aggregates requests, tokens and cost over time', async () => {
       let tenant = await createTenant();
       let token = await createToken(tenant);
       upstream.respond({
@@ -335,18 +430,34 @@ describe('ai-gateway inference log api', () => {
         await chat(token.secret, catalogModels.haiku);
       await logsOf(tenant, 3);
 
-      let timeline = await gateway.inferenceLog.usageTimeline({ ...tenant.scope, ...range() });
+      let timeline = await gateway.inferenceLog.usageTimeline({
+        ...tenant.scope,
+        filter: range()
+      });
 
       expect(timeline.object).toBe('ai_gateway#usage_timeline');
-      let total = (key: string) =>
-        timeline.buckets.reduce((sum: number, bucket: any) => sum + (bucket[key] ?? 0), 0);
+      let total = (key: 'requests' | 'succeeded' | 'inputTokens' | 'outputTokens') =>
+        timeline.buckets.reduce((sum, bucket) => sum + bucket.total[key], 0);
       expect(total('requests')).toBe(3);
       expect(total('succeeded')).toBe(3);
       expect(total('inputTokens')).toBe(300);
       expect(total('outputTokens')).toBe(60);
+
+      let busy = timeline.buckets.filter(bucket => bucket.total.requests > 0);
+      expect(busy.length).toBeGreaterThan(0);
+      for (let bucket of busy) {
+        expect(bucket.latencyMs.avg).toBeGreaterThanOrEqual(0);
+        expect(bucket.latencyMs.p50).toBeGreaterThanOrEqual(0);
+      }
+      expect(
+        timeline.buckets.find(bucket => bucket.total.requests == 0)?.latencyMs ?? {
+          avg: null,
+          p50: null
+        }
+      ).toEqual({ avg: null, p50: null });
     });
 
-    it('filters by token', async () => {
+    it('filters the timeline by token', async () => {
       let tenant = await createTenant();
       let [a, b] = await Promise.all([createToken(tenant), createToken(tenant)]);
       await chat(a.secret, catalogModels.haiku);
@@ -356,13 +467,80 @@ describe('ai-gateway inference log api', () => {
 
       let timeline = await gateway.inferenceLog.usageTimeline({
         ...tenant.scope,
-        ...range(),
-        gatewayTokenId: b.id
+        filter: { ...range(), tokenIds: [b.id] }
       });
 
-      expect(
-        timeline.buckets.reduce((sum: number, bucket: any) => sum + bucket.requests, 0)
-      ).toBe(2);
+      expect(timeline.buckets.reduce((sum, bucket) => sum + bucket.total.requests, 0)).toBe(2);
+    });
+
+    it('splits the timeline into series per group', async () => {
+      let tenant = await createTenant();
+      let token = await createToken(tenant);
+      await chat(token.secret, catalogModels.haiku);
+      await chat(token.secret, catalogModels.sonnet);
+      await chat(token.secret, catalogModels.sonnet);
+      await logsOf(tenant, 3);
+
+      let timeline = await gateway.inferenceLog.usageTimeline({
+        ...tenant.scope,
+        filter: range(),
+        groupBy: 'model'
+      });
+
+      expect(timeline.keys.map(key => key.key)).toEqual([
+        catalogModels.sonnet,
+        catalogModels.haiku
+      ]);
+      let seriesTotal = (key: string) =>
+        timeline.buckets.reduce((sum, bucket) => sum + (bucket.series[key]?.requests ?? 0), 0);
+      expect(seriesTotal(catalogModels.sonnet)).toBe(2);
+      expect(seriesTotal(catalogModels.haiku)).toBe(1);
+    });
+
+    it('breaks usage down by model with a total and the previous period', async () => {
+      let tenant = await createTenant();
+      let token = await createToken(tenant);
+      await chat(token.secret, catalogModels.haiku);
+      await chat(token.secret, catalogModels.sonnet);
+      await chat(token.secret, catalogModels.sonnet);
+      await logsOf(tenant, 3);
+
+      let breakdown = await gateway.inferenceLog.usageBreakdown({
+        ...tenant.scope,
+        filter: range(),
+        groupBy: 'model',
+        orderBy: 'requests',
+        compareToPrevious: true
+      });
+
+      expect(breakdown.object).toBe('ai_gateway#usage_breakdown');
+      expect(breakdown.rows.map(row => [row.key, row.requests])).toEqual([
+        [catalogModels.sonnet, 2],
+        [catalogModels.haiku, 1]
+      ]);
+      expect(breakdown.other).toBeNull();
+      expect(breakdown.total.requests).toBe(3);
+      expect(breakdown.previousTotal!.requests).toBe(0);
+    });
+
+    it('keeps the remaining groups in other', async () => {
+      let tenant = await createTenant();
+      let token = await createToken(tenant);
+      await chat(token.secret, catalogModels.haiku);
+      await chat(token.secret, catalogModels.sonnet);
+      await chat(token.secret, catalogModels.sonnet);
+      await logsOf(tenant, 3);
+
+      let breakdown = await gateway.inferenceLog.usageBreakdown({
+        ...tenant.scope,
+        filter: range(),
+        groupBy: 'model',
+        limit: 1
+      });
+
+      expect(breakdown.rows.map(row => row.key)).toEqual([catalogModels.sonnet]);
+      expect(breakdown.other!.requests).toBe(1);
+      expect(breakdown.total.requests).toBe(3);
     });
 
     it('rejects an empty range', async () => {
@@ -370,7 +548,7 @@ describe('ai-gateway inference log api', () => {
       let now = new Date();
 
       await expect(
-        gateway.inferenceLog.usageTimeline({ ...tenant.scope, from: now, to: now })
+        gateway.inferenceLog.usageTimeline({ ...tenant.scope, filter: { from: now, to: now } })
       ).rejects.toThrow();
     });
   });

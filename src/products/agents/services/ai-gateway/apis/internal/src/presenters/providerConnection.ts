@@ -11,7 +11,8 @@ export let providerConnectionPresenter = (
     provider: Provider;
     organization: Organization;
     instance: Instance & { project: Project };
-  }
+  },
+  d: { modelCounts: Record<string, number> }
 ) => ({
   object: 'ai_gateway#provider_connection',
 
@@ -38,11 +39,19 @@ export let providerConnectionPresenter = (
   pricingOverride: connection.pricingOverride,
   credentialHint: connection.credentialHint,
 
-  status: connection.status,
-  statusMessage: connection.statusMessage,
-  consecutiveFailures: connection.consecutiveFailures,
+  modelCount: d.modelCounts[connection.provider.id] ?? 0,
 
-  lastCheckedAt: connection.lastCheckedAt,
+  status: connection.status,
+  consecutiveFailures: connection.consecutiveFailures,
+  lastCheck:
+    connection.lastCheckOutcome && connection.lastCheckedAt
+      ? {
+          status: connection.lastCheckOutcome,
+          message: connection.statusMessage,
+          checkedAt: connection.lastCheckedAt
+        }
+      : null,
+
   lastValidAt: connection.lastValidAt,
   nextCheckAt: connection.nextCheckAt,
   archivedAt: connection.archivedAt,

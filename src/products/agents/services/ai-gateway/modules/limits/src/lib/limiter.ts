@@ -10,6 +10,7 @@ import {
 } from './messages';
 import { limitRules, microUsdPerUsd, onlyMetorialBilled, type LimitRule } from './rules';
 import type { LimitStore } from './store';
+import type { LimitTripRecorder } from './trips';
 
 let expiryGraceMs = 60_000;
 
@@ -21,6 +22,7 @@ let hasPlatformLimits = (principal: GatewayPrincipal) =>
 export let createGatewayLimiter = (opts: {
   store: LimitStore;
   events?: LimitEventRecorder;
+  trips?: LimitTripRecorder;
   now?: () => number;
 }): InferenceLimiter => {
   let now = opts.now ?? Date.now;
@@ -36,12 +38,24 @@ export let createGatewayLimiter = (opts: {
     }
   };
 
-  let recordDenied = (principal: GatewayPrincipal, rule: LimitRule) =>
-    rule.platformMetric
-      ? record(() =>
-          events.denied({ projectId: principal.project.id, metric: rule.platformMetric! })
-        )
-      : Promise.resolve();
+  let recordTrip = async (principal: GatewayPrincipal, rule: LimitRule) => {
+    try {
+      await opts.trips?.tripped({ principal, rule, at: now() });
+    } catch (error) {
+      console.error('[ai-gateway] Could not record limit trip', error);
+    }
+  };
+
+  let recordDenied = async (principal: GatewayPrincipal, rule: LimitRule) => {
+    await Promise.all([
+      recordTrip(principal, rule),
+      rule.platformMetric
+        ? record(() =>
+            events.denied({ projectId: principal.project.id, metric: rule.platformMetric! })
+          )
+        : undefined
+    ]);
+  };
 
   return {
     acquire: async ({ principal, dialect, estimateInputTokens }) => {
@@ -49,7 +63,7 @@ export let createGatewayLimiter = (opts: {
       let rules = limitRules(principal, at);
       if (!rules.length) return { allowed: true, headers: {} };
 
-      let measured = rules.filter(rule => rule.metric != 'requests');
+      let measured = rules.filter(rule => rule.enforce && rule.metric != 'requests');
       let used = await store.read(measured.map(rule => rule.key));
       let usedOf = new Map(measured.map((rule, i) => [rule.key, used[i] ?? 0]));
 
@@ -107,15 +121,21 @@ export let createGatewayLimiter = (opts: {
       );
 
       snapshots.push(
-        ...requestRules.map((rule, i) => ({
-          metric: 'requests' as const,
-          limit: rule.amount,
-          remaining: Math.max(0, rule.amount - counts[i]!),
-          resetAt: rule.window.end
-        }))
+        ...requestRules.flatMap((rule, i) =>
+          rule.enforce
+            ? [
+                {
+                  metric: 'requests' as const,
+                  limit: rule.amount,
+                  remaining: Math.max(0, rule.amount - counts[i]!),
+                  resetAt: rule.window.end
+                }
+              ]
+            : []
+        )
       );
 
-      let exceeded = requestRules.find((rule, i) => counts[i]! > rule.amount);
+      let exceeded = requestRules.find((rule, i) => rule.enforce && counts[i]! > rule.amount);
       if (exceeded) {
         await store.increment(
           requestRules.map(rule => ({ key: rule.key, by: -1, expiresAt: expiresAt(rule) }))

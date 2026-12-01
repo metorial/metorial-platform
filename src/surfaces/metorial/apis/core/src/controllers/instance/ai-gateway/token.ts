@@ -1,8 +1,13 @@
 import { Paginator } from '@lowerdeck/pagination';
 import { v } from '@lowerdeck/validation';
-import { aiGatewayConsumerService, aiGatewayTokenService } from '@metorial/module-ai-gateway';
+import {
+  aiGatewayConsumerService,
+  aiGatewayLimitUsageService,
+  aiGatewayTokenService
+} from '@metorial/module-ai-gateway';
 import { aiGatewayTokenPresenter } from '@metorial/presenters';
 import { Controller } from '@metorial/rest';
+import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
 import { requireParam } from '../../../lib/requireParam';
 import { checkAccess } from '../../../middleware/checkAccess';
 import { instancePath } from '../../../middleware/instanceGroup';
@@ -13,8 +18,10 @@ import {
 } from './_middleware';
 import {
   allowedModelsValidator,
+  guardrailPolicyValidator,
   limitsValidator,
-  tokenMetadataValidator
+  tokenMetadataValidator,
+  toGuardrailPolicy
 } from './_validators';
 
 export let aiGatewayTokenGroup = aiGatewayInstanceGroup.use(async ctx => {
@@ -25,6 +32,8 @@ export let aiGatewayTokenGroup = aiGatewayInstanceGroup.use(async ctx => {
 
   return { gatewayToken };
 });
+
+let tokenStatuses = ['active', 'expired', 'revoked'] as const;
 
 let nameValidator = v.string({
   description: 'A name for the token',
@@ -41,7 +50,8 @@ export let aiGatewayTokenController = Controller.create(
     list: aiGatewayInstanceGroup
       .get(instancePath('ai-gateway/tokens', 'aiGateway.tokens.list'), {
         name: 'List AI gateway tokens',
-        description: 'Returns a paginated list of tokens, including revoked ones.'
+        description:
+          'Returns a paginated list of tokens. Expired and revoked tokens are included unless you filter by `status`.'
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .outputList(aiGatewayTokenPresenter)
@@ -50,7 +60,22 @@ export let aiGatewayTokenController = Controller.create(
         Paginator.validate(
           v.object({
             consumer_id: v.optional(
-              v.string({ description: 'Only tokens created for this consumer' })
+              v.string({ description: 'Only tokens created for this consumer.' })
+            ),
+            status: v.optional(
+              v.union([v.enumOf(tokenStatuses), v.array(v.enumOf(tokenStatuses))]),
+              {
+                description:
+                  'Only tokens in one of these states. `active` tokens accept requests, `expired` tokens passed their `expires_at`, and `revoked` tokens were revoked, whether or not they had also expired.'
+              }
+            ),
+            search: v.optional(
+              v.string({
+                description:
+                  "Only tokens whose name, prefix or consumer name contains this text, ignoring case, or whose ID or consumer's ID equals it.",
+                examples: ['backend'],
+                modifiers: [v.maxLength(200)]
+              })
             )
           })
         )
@@ -63,17 +88,29 @@ export let aiGatewayTokenController = Controller.create(
             })
           : undefined;
 
-        let paginator = aiGatewayTokenService.list({ instance: ctx.instance, consumerRef });
-        let list = await paginator.run(ctx.query);
-        let consumers = await aiGatewayConsumerService.findForRefs({
+        let paginator = aiGatewayTokenService.list({
           instance: ctx.instance,
-          refs: list.items.map(gatewayToken => gatewayToken.consumerRef)
+          consumerRef,
+          statuses: normalizeArrayParam(ctx.query.status),
+          search: ctx.query.search
         });
+        let list = await paginator.run(ctx.query);
+        let [consumers, limitUsage] = await Promise.all([
+          aiGatewayConsumerService.findForRefs({
+            instance: ctx.instance,
+            refs: list.items.map(gatewayToken => gatewayToken.consumerRef)
+          }),
+          aiGatewayLimitUsageService.forTokens({
+            instance: ctx.instance,
+            gatewayTokens: list.items
+          })
+        ]);
 
         return Paginator.present(list, gatewayToken =>
           aiGatewayTokenPresenter.present({
             gatewayToken,
-            consumer: consumers.get(gatewayToken.consumerRef)
+            consumer: consumers.get(gatewayToken.consumerRef),
+            limitUsage: limitUsage.token(gatewayToken.id)
           })
         );
       }),
@@ -86,14 +123,21 @@ export let aiGatewayTokenController = Controller.create(
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .output(aiGatewayTokenPresenter)
       .do(async ctx => {
-        let consumers = await aiGatewayConsumerService.findForRefs({
-          instance: ctx.instance,
-          refs: [ctx.gatewayToken.consumerRef]
-        });
+        let [consumers, limitUsage] = await Promise.all([
+          aiGatewayConsumerService.findForRefs({
+            instance: ctx.instance,
+            refs: [ctx.gatewayToken.consumerRef]
+          }),
+          aiGatewayLimitUsageService.forTokens({
+            instance: ctx.instance,
+            gatewayTokens: [ctx.gatewayToken]
+          })
+        ]);
 
         return aiGatewayTokenPresenter.present({
           gatewayToken: ctx.gatewayToken,
-          consumer: consumers.get(ctx.gatewayToken.consumerRef)
+          consumer: consumers.get(ctx.gatewayToken.consumerRef),
+          limitUsage: limitUsage.token(ctx.gatewayToken.id)
         });
       }),
 
@@ -117,6 +161,12 @@ export let aiGatewayTokenController = Controller.create(
           allowed_models: v.optional(allowedModelsValidator),
           limits: v.optional(limitsValidator),
           metadata: v.optional(tokenMetadataValidator),
+          guardrails: v.optional(
+            v.nullable(guardrailPolicyValidator, {
+              description:
+                "Guardrails for requests made with this token, replacing the instance's guardrails as a whole. Omit or pass `null` to use the instance's guardrails. Pass an empty object to turn guardrails off for this token."
+            })
+          ),
           expires_at: v.optional(
             v.date({ description: 'When the token stops working. Omit for no expiry.' })
           )
@@ -124,42 +174,44 @@ export let aiGatewayTokenController = Controller.create(
       )
       .output(aiGatewayTokenPresenter)
       .do(async ctx => {
-        let consumerRef = ctx.body.consumer_id
-          ? await aiGatewayConsumerService.resolveRef({
-              instance: ctx.instance,
-              consumerId: ctx.body.consumer_id
-            })
-          : undefined;
-
         let { secret, ...gatewayToken } = await aiGatewayTokenService.create({
           instance: ctx.instance,
           auditScope: ctx.auditScope,
           input: {
             name: ctx.body.name,
-            consumerRef,
+            consumerId: ctx.body.consumer_id,
             allowedModels: ctx.body.allowed_models,
             limits: ctx.body.limits,
             metadata: ctx.body.metadata,
+            guardrails: ctx.body.guardrails && toGuardrailPolicy(ctx.body.guardrails),
             expiresAt: ctx.body.expires_at
           }
         });
 
-        let consumers = await aiGatewayConsumerService.findForRefs({
-          instance: ctx.instance,
-          refs: [gatewayToken.consumerRef]
-        });
+        let [consumers, limitUsage] = await Promise.all([
+          aiGatewayConsumerService.findForRefs({
+            instance: ctx.instance,
+            refs: [gatewayToken.consumerRef]
+          }),
+          aiGatewayLimitUsageService.forTokens({
+            instance: ctx.instance,
+            gatewayTokens: [gatewayToken]
+          })
+        ]);
 
         return aiGatewayTokenPresenter.present({
           gatewayToken,
           secret,
-          consumer: consumers.get(gatewayToken.consumerRef)
+          consumer: consumers.get(gatewayToken.consumerRef),
+          limitUsage: limitUsage.token(gatewayToken.id)
         });
       }),
 
     update: aiGatewayTokenGroup
       .patch(instancePath('ai-gateway/tokens/:tokenId', 'aiGateway.tokens.update'), {
         name: 'Update AI gateway token',
-        description: 'Updates the name, allowed models, limits, metadata or expiry of a token.'
+        description:
+          'Updates the name, allowed models, limits, metadata, guardrails or expiry of a token.'
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayWriteScopes] }))
       .body(
@@ -169,6 +221,12 @@ export let aiGatewayTokenController = Controller.create(
           allowed_models: v.optional(allowedModelsValidator),
           limits: v.optional(limitsValidator),
           metadata: v.optional(tokenMetadataValidator),
+          guardrails: v.optional(
+            v.nullable(guardrailPolicyValidator, {
+              description:
+                "Guardrails for requests made with this token, replacing the instance's guardrails as a whole. Pass `null` to use the instance's guardrails again, or an empty object to turn guardrails off for this token."
+            })
+          ),
           expires_at: v.optional(
             v.nullable(
               v.date({
@@ -189,18 +247,26 @@ export let aiGatewayTokenController = Controller.create(
             allowedModels: ctx.body.allowed_models,
             limits: ctx.body.limits,
             metadata: ctx.body.metadata,
+            guardrails: ctx.body.guardrails && toGuardrailPolicy(ctx.body.guardrails),
             expiresAt: ctx.body.expires_at
           }
         });
 
-        let consumers = await aiGatewayConsumerService.findForRefs({
-          instance: ctx.instance,
-          refs: [gatewayToken.consumerRef]
-        });
+        let [consumers, limitUsage] = await Promise.all([
+          aiGatewayConsumerService.findForRefs({
+            instance: ctx.instance,
+            refs: [gatewayToken.consumerRef]
+          }),
+          aiGatewayLimitUsageService.forTokens({
+            instance: ctx.instance,
+            gatewayTokens: [gatewayToken]
+          })
+        ]);
 
         return aiGatewayTokenPresenter.present({
           gatewayToken,
-          consumer: consumers.get(gatewayToken.consumerRef)
+          consumer: consumers.get(gatewayToken.consumerRef),
+          limitUsage: limitUsage.token(gatewayToken.id)
         });
       }),
 
@@ -218,14 +284,21 @@ export let aiGatewayTokenController = Controller.create(
           auditScope: ctx.auditScope
         });
 
-        let consumers = await aiGatewayConsumerService.findForRefs({
-          instance: ctx.instance,
-          refs: [gatewayToken.consumerRef]
-        });
+        let [consumers, limitUsage] = await Promise.all([
+          aiGatewayConsumerService.findForRefs({
+            instance: ctx.instance,
+            refs: [gatewayToken.consumerRef]
+          }),
+          aiGatewayLimitUsageService.forTokens({
+            instance: ctx.instance,
+            gatewayTokens: [gatewayToken]
+          })
+        ]);
 
         return aiGatewayTokenPresenter.present({
           gatewayToken,
-          consumer: consumers.get(gatewayToken.consumerRef)
+          consumer: consumers.get(gatewayToken.consumerRef),
+          limitUsage: limitUsage.token(gatewayToken.id)
         });
       })
   }

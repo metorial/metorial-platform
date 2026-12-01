@@ -1,3 +1,4 @@
+import { badRequestError, ServiceError } from '@lowerdeck/error';
 import { v, type ValidationTypeValue } from '@lowerdeck/validation';
 import type { AiGateway } from '@metorial/module-ai-gateway';
 
@@ -14,11 +15,8 @@ let modalities = ['text', 'image', 'audio', 'video'] as const;
 let rate = (description: string) =>
   v.optional(v.nullable(v.number({ description, modifiers: [v.minValue(0)] })));
 
-let tokenRatesFields = {
-  input: rate('USD per million input tokens'),
-  output: rate('USD per million output tokens'),
-  cache_read: rate('USD per million input tokens read from the prompt cache'),
-  cache_write: v.optional(
+let cacheWriteRates = (description: string) =>
+  v.optional(
     v.array(
       v.object({
         ttl: v.optional(
@@ -34,12 +32,17 @@ let tokenRatesFields = {
           modifiers: [v.minValue(0)]
         })
       }),
-      {
-        description: 'Prompt cache write rates, by cache lifetime',
-        modifiers: [v.maxLength(10)]
-      }
+      { description, modifiers: [v.maxLength(10)] }
     )
-  ),
+  );
+
+type CacheWriteRatesInput = ValidationTypeValue<ReturnType<typeof cacheWriteRates>>;
+
+let tokenRatesFields = {
+  input: rate('USD per million input tokens'),
+  output: rate('USD per million output tokens'),
+  cache_read: rate('USD per million input tokens read from the prompt cache'),
+  cache_write: cacheWriteRates('Prompt cache write rates, by cache lifetime'),
   reasoning: rate(
     'USD per million reasoning tokens. Omit or pass null to bill reasoning as output.'
   )
@@ -70,7 +73,10 @@ let pricingValidator = v.object(
           }),
           input: rate('USD per million input tokens in this tier'),
           output: rate('USD per million output tokens in this tier'),
-          cache_read: rate('USD per million cached input tokens in this tier')
+          cache_read: rate('USD per million cached input tokens in this tier'),
+          cache_write: cacheWriteRates(
+            'Prompt cache write rates in this tier, by cache lifetime. Omit to use the text rates.'
+          )
         }),
         {
           description: 'Rates that replace the text rates for long prompts',
@@ -113,10 +119,21 @@ export let pricingOverrideValidator = v.nullable(
         })
       ),
       models: v.optional(
-        v.record(pricingValidator, {
-          description:
-            "Prices that replace the catalog price of a model, keyed by model slug. Every model must be offered by the connection's provider."
-        })
+        v.array(
+          v.object({
+            model: v.string({
+              description:
+                "The slug of the model, e.g. `anthropic/claude-sonnet-5`. The model must be offered by the connection's provider.",
+              modifiers: [v.minLength(1), v.maxLength(200)]
+            }),
+            pricing: pricingValidator
+          }),
+          {
+            description:
+              'Prices that replace the catalog price of single models. Each model can appear only once.',
+            modifiers: [v.maxLength(1000)]
+          }
+        )
       )
     },
     {
@@ -130,9 +147,10 @@ type TokenRatesInput = NonNullable<
   ValidationTypeValue<ReturnType<typeof tokenRatesValidator>>
 >;
 
-type PricingInput = ValidationTypeValue<typeof pricingValidator>;
-
 type PricingOverrideInput = NonNullable<ValidationTypeValue<typeof pricingOverrideValidator>>;
+
+let toGatewayCacheWrites = (rates: CacheWriteRatesInput) =>
+  (rates ?? []).map(cacheRate => ({ ttl: cacheRate.ttl ?? null, price: cacheRate.price }));
 
 let toGatewayTokenRates = (
   rates: TokenRatesInput | null | undefined
@@ -142,15 +160,14 @@ let toGatewayTokenRates = (
         input: rates.input ?? null,
         output: rates.output ?? null,
         cacheRead: rates.cache_read ?? null,
-        cacheWrite: (rates.cache_write ?? []).map(cacheRate => ({
-          ttl: cacheRate.ttl ?? null,
-          price: cacheRate.price
-        })),
+        cacheWrite: toGatewayCacheWrites(rates.cache_write),
         reasoning: rates.reasoning ?? null
       }
     : null;
 
-let toGatewayPricing = (pricing: PricingInput): GatewayPricing => ({
+let toGatewayPricing = (
+  pricing: ValidationTypeValue<typeof pricingValidator>
+): GatewayPricing => ({
   currency: pricing.currency,
   text: toGatewayTokenRates(pricing.text),
   image: toGatewayTokenRates(pricing.image),
@@ -160,7 +177,8 @@ let toGatewayPricing = (pricing: PricingInput): GatewayPricing => ({
     minInputTokens: tier.min_input_tokens,
     input: tier.input ?? null,
     output: tier.output ?? null,
-    cacheRead: tier.cache_read ?? null
+    cacheRead: tier.cache_read ?? null,
+    cacheWrite: toGatewayCacheWrites(tier.cache_write)
   })),
   units: (pricing.units ?? []).map(unit => ({
     modality: unit.modality,
@@ -176,14 +194,21 @@ export let toGatewayPricingOverride = (
 ): GatewayPricingOverride | null | undefined => {
   if (!override) return override;
 
+  let modelSlugs = (override.models ?? []).map(entry => entry.model);
+  let duplicate = modelSlugs.find((slug, index) => modelSlugs.indexOf(slug) != index);
+  if (duplicate) {
+    throw new ServiceError(
+      badRequestError({
+        message: `pricing_override.models lists ${duplicate} more than once.`
+      })
+    );
+  }
+
   return {
     multiplier: override.multiplier,
     models: override.models
       ? Object.fromEntries(
-          Object.entries(override.models).map(([modelSlug, pricing]) => [
-            modelSlug,
-            toGatewayPricing(pricing)
-          ])
+          override.models.map(entry => [entry.model, toGatewayPricing(entry.pricing)])
         )
       : undefined
   };

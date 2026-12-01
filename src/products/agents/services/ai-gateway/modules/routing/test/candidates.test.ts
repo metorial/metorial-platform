@@ -1,7 +1,8 @@
 import type { Pricing, ProviderFeatures } from '@mtsrc/ai-gateway-spec';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isModelAllowed } from '../src/lib/allowedModels';
 import {
+  routeDraw,
   selectCandidates,
   type CustomerConnectionOption,
   type OfferingOption,
@@ -93,7 +94,7 @@ let select = (d: Partial<Parameters<typeof selectCandidates>[0]>) =>
     connections: [],
     rules: [],
     metorialEnabled: true,
-    random: () => 0.5,
+    draw: () => 0.5,
     ...d
   });
 
@@ -246,12 +247,54 @@ describe('selectCandidates', () => {
     };
 
     for (let i = 0; i < 2000; i++) {
-      let first = ruleOf(select({ rules, random })[0]!) as keyof typeof counts;
+      let first = ruleOf(select({ rules, draw: random })[0]!) as keyof typeof counts;
       counts[first]++;
     }
 
     expect(counts.rr_heavy / 2000).toBeGreaterThan(0.85);
     expect(counts.rr_light).toBeGreaterThan(0);
+  });
+
+  it('routes one affinity key to the same rule every time', () => {
+    let rules = [
+      rule({ slug: 'rr_a', providerSlug: 'anthropic', weight: 1 }),
+      rule({ slug: 'rr_b', providerSlug: 'azure', weight: 1 })
+    ];
+
+    let firstFor = (key: string) =>
+      ruleOf(select({ rules, draw: routeDraw(key) })[0]!);
+
+    for (let i = 0; i < 20; i++) {
+      expect(firstFor(`conversation-${i}`)).toBe(firstFor(`conversation-${i}`));
+    }
+  });
+
+  it('splits affinity keys by weight and only moves the keys a removed rule won', () => {
+    let light = rule({ slug: 'rr_light', providerSlug: 'anthropic', weight: 1 });
+    let heavy = rule({ slug: 'rr_heavy', providerSlug: 'azure', weight: 3 });
+    let keys = Array.from({ length: 10_000 }, (_, i) => `conversation-${i}`);
+
+    let firstFor = (rules: RoutingRuleOption[], key: string) =>
+      ruleOf(select({ rules, draw: routeDraw(key) })[0]!);
+
+    let before = keys.map(key => firstFor([light, heavy], key));
+    let heavyShare = before.filter(slug => slug == 'rr_heavy').length / keys.length;
+
+    expect(heavyShare).toBeGreaterThan(0.73);
+    expect(heavyShare).toBeLessThan(0.77);
+
+    let after = keys.map(key => firstFor([heavy], key));
+    keys.forEach((_, i) => {
+      if (before[i] == 'rr_heavy') expect(after[i]).toBe('rr_heavy');
+    });
+  });
+
+  it('draws again for every request without an affinity key', () => {
+    let random = vi.spyOn(Math, 'random').mockReturnValueOnce(0.3).mockReturnValueOnce(0.7);
+    let draw = routeDraw(null);
+
+    expect([draw('rr_a'), draw('rr_a')]).toEqual([0.3, 0.7]);
+    random.mockRestore();
   });
 
   it('uses each platform connection once even when several rules point at it', () => {

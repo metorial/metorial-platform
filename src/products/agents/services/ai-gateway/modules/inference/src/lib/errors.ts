@@ -210,6 +210,16 @@ export let billingRestrictedError = (reason: string | null): GatewayError => ({
   message: `${reason ?? 'Metorial-provided models are unavailable because of the billing status of this organization.'} Requests over your own provider connections are not affected.`
 });
 
+// Names the check and the kind of value, never the matched text.
+export let guardrailBlockedError = (block: { check: string; type: string }): GatewayError => ({
+  status: 400,
+  code: 'guardrail_blocked',
+  message:
+    block.check == 'blocked_terms'
+      ? 'Request blocked by the blocked_terms guardrail.'
+      : `Request blocked by the ${block.check} guardrail (${block.type}).`
+});
+
 export let connectionUnavailableError = (candidate: FailedCandidate): UpstreamFailure => ({
   retryable: true,
   authFailure: false,

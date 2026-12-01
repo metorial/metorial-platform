@@ -4,12 +4,20 @@ export type DashboardInstanceAiGatewayInferenceLogsGetOutput = {
   object: 'ai_gateway.inference_log';
   id: string;
   tokenId: string;
+  token: {
+    object: 'ai_gateway.token#preview';
+    id: string;
+    name: string;
+    prefix: string;
+  } | null;
   consumer: {
     object: 'consumer#preview';
     id: string;
     name: string;
     email: string;
   } | null;
+  source: 'api' | 'playground';
+  actorId: string | null;
   dialect: 'openai_chat' | 'anthropic_messages' | 'open_responses';
   operation: 'generate' | 'stream' | 'embed' | 'count_tokens';
   requestId: string | null;
@@ -29,6 +37,7 @@ export type DashboardInstanceAiGatewayInferenceLogsGetOutput = {
       model: string;
       source: 'customer' | 'platform' | null;
       cached: boolean;
+      forced: string[];
       latencyMs: number;
       inputTokens: number;
       costUsd: number;
@@ -75,13 +84,25 @@ export type DashboardInstanceAiGatewayInferenceLogsGetOutput = {
       total: number;
       noCache: number;
       cacheRead: number;
-      cacheWrite: number;
+      cacheWrite: {
+        total: number;
+        byTtl: { ttl: string | null; tokens: number }[];
+      };
     };
     output: { total: number; text: number; reasoning: number };
   } | null;
   cost: {
+    totalUsd: number;
+    customerUsd: number;
+    metorialUsd: number;
+    decisionUsd: number;
+  };
+  billedCost: {
     currency: 'USD';
     priced: boolean;
+    unpricedComponents: (
+      'input' | 'cache_read' | 'cache_write' | 'output' | 'reasoning'
+    )[];
     totalUsd: number;
     components: {
       input: number;
@@ -91,6 +112,35 @@ export type DashboardInstanceAiGatewayInferenceLogsGetOutput = {
       reasoning: number;
     };
     pricingSource: 'offering' | 'connection' | 'routing_rule';
+  } | null;
+  cache: {
+    hit: boolean;
+    sourceLogId: string;
+    ageMs: number;
+    savedUsd: number;
+    servedUsage: {
+      input: {
+        total: number;
+        noCache: number;
+        cacheRead: number;
+        cacheWrite: {
+          total: number;
+          byTtl: { ttl: string | null; tokens: number }[];
+        };
+      };
+      output: { total: number; text: number; reasoning: number };
+    };
+  } | null;
+  guardrails: {
+    blocked: boolean;
+    matches: {
+      check: 'pii' | 'secrets' | 'blocked_terms';
+      type: string;
+      direction: 'input' | 'output';
+      action: 'block' | 'redact' | 'flag';
+      count: number;
+    }[];
+    truncated: boolean;
   } | null;
   timing: {
     receivedAt: Date;
@@ -112,6 +162,7 @@ export type DashboardInstanceAiGatewayInferenceLogsGetOutput = {
     request: Record<string, any>;
     response: Record<string, any> | null;
   } | null;
+  replayBody: Record<string, any> | null;
   expiresAt: Date;
   createdAt: Date;
 };
@@ -120,6 +171,7 @@ export let mapDashboardInstanceAiGatewayInferenceLogsGetOutput =
   /* @__PURE__ */ mapObject<DashboardInstanceAiGatewayInferenceLogsGetOutput>(
     [
       'token_id',
+      'actor_id',
       'request_id',
       'requested_model',
       ['model', 0, [1, ['lab_slug']]],
@@ -166,17 +218,68 @@ export let mapDashboardInstanceAiGatewayInferenceLogsGetOutput =
       [
         'usage',
         0,
-        [1, [['input', 0, [1, ['no_cache', 'cache_read', 'cache_write']]]]]
+        [
+          1,
+          [
+            [
+              'input',
+              0,
+              [
+                1,
+                ['no_cache', 'cache_read', ['cache_write', 1, [1, ['by_ttl']]]]
+              ]
+            ]
+          ]
+        ]
       ],
       [
         'cost',
         0,
+        [1, ['total_usd', 'customer_usd', 'metorial_usd', 'decision_usd']]
+      ],
+      [
+        'billed_cost',
+        1,
         [
           1,
           [
+            'unpriced_components',
             'total_usd',
             ['components', 0, [1, ['cache_read', 'cache_write']]],
             'pricing_source'
+          ]
+        ]
+      ],
+      [
+        'cache',
+        0,
+        [
+          1,
+          [
+            'source_log_id',
+            'age_ms',
+            'saved_usd',
+            [
+              'served_usage',
+              1,
+              [
+                1,
+                [
+                  [
+                    'input',
+                    0,
+                    [
+                      1,
+                      [
+                        'no_cache',
+                        'cache_read',
+                        ['cache_write', 1, [1, ['by_ttl']]]
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
           ]
         ]
       ],
@@ -202,6 +305,7 @@ export let mapDashboardInstanceAiGatewayInferenceLogsGetOutput =
         [1, ['message_count', 'tool_count', 'max_output_tokens', 'user_agent']]
       ],
       'has_content',
+      'replay_body',
       'expires_at',
       'created_at'
     ],

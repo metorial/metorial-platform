@@ -2,9 +2,14 @@ import type {
   ConnectionCheckOutcome,
   GatewayCost,
   GatewayUsage,
+  GuardrailLog,
+  InferenceSource,
+  InferenceStatus,
   PricingSource
 } from '@mtsrc/ai-gateway-spec';
 import mongoose from 'mongoose';
+
+export type { InferenceSource, InferenceStatus };
 
 export let collectionNames = {
   inferenceLogs: 'inference_logs',
@@ -15,8 +20,6 @@ export let collectionNames = {
 export type InferenceDialect = 'openai_chat' | 'anthropic_messages' | 'open_responses';
 
 export type InferenceOperation = 'generate' | 'stream' | 'embed' | 'count_tokens';
-
-export type InferenceStatus = 'succeeded' | 'failed' | 'cancelled' | 'rejected';
 
 // Where a request stopped: `rejected` requests never reach a provider (invalid or unsupported
 // parameters, limits, routing), `failed` ones were refused or broken off upstream.
@@ -49,6 +52,7 @@ export type InferenceDecisionLog = {
   model: string;
   source: 'customer' | 'platform' | null;
   cached: boolean;
+  forced?: string[];
   latencyMs: number;
   inputTokens: number;
   costUsd: number;
@@ -69,6 +73,22 @@ export type InferenceVirtualModelLog = {
   decision: InferenceDecisionLog | null;
 };
 
+// The split of `totalUsd` by who bills it, fixed when the log is written so aggregations only sum.
+export type InferenceLogCost = {
+  totalUsd: number;
+  customerUsd: number;
+  metorialUsd: number;
+  decisionUsd: number;
+};
+
+export type InferenceCacheLog = {
+  hit: boolean;
+  sourceLogId: string;
+  ageMs: number;
+  savedUsd: number;
+  servedUsage: GatewayUsage;
+};
+
 export type InferenceLogDocument = {
   _id: string;
   organizationId: string;
@@ -76,6 +96,9 @@ export type InferenceLogDocument = {
   instanceId: string;
   tokenId: string;
   consumerRef?: string;
+
+  source: InferenceSource;
+  actorRef?: string;
 
   dialect: InferenceDialect;
   operation: InferenceOperation;
@@ -105,6 +128,14 @@ export type InferenceLogDocument = {
   // underlying offering's), while `providerCost` is what the underlying provider charges us.
   billedCost?: GatewayCost & { pricingSource: PricingSource };
   providerCost?: GatewayCost;
+  cost: InferenceLogCost;
+
+  // Set on cache hits only. No provider was called, so `usage` is empty and `cost` is zero;
+  // `servedUsage` is the source request's usage and `savedUsd` what the source request was billed.
+  cache?: InferenceCacheLog;
+
+  // Counts only: matched values are never stored, not even hashed.
+  guardrails?: GuardrailLog;
 
   timing: {
     receivedAt: Date;
@@ -170,6 +201,9 @@ export let InferenceLogSchema = new mongoose.Schema<InferenceLogDocument>(
     tokenId: String,
     consumerRef: String,
 
+    source: String,
+    actorRef: String,
+
     dialect: String,
     operation: String,
     requestId: String,
@@ -188,6 +222,9 @@ export let InferenceLogSchema = new mongoose.Schema<InferenceLogDocument>(
     usage: Mixed,
     billedCost: Mixed,
     providerCost: Mixed,
+    cost: Mixed,
+    cache: Mixed,
+    guardrails: Mixed,
 
     timing: Mixed,
     request: Mixed,
@@ -200,11 +237,15 @@ export let InferenceLogSchema = new mongoose.Schema<InferenceLogDocument>(
 
 InferenceLogSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 InferenceLogSchema.index({ organizationId: 1, 'timing.receivedAt': -1 });
-InferenceLogSchema.index({ instanceId: 1, 'timing.receivedAt': -1 });
+InferenceLogSchema.index({ instanceId: 1, 'timing.receivedAt': -1, _id: -1 });
 InferenceLogSchema.index({ instanceId: 1, 'model.slug': 1, 'timing.receivedAt': -1 });
 InferenceLogSchema.index({ instanceId: 1, 'virtualModel.id': 1, 'timing.receivedAt': -1 });
-InferenceLogSchema.index({ tokenId: 1, 'timing.receivedAt': -1 });
-InferenceLogSchema.index({ 'route.connectionId': 1, 'timing.receivedAt': -1 });
+InferenceLogSchema.index({ instanceId: 1, tokenId: 1, 'timing.receivedAt': -1 });
+InferenceLogSchema.index({ instanceId: 1, consumerRef: 1, 'timing.receivedAt': -1 });
+InferenceLogSchema.index({ instanceId: 1, 'route.providerSlug': 1, 'timing.receivedAt': -1 });
+InferenceLogSchema.index({ instanceId: 1, 'route.connectionId': 1, 'timing.receivedAt': -1 });
+InferenceLogSchema.index({ instanceId: 1, status: 1, 'timing.receivedAt': -1 });
+InferenceLogSchema.index({ instanceId: 1, requestId: 1 }, { sparse: true });
 
 export let InferenceContentSchema = new mongoose.Schema<InferenceContentDocument>(
   {

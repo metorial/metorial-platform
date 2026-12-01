@@ -1,17 +1,23 @@
 import { Service } from '@lowerdeck/service';
 import type { CallOptions } from '@mtsrc/ai-gateway-dialects';
 import { billingService } from '@mtsrc/ai-gateway-module-billing';
+import { responseCacheService } from '@mtsrc/ai-gateway-module-cache';
 import {
   platformConnectionRegistry,
   providerConnectionService
 } from '@mtsrc/ai-gateway-module-credentials';
 import { inferenceLogService } from '@mtsrc/ai-gateway-module-logs';
-import { virtualModelRoutingService } from '@mtsrc/ai-gateway-module-virtual-models';
+import { isModelAllowed } from '@mtsrc/ai-gateway-module-routing';
+import {
+  findActiveVirtualModel,
+  virtualModelRoutingService
+} from '@mtsrc/ai-gateway-module-virtual-models';
 import {
   countProviderTokens,
   createProviderLanguageModel,
   prepareProviderCallOptions,
-  providerCountsTokens
+  providerCountsTokens,
+  providerPromptCaching
 } from '@mtsrc/ai-gateway-providers';
 import { unlimitedLimiter, type InferenceLimiter } from '../lib/limiter';
 import {
@@ -52,6 +58,8 @@ export let createProductionRunner = (d: {
     prepareOptions: ({ providerSlug, options }) =>
       prepareProviderCallOptions({ providerSlug, options }) as CallOptions,
 
+    promptCaching: providerPromptCaching,
+
     countTokens: async ({ candidate, connection, body, signal }) =>
       providerCountsTokens(candidate.providerSlug)
         ? await countProviderTokens({
@@ -81,7 +89,15 @@ export let createProductionRunner = (d: {
     recordLog: record => inferenceLogService.record(record),
     newLogId: () => inferenceLogService.newLogId(),
     limiter: d.limiter,
-    chargeBilledUsage: usage => billingService.charge(usage)
+    chargeBilledUsage: usage => billingService.charge(usage),
+
+    cache: {
+      virtualModelVersionId: async ({ instanceId, model }) =>
+        (await findActiveVirtualModel({ instanceId, slug: model }))?.versionId ?? null,
+      isModelAllowed,
+      lookup: lookup => responseCacheService.lookup(lookup),
+      startWrite: write => responseCacheService.startWrite(write)
+    }
   };
 
   return createInferenceRunner(dependencies);

@@ -47,9 +47,11 @@ describe('api-core ai-gateway: config', () => {
     expectPresented(config, 'ai_gateway.config');
     expect(config.settings).toEqual({
       content_logging: { enabled: false, retention_days: 7 },
-      metorial_provider: { enabled: true },
+      metorial_models: { enabled: true },
       fallbacks: { enabled: true },
-      zero_data_retention: { required: false }
+      zero_data_retention: { required: false },
+      caching: { enabled: false, ttl_seconds: 3600, scope: 'token' },
+      guardrails: null
     });
     expect(config.limits).toEqual([]);
     expect(config.log_retention_days).toEqual(expect.any(Number));
@@ -73,9 +75,11 @@ describe('api-core ai-gateway: config', () => {
     );
     expect(again.settings).toEqual({
       content_logging: { enabled: true, retention_days: 30 },
-      metorial_provider: { enabled: true },
+      metorial_models: { enabled: true },
       fallbacks: { enabled: false },
-      zero_data_retention: { required: false }
+      zero_data_retention: { required: false },
+      caching: { enabled: false, ttl_seconds: 3600, scope: 'token' },
+      guardrails: null
     });
 
     let fetched = expectOk(await api().get('/ai-gateway/config'));
@@ -87,24 +91,52 @@ describe('api-core ai-gateway: config', () => {
       await api().patch('/ai-gateway/config', {
         log_retention_days: 45,
         limits: [
-          { metric: 'requests', amount: 1000, interval: '1h' },
-          { metric: 'spend_usd', amount: 50, interval: '1d' }
+          { id: 'hourly', metric: 'requests', amount: 1000, interval: '1h', mode: 'enforce' },
+          { metric: 'spend_usd', amount: 50, interval: '1d', mode: 'monitor' }
         ]
       })
     );
     expect(first.log_retention_days).toBe(45);
     expect(first.limits).toEqual([
-      { metric: 'requests', amount: 1000, interval: '1h' },
-      { metric: 'spend_usd', amount: 50, interval: '1d' }
+      {
+        id: 'hourly',
+        metric: 'requests',
+        amount: 1000,
+        interval: '1h',
+        mode: 'enforce',
+        used: 0,
+        window_start: expect.any(String),
+        resets_at: expect.any(String)
+      },
+      {
+        id: expect.stringMatching(/^lim_[a-z0-9]{8}$/),
+        metric: 'spend_usd',
+        amount: 50,
+        interval: '1d',
+        mode: 'monitor',
+        used: 0,
+        window_start: expect.any(String),
+        resets_at: expect.any(String)
+      }
     ]);
+    let [hourly] = first.limits;
+    expect(
+      new Date(hourly.resets_at).getTime() - new Date(hourly.window_start).getTime()
+    ).toBe(3_600_000);
 
     let second = expectOk(
       await api().patch('/ai-gateway/config', {
-        limits: [{ metric: 'tokens', amount: 1_000_000, interval: '1mo' }]
+        limits: [
+          { id: 'hourly', metric: 'requests', amount: 500, interval: '1h', mode: 'enforce' },
+          { metric: 'tokens', amount: 1_000_000, interval: '1mo', mode: 'enforce' }
+        ]
       })
     );
     expect(second.log_retention_days).toBe(45);
-    expect(second.limits).toEqual([{ metric: 'tokens', amount: 1_000_000, interval: '1mo' }]);
+    expect(second.limits).toMatchObject([
+      { id: 'hourly', amount: 500 },
+      { metric: 'tokens', amount: 1_000_000, interval: '1mo', mode: 'enforce' }
+    ]);
 
     let cleared = expectOk(await api().patch('/ai-gateway/config', { limits: [] }));
     expect(cleared.limits).toEqual([]);
@@ -139,13 +171,21 @@ describe('api-core ai-gateway: config', () => {
       { settings: { content_logging: { retention_days: 91 } } },
       { settings: { content_logging: { enabled: 'yes' } } },
       { settings: { fallbacks: { enabled: 1 } } },
-      { limits: [{ metric: 'requests', amount: 0, interval: '1h' }] },
-      { limits: [{ metric: 'requests', amount: 10, interval: '1w' }] },
+      { limits: [{ metric: 'requests', amount: 0, interval: '1h', mode: 'enforce' }] },
+      { limits: [{ metric: 'requests', amount: 10, interval: '1w', mode: 'enforce' }] },
+      { limits: [{ metric: 'requests', amount: 10, interval: '1h' }] },
+      { limits: [{ metric: 'requests', amount: 10, interval: '1h', mode: 'block' }] },
+      {
+        limits: [
+          { id: 'Not Valid', metric: 'requests', amount: 10, interval: '1h', mode: 'enforce' }
+        ]
+      },
       {
         limits: Array.from({ length: 13 }, () => ({
           metric: 'requests',
           amount: 1,
-          interval: '1h'
+          interval: '1h',
+          mode: 'enforce'
         }))
       }
     ];
