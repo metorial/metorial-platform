@@ -12,8 +12,13 @@ vi.mock('@metorial/queue', () => ({
   QueueRetryError: class QueueRetryError extends Error {}
 }));
 
-vi.mock('@metorial/cron', () => ({
-  createCron: vi.fn((config, handler) => ({ config, handler }))
+vi.mock('@lowerdeck/backfill', () => ({
+  createBackfill: vi.fn(options => ({ key: options.key, options, processor: {} })),
+  createBackfillWatchdog: vi.fn()
+}));
+
+vi.mock('@metorial/config', () => ({
+  getConfig: () => ({ redisUrl: 'redis://test' })
 }));
 
 vi.mock('@metorial/db', () => ({
@@ -37,17 +42,23 @@ import {
   ensureMagicMcpServerBacking
 } from '../src/lib/backing';
 import {
-  backfillMagicMcpEndpointBackingQueueProcessor,
-  backfillMagicMcpServerBackingQueueProcessor
+  magicMcpEndpointBackingBackfill,
+  magicMcpServerBackingBackfill
 } from '../src/queues/backingBackfill';
 
-let runServer = (backfillMagicMcpServerBackingQueueProcessor as any).handler as (d: {
-  magicMcpServerId: string;
-}) => Promise<void>;
+let runServerItem = (magicMcpServerBackingBackfill as any).options.process as (d: {
+  id: string;
+}) => Promise<unknown>;
 
-let runEndpoint = (backfillMagicMcpEndpointBackingQueueProcessor as any).handler as (d: {
-  magicMcpEndpointId: string;
-}) => Promise<void>;
+let runEndpointItem = (magicMcpEndpointBackingBackfill as any).options.process as (d: {
+  id: string;
+}) => Promise<unknown>;
+
+let runServer = (d: { magicMcpServerId: string }) =>
+  runServerItem({ id: d.magicMcpServerId }).then(() => undefined);
+
+let runEndpoint = (d: { magicMcpEndpointId: string }) =>
+  runEndpointItem({ id: d.magicMcpEndpointId }).then(() => undefined);
 
 let unbacked = {
   status: 'active',

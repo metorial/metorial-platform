@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let { processors, db, metorialDb } = vi.hoisted(() => {
-  let processors = new Map<string, (data: any) => Promise<void>>();
+  let processors = new Map<string, any>();
 
   return {
     processors,
@@ -30,8 +30,11 @@ vi.mock('@lowerdeck/queue', () => ({
   }))
 }));
 
-vi.mock('@lowerdeck/cron', () => ({
-  createCron: vi.fn(() => ({}))
+vi.mock('@lowerdeck/backfill', () => ({
+  createBackfill: vi.fn((options: { key: string }) => {
+    processors.set(options.key, options);
+    return { key: options.key, processor: {} };
+  })
 }));
 
 vi.mock('@metorial-subspace/db', () => ({ db }));
@@ -45,11 +48,13 @@ vi.mock('../src/env', () => ({
 await import('../src/queues/ownerActor');
 
 let runInstanceActor = (integrationInstanceId: string) =>
-  processors.get('sub/int/ownerActor/integrationInstance/single')!({ integrationInstanceId });
+  processors
+    .get('sub/int/ownerActor/integrationInstance/v1')
+    .process({ id: integrationInstanceId });
 
 let runSetupSessionOwner = (integrationSetupSessionId: string) =>
-  processors.get('sub/int/ownerActor/integrationSetupSession/single')!({
-    integrationSetupSessionId
+  processors.get('sub/int/ownerActor/integrationSetupSession/v1').process({
+    id: integrationSetupSessionId
   });
 
 let portalBinding = {

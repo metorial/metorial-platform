@@ -1550,6 +1550,19 @@
         "vitest": "^5.0.4",
       },
     },
+    "src/lib/jobs/backfill": {
+      "name": "@lowerdeck/backfill",
+      "version": "2.0.0",
+      "dependencies": {
+        "@lowerdeck/cron": "workspace:2.0.0",
+        "@lowerdeck/queue": "workspace:2.0.0",
+      },
+      "devDependencies": {
+        "@lowerdeck/tsconfig": "workspace:2.0.0",
+        "typescript": "^5.9.3",
+        "vitest": "^5.0.4",
+      },
+    },
     "src/lib/jobs/cron": {
       "name": "@lowerdeck/cron",
       "version": "2.0.0",
@@ -4206,6 +4219,7 @@
       "name": "@metorial/module-organization",
       "version": "1.0.0",
       "dependencies": {
+        "@lowerdeck/backfill": "workspace:2.0.0",
         "@lowerdeck/base62": "workspace:2.0.0",
         "@lowerdeck/canonicalize": "workspace:2.0.0",
         "@lowerdeck/env": "workspace:2.0.0",
@@ -5171,6 +5185,7 @@
       "name": "@metorial-subspace/module-auth",
       "version": "1.0.0",
       "dependencies": {
+        "@lowerdeck/backfill": "workspace:2.0.0",
         "@lowerdeck/cron": "workspace:2.0.0",
         "@lowerdeck/env": "workspace:2.0.0",
         "@lowerdeck/error": "workspace:2.0.0",
@@ -5553,6 +5568,7 @@
       "name": "@metorial-subspace/module-integration",
       "version": "1.0.0",
       "dependencies": {
+        "@lowerdeck/backfill": "workspace:2.0.0",
         "@lowerdeck/canonicalize": "workspace:2.0.0",
         "@lowerdeck/cron": "workspace:2.0.0",
         "@lowerdeck/env": "workspace:2.0.0",
@@ -5657,6 +5673,7 @@
       "name": "@metorial-subspace/module-provider-internal",
       "version": "1.0.0",
       "dependencies": {
+        "@lowerdeck/backfill": "workspace:2.0.0",
         "@lowerdeck/canonicalize": "workspace:2.0.0",
         "@lowerdeck/cron": "workspace:2.0.0",
         "@lowerdeck/delay": "workspace:2.0.0",
@@ -5696,6 +5713,7 @@
       "name": "@metorial-subspace/module-provider-issue",
       "version": "1.0.0",
       "dependencies": {
+        "@lowerdeck/backfill": "workspace:2.0.0",
         "@lowerdeck/canonicalize": "workspace:2.0.0",
         "@lowerdeck/cron": "workspace:2.0.0",
         "@lowerdeck/error": "workspace:2.0.0",
@@ -9898,10 +9916,12 @@
       "name": "@metorial/module-consumer-access",
       "version": "1.0.0",
       "dependencies": {
+        "@lowerdeck/backfill": "workspace:2.0.0",
         "@lowerdeck/error": "workspace:2.0.0",
         "@lowerdeck/pagination": "workspace:2.0.0",
         "@lowerdeck/service": "workspace:2.0.0",
         "@metorial/audit-scope": "workspace:*",
+        "@metorial/config": "1.0.0",
         "@metorial/cron": "1.0.0",
         "@metorial/db": "1.0.0",
         "@metorial/fabric": "^1.0.0",
@@ -9960,6 +9980,7 @@
       "name": "@metorial/module-consumer-entities",
       "version": "1.0.0",
       "dependencies": {
+        "@lowerdeck/backfill": "workspace:2.0.0",
         "@lowerdeck/error": "workspace:2.0.0",
         "@lowerdeck/once": "workspace:2.0.0",
         "@lowerdeck/pagination": "workspace:2.0.0",
@@ -9977,6 +9998,7 @@
         "@metorial-subspace/module-session": "^1.0.0",
         "@metorial-subspace/module-tenant": "^1.0.0",
         "@metorial/audit-scope": "^1.0.0",
+        "@metorial/config": "1.0.0",
         "@metorial/consumer-auth": "1.0.0",
         "@metorial/context": "1.0.0",
         "@metorial/cron": "^1.0.0",
@@ -10006,6 +10028,7 @@
       "name": "@metorial/module-consumer-oauth",
       "version": "1.0.0",
       "dependencies": {
+        "@lowerdeck/backfill": "workspace:2.0.0",
         "@lowerdeck/error": "workspace:2.0.0",
         "@lowerdeck/hash": "workspace:2.0.0",
         "@lowerdeck/id": "workspace:2.0.0",
@@ -10036,6 +10059,7 @@
       "name": "@metorial/module-magic",
       "version": "1.0.0",
       "dependencies": {
+        "@lowerdeck/backfill": "workspace:2.0.0",
         "@lowerdeck/env": "workspace:2.0.0",
         "@lowerdeck/error": "workspace:2.0.0",
         "@lowerdeck/lock": "workspace:2.0.0",
@@ -11085,6 +11109,8 @@
     "@lowerdeck/api-key": ["@lowerdeck/api-key@workspace:src/lib/crypto/api-key"],
 
     "@lowerdeck/api-mux": ["@lowerdeck/api-mux@workspace:src/lib/http/api-mux"],
+
+    "@lowerdeck/backfill": ["@lowerdeck/backfill@workspace:src/lib/jobs/backfill"],
 
     "@lowerdeck/base62": ["@lowerdeck/base62@workspace:src/lib/encoding/base62"],
 

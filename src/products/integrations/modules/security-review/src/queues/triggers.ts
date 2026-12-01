@@ -229,6 +229,7 @@ let requestQueueProcessor = requestQueue.process(async job => {
 let createWatermarkScanner = (d: {
   name: string;
   cron: string;
+  requiresAutoGeneration?: boolean;
   scan: (
     job: WatermarkScanJob
   ) => Promise<{ lastId: string | null; requests: SecurityReviewRequest[] }>;
@@ -244,16 +245,21 @@ let createWatermarkScanner = (d: {
   let cron = createCron(
     { name: `${d.name}/cron`, redisUrl: env.service.REDIS_URL, cron: d.cron },
     async () => {
+      if (d.requiresAutoGeneration && !isAutoGenerationEnabled()) return;
+
       await enqueueWatermarkScan({ checkpoint, queue: manyQueue });
     }
   );
 
   let manyProcessor = manyQueue.process(async job => {
-    let page = await d.scan(job);
+    if (d.requiresAutoGeneration && !isAutoGenerationEnabled()) return;
 
-    if (page.requests.length) {
+    let page = await d.scan(job);
+    let requests = page.requests.filter(isSecurityReviewGenerationEnabled);
+
+    if (requests.length) {
       await requestQueue.addManyWithOps(
-        page.requests.map(request => ({
+        requests.map(request => ({
           data: request,
           opts: { id: securityReviewRequestId(request) }
         }))
@@ -279,6 +285,7 @@ let fullPageLastId = (rows: { id: string }[]) =>
 let deploymentScanner = createWatermarkScanner({
   name: 'sub/srev/scan/deployment',
   cron: '2 * * * *',
+  requiresAutoGeneration: true,
   scan: async job => {
     let versions = await db.customProviderVersion.findMany({
       where: {
@@ -301,30 +308,10 @@ let deploymentScanner = createWatermarkScanner({
   }
 });
 
-let specChangeScanner = createWatermarkScanner({
-  name: 'sub/srev/scan/spec-change',
-  cron: '7 * * * *',
-  scan: async job => {
-    let changes = await db.providerVersionSpecificationChange.findMany({
-      where: {
-        createdAt: since(job) ? { gte: since(job) } : undefined,
-        id: job.cursor ? { gt: job.cursor } : undefined
-      },
-      orderBy: { id: 'asc' },
-      take: SCAN_BATCH_SIZE,
-      select: { id: true }
-    });
-
-    return {
-      lastId: fullPageLastId(changes),
-      requests: changes.map(change => ({ subject: 'specChange' as const, id: change.id }))
-    };
-  }
-});
-
 let discoveryScanner = createWatermarkScanner({
   name: 'sub/srev/scan/discovery',
   cron: '12 * * * *',
+  requiresAutoGeneration: true,
   scan: async job => {
     let rows = await db.sessionConnectionProviderSpecification.findMany({
       where: {
@@ -357,6 +344,7 @@ let discoveryScanner = createWatermarkScanner({
 let firstUseScanner = createWatermarkScanner({
   name: 'sub/srev/scan/first-use',
   cron: '22 * * * *',
+  requiresAutoGeneration: true,
   scan: async job => {
     let uses = await db.providerUse.findMany({
       where: {
@@ -412,6 +400,8 @@ let skillVersionScanner = createWatermarkScanner({
 let remoteRecheckCron = createCron(
   { name: 'sub/srev/remote/cron', redisUrl: env.service.REDIS_URL, cron: '17 3 * * *' },
   async () => {
+    if (!isAutoGenerationEnabled()) return;
+
     await remoteRecheckManyQueue.add({});
   }
 );
@@ -465,7 +455,6 @@ let remoteRecheckManyProcessor = remoteRecheckManyQueue.process(async data => {
 export let securityReviewTriggerProcessors = combineQueueProcessors([
   requestQueueProcessor,
   deploymentScanner,
-  specChangeScanner,
   discoveryScanner,
   firstUseScanner,
   skillVersionScanner,

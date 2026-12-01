@@ -8,7 +8,8 @@
     "test": "vitest run --passWithNoTests",
     "lint": "prettier src/**/*.ts --check",
     "test:quality": "vitest run src/lib/quality.test.ts",
-    "eval:quality": "bun src/evaluation/run.ts"
+    "eval:quality": "bun src/evaluation/run.ts",
+    "backfill:spec-changes": "bun scripts/backfill-spec-changes.ts"
   },
   "dependencies": {
     "@lowerdeck/cron": "workspace:2.0.0",

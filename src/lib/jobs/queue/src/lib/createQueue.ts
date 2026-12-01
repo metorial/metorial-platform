@@ -20,6 +20,7 @@ export let createQueue = <JobData>(opts: { driver?: 'bullmq' } & BullMqCreateOpt
     name: opts.name,
     redisUrl: opts.redisUrl,
 
+    globalConcurrency: opts.globalConcurrency,
     jobOpts: opts.jobOpts,
     queueOpts: opts.queueOpts,
     workerOpts: opts.workerOpts

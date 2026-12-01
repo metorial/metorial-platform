@@ -6,6 +6,7 @@ export let createOfflineQueue = <JobData, QueueOptions>(opts: {
   name: string;
 }): IQueue<JobData, QueueOptions> => ({
   name: opts.name,
+  getPendingJobCount: async () => 0,
   add: async () => ({}),
   addMany: async () => {},
   addManyWithOps: async () => {},

@@ -1,11 +1,9 @@
-import { createCron } from '@lowerdeck/cron';
-import { combineQueueProcessors, createQueue, dailyPacedDelay } from '@lowerdeck/queue';
+import { createBackfill } from '@lowerdeck/backfill';
+import { combineQueueProcessors } from '@lowerdeck/queue';
 import { db, Prisma } from '@metorial-subspace/db';
 import { env } from '../../env';
 
-let RESOURCE_OWNER_RECONCILE_BATCH_SIZE = 500;
-
-let singleWorkerOpts = { concurrency: 5, limiter: { max: 20, duration: 1000 } };
+let itemOpts = { concurrency: 5, limiter: { max: 20, duration: 1000 } };
 
 let consumerActor = {
   type: { in: ['consumer', 'organization_member'] }
@@ -21,39 +19,22 @@ let actorSelect = { select: { oid: true, type: true } } as const;
 type ResourceOwnerReconcilerSpec = {
   key: string;
   listCandidateIds: (cursor: string | undefined, take: number) => Promise<string[]>;
-  reconcile: (id: string) => Promise<void>;
+  reconcile: (id: string) => Promise<'processed' | 'skipped'>;
 };
 
-let createResourceOwnerReconciler = (spec: ResourceOwnerReconcilerSpec) => {
-  let singleQueue = createQueue<{ id: string }>({
-    name: `sub/int/resourceOwner/${spec.key}/single`,
+let createResourceOwnerReconciler = (spec: ResourceOwnerReconcilerSpec) =>
+  createBackfill({
+    db,
+    key: `sub/int/resourceOwner/${spec.key}/v1`,
     redisUrl: env.service.REDIS_URL,
-    workerOpts: singleWorkerOpts
+    start: 'auto',
+    item: itemOpts,
+    scan: async ({ cursor, take }) => {
+      let ids = await spec.listCandidateIds(cursor, take);
+      return { items: ids.map(id => ({ id })) };
+    },
+    process: item => spec.reconcile(item.id)
   });
-
-  let manyQueue = createQueue<{ cursor?: string }>({
-    name: `sub/int/resourceOwner/${spec.key}/many`,
-    redisUrl: env.service.REDIS_URL,
-    workerOpts: { concurrency: 1 }
-  });
-
-  let manyProcessor = manyQueue.process(async data => {
-    let ids = await spec.listCandidateIds(data.cursor, RESOURCE_OWNER_RECONCILE_BATCH_SIZE);
-    if (!ids.length) return;
-
-    await singleQueue.addManyWithOps(ids.map(id => ({ data: { id }, opts: { id } })));
-
-    if (ids.length === RESOURCE_OWNER_RECONCILE_BATCH_SIZE) {
-      await manyQueue.add({ cursor: ids[ids.length - 1]! }, dailyPacedDelay());
-    }
-  });
-
-  let singleProcessor = singleQueue.process(async data => {
-    await spec.reconcile(data.id);
-  });
-
-  return { manyQueue, processors: [manyProcessor, singleProcessor] };
-};
 
 let cursorWhere = (cursor: string | undefined) => (cursor ? { gt: cursor } : undefined);
 
@@ -79,12 +60,13 @@ let integrationInstanceOwners = createResourceOwnerReconciler({
       select: { oid: true, ownerActorOid: true, identityActor: actorSelect }
     });
     let ownerActorOid = consumerActorOid(row?.identityActor);
-    if (!row || row.ownerActorOid || !ownerActorOid) return;
+    if (!row || row.ownerActorOid || !ownerActorOid) return 'skipped';
 
     await db.integrationInstance.updateMany({
       where: { oid: row.oid, ownerActorOid: null, isSystemOwned: false },
       data: { ownerActorOid }
     });
+    return 'processed';
   }
 });
 
@@ -110,12 +92,13 @@ let integrationInstanceGroupOwners = createResourceOwnerReconciler({
       select: { oid: true, ownerActorOid: true, identityActor: actorSelect }
     });
     let ownerActorOid = consumerActorOid(row?.identityActor);
-    if (!row || row.ownerActorOid || !ownerActorOid) return;
+    if (!row || row.ownerActorOid || !ownerActorOid) return 'skipped';
 
     await db.integrationInstanceGroup.updateMany({
       where: { oid: row.oid, ownerActorOid: null, isSystemOwned: false },
       data: { ownerActorOid }
     });
+    return 'processed';
   }
 });
 
@@ -150,18 +133,19 @@ let sessionTemplateOwners = createResourceOwnerReconciler({
         integrationInstanceGroup: { select: { ownerActorOid: true } }
       }
     });
-    if (!row || row.ownerActorOid) return;
+    if (!row || row.ownerActorOid) return 'skipped';
 
     let ownerActorOid =
       row.integrationInstance?.ownerActorOid ??
       row.integrationInstanceGroup?.ownerActorOid ??
       consumerActorOid(row.identityActor);
-    if (!ownerActorOid) return;
+    if (!ownerActorOid) return 'skipped';
 
     await db.sessionTemplate.updateMany({
       where: { oid: row.oid, ownerActorOid: null, isSystemOwned: false },
       data: { ownerActorOid }
     });
+    return 'processed';
   }
 });
 
@@ -191,15 +175,16 @@ let ephemeralManagedSessionOwners = createResourceOwnerReconciler({
         sessionTemplate: { select: { ownerActorOid: true } }
       }
     });
-    if (!row || row.ownerActorOid) return;
+    if (!row || row.ownerActorOid) return 'skipped';
 
     let ownerActorOid = row.sessionTemplate.ownerActorOid ?? consumerActorOid(row.actor);
-    if (!ownerActorOid) return;
+    if (!ownerActorOid) return 'skipped';
 
     await db.ephemeralManagedSession.updateMany({
       where: { oid: row.oid, ownerActorOid: null, isSystemOwned: false },
       data: { ownerActorOid }
     });
+    return 'processed';
   }
 });
 
@@ -232,16 +217,17 @@ let sessionOwners = createResourceOwnerReconciler({
         ephemeralManagedSession: { select: { ownerActorOid: true } }
       }
     });
-    if (!row || row.ownerActorOid) return;
+    if (!row || row.ownerActorOid) return 'skipped';
 
     let ownerActorOid =
       row.ephemeralManagedSession?.ownerActorOid ?? consumerActorOid(row.identityActor);
-    if (!ownerActorOid) return;
+    if (!ownerActorOid) return 'skipped';
 
     await db.session.updateMany({
       where: { oid: row.oid, ownerActorOid: null, isSystemOwned: false },
       data: { ownerActorOid }
     });
+    return 'processed';
   }
 });
 
@@ -274,15 +260,16 @@ let magicMcpServerBackingOwners = createResourceOwnerReconciler({
         integrationInstance: { select: { ownerActorOid: true } }
       }
     });
-    if (!row || row.ownerActorOid) return;
+    if (!row || row.ownerActorOid) return 'skipped';
 
     let ownerActorOid = row.integrationInstance.ownerActorOid ?? consumerActorOid(row.actor);
-    if (!ownerActorOid) return;
+    if (!ownerActorOid) return 'skipped';
 
     await db.magicMcpServerBacking.updateMany({
       where: { oid: row.oid, ownerActorOid: null, isSystemOwned: false },
       data: { ownerActorOid }
     });
+    return 'processed';
   }
 });
 
@@ -308,12 +295,13 @@ let magicMcpEndpointBackingOwners = createResourceOwnerReconciler({
       select: { oid: true, ownerActorOid: true, actor: actorSelect }
     });
     let ownerActorOid = consumerActorOid(row?.actor);
-    if (!row || row.ownerActorOid || !ownerActorOid) return;
+    if (!row || row.ownerActorOid || !ownerActorOid) return 'skipped';
 
     await db.magicMcpEndpointBacking.updateMany({
       where: { oid: row.oid, ownerActorOid: null, isSystemOwned: false },
       data: { ownerActorOid }
     });
+    return 'processed';
   }
 });
 
@@ -327,20 +315,8 @@ let resourceOwnerReconcilers = [
   magicMcpEndpointBackingOwners
 ];
 
-export let resourceOwnerReconcileCron = createCron(
-  {
-    name: 'sub/int/cron/resourceOwnerReconcile',
-    cron: '15 * * * *',
-    redisUrl: env.service.REDIS_URL
-  },
-  async () => {
-    for (let reconciler of resourceOwnerReconcilers) {
-      await reconciler.manyQueue.add({});
-    }
-  }
-);
+export let resourceOwnerBackfills = resourceOwnerReconcilers;
 
-export let resourceOwnerQueues = combineQueueProcessors([
-  resourceOwnerReconcileCron,
-  ...resourceOwnerReconcilers.flatMap(reconciler => reconciler.processors)
-]);
+export let resourceOwnerQueues = combineQueueProcessors(
+  resourceOwnerBackfills.map(backfill => backfill.processor)
+);

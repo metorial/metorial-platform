@@ -1,5 +1,7 @@
+import { createBackfillWatchdog } from '@lowerdeck/backfill';
+import { getConfig } from '@metorial/config';
 import { combineQueueProcessors } from '@metorial/queue';
-import { backfillConsumerAccessLevelCron } from './cron/backfillAccessLevel';
+import { consumerAccessLevelBackfill } from './cron/backfillAccessLevel';
 import { cleanupOrphanedSkillPluginAccessCron } from './cron/cleanupOrphanedSkillPluginAccess';
 import { sendApprovedConsumerAccessRequestEmailQueueProcessor } from './queues/accessRequest/sendApprovedConsumerAccessRequestEmail';
 import { sendRejectedConsumerAccessRequestEmailQueueProcessor } from './queues/accessRequest/sendRejectedConsumerAccessRequestEmail';
@@ -17,6 +19,12 @@ import { indexConsumerAccessRequestSearchQueueProcessor } from './queues/search/
 export * from './services';
 export { enqueueConsumerTargetAccessCleanup } from './queues/lifecycle/consumerAccessCleanup';
 
+let consumerAccessBackfillWatchdog = createBackfillWatchdog({
+  name: 'cons/access/backfill/watchdog',
+  redisUrl: getConfig().redisUrl,
+  backfills: [consumerAccessLevelBackfill]
+});
+
 export let consumerAccessQueueProcessor = combineQueueProcessors([
   indexConsumerAccessRequestSearchQueueProcessor,
   sendApprovedConsumerAccessRequestEmailQueueProcessor,
@@ -26,6 +34,7 @@ export let consumerAccessQueueProcessor = combineQueueProcessors([
   consumerAccessDeleteQueueProcessor,
   consumerAccessRequestCreatedQueueProcessor,
   consumerAccessRequestUpdatedQueueProcessor,
-  backfillConsumerAccessLevelCron,
+  consumerAccessLevelBackfill.processor,
+  consumerAccessBackfillWatchdog,
   cleanupOrphanedSkillPluginAccessCron
 ]);

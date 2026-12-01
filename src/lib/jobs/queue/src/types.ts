@@ -4,8 +4,13 @@ export interface IQueueProcessor {
   start: () => Promise<{ close: () => any } | undefined | void>;
 }
 
+export interface QueueJobControls<JobData> {
+  defer(delayMs: number, payload: JobData): Promise<never>;
+}
+
 export interface IQueue<JobData, QueueOptions> {
   name: string;
+  getPendingJobCount(): Promise<number>;
   add(payload: JobData, opts?: QueueOptions): Promise<{}>;
   addMany(payloads: JobData[], opts?: QueueOptions): Promise<void>;
   addManyWithOps(
@@ -14,5 +19,7 @@ export interface IQueue<JobData, QueueOptions> {
       opts?: QueueOptions;
     }[]
   ): Promise<void>;
-  process(cb: (payload: JobData, job: Job) => Promise<void>): IQueueProcessor;
+  process(
+    cb: (payload: JobData, job: Job, controls: QueueJobControls<JobData>) => Promise<void>
+  ): IQueueProcessor;
 }

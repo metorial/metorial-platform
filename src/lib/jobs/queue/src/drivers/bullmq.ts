@@ -20,10 +20,11 @@ import type {
   DeduplicationOptions,
   Job,
   JobsOptions,
+  JobType,
   QueueOptions,
   WorkerOptions
 } from 'bullmq';
-import { Queue, QueueEvents, Worker } from 'bullmq';
+import { DelayedError, Queue, QueueEvents, Worker } from 'bullmq';
 import { getDatabaseConflictCode } from '../lib/databaseConflict';
 import { observeBullMqWorkerErrors } from '../lib/observeBullMqWorkerErrors';
 import { queueObserver } from '../lib/observer';
@@ -86,6 +87,8 @@ let withQueueSpan = async <T>(
       try {
         return await cb();
       } catch (error) {
+        if (error instanceof DelayedError) throw error;
+
         span.recordException(error as Error);
         span.setStatus({
           code: SpanStatusCode.ERROR,
@@ -161,6 +164,7 @@ export interface BullMqQueueOptions {
 
 export interface BullMqCreateOptions {
   name: string;
+  globalConcurrency?: number;
   jobOpts?: JobsOptions;
   queueOpts?: Omit<QueueOptions, 'connection'>;
   workerOpts?: Omit<WorkerOptions, 'connection'>;
@@ -244,6 +248,17 @@ export let createBullMqQueue = <JobData>(
 
   return {
     name: opts.name,
+
+    getPendingJobCount: () =>
+      useQueue().getJobCountByTypes(
+        'waiting',
+        // BullMQ's count script supports the paused list, which JobType omits.
+        'paused' as JobType,
+        'active',
+        'delayed',
+        'prioritized',
+        'waiting-children'
+      ),
 
     add: async (payload, queueAddOpts) => {
       let job = await withExecutionContextOptional(async ctx => {
@@ -368,11 +383,25 @@ export let createBullMqQueue = <JobData>(
                       'messaging.message.retry.count': job.attemptsMade
                     }
                   },
-                  async () => await cb(payload as any, job)
+                  async () =>
+                    await cb(payload, job, {
+                      defer: async (delayMs, nextPayload) => {
+                        if (!job.token) throw new Error('Cannot defer a job without its lock');
+
+                        await job.updateData({
+                          ...data,
+                          payload: SuperJson.serialize(nextPayload)
+                        });
+                        await job.moveToDelayed(Date.now() + delayMs, job.token);
+                        throw new DelayedError();
+                      }
+                    })
                 );
 
                 observe('completed');
               } catch (e: any) {
+                if (e instanceof DelayedError) throw e;
+
                 observe('failed');
 
                 let conflictCode = getDatabaseConflictCode(e);
@@ -456,6 +485,9 @@ export let createBullMqQueue = <JobData>(
           // this worker has an established Redis connection.
           try {
             await worker.waitUntilReady();
+            if (opts.globalConcurrency !== undefined) {
+              await useQueue().setGlobalConcurrency(opts.globalConcurrency);
+            }
           } catch (error) {
             await worker.close(true);
             throw error;
