@@ -13,6 +13,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "amazon/ergo-1.0": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "Amazon Ergo is a real new model — Amazon's first open-weight 1.1T MoE agentic reasoning model announced at re:Invent today (2026-12-01), weights on Hugging Face (Amazon-FMR/Ergo). The model index has no ergo entry yet.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "baidu/ernie-5.5-flash-preview:free": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -467,6 +474,20 @@
     "reason": "ScaleDown's Summarize, a task-specific abstractive summarization model over 1M context (per Kilo/OpenRouter listings); a real new model the index has no ScaleDown entry for.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "scaledown/toolcall": {
+    "decision": "exclude",
+    "category": "other",
+    "reason": "ScaleDown Toolcall is a Constrained Decoding Model: it never generates text, only a tool call constrained to user-supplied schemas. It is an alpha-stage structured-decoding utility, not a chat model the catalog models.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
+  "scaledown/toolcall:free": {
+    "decision": "exclude",
+    "category": "other",
+    "reason": "ScaleDown Toolcall (free) is the same Constrained Decoding Model as scaledown/toolcall at the free tier: it emits only schema-constrained tool calls, never prose. Not a chat model the catalog models.",
+    "by": "agent",
+    "at": "2026-12-01"
   },
   "stealth/glyph-cluster": {
     "decision": "defer",
