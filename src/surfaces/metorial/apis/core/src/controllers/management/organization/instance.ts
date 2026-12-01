@@ -4,6 +4,7 @@ import { accessService } from '@metorial/module-access';
 import { instanceService, projectService } from '@metorial/module-organization';
 import { Controller } from '@metorial/rest';
 import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
+import { getSecretVerification } from '../../../lib/secretVerification';
 import { checkAccess } from '../../../middleware/checkAccess';
 import {
   organizationGroup,
@@ -154,7 +155,8 @@ export let instanceManagementController = Controller.create(
         instance = await instanceService.deleteInstance({
           instance,
           organization: ctx.organization,
-          auditScope: ctx.auditScope
+          auditScope: ctx.auditScope,
+          verification: getSecretVerification(ctx)
         });
 
         return instancePresenter.present({ instance });

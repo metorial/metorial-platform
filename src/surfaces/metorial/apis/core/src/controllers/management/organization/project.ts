@@ -5,6 +5,7 @@ import { accessService } from '@metorial/module-access';
 import { projectBrandService, projectService } from '@metorial/module-organization';
 import { Controller } from '@metorial/rest';
 import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
+import { getSecretVerification } from '../../../lib/secretVerification';
 import { checkAccess } from '../../../middleware/checkAccess';
 import {
   organizationGroup,
@@ -183,7 +184,8 @@ export let projectManagementController = Controller.create(
         project = await projectService.deleteProject({
           project,
           organization: ctx.organization,
-          auditScope: ctx.auditScope
+          auditScope: ctx.auditScope,
+          verification: getSecretVerification(ctx)
         });
 
         return projectPresenter.present({ project });

@@ -1274,7 +1274,13 @@ export interface FabricEvents {
   'organization.project.skill_sync_configuration.updated:after': { organization: Organization; project: Project; previousProject: Project; auditScope: AuditScope; input: { skillSyncGitLfsThresholdBytes?: number | null } };
   'organization.project.brand.updated:before': { organization: Organization; project: Project; brand: AuditProjectBrand; input: { name?: string; imageFileId?: string | null; image?: PrismaJson.EntityImage }; auditScope: AuditScope };
   'organization.project.brand.updated:after': { organization: Organization; project: Project; brand: AuditProjectBrand; previousBrand: AuditProjectBrand; input: { name?: string; imageFileId?: string | null; image?: PrismaJson.EntityImage }; auditScope: AuditScope };
-  'organization.project.deleted:before': { organization: Organization; project: Project; source: ResourceDeletionSource; auditScope: AuditScope };
+  'organization.project.deleted:before': {
+    organization: Organization;
+    project: Project;
+    source: ResourceDeletionSource;
+    verification?: SecretVerification;
+    auditScope: AuditScope;
+  };
   'organization.project.deleted:after': { organization: Organization; project: AuditProject; auditScope: AuditScope };
   'organization.project.restored:after': { organization: Organization; project: Project; auditScope: AuditScope };
   'organization.project.purged:after': { organization: Organization; project: Project; auditScope: AuditScope };
@@ -1283,7 +1289,14 @@ export interface FabricEvents {
   'organization.project.instance.created:after': { organization: Organization; project: Project; instance: AuditInstance; input: InstanceCreateInput; auditScope: AuditScope };
   'organization.project.instance.updated:before': { organization: Organization; project: Project; instance: Instance; input: InstanceUpdateInput; auditScope: AuditScope };
   'organization.project.instance.updated:after': { organization: Organization; project: Project; instance: AuditInstance; previousInstance: Instance; input: InstanceUpdateInput; auditScope: AuditScope };
-  'organization.project.instance.deleted:before': { organization: Organization; project: Project; instance: Instance; source: ResourceDeletionSource; auditScope: AuditScope };
+  'organization.project.instance.deleted:before': {
+    organization: Organization;
+    project: Project;
+    instance: Instance;
+    source: ResourceDeletionSource;
+    verification?: SecretVerification;
+    auditScope: AuditScope;
+  };
   'organization.project.instance.deleted:after': { organization: Organization; project: Project; instance: AuditInstance; auditScope: AuditScope };
   'organization.project.instance.restored:after': { organization: Organization; project: Project; instance: Instance; auditScope: AuditScope };
   'organization.project.instance.purged:after': { organization: Organization; project: Project; instance: Instance; auditScope: AuditScope };

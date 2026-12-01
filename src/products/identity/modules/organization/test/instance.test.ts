@@ -685,10 +685,15 @@ describe('InstanceService', () => {
       let { pendingInstance, updateMany, findUniqueOrThrow } = setupDeleteTransaction(1);
       vi.mocked(scheduleResourceDeletion).mockResolvedValue({ oid: 99n } as any);
 
+      let verification = {
+        token: 'tok_1',
+        dashboardSession: { type: 'user' as const, userId: 'usr_1', sessionId: 'ses_1' }
+      };
       let result = await instanceService.deleteInstance({
         instance: mockInstance as any,
         organization: mockOrganization,
-        auditScope
+        auditScope,
+        verification
       });
 
       expect(result).toEqual({
@@ -703,6 +708,7 @@ describe('InstanceService', () => {
           project: mockProject,
           instance: mockInstance,
           source: 'dashboard',
+          verification,
           auditScope
         }
       );

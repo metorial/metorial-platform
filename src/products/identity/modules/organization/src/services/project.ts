@@ -22,7 +22,7 @@ import {
   ProjectStatus,
   withTransaction
 } from '@metorial/db';
-import { Fabric } from '@metorial/fabric';
+import { Fabric, type FabricEvents } from '@metorial/fabric';
 import { generateCode } from '@metorial/id';
 import { isAiReviewConfigured } from '@metorial/shared-settings';
 import {
@@ -247,6 +247,7 @@ class ProjectService {
       project: Project;
       organization: Organization;
       auditScope: AuditScope;
+      verification?: FabricEvents['organization.project.deleted:before']['verification'];
     } & Partial<ResourceDeletionRequest>
   ) {
     await this.ensureProjectActive(d.project);
@@ -255,6 +256,7 @@ class ProjectService {
       organization: d.organization,
       project: d.project,
       source: d.source ?? 'dashboard',
+      verification: d.verification,
       auditScope: d.auditScope
     });
 

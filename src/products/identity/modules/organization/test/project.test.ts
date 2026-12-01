@@ -639,10 +639,15 @@ describe('ProjectService', () => {
       let { pendingProject, updateMany } = setupDeleteTransaction(1);
       vi.mocked(scheduleResourceDeletion).mockResolvedValue({ oid: 99n } as any);
 
+      let verification = {
+        token: 'tok_1',
+        dashboardSession: { type: 'user' as const, userId: 'usr_1', sessionId: 'ses_1' }
+      };
       let result = await projectService.deleteProject({
         project: mockProject as any,
         organization: mockOrganization,
-        auditScope
+        auditScope,
+        verification
       });
 
       expect(result).toEqual({ ...pendingProject, organization: mockOrganization });
@@ -650,6 +655,7 @@ describe('ProjectService', () => {
         organization: mockOrganization,
         project: mockProject,
         source: 'dashboard',
+        verification,
         auditScope
       });
       expect(updateMany).toHaveBeenCalledWith({

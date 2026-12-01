@@ -50,6 +50,8 @@ import { consumerSurfaceInclude, consumerSurfaceService } from './consumerSurfac
 
 let serviceAccountEmailDomainSuffix = 'service-accounts.metorial.net';
 
+let DELETION_STATUSES: ('pending_deletion' | 'deleted')[] = ['pending_deletion', 'deleted'];
+
 let include = {
   consumer: {
     include: {
@@ -1453,12 +1455,17 @@ class ConsumerProfileServiceImpl {
   }) {
     let profileWhere = {
       status: 'active' as const,
-      surfaceOid: d.consumerSurface?.oid
+      surfaceOid: d.consumerSurface?.oid,
+      instance: {
+        status: { notIn: DELETION_STATUSES },
+        project: { status: { notIn: DELETION_STATUSES } }
+      }
     };
 
     return await db.consumer.findMany({
       where: {
         isServiceAccount: false,
+        organization: { status: { notIn: DELETION_STATUSES } },
         OR: [
           { userOid: d.user.oid },
 

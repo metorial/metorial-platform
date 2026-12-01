@@ -23,7 +23,7 @@ import {
   User,
   withTransaction
 } from '@metorial/db';
-import { Fabric } from '@metorial/fabric';
+import { Fabric, type FabricEvents } from '@metorial/fabric';
 import { generateCode } from '@metorial/id';
 import { accessibleInstanceWhere } from '@metorial/tenant-access';
 import { differenceInMinutes } from 'date-fns';
@@ -503,6 +503,7 @@ class InstanceService {
       };
       organization: Organization;
       auditScope: AuditScope;
+      verification?: FabricEvents['organization.project.instance.deleted:before']['verification'];
     } & Partial<ResourceDeletionRequest>
   ) {
     await this.ensureInstanceActive(d.instance);
@@ -526,6 +527,7 @@ class InstanceService {
       project: d.instance.project,
       instance: d.instance,
       source: d.source ?? 'dashboard',
+      verification: d.verification,
       auditScope: d.auditScope
     });
 
