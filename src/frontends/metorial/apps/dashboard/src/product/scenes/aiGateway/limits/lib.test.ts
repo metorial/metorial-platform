@@ -1,48 +1,161 @@
 import { describe, expect, it } from 'vitest';
-import { formatIntervalSeconds, formatPlanLimitLabel, getSpendForecast } from './lib';
+import type { GatewayLimit } from '../common/format';
+import {
+  describeTrigger,
+  describeTriggerDelivery,
+  findBudget,
+  formatIntervalSeconds,
+  formatPlanLimitLabel,
+  getBudgetStatus,
+  getWarnAt,
+  projectSpend,
+  suggestBudget,
+  toBudgetThresholds
+} from './lib';
 
-let spendLimit = (overrides: Partial<Parameters<typeof getSpendForecast>[0]> = {}) => ({
-  metric: 'spend_usd' as const,
-  mode: 'enforce' as const,
-  amount: 100,
-  used: 80,
-  windowStart: new Date('2026-11-01T00:00:00.000Z'),
-  resetsAt: new Date('2026-12-01T00:00:00.000Z'),
-  ...overrides
-});
+let limit = (overrides: Partial<GatewayLimit> = {}) =>
+  ({
+    id: 'aglm_1',
+    scope: 'instance',
+    token: null,
+    consumer: null,
+    metric: 'spend_usd',
+    mode: 'enforce',
+    interval: '1mo',
+    amount: 100,
+    used: 40,
+    windowStart: new Date('2026-11-01T00:00:00.000Z'),
+    resetsAt: new Date('2026-12-01T00:00:00.000Z'),
+    ...overrides
+  }) as GatewayLimit;
 
 let now = new Date('2026-11-21T00:00:00.000Z');
 
-describe('getSpendForecast', () => {
-  it('ignores limits below the threshold, monitor limits and other metrics', () => {
-    expect(getSpendForecast(spendLimit({ used: 50 }), now)).toBeNull();
-    expect(getSpendForecast(spendLimit({ mode: 'monitor' }), now)).toBeNull();
-    expect(getSpendForecast(spendLimit({ metric: 'requests' }), now)).toBeNull();
+describe('findBudget', () => {
+  it('prefers a monthly enforced instance spend limit', () => {
+    let budget = findBudget([
+      limit({ id: 'requests', metric: 'requests' }),
+      limit({ id: 'daily', interval: '1d' }),
+      limit({ id: 'monitor', mode: 'monitor' }),
+      limit({ id: 'monthly' })
+    ]);
+
+    expect(budget?.id).toBe('monthly');
   });
 
-  it('projects when the limit is reached at the current rate', () => {
-    let forecast = getSpendForecast(spendLimit(), now);
+  it('falls back to other spend intervals and returns null without one', () => {
+    expect(findBudget([limit({ id: 'daily', interval: '1d' })])?.id).toBe('daily');
+    expect(findBudget([limit({ metric: 'tokens' })])).toBeNull();
+  });
+});
 
-    expect(forecast?.ratio).toBeCloseTo(0.8);
-    expect(forecast?.reached).toBe(false);
-    expect(forecast?.reachedAt?.toISOString()).toBe('2026-11-26T00:00:00.000Z');
+describe('projectSpend', () => {
+  it('projects spend to the end of the window', () => {
+    let projection = projectSpend(limit({ used: 40 }), now);
+
+    expect(projection.projected).toBeCloseTo(60);
+    expect(projection.reachedAt).toBeNull();
   });
 
-  it('skips the projection when the window resets first', () => {
-    let forecast = getSpendForecast(
-      spendLimit({ used: 75 }),
-      new Date('2026-11-28T00:00:00.000Z')
+  it('dates when the amount is reached at the current pace', () => {
+    let projection = projectSpend(limit({ used: 80 }), now);
+
+    expect(projection.projected).toBeCloseTo(120);
+    expect(projection.reachedAt?.toISOString()).toBe('2026-11-26T00:00:00.000Z');
+  });
+
+  it('skips projections early in the window or without usage', () => {
+    expect(projectSpend(limit(), new Date('2026-11-02T00:00:00.000Z')).projected).toBeNull();
+    expect(projectSpend(limit({ used: null }), now).projected).toBeNull();
+  });
+});
+
+describe('getBudgetStatus', () => {
+  it('reports reached, over pace and on track budgets', () => {
+    let reachedAt = new Date();
+
+    expect(getBudgetStatus(limit({ used: 100 }), { projected: 100, reachedAt: null })).toBe(
+      'reached'
     );
+    expect(getBudgetStatus(limit({ used: 80 }), { projected: 120, reachedAt })).toBe(
+      'over_pace'
+    );
+    expect(getBudgetStatus(limit({ used: 40 }), { projected: 60, reachedAt: null })).toBe(
+      'on_track'
+    );
+  });
+});
 
-    expect(forecast?.reachedAt).toBeNull();
+describe('alert thresholds', () => {
+  it('reads the warning threshold below 100%', () => {
+    expect(getWarnAt({ thresholds: [50, 80, 100] })).toBe(50);
+    expect(getWarnAt({ thresholds: [100] })).toBeNull();
+    expect(getWarnAt(null)).toBeNull();
   });
 
-  it('reports reached limits', () => {
-    expect(getSpendForecast(spendLimit({ used: 120 }), now)).toEqual({
-      ratio: 1.2,
-      reached: true,
-      reachedAt: null
+  it('always notifies when the budget is reached', () => {
+    expect(toBudgetThresholds(75)).toEqual([75, 100]);
+    expect(toBudgetThresholds(100)).toEqual([100]);
+  });
+});
+
+describe('suggestBudget', () => {
+  it('adds headroom and rounds to a readable amount', () => {
+    expect(suggestBudget(4120)).toBe(5000);
+    expect(suggestBudget(120)).toBe(150);
+    expect(suggestBudget(30)).toBe(40);
+  });
+
+  it('never suggests less than $20', () => {
+    expect(suggestBudget(3)).toBe(20);
+    expect(suggestBudget(0.05)).toBe(20);
+    expect(suggestBudget(0)).toBe(20);
+    expect(suggestBudget(null)).toBe(20);
+  });
+});
+
+describe('describeTrigger', () => {
+  let alert = (overrides: Record<string, unknown> = {}) =>
+    ({
+      scope: 'instance',
+      token: null,
+      consumer: null,
+      limit: limit(),
+      ...overrides
+    }) as Parameters<typeof describeTrigger>[1];
+
+  it('names budget triggers', () => {
+    expect(describeTrigger({ threshold: 80, limitAlertId: 'a' }, alert(), 'aglm_1')).toBe(
+      'Budget reached 80%'
+    );
+    expect(describeTrigger({ threshold: 100, limitAlertId: 'a' }, alert(), 'aglm_1')).toBe(
+      'Budget reached'
+    );
+  });
+
+  it('names the token or consumer of other limits', () => {
+    let tokenAlert = alert({
+      scope: 'token',
+      token: { id: 'tok', name: 'support-bot' },
+      limit: limit({ id: 'other', amount: 200, interval: '1d' })
     });
+
+    expect(describeTrigger({ threshold: 100, limitAlertId: 'a' }, tokenAlert, 'aglm_1')).toBe(
+      'support-bot ($200 / day) reached its limit'
+    );
+    expect(describeTrigger({ threshold: 90, limitAlertId: null }, undefined, null)).toBe(
+      'A deleted limit reached 90%'
+    );
+  });
+
+  it('describes delivery', () => {
+    let base = { deliveredAt: new Date(), deliveryError: null, recipientCount: 3 };
+
+    expect(describeTriggerDelivery(base)).toBe('Emailed 3 people');
+    expect(describeTriggerDelivery({ ...base, deliveredAt: null })).toBe('Sending');
+    expect(describeTriggerDelivery({ ...base, deliveryError: 'no_recipients' })).toBe(
+      'Nobody to email'
+    );
   });
 });
 
