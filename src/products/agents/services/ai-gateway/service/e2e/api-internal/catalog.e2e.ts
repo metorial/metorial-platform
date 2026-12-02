@@ -62,7 +62,7 @@ describe('ai-gateway catalog api', () => {
 
     let anthropic = await gateway.catalog.listModels({
       ...tenant.scope,
-      labSlug: 'anthropic'
+      labSlugs: ['anthropic']
     });
     expect(anthropic.items.every(model => model.lab.slug == 'anthropic')).toBe(true);
     expect(anthropic.items.map(model => model.slug)).toEqual(
@@ -247,7 +247,7 @@ describe('ai-gateway catalog api', () => {
   });
 
   it('lists model offerings with pricing', async () => {
-    let offerings = await gateway.catalog.listOfferings({ providerSlug: 'anthropic' });
+    let offerings = await gateway.catalog.listOfferings({ providerSlugs: ['anthropic'] });
 
     let sonnet = offerings.items.find(
       offering => offering.model?.slug == catalogModels.sonnet

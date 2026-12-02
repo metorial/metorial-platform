@@ -92,11 +92,11 @@ export let limitAlertController = app.controller({
         v.object({
           ...instanceInput,
           scopes: v.optional(v.array(v.enumOf(gatewayLimitScopes))),
-          limitId: v.optional(v.string()),
-          tokenId: v.optional(v.string()),
-          consumerRef: v.optional(v.string()),
+          limitIds: idList,
+          tokenIds: idList,
+          consumerRefs: idList,
           enabled: v.optional(v.boolean()),
-          memberRef: v.optional(v.string()),
+          memberRefs: idList,
           ids: idList
         })
       )
@@ -105,11 +105,11 @@ export let limitAlertController = app.controller({
       let paginator = await limitAlertService.listLimitAlerts({
         instance: ctx.instance,
         scopes: ctx.input.scopes,
-        limitId: ctx.input.limitId,
-        tokenId: ctx.input.tokenId,
-        consumerRef: ctx.input.consumerRef,
+        limitIds: ctx.input.limitIds,
+        tokenIds: ctx.input.tokenIds,
+        consumerRefs: ctx.input.consumerRefs,
         enabled: ctx.input.enabled,
-        memberRef: ctx.input.memberRef,
+        memberRefs: ctx.input.memberRefs,
         ids: ctx.input.ids
       });
       let list = await paginator.run(ctx.input);
@@ -223,16 +223,18 @@ export let limitAlertRecipientController = app.controller({
       Paginator.validate(
         v.object({
           ...instanceInput,
-          limitAlertId: v.optional(v.string()),
-          memberRef: v.optional(v.string())
+          ids: idList,
+          limitAlertIds: idList,
+          memberRefs: idList
         })
       )
     )
     .do(async ctx => {
       let paginator = await limitAlertRecipientService.listLimitAlertRecipients({
         instance: ctx.instance,
-        alertId: ctx.input.limitAlertId,
-        memberRef: ctx.input.memberRef
+        ids: ctx.input.ids,
+        alertIds: ctx.input.limitAlertIds,
+        memberRefs: ctx.input.memberRefs
       });
       let list = await paginator.run(ctx.input);
 
@@ -304,13 +306,12 @@ export let instanceAlertRecipientController = app.controller({
 
   list: instanceApp
     .handler()
-    .input(
-      Paginator.validate(v.object({ ...instanceInput, memberRef: v.optional(v.string()) }))
-    )
+    .input(Paginator.validate(v.object({ ...instanceInput, ids: idList, memberRefs: idList })))
     .do(async ctx => {
       let paginator = await instanceAlertRecipientService.listInstanceAlertRecipients({
         instance: ctx.instance,
-        memberRef: ctx.input.memberRef
+        ids: ctx.input.ids,
+        memberRefs: ctx.input.memberRefs
       });
       let list = await paginator.run(ctx.input);
 
@@ -339,7 +340,8 @@ export let limitAlertTriggerController = app.controller({
       Paginator.validate(
         v.object({
           ...instanceInput,
-          limitAlertId: v.optional(v.string()),
+          ids: idList,
+          limitAlertIds: idList,
           delivered: v.optional(v.boolean()),
           from: v.optional(v.date()),
           to: v.optional(v.date())
@@ -349,7 +351,8 @@ export let limitAlertTriggerController = app.controller({
     .do(async ctx => {
       let paginator = await limitAlertTriggerService.listLimitAlertTriggers({
         instance: ctx.instance,
-        alertId: ctx.input.limitAlertId,
+        ids: ctx.input.ids,
+        alertIds: ctx.input.limitAlertIds,
         delivered: ctx.input.delivered,
         from: ctx.input.from,
         to: ctx.input.to

@@ -103,6 +103,7 @@ export type UsageFilter = ValidationTypeValue<typeof usageFilterSchema>;
 // Log lists default their range to the instance's log retention.
 export let logFilterSchema = v.object({
   ...usageFilterFields,
+  ids: filterValues,
   from: v.optional(v.date()),
   to: v.optional(v.date())
 });

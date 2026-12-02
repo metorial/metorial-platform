@@ -1,4 +1,9 @@
-import { notFoundError, preconditionFailedError, ServiceError } from '@lowerdeck/error';
+import {
+  conflictError,
+  notFoundError,
+  preconditionFailedError,
+  ServiceError
+} from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import {
@@ -169,8 +174,12 @@ class VirtualModelServiceImpl {
     return virtualModel;
   }
 
-  async listVirtualModels(d: { scope: VirtualModelScope }) {
-    let where: Prisma.VirtualModelWhereInput = { ...scopeWhere(d.scope), archivedAt: null };
+  async listVirtualModels(d: { scope: VirtualModelScope; ids?: string[] }) {
+    let where: Prisma.VirtualModelWhereInput = {
+      ...scopeWhere(d.scope),
+      archivedAt: null,
+      id: d.ids?.length ? { in: d.ids } : undefined
+    };
 
     return Paginator.create(({ prisma }) =>
       prisma(
@@ -184,6 +193,7 @@ class VirtualModelServiceImpl {
     scope: VirtualModelScope;
     virtualModel: VirtualModelWithRelations;
     input: { name?: string; description?: string | null; definition?: unknown };
+    starterVersionId?: string;
   }) {
     this.assertActive(d.virtualModel);
 
@@ -196,17 +206,21 @@ class VirtualModelServiceImpl {
             slug: d.virtualModel.slug
           });
 
-    let virtualModel = await withTransaction(async tdb => {
-      let versionOid = validated
-        ? (await this.createVersion({ tdb, virtualModel: d.virtualModel, ...validated })).oid
+    let virtualModel = await withTransaction(async () => {
+      let version = validated
+        ? await this.createVersion({
+            virtualModel: d.virtualModel,
+            starterVersionId: d.starterVersionId,
+            ...validated
+          })
         : undefined;
 
-      return await tdb.virtualModel.update({
+      return await db.virtualModel.update({
         where: { oid: d.virtualModel.oid },
         data: {
           name: d.input.name,
           description: d.input.description,
-          currentVersionOid: versionOid
+          currentVersionOid: version?.oid
         },
         include: virtualModelInclude
       });
@@ -217,8 +231,11 @@ class VirtualModelServiceImpl {
     return { virtualModel, warnings: validated?.warnings ?? [] };
   }
 
-  async listVersions(d: { virtualModel: VirtualModelWithRelations }) {
-    let where: Prisma.VirtualModelVersionWhereInput = { virtualModelOid: d.virtualModel.oid };
+  async listVersions(d: { virtualModel: VirtualModelWithRelations; ids?: string[] }) {
+    let where: Prisma.VirtualModelVersionWhereInput = {
+      virtualModelOid: d.virtualModel.oid,
+      id: d.ids?.length ? { in: d.ids } : undefined
+    };
 
     return Paginator.create(({ prisma }) =>
       prisma(async opts => await db.virtualModelVersion.findMany({ ...opts, where }))
@@ -234,23 +251,33 @@ class VirtualModelServiceImpl {
     return version;
   }
 
-  // Rolling back appends a copy of the old version rather than moving the pointer, so the version
-  // list stays an append-only history of what was live when.
   async rollbackVirtualModel(d: {
     scope: VirtualModelScope;
     virtualModel: VirtualModelWithRelations;
     versionId: string;
   }) {
+    this.assertActive(d.virtualModel);
+
     let version = await this.getVersion(d);
     if (version.oid == d.virtualModel.currentVersionOid) {
       return { virtualModel: d.virtualModel, warnings: [] };
     }
 
-    return await this.updateVirtualModel({
+    let validated = await this.validateDefinition({
       scope: d.scope,
-      virtualModel: d.virtualModel,
-      input: { definition: version.definition }
+      definition: version.definition,
+      slug: d.virtualModel.slug
     });
+
+    let virtualModel = await db.virtualModel.update({
+      where: { oid: d.virtualModel.oid },
+      data: { currentVersionOid: version.oid },
+      include: virtualModelInclude
+    });
+
+    await this.fireChanged(virtualModel, 'upserted');
+
+    return { virtualModel, warnings: validated.warnings };
   }
 
   async archiveVirtualModel(d: { virtualModel: VirtualModelWithRelations }) {
@@ -452,18 +479,37 @@ class VirtualModelServiceImpl {
   }
 
   private async createVersion(d: {
-    tdb: Prisma.TransactionClient;
     virtualModel: VirtualModelWithRelations;
     definition: VirtualModelDefinition;
     targetModelSlugs: string[];
+    starterVersionId?: string;
   }) {
-    let latest = await d.tdb.virtualModelVersion.findFirst({
+    let [locked] = await db.$queryRaw<{ currentVersionOid: bigint | null }[]>`
+      SELECT "currentVersionOid" FROM "VirtualModel"
+      WHERE "oid" = ${d.virtualModel.oid} AND "archivedAt" IS NULL
+      FOR UPDATE
+    `;
+    if (!locked) throw new ServiceError(notFoundError('virtual_model'));
+
+    let latest = await db.virtualModelVersion.findFirst({
       where: { virtualModelOid: d.virtualModel.oid },
       orderBy: { number: 'desc' },
-      select: { number: true }
+      select: { id: true, number: true, oid: true }
     });
+    if (
+      d.starterVersionId !== undefined &&
+      (latest?.id !== d.starterVersionId ||
+        latest.number !== 1 ||
+        latest.oid !== locked.currentVersionOid)
+    ) {
+      throw new ServiceError(
+        conflictError({
+          message: 'A new version already exists for this virtual model.'
+        })
+      );
+    }
 
-    return await d.tdb.virtualModelVersion.create({
+    return await db.virtualModelVersion.create({
       data: {
         ...getId('virtualModelVersion'),
         number: (latest?.number ?? 0) + 1,

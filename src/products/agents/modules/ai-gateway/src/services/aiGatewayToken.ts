@@ -27,7 +27,8 @@ export class AiGatewayTokenLookup {
 class AiGatewayTokenServiceImpl {
   list(d: {
     instance: ScopedInstance;
-    consumerRef?: string;
+    ids?: string[];
+    consumerRefs?: string[];
     statuses?: AiGatewayTokenStatus[];
     search?: string;
   }) {
@@ -36,7 +37,8 @@ class AiGatewayTokenServiceImpl {
 
       return await gateway.gatewayToken.list({
         ...scope,
-        consumerRef: d.consumerRef,
+        ids: d.ids,
+        consumerRefs: d.consumerRefs,
         statuses: d.statuses,
         search: d.search,
         ...page

@@ -9,6 +9,7 @@ import type { Instance, Organization } from '@mtsrc/ai-gateway-db';
 import { connectionPricingOverrideSchema } from '@mtsrc/ai-gateway-spec';
 import { providerConnectionPresenter } from '../presenters/providerConnection';
 import { app, instanceApp } from './_app';
+import { idList } from './_filters';
 
 let connectionStatuses = ['pending', 'valid', 'invalid', 'disabled'] as const;
 
@@ -43,7 +44,8 @@ let updateFields = {
 };
 
 let listFields = {
-  providerSlug: v.optional(v.string()),
+  ids: idList,
+  providerSlugs: idList,
   status: v.optional(v.array(v.enumOf(connectionStatuses)))
 };
 
@@ -92,7 +94,8 @@ export let providerConnectionController = app.controller({
     .do(async ctx => {
       let paginator = await providerConnectionService.listConnections({
         scope: customerScope(ctx),
-        providerSlug: ctx.input.providerSlug,
+        ids: ctx.input.ids,
+        providerSlugs: ctx.input.providerSlugs,
         status: ctx.input.status
       });
       let list = await paginator.run(ctx.input);

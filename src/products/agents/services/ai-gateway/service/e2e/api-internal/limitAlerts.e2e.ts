@@ -159,10 +159,10 @@ describe('ai-gateway limit alert api', () => {
           .sort();
 
       expect(await idsOf()).toEqual([instanceAlert.id, disabled.id].sort());
-      expect(await idsOf({ tokenId: token.id })).toEqual([tokenAlert.id]);
-      expect(await idsOf({ limitId: tokenLimit.id })).toEqual([tokenAlert.id]);
+      expect(await idsOf({ tokenIds: [token.id] })).toEqual([tokenAlert.id]);
+      expect(await idsOf({ limitIds: [tokenLimit.id] })).toEqual([tokenAlert.id]);
       expect(await idsOf({ enabled: false })).toEqual([disabled.id]);
-      expect(await idsOf({ memberRef: 'om_1' })).toEqual([instanceAlert.id]);
+      expect(await idsOf({ memberRefs: ['om_1'] })).toEqual([instanceAlert.id]);
       expect(await idsOf({ scopes: ['token'] })).toEqual([tokenAlert.id]);
     });
 
@@ -220,7 +220,7 @@ describe('ai-gateway limit alert api', () => {
       );
 
       expect(
-        (await gateway.limitAlertRecipient.list({ ...tenant.scope, limitAlertId: alert.id }))
+        (await gateway.limitAlertRecipient.list({ ...tenant.scope, limitAlertIds: [alert.id] }))
           .items
       ).toMatchObject([{ id: recipient.id }]);
 
@@ -229,7 +229,7 @@ describe('ai-gateway limit alert api', () => {
         recipientId: recipient.id
       });
       expect(
-        (await gateway.limitAlertRecipient.list({ ...tenant.scope, limitAlertId: alert.id }))
+        (await gateway.limitAlertRecipient.list({ ...tenant.scope, limitAlertIds: [alert.id] }))
           .items
       ).toEqual([]);
       expect(
@@ -446,7 +446,7 @@ describe('ai-gateway limit alert api', () => {
 
       let triggers = await gateway.limitAlertTrigger.list({
         ...tenant.scope,
-        limitAlertId: alert.id
+        limitAlertIds: [alert.id]
       });
       expect(triggers.items.map(trigger => [trigger.threshold, trigger.notified])).toEqual(
         expect.arrayContaining([
@@ -456,14 +456,14 @@ describe('ai-gateway limit alert api', () => {
       );
 
       expect(
-        (await gateway.limitAlertTrigger.list({ ...tenant.scope, limitAlertId: other.id }))
+        (await gateway.limitAlertTrigger.list({ ...tenant.scope, limitAlertIds: [other.id] }))
           .items
       ).toEqual([]);
       expect(
         (
           await gateway.limitAlertTrigger.list({
             ...tenant.scope,
-            limitAlertId: alert.id,
+            limitAlertIds: [alert.id],
             delivered: false
           })
         ).items

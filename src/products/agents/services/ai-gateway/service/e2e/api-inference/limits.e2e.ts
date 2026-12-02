@@ -153,7 +153,7 @@ describe('ai-gateway inference limits', () => {
       expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);
       expect((await chat(token.secret, catalogModels.haiku)).status).toBe(429);
 
-      let [limit] = (await gateway.limit.list({ ...tenant.scope, tokenId: token.id })).items;
+      let [limit] = (await gateway.limit.list({ ...tenant.scope, tokenIds: [token.id] })).items;
       await gateway.limit.delete({ ...tenant.scope, limitId: limit!.id });
 
       expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);
@@ -169,7 +169,7 @@ describe('ai-gateway inference limits', () => {
         expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);
       }
 
-      let [limit] = (await gateway.limit.list({ ...tenant.scope, tokenId: token.id })).items;
+      let [limit] = (await gateway.limit.list({ ...tenant.scope, tokenIds: [token.id] })).items;
       let usage = await gateway.limits.usage({ ...tenant.scope, limitIds: [limit!.id] });
       expect(usage.limits[limit!.id]).toMatchObject({
         limitId: limit!.id,

@@ -101,11 +101,11 @@ class LimitAlertServiceImpl {
   async listLimitAlerts(d: {
     instance: Pick<Instance, 'oid'>;
     scopes?: GatewayLimitScope[];
-    limitId?: string;
-    tokenId?: string;
-    consumerRef?: string;
+    limitIds?: string[];
+    tokenIds?: string[];
+    consumerRefs?: string[];
     enabled?: boolean;
-    memberRef?: string;
+    memberRefs?: string[];
     ids?: string[];
   }) {
     let scopes = defaultScopes(d);
@@ -116,17 +116,17 @@ class LimitAlertServiceImpl {
       enabled: d.enabled,
       id: d.ids?.length ? { in: d.ids } : undefined,
       limit:
-        d.limitId || d.tokenId || d.consumerRef
+        d.limitIds?.length || d.tokenIds?.length || d.consumerRefs?.length
           ? {
-              id: d.limitId,
-              token: d.tokenId ? { id: d.tokenId } : undefined,
-              consumer: d.consumerRef ? { ref: d.consumerRef } : undefined
+              id: d.limitIds?.length ? { in: d.limitIds } : undefined,
+              token: d.tokenIds?.length ? { id: { in: d.tokenIds } } : undefined,
+              consumer: d.consumerRefs?.length ? { ref: { in: d.consumerRefs } } : undefined
             }
           : undefined,
-      OR: d.memberRef
+      OR: d.memberRefs?.length
         ? [
-            { recipients: { some: { memberRef: d.memberRef } } },
-            { instance: { alertRecipients: { some: { memberRef: d.memberRef } } } }
+            { recipients: { some: { memberRef: { in: d.memberRefs } } } },
+            { instance: { alertRecipients: { some: { memberRef: { in: d.memberRefs } } } } }
           ]
         : undefined
     };
@@ -178,15 +178,15 @@ class LimitAlertServiceImpl {
 // Mirrors the limit list: alerts on token and consumer limits stay out of the default list.
 let defaultScopes = (d: {
   scopes?: GatewayLimitScope[];
-  limitId?: string;
-  tokenId?: string;
-  consumerRef?: string;
+  limitIds?: string[];
+  tokenIds?: string[];
+  consumerRefs?: string[];
   ids?: string[];
 }): GatewayLimitScope[] | undefined => {
   if (d.scopes?.length) return d.scopes;
-  if (d.tokenId) return ['token'];
-  if (d.consumerRef) return ['consumer'];
-  if (d.limitId || d.ids?.length) return undefined;
+  if (d.tokenIds?.length) return ['token'];
+  if (d.consumerRefs?.length) return ['consumer'];
+  if (d.limitIds?.length || d.ids?.length) return undefined;
 
   return ['instance'];
 };

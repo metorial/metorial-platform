@@ -28,6 +28,8 @@ import {
   virtualModelRequestMetadataValidator,
   virtualModelSlugValidator
 } from './virtualModelDefinition';
+import { idFilter } from './_filters';
+import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
 
 export let aiGatewayVirtualModelGroup = aiGatewayInstanceGroup.use(async ctx => {
   let virtualModel = await aiGatewayVirtualModelService.get({
@@ -81,9 +83,17 @@ export let aiGatewayVirtualModelController = Controller.create(
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .outputList(aiGatewayVirtualModelPresenter)
-      .query('default', Paginator.validate(v.object({})))
+      .query(
+        'default',
+        Paginator.validate(
+          v.object({ id: idFilter('Only virtual models with one of these IDs.') })
+        )
+      )
       .do(async ctx => {
-        let paginator = aiGatewayVirtualModelService.list({ instance: ctx.instance });
+        let paginator = aiGatewayVirtualModelService.list({
+          instance: ctx.instance,
+          ids: normalizeArrayParam(ctx.query.id)
+        });
         let list = await paginator.run(ctx.query);
 
         return Paginator.present(list, virtualModel =>
@@ -210,6 +220,46 @@ export let aiGatewayVirtualModelController = Controller.create(
             description: ctx.body.description,
             parameters: ctx.body.parameters,
             decisionConnectionId: ctx.body.decision_connection_id
+          }
+        });
+
+        return aiGatewayVirtualModelPresenter.present({ virtualModel });
+      }),
+
+    applyTemplate: aiGatewayVirtualModelGroup
+      .post(
+        instancePath(
+          'ai-gateway/virtual-models/:virtualModelId/apply-template',
+          'aiGateway.virtualModels.applyTemplate'
+        ),
+        {
+          name: 'Apply template to AI gateway virtual model',
+          description:
+            'Creates and activates a new version from a template using the instance’s suggested models. Requires the starter version to still be the only version.'
+        }
+      )
+      .use(checkAccess({ possibleScopes: [...aiGatewayWriteScopes] }))
+      .body(
+        'default',
+        v.object({
+          template: v.string({
+            description: 'The slug of the template that supplies the new routing definition',
+            examples: ['complexity-tiers']
+          }),
+          starter_version_id: v.string({
+            description: 'The ID of the virtual model version created with the virtual model'
+          })
+        })
+      )
+      .output(aiGatewayVirtualModelPresenter)
+      .do(async ctx => {
+        let virtualModel = await aiGatewayVirtualModelService.applyTemplate({
+          instance: ctx.instance,
+          virtualModel: ctx.virtualModel,
+          auditScope: ctx.auditScope,
+          input: {
+            templateSlug: ctx.body.template,
+            starterVersionId: ctx.body.starter_version_id
           }
         });
 
@@ -351,7 +401,7 @@ export let aiGatewayVirtualModelController = Controller.create(
         {
           name: 'Roll back AI gateway virtual model',
           description:
-            "Makes an earlier version's definition current again, as a new version. The version history is kept."
+            'Makes an earlier version current again without creating a new version. Later versions stay in the history.'
         }
       )
       .use(checkAccess({ possibleScopes: [...aiGatewayWriteScopes] }))

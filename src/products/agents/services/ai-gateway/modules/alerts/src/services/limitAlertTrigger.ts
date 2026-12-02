@@ -23,13 +23,18 @@ export let pendingTriggerInclude = {
 class LimitAlertTriggerServiceImpl {
   async listLimitAlertTriggers(d: {
     instance: Pick<Instance, 'oid'>;
-    alertId?: string;
+    ids?: string[];
+    alertIds?: string[];
     delivered?: boolean;
     from?: Date;
     to?: Date;
   }) {
     let where: Prisma.LimitAlertTriggerWhereInput = {
-      alert: { instanceOid: d.instance.oid, id: d.alertId },
+      id: d.ids?.length ? { in: d.ids } : undefined,
+      alert: {
+        instanceOid: d.instance.oid,
+        id: d.alertIds?.length ? { in: d.alertIds } : undefined
+      },
       notified: d.delivered === undefined ? undefined : true,
       deliveredAt: d.delivered === undefined ? undefined : d.delivered ? { not: null } : null,
       createdAt: d.from || d.to ? { gte: d.from, lte: d.to } : undefined

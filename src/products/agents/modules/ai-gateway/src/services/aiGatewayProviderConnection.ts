@@ -10,13 +10,19 @@ import { aiGatewayTenantService } from './aiGatewayTenant';
 type ConnectionStatus = AiGatewayProviderConnection['status'];
 
 class AiGatewayProviderConnectionServiceImpl {
-  list(d: { instance: ScopedInstance; providerSlug?: string; statuses?: ConnectionStatus[] }) {
+  list(d: {
+    instance: ScopedInstance;
+    ids?: string[];
+    providerSlugs?: string[];
+    statuses?: ConnectionStatus[];
+  }) {
     return createGatewayPaginator(async page => {
       let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
       return await gateway.providerConnection.list({
         ...scope,
-        providerSlug: d.providerSlug,
+        ids: d.ids,
+        providerSlugs: d.providerSlugs,
         status: d.statuses,
         ...page
       });

@@ -32,27 +32,25 @@ class AiGatewayLimitServiceImpl {
   list(d: {
     instance: ScopedInstance;
     scopes?: AiGatewayLimitScope[];
-    tokenId?: string;
-    consumerId?: string;
+    tokenIds?: string[];
+    consumerIds?: string[];
     metrics?: AiGatewayLimitMetric[];
     modes?: AiGatewayLimitMode[];
     ids?: string[];
   }) {
     return createGatewayPaginator(async page => {
-      let consumerRef = d.consumerId
-        ? await aiGatewayConsumerService.resolveRef({
-            instance: d.instance,
-            consumerId: d.consumerId
-          })
-        : undefined;
+      let consumerRefs = await aiGatewayConsumerService.resolveRefs({
+        instance: d.instance,
+        consumerIds: d.consumerIds
+      });
 
       let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
       return await gateway.limit.list({
         ...scope,
         scopes: d.scopes,
-        tokenId: d.tokenId,
-        consumerRef,
+        tokenIds: d.tokenIds,
+        consumerRefs,
         metrics: d.metrics,
         modes: d.modes,
         ids: d.ids,

@@ -89,7 +89,7 @@ describe('ai-gateway provider connection api', () => {
 
     let filtered = await gateway.providerConnection.list({
       ...own.scope,
-      providerSlug: 'openai'
+      providerSlugs: ['openai']
     });
     expect(filtered.items.map(connection => connection.id)).toEqual([openai.id]);
   });

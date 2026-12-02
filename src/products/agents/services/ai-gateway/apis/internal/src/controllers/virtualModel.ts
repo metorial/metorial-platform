@@ -20,6 +20,7 @@ import {
   virtualModelVersionPresenter
 } from '../presenters/virtualModel';
 import { app, instanceApp } from './_app';
+import { idList } from './_filters';
 
 let scopeIds = { organizationId: v.string(), instanceId: v.string() };
 
@@ -78,10 +79,11 @@ export let virtualModelController = app.controller({
 
   list: instanceApp
     .handler()
-    .input(Paginator.validate(v.object(scopeIds)))
+    .input(Paginator.validate(v.object({ ...scopeIds, ids: idList })))
     .do(async ctx => {
       let paginator = await virtualModelService.listVirtualModels({
-        scope: customerScope(ctx)
+        scope: customerScope(ctx),
+        ids: ctx.input.ids
       });
       let list = await paginator.run(ctx.input);
 
@@ -122,10 +124,13 @@ export let virtualModelController = app.controller({
 
   listVersions: instanceApp
     .handler()
-    .input(Paginator.validate(v.object({ ...scopeIds, virtualModelId: v.string() })))
+    .input(
+      Paginator.validate(v.object({ ...scopeIds, virtualModelId: v.string(), ids: idList }))
+    )
     .do(async ctx => {
       let paginator = await virtualModelService.listVersions({
-        virtualModel: await getVirtualModel(ctx, ctx.input.virtualModelId)
+        virtualModel: await getVirtualModel(ctx, ctx.input.virtualModelId),
+        ids: ctx.input.ids
       });
       let list = await paginator.run(ctx.input);
 
@@ -184,6 +189,26 @@ export let virtualModelController = app.controller({
     .do(async ctx => {
       let { virtualModel, warnings } = await virtualModelTemplateService.createFromTemplate({
         scope: customerScope(ctx),
+        input: ctx.input
+      });
+
+      return virtualModelPresenter(virtualModel, warnings);
+    }),
+
+  applyTemplate: instanceApp
+    .handler()
+    .input(
+      v.object({
+        ...scopeIds,
+        virtualModelId: v.string(),
+        templateSlug: v.string(),
+        starterVersionId: v.string()
+      })
+    )
+    .do(async ctx => {
+      let { virtualModel, warnings } = await virtualModelTemplateService.applyTemplate({
+        scope: customerScope(ctx),
+        virtualModel: await getVirtualModel(ctx, ctx.input.virtualModelId),
         input: ctx.input
       });
 

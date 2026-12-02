@@ -218,8 +218,8 @@ describe('ai gateway catalog', () => {
     expect(mocks.listModels).toHaveBeenCalledWith(
       expect.objectContaining({
         instance,
-        labSlug: 'anthropic',
-        kind: 'chat',
+        labSlugs: ['anthropic'],
+        kinds: ['chat'],
         search: 'sonnet',
         capabilities: undefined,
         available: undefined,
@@ -407,8 +407,8 @@ describe('ai gateway catalog', () => {
     );
 
     expect(mocks.listOfferings).toHaveBeenCalledWith({
-      modelId: 'anthropic/claude-sonnet-4',
-      providerSlug: 'bedrock'
+      modelIds: ['anthropic/claude-sonnet-4'],
+      providerSlugs: ['bedrock']
     });
     expect((await presented(result)).items[0]).toMatchObject({
       object: 'ai_gateway.model.offering',

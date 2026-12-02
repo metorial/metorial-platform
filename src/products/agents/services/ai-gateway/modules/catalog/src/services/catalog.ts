@@ -35,9 +35,15 @@ let capabilityWhere = (capability: ModelCapabilityFilter): Prisma.ModelWhereInpu
 export let offeringInclude = { provider: true, model: { include: modelInclude } } as const;
 
 class CatalogServiceImpl {
-  async listLabs() {
+  async listLabs(d: { ids?: string[] } = {}) {
     return Paginator.create(({ prisma }) =>
-      prisma(async opts => await db.lab.findMany({ ...opts, where: { removedAt: null } }))
+      prisma(
+        async opts =>
+          await db.lab.findMany({
+            ...opts,
+            where: { removedAt: null, id: d.ids?.length ? { in: d.ids } : undefined }
+          })
+      )
     );
   }
 
@@ -50,11 +56,14 @@ class CatalogServiceImpl {
     return lab;
   }
 
-  async listProviders() {
+  async listProviders(d: { ids?: string[] } = {}) {
     return Paginator.create(({ prisma }) =>
       prisma(async opts => {
         let [providers, counts] = await Promise.all([
-          db.provider.findMany({ ...opts, where: { removedAt: null } }),
+          db.provider.findMany({
+            ...opts,
+            where: { removedAt: null, id: d.ids?.length ? { in: d.ids } : undefined }
+          }),
           getProviderModelCounts({})
         ]);
 
@@ -83,8 +92,9 @@ class CatalogServiceImpl {
 
   async listModels(
     d: {
-      labSlug?: string;
-      kind?: string;
+      ids?: string[];
+      labSlugs?: string[];
+      kinds?: string[];
       search?: string;
       capabilities?: ModelCapabilityFilter[];
       inputModalities?: string[];
@@ -97,8 +107,9 @@ class CatalogServiceImpl {
     let where: Prisma.ModelWhereInput = {
       removedAt: null,
       status: { in: routableModelStatuses },
-      kind: d.kind,
-      lab: d.labSlug ? { slug: d.labSlug } : undefined,
+      id: d.ids?.length ? { in: d.ids } : undefined,
+      kind: d.kinds?.length ? { in: d.kinds } : undefined,
+      lab: d.labSlugs?.length ? { slug: { in: d.labSlugs } } : undefined,
       inputModalities: d.inputModalities?.length ? { hasEvery: d.inputModalities } : undefined,
       AND: [
         d.search
@@ -185,12 +196,14 @@ class CatalogServiceImpl {
     return model;
   }
 
-  async listOfferings(d: { modelId?: string; providerSlug?: string }) {
+  async listOfferings(d: { modelIds?: string[]; providerSlugs?: string[] }) {
     let where: Prisma.ModelOfferingWhereInput = {
       removedAt: null,
       status: { in: routableModelStatuses },
-      model: d.modelId ? { OR: [{ id: d.modelId }, { slug: d.modelId }] } : undefined,
-      provider: d.providerSlug ? { slug: d.providerSlug } : undefined
+      model: d.modelIds?.length
+        ? { OR: [{ id: { in: d.modelIds } }, { slug: { in: d.modelIds } }] }
+        : undefined,
+      provider: d.providerSlugs?.length ? { slug: { in: d.providerSlugs } } : undefined
     };
 
     return Paginator.create(({ prisma }) =>

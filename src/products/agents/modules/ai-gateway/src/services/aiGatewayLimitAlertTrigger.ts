@@ -6,7 +6,8 @@ import { aiGatewayTenantService } from './aiGatewayTenant';
 class AiGatewayLimitAlertTriggerServiceImpl {
   list(d: {
     instance: ScopedInstance;
-    limitAlertId?: string;
+    ids?: string[];
+    limitAlertIds?: string[];
     delivered?: boolean;
     from?: Date;
     to?: Date;
@@ -16,7 +17,8 @@ class AiGatewayLimitAlertTriggerServiceImpl {
 
       return await gateway.limitAlertTrigger.list({
         ...scope,
-        limitAlertId: d.limitAlertId,
+        ids: d.ids,
+        limitAlertIds: d.limitAlertIds,
         delivered: d.delivered,
         from: d.from,
         to: d.to,

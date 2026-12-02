@@ -15,22 +15,25 @@ import {
   providerPresenter
 } from '../presenters/catalog';
 import { app, instanceApp } from './_app';
+import { idList } from './_filters';
 
 export let catalogController = app.controller({
   listLabs: app
     .handler()
-    .input(Paginator.validate(v.object({})))
+    .input(Paginator.validate(v.object({ ids: idList })))
     .do(async ctx => {
-      let list = await (await catalogService.listLabs()).run(ctx.input);
+      let list = await (await catalogService.listLabs({ ids: ctx.input.ids })).run(ctx.input);
 
       return Paginator.presentLight(list, labPresenter);
     }),
 
   listProviders: app
     .handler()
-    .input(Paginator.validate(v.object({})))
+    .input(Paginator.validate(v.object({ ids: idList })))
     .do(async ctx => {
-      let list = await (await catalogService.listProviders()).run(ctx.input);
+      let list = await (
+        await catalogService.listProviders({ ids: ctx.input.ids })
+      ).run(ctx.input);
 
       return Paginator.presentLight(list, providerPresenter);
     }),
@@ -42,8 +45,9 @@ export let catalogController = app.controller({
         v.object({
           organizationId: v.string(),
           instanceId: v.string(),
-          labSlug: v.optional(v.string()),
-          kind: v.optional(v.string()),
+          ids: idList,
+          labSlugs: v.optional(v.array(v.string())),
+          kinds: v.optional(v.array(v.string())),
           search: v.optional(v.string({ modifiers: [v.maxLength(200)] })),
           capabilities: v.optional(v.array(v.enumOf(modelCapabilityFilters))),
           inputModalities: v.optional(v.array(v.enumOf(modelInputModalities))),
@@ -60,8 +64,9 @@ export let catalogController = app.controller({
           : await routeService.availableModelFilter({ instance: ctx.instance });
 
       let paginator = await catalogService.listModels({
-        labSlug: ctx.input.labSlug,
-        kind: ctx.input.kind,
+        ids: ctx.input.ids,
+        labSlugs: ctx.input.labSlugs,
+        kinds: ctx.input.kinds,
         search: ctx.input.search,
         capabilities: ctx.input.capabilities,
         inputModalities: ctx.input.inputModalities,
@@ -103,15 +108,11 @@ export let catalogController = app.controller({
 
   listOfferings: app
     .handler()
-    .input(
-      Paginator.validate(
-        v.object({ modelId: v.optional(v.string()), providerSlug: v.optional(v.string()) })
-      )
-    )
+    .input(Paginator.validate(v.object({ modelIds: idList, providerSlugs: idList })))
     .do(async ctx => {
       let paginator = await catalogService.listOfferings({
-        modelId: ctx.input.modelId,
-        providerSlug: ctx.input.providerSlug
+        modelIds: ctx.input.modelIds,
+        providerSlugs: ctx.input.providerSlugs
       });
       let list = await paginator.run(ctx.input);
 

@@ -120,11 +120,11 @@ class AiGatewayExportServiceImpl {
     return { export: gatewayExport, file };
   }
 
-  list(d: { instance: ScopedInstance }) {
+  list(d: { instance: ScopedInstance; ids?: string[] }) {
     return createGatewayPaginator(async page => {
       let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
-      return await gateway.export.list({ ...scope, ...page });
+      return await gateway.export.list({ ...scope, ids: d.ids, ...page });
     }).mapAll(exports => this.withFiles({ instance: d.instance, exports }));
   }
 

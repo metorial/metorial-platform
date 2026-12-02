@@ -8,8 +8,9 @@ type ListModelsInput = AiGatewayInput<AiGateway['catalog']['listModels']>;
 
 export type AiGatewayModelListFilter = Pick<
   ListModelsInput,
-  | 'labSlug'
-  | 'kind'
+  | 'ids'
+  | 'labSlugs'
+  | 'kinds'
   | 'search'
   | 'capabilities'
   | 'inputModalities'
@@ -19,12 +20,16 @@ export type AiGatewayModelListFilter = Pick<
 >;
 
 class AiGatewayCatalogServiceImpl {
-  listLabs() {
-    return createGatewayPaginator(page => requireAiGateway().catalog.listLabs(page));
+  listLabs(d: { ids?: string[] } = {}) {
+    return createGatewayPaginator(page =>
+      requireAiGateway().catalog.listLabs({ ...d, ...page })
+    );
   }
 
-  listProviders() {
-    return createGatewayPaginator(page => requireAiGateway().catalog.listProviders(page));
+  listProviders(d: { ids?: string[] } = {}) {
+    return createGatewayPaginator(page =>
+      requireAiGateway().catalog.listProviders({ ...d, ...page })
+    );
   }
 
   listModels(d: { instance: ScopedInstance } & AiGatewayModelListFilter) {
@@ -43,7 +48,7 @@ class AiGatewayCatalogServiceImpl {
     return await gateway.catalog.getModel({ ...scope, modelId: d.modelId });
   }
 
-  listOfferings(d: { modelId?: string; providerSlug?: string }) {
+  listOfferings(d: { modelIds?: string[]; providerSlugs?: string[] }) {
     return createGatewayPaginator(page =>
       requireAiGateway().catalog.listOfferings({ ...d, ...page })
     );

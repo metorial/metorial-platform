@@ -19,6 +19,7 @@ import {
   aiGatewayWriteScopes
 } from './_middleware';
 import { limitNameValidator } from './_validators';
+import { idFilter } from './_filters';
 
 let limitScopes = ['instance', 'token', 'consumer'] as const;
 
@@ -88,7 +89,7 @@ export let aiGatewayLimitAlertController = Controller.create(
         'default',
         Paginator.validate(
           v.object({
-            limit_id: v.optional(v.string({ description: 'Only alerts on this limit.' })),
+            limit_id: idFilter('Only alerts on one of these limits.'),
             scope: v.optional(
               v.union([v.enumOf(limitScopes), v.array(v.enumOf(limitScopes))]),
               {
@@ -96,26 +97,17 @@ export let aiGatewayLimitAlertController = Controller.create(
                   'Only alerts on limits of one of these scopes. Combine scopes to list alerts on several kinds of limit at once.'
               }
             ),
-            token_id: v.optional(
-              v.string({
-                description:
-                  'Only alerts on limits that count this token. Implies `scope` `token` when `scope` is omitted.'
-              })
+            token_id: idFilter(
+              'Only alerts on limits that count one of these tokens. Implies `scope` `token` when `scope` is omitted.'
             ),
-            consumer_id: v.optional(
-              v.string({
-                description:
-                  'Only alerts on limits that count this consumer. Implies `scope` `consumer` when `scope` is omitted.'
-              })
+            consumer_id: idFilter(
+              'Only alerts on limits that count one of these consumers. Implies `scope` `consumer` when `scope` is omitted.'
             ),
             enabled: v.optional(
               v.boolean({ description: 'Only alerts that are enabled or disabled.' })
             ),
-            member_id: v.optional(
-              v.string({
-                description:
-                  'Only alerts this member receives, either directly or through a subscription to every alert of the instance.'
-              })
+            member_id: idFilter(
+              'Only alerts that one of these members receives, either directly or through a subscription to every alert of the instance.'
             ),
             id: v.optional(v.union([v.string(), v.array(v.string())]), {
               description: 'Only alerts with one of these IDs.'
@@ -127,11 +119,11 @@ export let aiGatewayLimitAlertController = Controller.create(
         let paginator = aiGatewayLimitAlertService.list({
           instance: ctx.instance,
           scopes: normalizeArrayParam(ctx.query.scope),
-          limitId: ctx.query.limit_id,
-          tokenId: ctx.query.token_id,
-          consumerId: ctx.query.consumer_id,
+          limitIds: normalizeArrayParam(ctx.query.limit_id),
+          tokenIds: normalizeArrayParam(ctx.query.token_id),
+          consumerIds: normalizeArrayParam(ctx.query.consumer_id),
           enabled: ctx.query.enabled,
-          memberId: ctx.query.member_id,
+          memberIds: normalizeArrayParam(ctx.query.member_id),
           ids: normalizeArrayParam(ctx.query.id)
         });
         let list = await paginator.run(ctx.query);

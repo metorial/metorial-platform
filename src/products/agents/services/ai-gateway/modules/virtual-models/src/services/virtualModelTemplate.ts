@@ -14,7 +14,8 @@ import {
 import {
   unavailableWarnings,
   virtualModelService,
-  type VirtualModelScope
+  type VirtualModelScope,
+  type VirtualModelWithRelations
 } from './virtualModel';
 
 let platformDecisionUsable = async (principal: GatewayPrincipal) =>
@@ -52,6 +53,44 @@ class VirtualModelTemplateServiceImpl {
       name: string;
       slug?: string;
       description?: string | null;
+      parameters?: Record<string, string>;
+      decisionConnectionId?: string;
+    };
+  }) {
+    let { definition, warnings, template } = await this.buildDefinition(d);
+    let created = await virtualModelService.createVirtualModel({
+      scope: d.scope,
+      input: {
+        slug: d.input.slug,
+        name: d.input.name,
+        description: d.input.description ?? template.description,
+        definition
+      }
+    });
+
+    return { ...created, warnings: [...warnings, ...created.warnings] };
+  }
+
+  async applyTemplate(d: {
+    scope: VirtualModelScope;
+    virtualModel: VirtualModelWithRelations;
+    input: { templateSlug: string; starterVersionId: string };
+  }) {
+    let { definition, warnings } = await this.buildDefinition(d);
+    let updated = await virtualModelService.updateVirtualModel({
+      scope: d.scope,
+      virtualModel: d.virtualModel,
+      starterVersionId: d.input.starterVersionId,
+      input: { definition }
+    });
+
+    return { ...updated, warnings: [...warnings, ...updated.warnings] };
+  }
+
+  private async buildDefinition(d: {
+    scope: VirtualModelScope;
+    input: {
+      templateSlug: string;
       parameters?: Record<string, string>;
       decisionConnectionId?: string;
     };
@@ -96,20 +135,7 @@ class VirtualModelTemplateServiceImpl {
       definition.decision.connectionId = d.input.decisionConnectionId;
     }
 
-    let created = await virtualModelService.createVirtualModel({
-      scope: d.scope,
-      input: {
-        slug: d.input.slug,
-        name: d.input.name,
-        description: d.input.description ?? template.description,
-        definition
-      }
-    });
-
-    return {
-      ...created,
-      warnings: [...unavailableWarnings(suggestions), ...created.warnings]
-    };
+    return { template, definition, warnings: unavailableWarnings(suggestions) };
   }
 
   private getTemplate(slug: string): VirtualModelTemplate {

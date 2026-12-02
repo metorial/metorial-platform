@@ -101,8 +101,8 @@ export let limitController = app.controller({
           organizationId: v.string(),
           instanceId: v.string(),
           scopes: v.optional(v.array(v.enumOf(gatewayLimitScopes))),
-          tokenId: v.optional(v.string()),
-          consumerRef: v.optional(v.string()),
+          tokenIds: idList,
+          consumerRefs: idList,
           metrics: v.optional(v.array(v.enumOf(gatewayLimitMetrics))),
           modes: v.optional(v.array(v.enumOf(gatewayLimitModes))),
           ids: idList
@@ -113,8 +113,8 @@ export let limitController = app.controller({
       let paginator = await limitService.listLimits({
         instance: ctx.instance,
         scopes: ctx.input.scopes,
-        tokenId: ctx.input.tokenId,
-        consumerRef: ctx.input.consumerRef,
+        tokenIds: ctx.input.tokenIds,
+        consumerRefs: ctx.input.consumerRefs,
         metrics: ctx.input.metrics,
         modes: ctx.input.modes,
         ids: ctx.input.ids

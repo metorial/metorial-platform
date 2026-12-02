@@ -7,6 +7,8 @@ import { dateFilterValidator } from '../../../lib/dateFilter';
 import { checkAccess } from '../../../middleware/checkAccess';
 import { instancePath } from '../../../middleware/instanceGroup';
 import { aiGatewayInstanceGroup, aiGatewayReadScopes } from './_middleware';
+import { idFilter } from './_filters';
+import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
 
 export let aiGatewayLimitAlertTriggerController = Controller.create(
   {
@@ -30,9 +32,8 @@ export let aiGatewayLimitAlertTriggerController = Controller.create(
         'default',
         Paginator.validate(
           v.object({
-            limit_alert_id: v.optional(
-              v.string({ description: 'Only triggers of this limit alert.' })
-            ),
+            id: idFilter('Only triggers with one of these IDs.'),
+            limit_alert_id: idFilter('Only triggers of one of these limit alerts.'),
             delivered: v.optional(
               v.boolean({
                 description:
@@ -46,7 +47,8 @@ export let aiGatewayLimitAlertTriggerController = Controller.create(
       .do(async ctx => {
         let paginator = aiGatewayLimitAlertTriggerService.list({
           instance: ctx.instance,
-          limitAlertId: ctx.query.limit_alert_id,
+          ids: normalizeArrayParam(ctx.query.id),
+          limitAlertIds: normalizeArrayParam(ctx.query.limit_alert_id),
           delivered: ctx.query.delivered,
           from: ctx.query.created_at?.gt,
           to: ctx.query.created_at?.lt

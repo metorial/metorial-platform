@@ -24,6 +24,7 @@ import {
   limitModeValidator,
   limitNameValidator
 } from './_validators';
+import { idFilter } from './_filters';
 
 let limitScopes = ['instance', 'token', 'consumer'] as const;
 let limitMetrics = ['requests', 'tokens', 'spend_usd'] as const;
@@ -77,17 +78,11 @@ export let aiGatewayLimitController = Controller.create(
                   'Only limits of one of these scopes. Combine scopes to list limits of several kinds at once.'
               }
             ),
-            token_id: v.optional(
-              v.string({
-                description:
-                  'Only limits that count this token. Implies `scope` `token` when `scope` is omitted.'
-              })
+            token_id: idFilter(
+              'Only limits that count one of these tokens. Implies `scope` `token` when `scope` is omitted.'
             ),
-            consumer_id: v.optional(
-              v.string({
-                description:
-                  'Only limits that count this consumer. Implies `scope` `consumer` when `scope` is omitted.'
-              })
+            consumer_id: idFilter(
+              'Only limits that count one of these consumers. Implies `scope` `consumer` when `scope` is omitted.'
             ),
             metric: v.optional(
               v.union([v.enumOf(limitMetrics), v.array(v.enumOf(limitMetrics))]),
@@ -106,8 +101,8 @@ export let aiGatewayLimitController = Controller.create(
         let paginator = aiGatewayLimitService.list({
           instance: ctx.instance,
           scopes: normalizeArrayParam(ctx.query.scope),
-          tokenId: ctx.query.token_id,
-          consumerId: ctx.query.consumer_id,
+          tokenIds: normalizeArrayParam(ctx.query.token_id),
+          consumerIds: normalizeArrayParam(ctx.query.consumer_id),
           metrics: normalizeArrayParam(ctx.query.metric),
           modes: normalizeArrayParam(ctx.query.mode),
           ids: normalizeArrayParam(ctx.query.id)

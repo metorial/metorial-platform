@@ -14,6 +14,7 @@ import {
   aiGatewayReadScopes,
   aiGatewayWriteScopes
 } from './_middleware';
+import { idFilter } from './_filters';
 
 let providers = ['webhook', 'otlp', 'datadog', 'splunk', 's3'] as const;
 let statuses = ['active', 'paused_by_user', 'paused_by_error'] as const;
@@ -139,6 +140,7 @@ export let aiGatewayLogDrainController = Controller.create(
         'default',
         Paginator.validate(
           v.object({
+            id: idFilter('Only drains with one of these IDs.'),
             provider: v.optional(
               v.union([v.enumOf(providers), v.array(v.enumOf(providers))]),
               {
@@ -154,6 +156,7 @@ export let aiGatewayLogDrainController = Controller.create(
       .do(async ctx => {
         let paginator = aiGatewayLogDrainService.list({
           instance: ctx.instance,
+          ids: normalizeArrayParam(ctx.query.id),
           providers: normalizeArrayParam(ctx.query.provider),
           statuses: normalizeArrayParam(ctx.query.status)
         });

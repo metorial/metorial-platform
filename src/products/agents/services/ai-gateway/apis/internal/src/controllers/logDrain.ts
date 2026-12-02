@@ -9,6 +9,7 @@ import {
 } from '@mtsrc/ai-gateway-spec';
 import { logDrainPresenter, logDrainWithSecretPresenter } from '../presenters/logDrain';
 import { app, instanceApp } from './_app';
+import { idList } from './_filters';
 
 let scopeIds = { organizationId: v.string(), instanceId: v.string() };
 
@@ -71,6 +72,7 @@ export let logDrainController = app.controller({
       Paginator.validate(
         v.object({
           ...scopeIds,
+          ids: idList,
           providers: v.optional(v.array(v.enumOf(logDrainProviders))),
           statuses: v.optional(v.array(v.enumOf(logDrainStatuses)))
         })
@@ -79,6 +81,7 @@ export let logDrainController = app.controller({
     .do(async ctx => {
       let paginator = await logDrainService.listLogDrains({
         scope: drainScope(ctx),
+        ids: ctx.input.ids,
         providers: ctx.input.providers,
         statuses: ctx.input.statuses
       });

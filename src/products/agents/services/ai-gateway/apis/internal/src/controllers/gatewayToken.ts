@@ -15,6 +15,7 @@ import {
 } from '@mtsrc/ai-gateway-spec';
 import { gatewayTokenPresenter } from '../presenters/gatewayToken';
 import { app, instanceApp, organizationApp } from './_app';
+import { idList } from './_filters';
 
 let allowedModelsSchema = v.array(
   v.string({ modifiers: [v.minLength(1), v.maxLength(200)] }),
@@ -138,7 +139,8 @@ export let gatewayTokenController = app.controller({
         v.object({
           organizationId: v.string(),
           instanceId: v.optional(v.string()),
-          consumerRef: v.optional(v.string()),
+          ids: idList,
+          consumerRefs: idList,
           statuses: v.optional(v.array(v.enumOf(gatewayTokenStatuses))),
           search: v.optional(v.string({ modifiers: [v.maxLength(200)] }))
         })
@@ -156,7 +158,8 @@ export let gatewayTokenController = app.controller({
       let paginator = await gatewayTokenService.listGatewayTokens({
         organization: ctx.organization,
         instance,
-        consumerRef: ctx.input.consumerRef,
+        ids: ctx.input.ids,
+        consumerRefs: ctx.input.consumerRefs,
         statuses: ctx.input.statuses,
         search: ctx.input.search
       });

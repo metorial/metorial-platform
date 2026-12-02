@@ -122,8 +122,8 @@ class LimitServiceImpl {
   async listLimits(d: {
     instance: Pick<Instance, 'oid'>;
     scopes?: GatewayLimitScope[];
-    tokenId?: string;
-    consumerRef?: string;
+    tokenIds?: string[];
+    consumerRefs?: string[];
     metrics?: GatewayLimitMetric[];
     modes?: GatewayLimitMode[];
     ids?: string[];
@@ -138,8 +138,8 @@ class LimitServiceImpl {
             where: {
               instanceOid: d.instance.oid,
               scope: scopes ? { in: scopes } : undefined,
-              token: d.tokenId ? { id: d.tokenId } : undefined,
-              consumer: d.consumerRef ? { ref: d.consumerRef } : undefined,
+              token: d.tokenIds?.length ? { id: { in: d.tokenIds } } : undefined,
+              consumer: d.consumerRefs?.length ? { ref: { in: d.consumerRefs } } : undefined,
               metric: d.metrics?.length ? { in: d.metrics } : undefined,
               mode: d.modes?.length ? { in: d.modes } : undefined,
               id: d.ids?.length ? { in: d.ids } : undefined
@@ -269,13 +269,13 @@ class LimitServiceImpl {
 // per-token and per-consumer rows; asking for one of them (or specific ids) opts in.
 let defaultScopes = (d: {
   scopes?: GatewayLimitScope[];
-  tokenId?: string;
-  consumerRef?: string;
+  tokenIds?: string[];
+  consumerRefs?: string[];
   ids?: string[];
 }): GatewayLimitScope[] | undefined => {
   if (d.scopes?.length) return d.scopes;
-  if (d.tokenId) return ['token'];
-  if (d.consumerRef) return ['consumer'];
+  if (d.tokenIds?.length) return ['token'];
+  if (d.consumerRefs?.length) return ['consumer'];
   if (d.ids?.length) return undefined;
 
   return ['instance'];

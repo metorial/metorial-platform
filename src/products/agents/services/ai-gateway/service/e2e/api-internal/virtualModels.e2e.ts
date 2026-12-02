@@ -125,7 +125,7 @@ describe('ai-gateway virtual model api', () => {
     expect(fetched.definition.default.models).toMatchObject([{ model: catalogModels.haiku }]);
   });
 
-  it('rolls back to an earlier version as a new version', async () => {
+  it('rolls back by making an earlier version current again', async () => {
     let created = await createVirtualModel();
     await gateway.virtualModel.update({
       ...tenant.scope,
@@ -139,8 +139,14 @@ describe('ai-gateway virtual model api', () => {
       versionId: created.currentVersion!.id
     });
 
-    expect(rolledBack.currentVersion!.number).toBe(3);
-    expect(rolledBack.currentVersion!.definition).toEqual(created.currentVersion!.definition);
+    expect(rolledBack.currentVersion!.id).toBe(created.currentVersion!.id);
+    expect(rolledBack.currentVersion!.number).toBe(1);
+
+    let versions = await gateway.virtualModel.listVersions({
+      ...tenant.scope,
+      virtualModelId: created.id
+    });
+    expect(versions.items).toHaveLength(2);
   });
 
   it('archives a virtual model and frees its slug', async () => {

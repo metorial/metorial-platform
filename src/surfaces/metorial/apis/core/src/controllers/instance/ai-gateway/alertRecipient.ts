@@ -16,6 +16,8 @@ import {
   aiGatewayReadScopes,
   aiGatewayWriteScopes
 } from './_middleware';
+import { idFilter } from './_filters';
+import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
 
 export let aiGatewayAlertRecipientGroup = aiGatewayInstanceGroup.use(async ctx => {
   let recipient = await aiGatewayAlertRecipientService.get({
@@ -61,12 +63,9 @@ export let aiGatewayAlertRecipientController = Controller.create(
         'default',
         Paginator.validate(
           v.object({
-            limit_alert_id: v.optional(
-              v.string({ description: 'Only recipients of this limit alert.' })
-            ),
-            member_id: v.optional(
-              v.string({ description: 'Only subscriptions of this member.' })
-            ),
+            id: idFilter('Only recipients with one of these IDs.'),
+            limit_alert_id: idFilter('Only recipients of one of these limit alerts.'),
+            member_id: idFilter('Only subscriptions of one of these members.'),
             all_alerts: v.optional(
               v.boolean({
                 description:
@@ -79,8 +78,9 @@ export let aiGatewayAlertRecipientController = Controller.create(
       .do(async ctx => {
         let paginator = aiGatewayAlertRecipientService.list({
           instance: ctx.instance,
-          limitAlertId: ctx.query.limit_alert_id,
-          memberId: ctx.query.member_id,
+          ids: normalizeArrayParam(ctx.query.id),
+          limitAlertIds: normalizeArrayParam(ctx.query.limit_alert_id),
+          memberIds: normalizeArrayParam(ctx.query.member_id),
           allAlerts: ctx.query.all_alerts
         });
         let list = await paginator.run(ctx.query);

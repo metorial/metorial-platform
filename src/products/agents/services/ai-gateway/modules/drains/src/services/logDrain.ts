@@ -137,11 +137,13 @@ class LogDrainServiceImpl {
 
   async listLogDrains(d: {
     scope: LogDrainScope;
+    ids?: string[];
     providers?: LogDrainProvider[];
     statuses?: LogDrainStatus[];
   }) {
     let where: Prisma.LogDrainWhereInput = {
       ...scopeWhere(d.scope),
+      id: d.ids?.length ? { in: d.ids } : undefined,
       provider: d.providers ? { in: d.providers } : undefined,
       status: d.statuses ? { in: d.statuses } : undefined
     };

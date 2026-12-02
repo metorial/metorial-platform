@@ -163,13 +163,17 @@ class GatewayExportServiceImpl {
     return gatewayExport;
   }
 
-  async listExports(d: { instance: Instance }) {
+  async listExports(d: { instance: Instance; ids?: string[] }) {
     return Paginator.create(({ prisma }) =>
       prisma(
         async opts =>
           await db.gatewayExport.findMany({
             ...opts,
-            where: { instanceOid: d.instance.oid, expiresAt: { gt: new Date() } }
+            where: {
+              instanceOid: d.instance.oid,
+              id: d.ids?.length ? { in: d.ids } : undefined,
+              expiresAt: { gt: new Date() }
+            }
           })
       )
     );

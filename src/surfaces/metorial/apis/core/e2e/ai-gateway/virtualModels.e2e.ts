@@ -172,7 +172,7 @@ describe('api-core ai-gateway: virtual models', () => {
       ]);
     });
 
-    it('rolls back to an earlier version as a new version', async () => {
+    it('rolls back by making an earlier version current again', async () => {
       let created = await createVirtualModel();
       let first = created.current_version;
 
@@ -187,8 +187,10 @@ describe('api-core ai-gateway: virtual models', () => {
           version_id: first.id
         })
       );
-      expect(rolledBack.current_version.number).toBe(3);
-      expect(rolledBack.current_version.definition).toEqual(first.definition);
+      expect(rolledBack.current_version).toMatchObject({ id: first.id, number: 1 });
+      expect(
+        await listAll(api(), `/ai-gateway/virtual-models/${created.id}/versions`)
+      ).toHaveLength(2);
 
       expectError(
         await api().post(`/ai-gateway/virtual-models/${created.id}/rollback`, {

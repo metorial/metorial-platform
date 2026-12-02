@@ -17,7 +17,7 @@ let mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   revoke: vi.fn(),
-  resolveRef: vi.fn(),
+  resolveRefs: vi.fn(),
   findForRefs: vi.fn(),
   forTokens: vi.fn(),
   checkAccess: vi.fn(),
@@ -28,7 +28,7 @@ let mocks = vi.hoisted(() => ({
 vi.mock('@metorial/rest', () => ({ Controller, Group, Handler, Path }));
 
 vi.mock('@metorial/module-ai-gateway', () => ({
-  aiGatewayConsumerService: { resolveRef: mocks.resolveRef, findForRefs: mocks.findForRefs },
+  aiGatewayConsumerService: { resolveRefs: mocks.resolveRefs, findForRefs: mocks.findForRefs },
   aiGatewayLimitUsageService: { forTokens: mocks.forTokens },
   aiGatewayTokenService: {
     get: mocks.get,
@@ -135,7 +135,7 @@ let presented = async (result: { response: any }) =>
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.getFlags.mockResolvedValue({ 'ai-gateway-enabled': true, 'paid-ai-gateway': true });
-  mocks.resolveRef.mockResolvedValue('icon_1');
+  mocks.resolveRefs.mockResolvedValue(undefined);
   mocks.findForRefs.mockResolvedValue(consumerLookup());
   mocks.forTokens.mockResolvedValue(usageLookup);
   mocks.get.mockResolvedValue(gatewayToken);
@@ -242,16 +242,50 @@ describe('ai gateway tokens', () => {
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
-  it('filters the list by consumer', async () => {
+  it('filters the list by one consumer', async () => {
+    mocks.resolveRefs.mockResolvedValue(['icon_1']);
+
     await tokenHandler('list').run(request({ query: { consumer_id: 'con_1' } }), context);
 
-    expect(mocks.resolveRef).toHaveBeenCalledWith({ instance, consumerId: 'con_1' });
+    expect(mocks.resolveRefs).toHaveBeenCalledWith({ instance, consumerIds: ['con_1'] });
     expect(mocks.list).toHaveBeenCalledWith({
       instance,
-      consumerRef: 'icon_1',
+      ids: undefined,
+      consumerRefs: ['icon_1'],
       statuses: undefined,
       search: undefined
     });
+  });
+
+  it('filters the list by several consumers', async () => {
+    mocks.resolveRefs.mockResolvedValue(['icon_1', 'icon_2']);
+
+    await tokenHandler('list').run(
+      request({ query: { consumer_id: ['con_1', 'con_2'] } }),
+      context
+    );
+
+    expect(mocks.resolveRefs).toHaveBeenCalledWith({
+      instance,
+      consumerIds: ['con_1', 'con_2']
+    });
+    expect(mocks.list).toHaveBeenCalledWith(
+      expect.objectContaining({ consumerRefs: ['icon_1', 'icon_2'] })
+    );
+  });
+
+  it('filters the list by one id', async () => {
+    await tokenHandler('list').run(request({ query: { id: 'agtk_1' } }), context);
+
+    expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ ids: ['agtk_1'] }));
+  });
+
+  it('filters the list by several ids', async () => {
+    await tokenHandler('list').run(request({ query: { id: ['agtk_1', 'agtk_2'] } }), context);
+
+    expect(mocks.list).toHaveBeenCalledWith(
+      expect.objectContaining({ ids: ['agtk_1', 'agtk_2'] })
+    );
   });
 
   it('filters the list by one status', async () => {

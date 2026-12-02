@@ -180,7 +180,7 @@ describe('ai-gateway limit api', () => {
         ]
       });
 
-      let limits = await gateway.limit.list({ ...tenant.scope, tokenId: token.id });
+      let limits = await gateway.limit.list({ ...tenant.scope, tokenIds: [token.id] });
       expect(limits.items).toHaveLength(2);
       expect(limits.items.every(limit => limit.token?.id == token.id)).toBe(true);
     });
@@ -225,8 +225,8 @@ describe('ai-gateway limit api', () => {
         (await gateway.limit.list({ ...tenant.scope, ...input })).items.map(limit => limit.id);
 
       expect(await idsOf()).toEqual([instance.id]);
-      expect(await idsOf({ tokenId: token.id })).toEqual([tokenLimit.id]);
-      expect(await idsOf({ consumerRef: 'csm_1' })).toEqual([consumerLimit.id]);
+      expect(await idsOf({ tokenIds: [token.id] })).toEqual([tokenLimit.id]);
+      expect(await idsOf({ consumerRefs: ['csm_1'] })).toEqual([consumerLimit.id]);
       expect((await idsOf({ scopes: ['instance', 'token', 'consumer'] })).sort()).toEqual(
         [instance.id, tokenLimit.id, consumerLimit.id].sort()
       );

@@ -16,6 +16,8 @@ import {
   aiGatewayInstanceGroup
 } from './_middleware';
 import { toAiGatewayUsageFilter, usageFilterQueryFields } from './_usageFilter';
+import { idFilter } from './_filters';
+import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
 
 export let aiGatewayInferenceLogController = Controller.create(
   {
@@ -37,6 +39,7 @@ export let aiGatewayInferenceLogController = Controller.create(
         Paginator.validate(
           v.object({
             ...usageFilterQueryFields,
+            id: idFilter('Only requests with one of these inference log IDs.'),
             from: v.optional(
               v.date({
                 description:
@@ -63,6 +66,7 @@ export let aiGatewayInferenceLogController = Controller.create(
           instance: ctx.instance,
           filter: {
             ...toAiGatewayUsageFilter(ctx.query),
+            ids: normalizeArrayParam(ctx.query.id),
             from: ctx.query.from,
             to: ctx.query.to
           },

@@ -30,7 +30,7 @@ describe('ai-gateway token api', () => {
     expect(token.secret).toContain(token.prefix);
     expect(token).not.toHaveProperty('limits');
 
-    let limits = await gateway.limit.list({ ...tenant.scope, tokenId: token.id });
+    let limits = await gateway.limit.list({ ...tenant.scope, tokenIds: [token.id] });
     expect(limits.items).toMatchObject([
       {
         scope: 'token',
@@ -71,7 +71,7 @@ describe('ai-gateway token api', () => {
 
     let byConsumer = await gateway.gatewayToken.list({
       organizationId: own.organization.id,
-      consumerRef
+      consumerRefs: [consumerRef]
     });
     expect(byConsumer.items.map(token => token.id)).toEqual([a.id]);
   });

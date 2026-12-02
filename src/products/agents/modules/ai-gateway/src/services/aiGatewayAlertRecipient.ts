@@ -46,11 +46,12 @@ let fromInstanceAlertRecipient = (
 class AiGatewayAlertRecipientServiceImpl {
   list(d: {
     instance: ScopedInstance;
-    limitAlertId?: string;
-    memberId?: string;
+    ids?: string[];
+    limitAlertIds?: string[];
+    memberIds?: string[];
     allAlerts?: boolean;
   }) {
-    if (d.allAlerts && d.limitAlertId) {
+    if (d.allAlerts && d.limitAlertIds?.length) {
       throw new ServiceError(
         badRequestError({
           message: 'limit_alert_id and all_alerts cannot be combined.'
@@ -64,7 +65,8 @@ class AiGatewayAlertRecipientServiceImpl {
       if (d.allAlerts) {
         let result = await gateway.instanceAlertRecipient.list({
           ...scope,
-          memberRef: d.memberId,
+          ids: d.ids,
+          memberRefs: d.memberIds,
           ...page
         });
 
@@ -73,8 +75,9 @@ class AiGatewayAlertRecipientServiceImpl {
 
       let result = await gateway.limitAlertRecipient.list({
         ...scope,
-        limitAlertId: d.limitAlertId,
-        memberRef: d.memberId,
+        ids: d.ids,
+        limitAlertIds: d.limitAlertIds,
+        memberRefs: d.memberIds,
         ...page
       });
 

@@ -168,14 +168,16 @@ class ProviderConnectionServiceImpl {
 
   async listConnections(d: {
     scope: ConnectionScope;
-    providerSlug?: string;
+    ids?: string[];
+    providerSlugs?: string[];
     status?: ProviderConnectionStatus[];
   }) {
     let where: Prisma.ProviderConnectionWhereInput = {
       ...scopeWhere(d.scope),
       archivedAt: null,
+      id: d.ids?.length ? { in: d.ids } : undefined,
       status: d.status ? { in: d.status } : undefined,
-      provider: d.providerSlug ? { slug: d.providerSlug } : undefined
+      provider: d.providerSlugs?.length ? { slug: { in: d.providerSlugs } } : undefined
     };
 
     return Paginator.create(({ prisma }) =>

@@ -355,14 +355,36 @@ describe('ai gateway provider connections', () => {
 
     expect(mocks.list).toHaveBeenNthCalledWith(1, {
       instance,
-      providerSlug: 'openai',
+      ids: undefined,
+      providerSlugs: ['openai'],
       statuses: ['invalid']
     });
     expect(mocks.list).toHaveBeenNthCalledWith(2, {
       instance,
-      providerSlug: undefined,
+      ids: undefined,
+      providerSlugs: undefined,
       statuses: ['valid', 'pending']
     });
+  });
+
+  it('filters the list by one or many ids and providers', async () => {
+    await connectionHandler('list').run(request({ query: { id: 'apc_1' } }), context);
+    await connectionHandler('list').run(
+      request({ query: { id: ['apc_1', 'apc_2'], provider: ['openai', 'anthropic'] } }),
+      context
+    );
+
+    expect(mocks.list).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ ids: ['apc_1'], providerSlugs: undefined })
+    );
+    expect(mocks.list).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        ids: ['apc_1', 'apc_2'],
+        providerSlugs: ['openai', 'anthropic']
+      })
+    );
   });
 
   it('rejects an unknown status filter', async () => {

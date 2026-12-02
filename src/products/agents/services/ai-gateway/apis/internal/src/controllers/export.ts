@@ -10,6 +10,7 @@ import {
 } from '@mtsrc/ai-gateway-spec';
 import { exportPresenter } from '../presenters/export';
 import { app, instanceApp } from './_app';
+import { idList } from './_filters';
 
 let exportInput = {
   organizationId: v.string(),
@@ -73,10 +74,15 @@ export let exportController = app.controller({
   list: instanceApp
     .handler()
     .input(
-      Paginator.validate(v.object({ organizationId: v.string(), instanceId: v.string() }))
+      Paginator.validate(
+        v.object({ organizationId: v.string(), instanceId: v.string(), ids: idList })
+      )
     )
     .do(async ctx => {
-      let paginator = await gatewayExportService.listExports({ instance: ctx.instance });
+      let paginator = await gatewayExportService.listExports({
+        instance: ctx.instance,
+        ids: ctx.input.ids
+      });
       let list = await paginator.run(ctx.input);
 
       return Paginator.presentLight(list, exportPresenter);

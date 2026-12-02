@@ -147,10 +147,13 @@ class InferenceLogServiceImpl {
           instanceId: d.instance.id,
           $or: [{ requestId: d.requestId }, { _id: d.requestId }]
         }
-      : usageFilterMatch({
-          instanceId: d.instance.id,
-          filter: this.resolveLogFilter({ instance: d.instance, filter: d.filter })
-        });
+      : {
+          ...usageFilterMatch({
+            instanceId: d.instance.id,
+            filter: this.resolveLogFilter({ instance: d.instance, filter: d.filter })
+          }),
+          ...(d.filter?.ids?.length ? { _id: { $in: d.filter.ids } } : {})
+        };
 
     let backward = !!d.before && !d.after;
     let cursor = d.after
@@ -224,7 +227,10 @@ class InferenceLogServiceImpl {
       .lean<InferenceLogDocument>();
     if (!log) throw new ServiceError(notFoundError('inference_log'));
 
-    await store.inferenceContents.deleteOne({ _id: d.logId, organizationId: d.organizationId });
+    await store.inferenceContents.deleteOne({
+      _id: d.logId,
+      organizationId: d.organizationId
+    });
 
     return log;
   }

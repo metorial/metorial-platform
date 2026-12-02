@@ -13,11 +13,11 @@ type ForVirtualModel<F extends (input: any) => any> = Omit<
 >;
 
 class AiGatewayVirtualModelServiceImpl {
-  list(d: { instance: ScopedInstance }) {
+  list(d: { instance: ScopedInstance; ids?: string[] }) {
     return createGatewayPaginator(async page => {
       let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
-      return await gateway.virtualModel.list({ ...scope, ...page });
+      return await gateway.virtualModel.list({ ...scope, ids: d.ids, ...page });
     });
   }
 
@@ -71,6 +71,24 @@ class AiGatewayVirtualModelServiceImpl {
     return virtualModel;
   }
 
+  async applyTemplate(d: {
+    instance: ScopedInstance;
+    virtualModel: AiGatewayVirtualModel;
+    auditScope: AuditScope;
+    input: ForVirtualModel<AiGateway['virtualModel']['applyTemplate']>;
+  }) {
+    let { gateway, scope } = await aiGatewayTenantService.ensure(d);
+
+    let virtualModel = await gateway.virtualModel.applyTemplate({
+      ...d.input,
+      ...scope,
+      virtualModelId: d.virtualModel.id
+    });
+    await this.fireUpdated({ ...d, updated: virtualModel });
+
+    return virtualModel;
+  }
+
   async rollback(d: {
     instance: ScopedInstance;
     virtualModel: AiGatewayVirtualModel;
@@ -110,13 +128,18 @@ class AiGatewayVirtualModelServiceImpl {
     return virtualModel;
   }
 
-  listVersions(d: { instance: ScopedInstance; virtualModel: AiGatewayVirtualModel }) {
+  listVersions(d: {
+    instance: ScopedInstance;
+    virtualModel: AiGatewayVirtualModel;
+    ids?: string[];
+  }) {
     return createGatewayPaginator(async page => {
       let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
       return await gateway.virtualModel.listVersions({
         ...scope,
         virtualModelId: d.virtualModel.id,
+        ids: d.ids,
         ...page
       });
     });

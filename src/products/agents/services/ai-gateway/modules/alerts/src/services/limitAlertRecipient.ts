@@ -55,8 +55,9 @@ class LimitAlertRecipientServiceImpl {
 
   async listLimitAlertRecipients(d: {
     instance: Pick<Instance, 'oid'>;
-    alertId?: string;
-    memberRef?: string;
+    ids?: string[];
+    alertIds?: string[];
+    memberRefs?: string[];
   }) {
     return Paginator.create(({ prisma }) =>
       prisma(
@@ -64,8 +65,12 @@ class LimitAlertRecipientServiceImpl {
           await db.limitAlertRecipient.findMany({
             ...opts,
             where: {
-              alert: { instanceOid: d.instance.oid, id: d.alertId },
-              memberRef: d.memberRef
+              id: d.ids?.length ? { in: d.ids } : undefined,
+              alert: {
+                instanceOid: d.instance.oid,
+                id: d.alertIds?.length ? { in: d.alertIds } : undefined
+              },
+              memberRef: d.memberRefs?.length ? { in: d.memberRefs } : undefined
             },
             include: limitAlertRecipientInclude
           })

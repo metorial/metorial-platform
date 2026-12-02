@@ -64,6 +64,7 @@ let assertCanSendContent = (canReadInferenceLogs: boolean) => {
 class AiGatewayLogDrainServiceImpl {
   list(d: {
     instance: ScopedInstance;
+    ids?: string[];
     providers?: LogDrainProvider[];
     statuses?: LogDrainStatus[];
   }) {
@@ -72,6 +73,7 @@ class AiGatewayLogDrainServiceImpl {
 
       return await gateway.logDrain.list({
         ...scope,
+        ids: d.ids,
         providers: d.providers,
         statuses: d.statuses,
         ...page

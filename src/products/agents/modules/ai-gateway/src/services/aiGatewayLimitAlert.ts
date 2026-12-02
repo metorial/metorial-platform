@@ -23,31 +23,29 @@ class AiGatewayLimitAlertServiceImpl {
   list(d: {
     instance: ScopedInstance;
     scopes?: ListInput['scopes'];
-    limitId?: string;
-    tokenId?: string;
-    consumerId?: string;
+    limitIds?: string[];
+    tokenIds?: string[];
+    consumerIds?: string[];
     enabled?: boolean;
-    memberId?: string;
+    memberIds?: string[];
     ids?: string[];
   }) {
     return createGatewayPaginator(async page => {
-      let consumerRef = d.consumerId
-        ? await aiGatewayConsumerService.resolveRef({
-            instance: d.instance,
-            consumerId: d.consumerId
-          })
-        : undefined;
+      let consumerRefs = await aiGatewayConsumerService.resolveRefs({
+        instance: d.instance,
+        consumerIds: d.consumerIds
+      });
 
       let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
       return await gateway.limitAlert.list({
         ...scope,
         scopes: d.scopes,
-        limitId: d.limitId,
-        tokenId: d.tokenId,
-        consumerRef,
+        limitIds: d.limitIds,
+        tokenIds: d.tokenIds,
+        consumerRefs,
         enabled: d.enabled,
-        memberRef: d.memberId,
+        memberRefs: d.memberIds,
         ids: d.ids,
         ...page
       });

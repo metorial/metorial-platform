@@ -203,7 +203,8 @@ class GatewayTokenServiceImpl {
   async listGatewayTokens(d: {
     organization: Organization;
     instance?: Instance;
-    consumerRef?: string;
+    ids?: string[];
+    consumerRefs?: string[];
     statuses?: GatewayTokenStatus[];
     search?: string;
   }) {
@@ -218,7 +219,8 @@ class GatewayTokenServiceImpl {
           where: {
             organizationOid: d.organization.oid,
             instanceOid: d.instance?.oid,
-            consumer: d.consumerRef ? { ref: d.consumerRef } : undefined,
+            id: d.ids?.length ? { in: d.ids } : undefined,
+            consumer: d.consumerRefs?.length ? { ref: { in: d.consumerRefs } } : undefined,
             kind: 'standard',
             AND: [
               d.statuses ? { OR: d.statuses.map(status => statusWhere(status, now)) } : {},

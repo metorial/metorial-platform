@@ -19,6 +19,8 @@ import {
   aiGatewayReadScopes
 } from './_middleware';
 import { toAiGatewayUsageFilter, usageFilterQueryFields } from './_usageFilter';
+import { idFilter } from './_filters';
+import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
 
 let aiGatewayExportGroup = aiGatewayInstanceGroup.use(hasFlags(['ai-gateway-exports']));
 
@@ -110,9 +112,15 @@ export let aiGatewayExportController = Controller.create(
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .outputList(aiGatewayExportPresenter)
-      .query('default', Paginator.validate(v.object({})))
+      .query(
+        'default',
+        Paginator.validate(v.object({ id: idFilter('Only exports with one of these IDs.') }))
+      )
       .do(async ctx => {
-        let paginator = aiGatewayExportService.list({ instance: ctx.instance });
+        let paginator = aiGatewayExportService.list({
+          instance: ctx.instance,
+          ids: normalizeArrayParam(ctx.query.id)
+        });
         let list = await paginator.run({ ...ctx.query, order: ctx.query.order ?? 'desc' });
 
         return Paginator.present(list, aiGatewayExport =>

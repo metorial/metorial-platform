@@ -44,14 +44,19 @@ class InstanceAlertRecipientServiceImpl {
 
   async listInstanceAlertRecipients(d: {
     instance: Pick<Instance, 'oid'>;
-    memberRef?: string;
+    ids?: string[];
+    memberRefs?: string[];
   }) {
     return Paginator.create(({ prisma }) =>
       prisma(
         async opts =>
           await db.instanceAlertRecipient.findMany({
             ...opts,
-            where: { instanceOid: d.instance.oid, memberRef: d.memberRef }
+            where: {
+              instanceOid: d.instance.oid,
+              id: d.ids?.length ? { in: d.ids } : undefined,
+              memberRef: d.memberRefs?.length ? { in: d.memberRefs } : undefined
+            }
           })
       )
     );

@@ -19,6 +19,7 @@ import {
   tokenMetadataValidator,
   toGuardrailPolicy
 } from './_validators';
+import { idFilter } from './_filters';
 
 export let aiGatewayTokenGroup = aiGatewayInstanceGroup.use(async ctx => {
   let gatewayToken = await aiGatewayTokenService.get({
@@ -55,9 +56,8 @@ export let aiGatewayTokenController = Controller.create(
         'default',
         Paginator.validate(
           v.object({
-            consumer_id: v.optional(
-              v.string({ description: 'Only tokens created for this consumer.' })
-            ),
+            id: idFilter('Only tokens with one of these IDs.'),
+            consumer_id: idFilter('Only tokens created for one of these consumers.'),
             status: v.optional(
               v.union([v.enumOf(tokenStatuses), v.array(v.enumOf(tokenStatuses))]),
               {
@@ -77,16 +77,15 @@ export let aiGatewayTokenController = Controller.create(
         )
       )
       .do(async ctx => {
-        let consumerRef = ctx.query.consumer_id
-          ? await aiGatewayConsumerService.resolveRef({
-              instance: ctx.instance,
-              consumerId: ctx.query.consumer_id
-            })
-          : undefined;
+        let consumerRefs = await aiGatewayConsumerService.resolveRefs({
+          instance: ctx.instance,
+          consumerIds: normalizeArrayParam(ctx.query.consumer_id)
+        });
 
         let paginator = aiGatewayTokenService.list({
           instance: ctx.instance,
-          consumerRef,
+          ids: normalizeArrayParam(ctx.query.id),
+          consumerRefs,
           statuses: normalizeArrayParam(ctx.query.status),
           search: ctx.query.search
         });
