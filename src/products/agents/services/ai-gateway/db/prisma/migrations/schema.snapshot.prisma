@@ -20,8 +20,9 @@ model GatewayToken {
   oid BigInt @id
   id  String @unique
 
-  prefix     String @unique
-  secretHash String
+  prefix         String  @unique
+  secretHash     String
+  secretRedacted String?
 
   kind         GatewayTokenKind @default(standard)
   createdByRef String?
@@ -275,6 +276,8 @@ model Model {
   /// [ModelCapabilities]
   capabilities Json
 
+  defaultRank Int @default(0)
+
   removedAt DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -284,6 +287,7 @@ model Model {
 
   offerings ModelOffering[]
   aliases   ModelAlias[]
+  usage     InstanceModelUsage[]
 
   @@index([labOid])
   @@index([status])
@@ -763,6 +767,8 @@ model Instance {
 
   logRetentionDays Int @default(90)
 
+  modelUsageDirtyAt DateTime?
+
   /// [GatewayInstanceSettings]
   settings Json @default("{}")
 
@@ -788,9 +794,26 @@ model Instance {
   logDrains            LogDrain[]
   gatewayEvents        GatewayEventOutbox[]
   exports              GatewayExport[]
+  modelUsage           InstanceModelUsage[]
 
   @@index([organizationOid])
   @@index([projectOid])
+  @@index([modelUsageDirtyAt])
+}
+
+model InstanceModelUsage {
+  requests   Int
+  lastUsedAt DateTime
+  updatedAt  DateTime @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid], onDelete: Cascade)
+
+  modelOid BigInt
+  model    Model  @relation(fields: [modelOid], references: [oid], onDelete: Cascade)
+
+  @@id([instanceOid, modelOid])
+  @@index([modelOid])
 }
 
 model VirtualModel {

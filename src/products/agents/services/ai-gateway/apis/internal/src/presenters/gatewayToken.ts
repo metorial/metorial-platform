@@ -1,4 +1,5 @@
 import type { Consumer, GatewayToken, Instance, Project } from '@mtsrc/ai-gateway-db';
+import { getGatewayTokenPreview } from '@mtsrc/ai-gateway-module-access';
 
 export let gatewayTokenPresenter = (
   gatewayToken: GatewayToken & {
@@ -10,6 +11,7 @@ export let gatewayTokenPresenter = (
 
   id: gatewayToken.id,
   prefix: gatewayToken.prefix,
+  secretRedacted: getGatewayTokenPreview(gatewayToken),
   name: gatewayToken.name,
   consumerRef: gatewayToken.consumer?.ref ?? null,
 

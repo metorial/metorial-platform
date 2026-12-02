@@ -27,6 +27,7 @@ export type ModelCapabilityFilter = (typeof modelCapabilityFilters)[number];
 export let modelInputModalities = ['text', 'image', 'audio', 'video', 'pdf', 'file'] as const;
 
 export let modelListOrders = [
+  'recommended',
   'name',
   'context',
   'released',

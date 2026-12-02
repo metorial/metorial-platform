@@ -12,6 +12,7 @@ import {
 import { drainsQueueProcessor } from '@mtsrc/ai-gateway-module-drains';
 import { erasureQueueProcessor } from '@mtsrc/ai-gateway-module-erasure';
 import { exportsQueueProcessor } from '@mtsrc/ai-gateway-module-exports';
+import { logsQueueProcessor } from '@mtsrc/ai-gateway-module-logs';
 
 await runQueueProcessors([
   accessQueueProcessor,
@@ -22,7 +23,8 @@ await runQueueProcessors([
   cacheQueueProcessor,
   drainsQueueProcessor,
   erasureQueueProcessor,
-  exportsQueueProcessor
+  exportsQueueProcessor,
+  logsQueueProcessor
 ]);
 
 startPlatformConnectionChecks();

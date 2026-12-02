@@ -141,6 +141,7 @@ export let gatewayTokenController = app.controller({
           instanceId: v.optional(v.string()),
           ids: idList,
           consumerRefs: idList,
+          hasConsumer: v.optional(v.boolean()),
           statuses: v.optional(v.array(v.enumOf(gatewayTokenStatuses))),
           search: v.optional(v.string({ modifiers: [v.maxLength(200)] }))
         })
@@ -160,6 +161,7 @@ export let gatewayTokenController = app.controller({
         instance,
         ids: ctx.input.ids,
         consumerRefs: ctx.input.consumerRefs,
+        hasConsumer: ctx.input.hasConsumer,
         statuses: ctx.input.statuses,
         search: ctx.input.search
       });

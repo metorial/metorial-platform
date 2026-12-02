@@ -16,3 +16,4 @@ export {
 } from './lib/usage';
 export * from './services/inferenceLog';
 export * from './services/inferenceLogExport';
+export { logsQueueProcessor } from './queues/modelUsage';

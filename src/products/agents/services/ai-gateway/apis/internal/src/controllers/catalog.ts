@@ -1,6 +1,10 @@
 import { Paginator } from '@lowerdeck/pagination';
 import { v } from '@lowerdeck/validation';
-import { catalogService, catalogSyncService } from '@mtsrc/ai-gateway-module-catalog';
+import {
+  catalogService,
+  catalogSyncService,
+  getInstanceModelUsage
+} from '@mtsrc/ai-gateway-module-catalog';
 import { routeService } from '@mtsrc/ai-gateway-module-routing';
 import {
   modelCapabilityFilters,
@@ -77,7 +81,8 @@ export let catalogController = app.controller({
             : { NOT: availableFilter }
           : undefined,
         orderBy: ctx.input.orderBy,
-        pricesFor: models => routeService.getModelPrices({ instance: ctx.instance, models })
+        pricesFor: models => routeService.getModelPrices({ instance: ctx.instance, models }),
+        usageFor: () => getInstanceModelUsage({ instanceOid: ctx.instance.oid })
       });
       let list = await paginator.run(ctx.input);
       let access = await routeService.getModelAccess({

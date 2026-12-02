@@ -58,6 +58,12 @@ export let aiGatewayTokenController = Controller.create(
           v.object({
             id: idFilter('Only tokens with one of these IDs.'),
             consumer_id: idFilter('Only tokens created for one of these consumers.'),
+            has_consumer: v.optional(
+              v.boolean({
+                description:
+                  'Pass `true` for only tokens created for a consumer, or `false` for only tokens without one.'
+              })
+            ),
             status: v.optional(
               v.union([v.enumOf(tokenStatuses), v.array(v.enumOf(tokenStatuses))]),
               {
@@ -86,6 +92,7 @@ export let aiGatewayTokenController = Controller.create(
           instance: ctx.instance,
           ids: normalizeArrayParam(ctx.query.id),
           consumerRefs,
+          hasConsumer: ctx.query.has_consumer,
           statuses: normalizeArrayParam(ctx.query.status),
           search: ctx.query.search
         });

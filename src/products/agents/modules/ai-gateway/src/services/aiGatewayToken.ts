@@ -29,6 +29,7 @@ class AiGatewayTokenServiceImpl {
     instance: ScopedInstance;
     ids?: string[];
     consumerRefs?: string[];
+    hasConsumer?: boolean;
     statuses?: AiGatewayTokenStatus[];
     search?: string;
   }) {
@@ -39,6 +40,7 @@ class AiGatewayTokenServiceImpl {
         ...scope,
         ids: d.ids,
         consumerRefs: d.consumerRefs,
+        hasConsumer: d.hasConsumer,
         statuses: d.statuses,
         search: d.search,
         ...page

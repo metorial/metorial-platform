@@ -3,6 +3,7 @@ import type { ExternalCursorPageInput } from '@lowerdeck/pagination';
 import { db } from '@mtsrc/ai-gateway-db';
 import type { ModelListOrder } from '@mtsrc/ai-gateway-spec';
 import { env } from '../env';
+import { newReleaseBoost } from './defaultRank';
 import { routableModelStatuses } from './status';
 
 export type ModelPriceSummary = {
@@ -15,10 +16,17 @@ export type ModelListPrices = Record<string, ModelPriceSummary>;
 
 export type OrderableModel = {
   id: string;
+  slug?: string;
   name: string;
   contextTokens: number | null;
   releaseDate: Date | null;
+  kind?: string;
+  defaultRank?: number;
+  lab?: { slug: string } | null;
 };
+
+// Requests per model id over the last 30 days.
+export type ModelListUsage = Record<string, number>;
 
 let compareRates = (a: number | null, b: number | null) =>
   a === b ? 0 : a === null ? 1 : b === null ? -1 : a - b;
@@ -94,11 +102,44 @@ let sortValue = (model: OrderableModel, orderBy: ModelListOrder, prices: ModelLi
   return prices[model.id]?.output ?? null;
 };
 
+// Models the instance used come first, most used first. The rest follow by default rank, with
+// fresh releases from well-known labs boosted past it. `order: 'asc'` reverses the whole list.
+let sortRecommended = <T extends OrderableModel>(
+  models: T[],
+  d: { order: 'asc' | 'desc'; usage?: ModelListUsage; now?: Date }
+) => {
+  let now = d.now ?? new Date();
+  let direction = d.order == 'asc' ? -1 : 1;
+
+  let keyed = models.map(model => ({
+    model,
+    requests: d.usage?.[model.id] ?? 0,
+    score: (model.defaultRank ?? 0) + newReleaseBoost(model, now)
+  }));
+
+  keyed.sort((a, b) => {
+    if (a.requests != b.requests) return (b.requests - a.requests) * direction;
+    if (a.score != b.score) return (b.score - a.score) * direction;
+
+    return a.model.id < b.model.id ? -1 : a.model.id > b.model.id ? 1 : 0;
+  });
+
+  return keyed.map(entry => entry.model);
+};
+
 // Models without a value sort last in either direction; ties keep a stable order by id.
 export let sortModels = <T extends OrderableModel>(
   models: T[],
-  d: { orderBy: ModelListOrder; order: 'asc' | 'desc'; prices: ModelListPrices }
+  d: {
+    orderBy: ModelListOrder;
+    order: 'asc' | 'desc';
+    prices: ModelListPrices;
+    usage?: ModelListUsage;
+    now?: Date;
+  }
 ) => {
+  if (d.orderBy == 'recommended') return sortRecommended(models, d);
+
   let direction = d.order == 'asc' ? 1 : -1;
   let keyed = models.map(model => ({ model, value: sortValue(model, d.orderBy, d.prices) }));
 

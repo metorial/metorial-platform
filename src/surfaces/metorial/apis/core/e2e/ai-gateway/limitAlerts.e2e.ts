@@ -212,13 +212,31 @@ describe('api-core ai-gateway: limit alerts', () => {
     let alerts = await listAll(api(), '/ai-gateway/limit-alerts', {
       query: { limit_id: first.id }
     });
-    expect(alerts).toMatchObject([{ thresholds: [80, 100], recipient_count: 1 }]);
+    expect(alerts).toMatchObject([{ thresholds: [80, 100], recipient_count: 0 }]);
+
+    let instanceWide = await listAll(api(), '/ai-gateway/alert-recipients', {
+      query: { all_alerts: true }
+    });
+    expect(instanceWide).toHaveLength(1);
 
     let second = await createLimit({ amount: 200 });
     let none = await listAll(api(), '/ai-gateway/limit-alerts', {
       query: { limit_id: second.id }
     });
     expect(none).toEqual([]);
+  });
+
+  it('keeps existing instance-wide recipients when creating the default alert', async () => {
+    let existing = expectOk(
+      await api().post('/ai-gateway/alert-recipients', { member_id: member.member.id })
+    );
+
+    await createLimit({ amount: 100 });
+
+    let instanceWide = await listAll(api(), '/ai-gateway/alert-recipients', {
+      query: { all_alerts: true }
+    });
+    expect(instanceWide.map(item => item.id)).toEqual([existing.id]);
   });
 
   it('sends a test notification to the caller only, once a minute', async () => {

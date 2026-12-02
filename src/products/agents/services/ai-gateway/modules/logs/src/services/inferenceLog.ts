@@ -15,6 +15,7 @@ import {
   type InferenceLogDocument
 } from '@mtsrc/ai-gateway-store';
 import { createBufferedWriter } from '../lib/bufferedWriter';
+import { markModelUsageDirty } from '../lib/modelUsageDirty';
 import { splitLogCost } from '../lib/cost';
 import {
   decodeLogCursor,
@@ -97,6 +98,8 @@ class InferenceLogServiceImpl {
     content?: { request: unknown; response?: unknown; retentionDays: number };
   }) {
     if (!isStoreConfigured()) return;
+
+    markModelUsageDirty(d.log.instanceId);
 
     let now = d.log.timing.completedAt;
 

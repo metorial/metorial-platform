@@ -11,6 +11,7 @@ export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
     id: gatewayToken.id,
     name: gatewayToken.name,
     prefix: gatewayToken.prefix,
+    secret_redacted: gatewayToken.secretRedacted,
     secret: secret ?? null,
     consumer: presentAiGatewayConsumer(consumer),
 
@@ -34,6 +35,11 @@ export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
       name: v.string({ description: "The token's name" }),
       prefix: v.string({
         description: 'The first characters of the secret, to recognize the token by'
+      }),
+      secret_redacted: v.string({
+        description:
+          'A shortened form of the secret showing its first and last characters, to recognize the token by.',
+        examples: ['metorial_aigt_4eC3...p7dc']
       }),
       secret: v.nullable(
         v.string({

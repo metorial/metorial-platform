@@ -7,8 +7,9 @@ model GatewayToken {
   oid BigInt @id
   id  String @unique
 
-  prefix     String @unique
-  secretHash String
+  prefix         String  @unique
+  secretHash     String
+  secretRedacted String?
 
   kind         GatewayTokenKind @default(standard)
   createdByRef String?

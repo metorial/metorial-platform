@@ -11,6 +11,7 @@ import { applyProjection } from './apply';
 import { forgetProviderModelCounts } from './modelCounts';
 import { forgetModelListPrices } from './modelOrder';
 import { parseArchive } from './parse';
+import { syncDefaultRanks } from './rank';
 import { projectCatalog } from './project';
 import { fetchArchive, fetchFingerprint } from './source';
 
@@ -65,6 +66,7 @@ export let syncCatalog = async (
       relayProviders: relayProviderDefinitions
     });
     let counts = await applyProjection(projection);
+    await syncDefaultRanks();
 
     await db.catalogSync.update({
       where: { oid: sync.oid },

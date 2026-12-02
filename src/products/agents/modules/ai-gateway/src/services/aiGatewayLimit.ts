@@ -7,6 +7,7 @@ import { toAuditLimit } from '../lib/audit';
 import type { AiGateway, AiGatewayInput, AiGatewayLimit } from '../lib/client';
 import { createGatewayPaginator } from '../lib/paginator';
 import type { ScopedInstance } from '../lib/scope';
+import { aiGatewayAlertRecipientService } from './aiGatewayAlertRecipient';
 import { aiGatewayConsumerService } from './aiGatewayConsumer';
 import { aiGatewayLimitAlertService } from './aiGatewayLimitAlert';
 import { aiGatewayTenantService } from './aiGatewayTenant';
@@ -110,12 +111,17 @@ class AiGatewayLimitServiceImpl {
         instance: d.instance,
         auditScope: d.auditScope,
         member: d.member,
-        input: {
-          limitId: limit.id,
-          thresholds: defaultAlertThresholds,
-          memberIds: [d.member.id]
-        }
+        input: { limitId: limit.id, thresholds: defaultAlertThresholds }
       });
+
+      if (!(await aiGatewayAlertRecipientService.hasInstanceRecipients(d))) {
+        await aiGatewayAlertRecipientService.create({
+          instance: d.instance,
+          auditScope: d.auditScope,
+          createdByMemberId: d.member.id,
+          input: { memberId: d.member.id }
+        });
+      }
     }
 
     return limit;

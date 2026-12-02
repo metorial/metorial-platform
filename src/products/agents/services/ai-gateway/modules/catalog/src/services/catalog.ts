@@ -8,7 +8,8 @@ import {
   getModelListPrices,
   pageOfIds,
   sortModels,
-  type ModelListPrices
+  type ModelListPrices,
+  type ModelListUsage
 } from '../lib/modelOrder';
 import { routableModelStatuses } from '../lib/status';
 
@@ -102,6 +103,7 @@ class CatalogServiceImpl {
       restrictTo?: Prisma.ModelWhereInput;
       orderBy?: ModelListOrder;
       pricesFor?: (models: PriceableModel[]) => Promise<ModelListPrices>;
+      usageFor?: () => Promise<ModelListUsage>;
     } = {}
   ) {
     let where: Prisma.ModelWhereInput = {
@@ -156,6 +158,8 @@ class CatalogServiceImpl {
             name: true,
             contextTokens: true,
             releaseDate: true,
+            kind: true,
+            defaultRank: true,
             lab: { select: { slug: true } }
           }
         });
@@ -165,7 +169,9 @@ class CatalogServiceImpl {
           prices = d.pricesFor ? await d.pricesFor(candidates) : await getModelListPrices({});
         }
 
-        let sorted = sortModels(candidates, { orderBy, order: page.order, prices });
+        let usage = orderBy == 'recommended' ? await d.usageFor?.() : undefined;
+
+        let sorted = sortModels(candidates, { orderBy, order: page.order, prices, usage });
         let { ids, nextCursor, prevCursor } = pageOfIds(
           sorted.map(model => model.id),
           page

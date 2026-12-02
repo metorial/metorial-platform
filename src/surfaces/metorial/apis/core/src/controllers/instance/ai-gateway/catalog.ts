@@ -27,7 +27,14 @@ let modelCapabilities = [
 
 let inputModalities = ['text', 'image', 'audio', 'video', 'pdf', 'file'] as const;
 
-let modelOrders = ['name', 'context', 'released', 'input_price', 'output_price'] as const;
+let modelOrders = [
+  'recommended',
+  'name',
+  'context',
+  'released',
+  'input_price',
+  'output_price'
+] as const;
 
 export let aiGatewayModelGroup = aiGatewayInstanceGroup.use(async ctx => {
   let model = await aiGatewayCatalogService.getModel({
@@ -155,7 +162,7 @@ export let aiGatewayModelController = Controller.create(
             }),
             order_by: v.optional(v.enumOf(modelOrders), {
               description:
-                'What to sort by, in the direction given by `order`. `context` sorts by `context_window`, `released` by `release_date`, and `input_price` and `output_price` by the input and output price in `pricing`. Models without a value come last. Defaults to sorting by ID.'
+                'What to sort by, in the direction given by `order`. `recommended` puts the models this instance used in the last 30 days first, most used first, then the rest with the newest models of well-known labs on top. `context` sorts by `context_window`, `released` by `release_date`, and `input_price` and `output_price` by the input and output price in `pricing`. Models without a value come last. Defaults to sorting by ID.'
             })
           })
         )

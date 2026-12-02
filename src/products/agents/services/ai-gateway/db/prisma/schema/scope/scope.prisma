@@ -60,6 +60,8 @@ model Instance {
 
   logRetentionDays Int @default(90)
 
+  modelUsageDirtyAt DateTime?
+
   /// [GatewayInstanceSettings]
   settings Json @default("{}")
 
@@ -85,7 +87,24 @@ model Instance {
   logDrains            LogDrain[]
   gatewayEvents        GatewayEventOutbox[]
   exports              GatewayExport[]
+  modelUsage           InstanceModelUsage[]
 
   @@index([organizationOid])
   @@index([projectOid])
+  @@index([modelUsageDirtyAt])
+}
+
+model InstanceModelUsage {
+  requests   Int
+  lastUsedAt DateTime
+  updatedAt  DateTime @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid], onDelete: Cascade)
+
+  modelOid BigInt
+  model    Model  @relation(fields: [modelOid], references: [oid], onDelete: Cascade)
+
+  @@id([instanceOid, modelOid])
+  @@index([modelOid])
 }

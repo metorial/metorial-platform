@@ -75,7 +75,7 @@ class GatewayTokenServiceImpl {
       : null;
 
     for (let attempt = 1; ; attempt++) {
-      let { prefix, secret, token } = generateGatewayToken();
+      let { prefix, secret, token, redacted } = generateGatewayToken();
 
       try {
         let secretHash = await hashGatewayTokenSecret(secret);
@@ -87,6 +87,7 @@ class GatewayTokenServiceImpl {
 
               prefix,
               secretHash,
+              secretRedacted: redacted,
 
               name: d.input.name,
               consumerOid: consumer?.oid,
@@ -133,7 +134,7 @@ class GatewayTokenServiceImpl {
     session: PlaygroundSession;
   }) {
     for (let attempt = 1; ; attempt++) {
-      let { prefix, secret, token } = generateGatewayToken();
+      let { prefix, secret, token, redacted } = generateGatewayToken();
 
       try {
         let gatewayToken = await db.gatewayToken.create({
@@ -142,6 +143,7 @@ class GatewayTokenServiceImpl {
 
             prefix,
             secretHash: await hashGatewayTokenSecret(secret),
+            secretRedacted: redacted,
 
             kind: 'playground',
             createdByRef: d.actorRef,
@@ -205,6 +207,7 @@ class GatewayTokenServiceImpl {
     instance?: Instance;
     ids?: string[];
     consumerRefs?: string[];
+    hasConsumer?: boolean;
     statuses?: GatewayTokenStatus[];
     search?: string;
   }) {
@@ -223,6 +226,9 @@ class GatewayTokenServiceImpl {
             consumer: d.consumerRefs?.length ? { ref: { in: d.consumerRefs } } : undefined,
             kind: 'standard',
             AND: [
+              d.hasConsumer === undefined
+                ? {}
+                : { consumerOid: d.hasConsumer ? { not: null } : null },
               d.statuses ? { OR: d.statuses.map(status => statusWhere(status, now)) } : {},
               search
                 ? {
