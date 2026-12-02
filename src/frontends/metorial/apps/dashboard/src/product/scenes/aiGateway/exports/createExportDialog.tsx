@@ -20,10 +20,10 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useInstanceContext } from '../../../lib/dataList';
 import { useGatewayAccess } from '../common/access';
-import { ExportConditions } from './exportConditions';
 import { useGatewayRange } from '../common/filter/range';
 import { GatewayRangeToolbar } from '../common/filter/rangeToolbar';
 import type { GatewayUsageFilter } from '../common/filter/types';
+import { ExportConditions } from './exportConditions';
 import {
   canIncludeContent,
   exportFormatLabels,
@@ -36,7 +36,6 @@ import {
   type GatewayExportInterval,
   type GatewayExportKind,
   isGroupByAllowed,
-  maxActiveExports,
   summarizeExportFilter,
   toExportBody
 } from './exportFormat';
@@ -200,7 +199,6 @@ let CreateExportForm = ({
     if (!res) return;
 
     toast.success('Export started', {
-      description: 'The file is ready to download from Exports & Drains once it finishes.',
       action: onExportsPage
         ? undefined
         : { label: 'View Exports', onClick: () => navigate(exportsPath) }
@@ -236,8 +234,8 @@ let CreateExportForm = ({
     <>
       <Dialog.Title>New Export</Dialog.Title>
       <Dialog.Description>
-        The file is ready to download from Exports & Drains once it finishes, and is kept for 7
-        days. Up to {maxActiveExports} exports can run at once.
+        Exports take a few minutes to generate. You can download them from the Exports page
+        once they are ready.
       </Dialog.Description>
 
       <Stepper

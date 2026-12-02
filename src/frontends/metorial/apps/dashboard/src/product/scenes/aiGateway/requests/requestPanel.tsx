@@ -238,10 +238,7 @@ let DetailBody = ({
 
   let guardrails =
     log.guardrails && hasGuardrailMatches(log) ? (
-      <RequestSection
-        title="Guardrails"
-        aside={log.guardrails.blocked ? 'Blocked this request' : 'Matched without blocking'}
-      >
+      <RequestSection title="Guardrails">
         <RequestGuardrails guardrails={log.guardrails} />
       </RequestSection>
     ) : null;

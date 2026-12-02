@@ -39,7 +39,7 @@ export let AiGatewayVirtualModelsPage = () => {
     <GatewayContentLayout>
       <PageHeader
         title="Virtual Models"
-        description="A virtual model is a model name your app calls, like smart-router, whose rules pick a real model for each request. Change routing without shipping code."
+        description="Set up smart routing, shared configuration and caching for your agents."
         actions={
           openCreate ? (
             <Button size="2" iconLeft={<RiAddLine />} onClick={() => openCreate()}>

@@ -6,7 +6,7 @@ export let AiGatewayConnectionsPage = () => (
   <GatewayContentLayout>
     <PageHeader
       title="Provider Connections"
-      description="Bring your own provider keys so providers bill you directly and your rate limits apply. Your connections are tried first, by priority, then Metorial."
+      description="Connect your own provider API keys to call models directly."
     />
 
     <ProviderConnectionsOverview />

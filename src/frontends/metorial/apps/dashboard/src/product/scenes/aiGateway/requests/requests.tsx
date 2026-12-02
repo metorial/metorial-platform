@@ -1,5 +1,5 @@
-import { renderWithLoader } from '@metorial/data-hooks';
 import type { DashboardInstanceAiGatewayInferenceLogsListQuery } from '@metorial/dashboard-sdk';
+import { renderWithLoader } from '@metorial/data-hooks';
 import { Paths } from '@metorial/frontend-config';
 import { PageHeader } from '@metorial/layout';
 import { EventsChartCard, type EventsChartBucket } from '@metorial/metrics-page';
@@ -255,7 +255,7 @@ let RequestsContent = ({ access }: { access: GatewayAccess }) => {
     <GatewayContentLayout>
       <PageHeader
         title="Requests"
-        description="Every request made through the gateway, with routing, timing, tokens and cost."
+        description="Requests, tokens, spend and latency across the gateway."
         actions={
           empty ? undefined : (
             <>

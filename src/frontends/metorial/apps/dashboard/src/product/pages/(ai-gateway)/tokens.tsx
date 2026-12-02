@@ -3,7 +3,7 @@ import { PageHeader } from '@metorial/layout';
 import { aiGatewayTokensLoader } from '@metorial/state';
 import { Button } from '@metorial/ui';
 import { RiAddLine, RiKey2Line } from '@remixicon/react';
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGatewayAccess } from '../../scenes/aiGateway/common/access';
 import { GatewayEmptyState } from '../../scenes/aiGateway/common/emptyState';
@@ -55,7 +55,7 @@ export let AiGatewayTokensPage = () => {
     <GatewayContentLayout>
       <PageHeader
         title="Gateway Tokens"
-        description="Tokens authenticate requests to the gateway. Give each app or customer its own token to restrict models, cap spend and attribute usage."
+        description="Create tokens to call the gateway from your own apps. Use them as the API key in any OpenAI- or Anthropic-compatible SDK."
         actions={createButton}
       />
 

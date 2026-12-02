@@ -63,7 +63,7 @@ export let SettingRow = ({
         {title}
       </Text>
       {description ? (
-        <Text size="2" color="gray600">
+        <Text size="1" color="gray600">
           {description}
         </Text>
       ) : null}

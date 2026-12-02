@@ -1,24 +1,11 @@
 import { renderWithLoader, useForm } from '@metorial/data-hooks';
-import { Paths } from '@metorial/frontend-config';
 import { useAiGatewayConfig } from '@metorial/state';
-import {
-  Callout,
-  confirm,
-  Flex,
-  OptionToggle,
-  Select,
-  Switch,
-  Text,
-  theme
-} from '@metorial/ui';
+import { Callout, confirm, OptionToggle, Select, Switch, theme } from '@metorial/ui';
 import { Box } from '@metorial/ui-product';
-import { RiArrowRightLine } from '@remixicon/react';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
-import { useInstanceContext } from '../../../lib/dataList';
 import { useGatewayAccess } from '../common/access';
-import { GatewayStatusBadge } from '../common/statusBadge';
 import { SaveChangesButton } from './saveChangesButton';
 import { ControlWidth, SettingRow, SettingRows } from './settingRow';
 import {
@@ -103,58 +90,6 @@ let LinkRow = styled(Link)`
   }
 `;
 
-let MoreSettingsBox = ({ config }: { config: GatewayConfig }) => {
-  let access = useGatewayAccess();
-  let { organization, project, instance } = useInstanceContext();
-
-  let rows = [
-    access.caching && {
-      href: Paths.instance.aiGateway.caching(organization, project, instance),
-      title: 'Caching',
-      description: 'Serve repeated requests from cache.',
-      status: config.settings.caching.enabled
-    },
-    access.guardrails && {
-      href: Paths.instance.aiGateway.guardrails(organization, project, instance),
-      title: 'Guardrails',
-      description: 'Check prompts and responses for personal data, secrets and blocked terms.',
-      status: !!config.settings.guardrails
-    },
-    access.exportsOrDrains && {
-      href: Paths.instance.aiGateway.exports(organization, project, instance),
-      title: 'Exports & Drains',
-      description: 'Download logs and usage, or stream logs to your own tools.',
-      status: null
-    }
-  ].filter(row => !!row);
-
-  if (!rows.length) return null;
-
-  return (
-    <Box title="More Settings">
-      <div>
-        {rows.map(row => (
-          <LinkRow key={row.title} to={row.href}>
-            <Flex direction="column" gap={4}>
-              <Text size="2" weight="strong">
-                {row.title}
-              </Text>
-              <Text size="2" color="gray600">
-                {row.description}
-              </Text>
-            </Flex>
-
-            <Flex align="center" gap={10}>
-              {row.status !== null ? <GatewayStatusBadge status={row.status} /> : null}
-              <RiArrowRightLine size={16} />
-            </Flex>
-          </LinkRow>
-        ))}
-      </div>
-    </Box>
-  );
-};
-
 let SettingsForm = ({
   instanceId,
   config,
@@ -202,10 +137,7 @@ let SettingsForm = ({
     <>
       <Box title="Routing" description="How requests find a provider.">
         <SettingRows>
-          <SettingRow
-            title="Use Models Billed via Metorial"
-            description="Call any catalog model without your own keys, and fall back to Metorial when your connections fail. Billed on your Metorial invoice at list price."
-          >
+          <SettingRow title="Use Models Billed via Metorial">
             <Switch
               label="Use models billed via Metorial"
               hideLabel
@@ -217,7 +149,7 @@ let SettingsForm = ({
 
           <SettingRow
             title="Fallbacks"
-            description="If a provider fails with a retryable error (rate limit, overload, timeout), try the next candidate. Turn off to fail fast."
+            description="If a provider fails, try the next candidate. Turn off to fail fast."
           >
             <Switch
               label="Fallbacks"
@@ -260,14 +192,7 @@ let SettingsForm = ({
         <SettingRows>
           <SettingRow
             title="Automatic Prompt Caching"
-            description={
-              <>
-                Adds cache breakpoints to requests that don't set their own. Anthropic charges
-                1.25× input for cache writes and 0.1× for reads, so this pays off for
-                multi-turn and agent traffic and costs extra for one-shot prompts. Requests can
-                override it with <Mono>x-metorial-prompt-cache: auto | off</Mono>.
-              </>
-            }
+            description={<>Adds cache breakpoints to requests that don't set their own.</>}
           >
             <Switch
               label="Automatic prompt caching"
@@ -278,10 +203,7 @@ let SettingsForm = ({
             />
           </SettingRow>
 
-          <SettingRow
-            title="Affinity"
-            description="Keeps a conversation on the same provider account so its prompt cache stays warm. Off spreads load evenly instead."
-          >
+          <SettingRow title="Cache Affinity">
             <OptionToggle
               ariaLabel="Prompt cache affinity"
               size="2"
@@ -296,10 +218,7 @@ let SettingsForm = ({
 
       <Box title="Logging" description="What is stored about each request, and for how long.">
         <SettingRows>
-          <SettingRow
-            title="Request Log Retention"
-            description="How long metadata, routing, usage and cost are kept for each request."
-          >
+          <SettingRow title="Request Log Retention">
             <ControlWidth>
               <Select
                 label="Request log retention"
@@ -313,10 +232,7 @@ let SettingsForm = ({
             </ControlWidth>
           </SettingRow>
 
-          <SettingRow
-            title="Log Prompts and Responses"
-            description="Store message content so you can inspect requests and replay virtual models. Off by default for privacy."
-          >
+          <SettingRow title="Log Full Prompts and Responses">
             <Switch
               label="Log prompts and responses"
               hideLabel
@@ -327,10 +243,7 @@ let SettingsForm = ({
           </SettingRow>
 
           {values.contentLogging ? (
-            <SettingRow
-              title="Content Retention"
-              description="Content is deleted after this, even if the request log is kept longer."
-            >
+            <SettingRow title="Content Retention">
               <ControlWidth>
                 <Select
                   label="Content retention"
@@ -380,9 +293,7 @@ export let GatewaySettings = () => {
         instanceId={access.instanceId!}
         config={config.data}
         canWrite={access.canWrite}
-      >
-        <MoreSettingsBox config={config.data} />
-      </SettingsForm>
+      />
     </Stack>
   ));
 };

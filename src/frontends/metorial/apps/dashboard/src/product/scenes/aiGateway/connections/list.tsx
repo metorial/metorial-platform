@@ -148,12 +148,6 @@ let MetorialCard = ({ stats }: { stats: UsageRow | undefined }) => {
       }
     >
       <MetorialBody>
-        <Text size="2" color="gray700">
-          Call any model in the catalog without your own keys. Also serves models your
-          connections can’t, and acts as a fallback when they fail. Billed on your Metorial
-          invoice at list price.
-        </Text>
-
         <Stats>
           <Stat>
             <Text size="1" color="gray600">

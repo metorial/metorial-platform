@@ -7,7 +7,7 @@ export let AiGatewayModelsPage = () => (
   <GatewayContentLayout>
     <PageHeader
       title="Model Catalog"
-      description="Every model the gateway can route to, with prices, limits and capabilities. Call any of them by slug on any of the gateway’s APIs."
+      description="Browse and call any model in the catalog."
     />
 
     <NoProviderCallout />

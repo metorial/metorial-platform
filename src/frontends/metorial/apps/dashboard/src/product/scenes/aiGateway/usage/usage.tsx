@@ -1,7 +1,6 @@
 import { PageHeader } from '@metorial/layout';
 import { Button, Flex } from '@metorial/ui';
 import { RiDownload2Line } from '@remixicon/react';
-import React from 'react';
 import { useGatewayAccess } from '../common/access';
 import { GatewayFilterBar } from '../common/filter/filterBar';
 import { useGatewayFilterParams } from '../common/filter/params';
@@ -46,7 +45,7 @@ export let AiGatewayUsage = () => {
     <GatewayContentLayout>
       <PageHeader
         title="Usage"
-        description="Requests, tokens, spend and latency across the gateway. Filter by token, consumer, model or virtual model."
+        description="Requests, tokens, spend and latency across the gateway. Filter by token, consumer or model."
         actions={
           access.exports ? (
             <Button

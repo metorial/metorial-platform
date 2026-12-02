@@ -166,7 +166,13 @@ export let useGatewayModelOptions = (
 
   let models = aiGatewayModelsLoader.use(
     instanceId
-      ? { instanceId, search: lookup ? undefined : search, limit: lookup ? 100 : searchLimit }
+      ? {
+          instanceId,
+          search: lookup ? undefined : search,
+          limit: lookup ? 100 : searchLimit,
+          orderBy: 'recommended',
+          order: 'desc'
+        }
       : null
   );
   let slugsKey = opts.slugs?.join(',');

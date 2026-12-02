@@ -225,6 +225,7 @@ let BreakdownTable = ({
     return (
       <>
         <Table
+          transparentHeader
           headers={['Name', 'Requests', 'Tokens', 'Spend', 'Share', 'Error Rate', 'Duration']}
           data={[
             ...rows.map(row => {

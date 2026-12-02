@@ -111,16 +111,16 @@ let TimingRoot = styled.div`
   gap: 6px;
 `;
 
-let Markers = styled.div`
+let Markers = styled.div<{ $rows: number }>`
   position: relative;
-  height: 16px;
+  height: ${({ $rows }) => $rows * 16}px;
   font-size: 11px;
   color: ${theme.colors.gray600};
 `;
 
-let Marker = styled.span<{ $at: number }>`
+let Marker = styled.span<{ $at: number; $row: number }>`
   position: absolute;
-  top: 0;
+  top: ${({ $row }) => $row * 16}px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   ${({ $at }) =>
@@ -303,6 +303,10 @@ export let RequestTiming = ({ log }: { log: AiGatewayInferenceLog }) => {
 
   let total = breakdown.segments.reduce((sum, segment) => sum + segment.ms, 0);
   let at = (ms: number) => (total > 0 ? Math.min(Math.max(ms / total, 0), 1) : 0);
+  let markersOverlap =
+    breakdown.offsets.upstreamMs !== null &&
+    breakdown.offsets.firstTokenMs !== null &&
+    at(breakdown.offsets.firstTokenMs) - at(breakdown.offsets.upstreamMs) < 0.3;
 
   return (
     <TimingRoot>
@@ -316,14 +320,14 @@ export let RequestTiming = ({ log }: { log: AiGatewayInferenceLog }) => {
         ))}
       </Track>
 
-      <Markers>
+      <Markers $rows={markersOverlap ? 2 : 1}>
         {breakdown.offsets.upstreamMs !== null ? (
-          <Marker $at={at(breakdown.offsets.upstreamMs)}>
+          <Marker $at={at(breakdown.offsets.upstreamMs)} $row={0}>
             Sent +{formatDurationMs(breakdown.offsets.upstreamMs)}
           </Marker>
         ) : null}
         {breakdown.offsets.firstTokenMs !== null ? (
-          <Marker $at={at(breakdown.offsets.firstTokenMs)}>
+          <Marker $at={at(breakdown.offsets.firstTokenMs)} $row={markersOverlap ? 1 : 0}>
             First token +{formatDurationMs(breakdown.offsets.firstTokenMs)}
           </Marker>
         ) : null}
@@ -491,10 +495,11 @@ export let RequestGuardrails = ({
   <>
     {guardrails.matches.length ? (
       <Table
+        transparentHeader
         headers={['Check', 'Type', 'Direction', 'Action', 'Matches']}
         data={guardrails.matches.map(match => [
           guardrailCheckLabels[match.check] ?? match.check,
-          <Mono key="type">{match.type}</Mono>,
+          match.type,
           match.direction == 'input' ? 'Prompt' : 'Response',
           guardrailActionLabels[match.action] ?? match.action,
           String(match.count)
@@ -503,10 +508,6 @@ export let RequestGuardrails = ({
     ) : (
       <Muted>No matches.</Muted>
     )}
-    <Note>
-      {guardrails.truncated ? 'Only the first matches are listed. ' : ''}Matched values are
-      never stored.
-    </Note>
   </>
 );
 
