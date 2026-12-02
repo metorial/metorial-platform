@@ -1,51 +1,124 @@
-import { Button, getFieldFontSize, theme, toast } from '@metorial/ui';
-import { RiCloseLine, RiImageAddLine, RiSendPlane2Line, RiStopFill } from '@remixicon/react';
+import { floatingSurface, getFieldFontSize, theme, toast, Tooltip } from '@metorial/ui';
+import { RiArrowUpLine, RiCloseLine, RiImageAddLine, RiStopFill } from '@remixicon/react';
 import React, { useRef } from 'react';
 import TextareaAutosize from 'react-textarea-autosize';
 import styled from 'styled-components';
 import { generateMessageId } from './messages';
 import { maxPlaygroundImageBytes, type PlaygroundImage } from './request';
 
-let Wrapper = styled.div`
+let Dock = styled.div<{ $framed: boolean }>`
+  flex-shrink: 0;
+  padding: ${p => (p.$framed ? '0 12px 12px' : '0')};
+  background: ${theme.colors.background};
+`;
+
+let Card = styled.div<{ $disabled: boolean }>`
+  ${floatingSurface};
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px;
-  border-top: 1px solid ${theme.colors.gray400};
-  background: ${theme.colors.background};
+  padding: 10px 10px 8px 14px;
+  border-radius: 16px;
+  transition: border-color 0.15s ease;
+
+  &:focus-within {
+    border-color: ${theme.colors.gray500};
+  }
+
+  ${p => (p.$disabled ? `background: ${theme.colors.gray100};` : '')}
 `;
 
 let Row = styled.div`
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+`;
+
+let Spacer = styled.div`
+  flex: 1;
 `;
 
 let Field = styled(TextareaAutosize)`
-  flex: 1;
+  width: 100%;
   min-width: 0;
   resize: none;
-  padding: 8px 12px;
-  border: 1px solid ${theme.colors.gray400};
-  border-radius: 10px;
-  background: ${theme.colors.background};
+  padding: 4px 0;
+  border: none;
+  background: transparent;
   color: ${theme.colors.foreground};
   font: inherit;
   font-size: ${getFieldFontSize('3')};
-  line-height: 1.45;
+  line-height: 1.5;
   outline: none;
-
-  &:focus {
-    border-color: ${theme.colors.gray600};
-  }
 
   &:disabled {
     cursor: not-allowed;
-    background: ${theme.colors.gray100};
   }
 
   &::placeholder {
     color: ${theme.colors.gray600};
+  }
+`;
+
+let IconAction = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: ${theme.colors.gray700};
+  cursor: pointer;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover:not(:disabled) {
+    background: ${theme.colors.gray200};
+    color: ${theme.colors.gray900};
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+`;
+
+let SendButton = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: ${theme.colors.gray900};
+  color: ${theme.colors.white900};
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    opacity 0.15s ease;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover:not(:disabled) {
+    background: ${theme.colors.black900};
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    background: ${theme.colors.gray450};
   }
 `;
 
@@ -117,7 +190,8 @@ export let ChatComposer = ({
   allowImages,
   images,
   onImagesChange,
-  extra
+  extra,
+  framed = true
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -130,6 +204,7 @@ export let ChatComposer = ({
   images?: PlaygroundImage[];
   onImagesChange?: (images: PlaygroundImage[]) => void;
   extra?: React.ReactNode;
+  framed?: boolean;
 }) => {
   let fileInput = useRef<HTMLInputElement | null>(null);
   let attached = images ?? [];
@@ -147,59 +222,31 @@ export let ChatComposer = ({
   };
 
   return (
-    <Wrapper>
-      {attached.length > 0 && (
-        <Attachments>
-          {attached.map(image => (
-            <Attachment key={image.id}>
-              <img src={image.dataUrl} alt={image.name} />
-              <button
-                type="button"
-                aria-label={`Remove ${image.name}`}
-                onClick={() =>
-                  onImagesChange?.(attached.filter(entry => entry.id != image.id))
-                }
-              >
-                <RiCloseLine />
-              </button>
-            </Attachment>
-          ))}
-        </Attachments>
-      )}
-
-      <Row>
-        {allowImages && (
-          <>
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              onChange={event => {
-                addFiles(event.target.files);
-                event.target.value = '';
-              }}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="3"
-              iconLeft={<RiImageAddLine />}
-              aria-label="Attach Image"
-              title="Attach Image"
-              disabled={disabled || isStreaming}
-              onClick={() => fileInput.current?.click()}
-            />
-          </>
+    <Dock $framed={framed}>
+      <Card $disabled={!!disabled}>
+        {attached.length > 0 && (
+          <Attachments>
+            {attached.map(image => (
+              <Attachment key={image.id}>
+                <img src={image.dataUrl} alt={image.name} />
+                <button
+                  type="button"
+                  aria-label={`Remove ${image.name}`}
+                  onClick={() =>
+                    onImagesChange?.(attached.filter(entry => entry.id != image.id))
+                  }
+                >
+                  <RiCloseLine />
+                </button>
+              </Attachment>
+            ))}
+          </Attachments>
         )}
-
-        {extra}
 
         <Field
           value={value}
           minRows={1}
-          maxRows={8}
+          maxRows={10}
           placeholder={placeholder}
           disabled={disabled}
           onChange={event => onChange(event.target.value)}
@@ -211,28 +258,50 @@ export let ChatComposer = ({
           }}
         />
 
-        {isStreaming ? (
-          <Button
-            type="button"
-            size="3"
-            variant="outline"
-            iconLeft={<RiStopFill />}
-            onClick={onStop}
-          >
-            Stop
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            size="3"
-            iconLeft={<RiSendPlane2Line />}
-            disabled={!canSend}
-            onClick={onSend}
-          >
-            Send
-          </Button>
-        )}
-      </Row>
-    </Wrapper>
+        <Row>
+          {allowImages && (
+            <>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                onChange={event => {
+                  addFiles(event.target.files);
+                  event.target.value = '';
+                }}
+              />
+              <Tooltip content="Attach Image">
+                <IconAction
+                  type="button"
+                  aria-label="Attach Image"
+                  disabled={disabled || isStreaming}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  <RiImageAddLine />
+                </IconAction>
+              </Tooltip>
+            </>
+          )}
+
+          {extra}
+
+          <Spacer />
+
+          {isStreaming ? (
+            <Tooltip content="Stop">
+              <SendButton type="button" aria-label="Stop" onClick={onStop}>
+                <RiStopFill />
+              </SendButton>
+            </Tooltip>
+          ) : (
+            <SendButton type="button" aria-label="Send" disabled={!canSend} onClick={onSend}>
+              <RiArrowUpLine />
+            </SendButton>
+          )}
+        </Row>
+      </Card>
+    </Dock>
   );
 };

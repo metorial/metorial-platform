@@ -1,36 +1,40 @@
-import { useAiGatewayInferenceLog, useTestAiGatewayVirtualModel } from '@metorial/state';
 import {
-  Badge,
+  useAiGatewayInferenceLog,
+  useAiGatewayVirtualModelVersions,
+  useTestAiGatewayVirtualModel
+} from '@metorial/state';
+import {
   Button,
   Callout,
   Checkbox,
+  Combobox,
   Flex,
-  Input,
-  OptionToggle,
+  FloatingPopover,
+  FloatingPopoverBody,
   Select,
   Switch,
   Text
 } from '@metorial/ui';
-import { Box } from '@metorial/ui-product';
 import {
   RiChat1Line,
-  RiCodeSSlashLine,
   RiDeleteBinLine,
-  RiFlowChart,
+  RiEqualizerLine,
   RiGitMergeLine,
   RiImageLine,
   RiToolsLine
 } from '@remixicon/react';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
-import { RequestPanel } from '../requests/requestPanel';
-import { RouteTrace } from '../requests/routeTrace';
+import { formatRelativeTime } from '../../../lib/formatDate';
 import { useGatewayAccess } from '../common/access';
 import { GatewayNotExposedCallout } from '../common/endpointCopy';
 import { useGatewayLinks, useOpenRequest, useRequestPanelParam } from '../common/links';
 import { ModelChip } from '../common/modelChip';
+import { RequestPanel } from '../requests/requestPanel';
+import { RouteTrace } from '../requests/routeTrace';
 import type { DefinitionInput, VirtualModel } from '../virtualModels/definition';
+import { toDefinitionInput, toDraft } from '../virtualModels/definition';
 import { useVirtualModelDraft } from '../virtualModels/draft';
 import { PlaygroundBlockerCallout, usePlaygroundAvailability } from './availability';
 import { ChatComposer } from './composer';
@@ -51,7 +55,6 @@ import {
   type ChatSuggestion
 } from './thread';
 import { useChatThread } from './useChatThread';
-import { showPlaygroundCode } from './viewCode';
 import {
   getSignalChoices,
   sampleImageDataUrl,
@@ -59,8 +62,6 @@ import {
   toForcedSignals,
   type VirtualModelTestResult
 } from './vmTestHelpers';
-
-type TestVersion = 'draft' | 'live';
 
 type RoutedReply = {
   result: VirtualModelTestResult;
@@ -93,29 +94,32 @@ let sampleImage: PlaygroundImage = {
   dataUrl: sampleImageDataUrl
 };
 
-let Layout = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 20px;
-  align-items: start;
-
-  @media (max-width: 1000px) {
-    grid-template-columns: minmax(0, 1fr);
-  }
+let Root = styled.div`
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 `;
 
-let Settings = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
+let Frame = styled(ChatFrame)`
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
 `;
 
 let Notices = styled.div`
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-bottom: 16px;
+  padding: 12px 16px 0;
+`;
+
+let OptionsBody = styled(FloatingPopoverBody)`
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 `;
 
 export let VirtualModelTestScene = ({
@@ -134,7 +138,10 @@ export let VirtualModelTestScene = ({
   let [searchParams, setSearchParams] = useSearchParams();
   let fromParam = searchParams.get('from');
 
-  let [version, setVersion] = useState<TestVersion>(draft.isDirty ? 'draft' : 'live');
+  let liveVersion = draft.liveVersion;
+  let [selectedVersion, setSelectedVersion] = useState<string>(
+    draft.isDirty ? 'draft' : (liveVersion?.id ?? 'draft')
+  );
   let [forced, setForced] = useState<Record<string, string>>({});
   let [hasImage, setHasImage] = useState(false);
   let [hasTools, setHasTools] = useState(false);
@@ -148,10 +155,41 @@ export let VirtualModelTestScene = ({
   let [requestId, setRequestId] = useRequestPanelParam();
   let openRequest = useOpenRequest({ hostsPanel: true });
 
-  let activeVersion: TestVersion = version == 'draft' && draft.isDirty ? 'draft' : 'live';
-  let definition = activeVersion == 'draft' ? draft.definitionInput : draft.liveInput;
-  let liveVersion = draft.liveVersion;
-  let versionLabel = activeVersion == 'draft' ? 'Draft' : `v${liveVersion?.number ?? '?'}`;
+  let versions = useAiGatewayVirtualModelVersions(instanceId, virtualModel.id, {
+    order: 'desc',
+    limit: 50
+  });
+
+  let pastVersion =
+    selectedVersion != 'draft' && selectedVersion != liveVersion?.id
+      ? versions.data?.items.find(item => item.id == selectedVersion)
+      : undefined;
+
+  let activeVersion: 'draft' | 'live' | 'past' =
+    selectedVersion == 'draft' && draft.isDirty ? 'draft' : pastVersion ? 'past' : 'live';
+  let usesDefinition = activeVersion != 'live';
+  let definition = useMemo(
+    () =>
+      activeVersion == 'draft'
+        ? draft.definitionInput
+        : pastVersion
+          ? toDefinitionInput(toDraft(pastVersion.definition))
+          : draft.liveInput,
+    [activeVersion, draft.definitionInput, draft.liveInput, pastVersion]
+  );
+  let versionLabel =
+    activeVersion == 'draft' ? 'Draft' : `v${(pastVersion ?? liveVersion)?.number ?? '?'}`;
+
+  let versionItems = [
+    ...(draft.isDirty
+      ? [{ id: 'draft', label: 'Draft', description: 'Unsaved changes from the canvas' }]
+      : []),
+    ...(versions.data?.items ?? []).map(item => ({
+      id: item.id,
+      label: `v${item.number}`,
+      description: item.id == liveVersion?.id ? 'Live' : formatRelativeTime(item.createdAt)
+    }))
+  ];
 
   let signals = definition.decision ? Object.entries(definition.signals ?? {}) : [];
   let forcedSignals = useMemo(
@@ -168,7 +206,7 @@ export let VirtualModelTestScene = ({
   let sessionParams = useMemo<PlaygroundSessionParams>(
     () => ({
       virtualModelId: virtualModel.id,
-      ...(activeVersion == 'draft'
+      ...(usesDefinition
         ? { draftDefinition: definition as PlaygroundSessionParams['draftDefinition'] }
         : liveVersion
           ? { versionId: liveVersion.id }
@@ -176,13 +214,14 @@ export let VirtualModelTestScene = ({
       ...(forcedSignals ? { forcedSignals } : {}),
       ...(metadata ? { metadata } : {})
     }),
-    [virtualModel.id, activeVersion, definition, liveVersion?.id, forcedSignals, metadata]
+    [virtualModel.id, usesDefinition, definition, liveVersion?.id, forcedSignals, metadata]
   );
 
   let session = usePlaygroundSession(instanceId, sessionParams);
 
   useEffect(() => {
-    if (!draft.isDirty && version == 'draft') setVersion('live');
+    if (!draft.isDirty && selectedVersion == 'draft' && liveVersion)
+      setSelectedVersion(liveVersion.id);
   }, [draft.isDirty]);
 
   let fromLog = useAiGatewayInferenceLog(access.canReadLogs ? instanceId : null, fromParam, {
@@ -250,7 +289,7 @@ export let VirtualModelTestScene = ({
     let [result, error] = await test.mutate({
       instanceId,
       virtualModelId: virtualModel.id,
-      ...(activeVersion == 'draft'
+      ...(usesDefinition
         ? {
             definition: routedDefinition as NonNullable<
               Parameters<typeof test.mutate>[0]['definition']
@@ -332,31 +371,81 @@ export let VirtualModelTestScene = ({
     setNotice(null);
   };
 
-  let viewCode = () =>
-    showPlaygroundCode({
-      model: virtualModel.slug,
-      metadata,
-      inferenceUrl: availability.inferenceUrl,
-      body: buildChatBody({
-        model: virtualModel.slug,
-        turns: [
-          ...toTurns(thread.messages),
-          {
-            role: 'user',
-            text: text.trim() || 'Hello!',
-            images: hasImage ? [sampleImage] : []
-          }
-        ],
-        tools: hasTools ? [stubTool] : undefined
-      })
-    });
-
   let lastReplyId = [...thread.messages]
     .reverse()
     .find(message => message.role == 'assistant')?.id;
 
+  let options = (
+    <OptionsBody>
+      <Combobox
+        label="Version"
+        size="2"
+        items={versionItems}
+        value={activeVersion == 'draft' ? 'draft' : (pastVersion ?? liveVersion)?.id}
+        valueLabel={versionLabel}
+        onChange={value => value && setSelectedVersion(value)}
+      />
+
+      {signals.length > 0 && definition.decision && (
+        <Flex direction="column" gap={10}>
+          {signals.map(([name, signal]) => (
+            <Select
+              key={name}
+              label={`Signal: ${name}`}
+              size="2"
+              value={forced[name] || 'auto'}
+              onChange={value =>
+                setForced(current => ({ ...current, [name]: value == 'auto' ? '' : value }))
+              }
+              items={[
+                { id: 'auto', label: `Decided by ${definition.decision!.model}` },
+                ...getSignalChoices(signal).map(choice => ({ id: choice, label: choice }))
+              ]}
+            />
+          ))}
+        </Flex>
+      )}
+
+      <Flex gap={14} wrap="wrap">
+        <Checkbox
+          label="Has Image"
+          checked={hasImage}
+          onCheckedChange={value => setHasImage(!!value)}
+        />
+        <Checkbox
+          label="Has Tools"
+          checked={hasTools}
+          onCheckedChange={value => setHasTools(!!value)}
+        />
+      </Flex>
+
+      {/* <Input
+        label="Session ID"
+        description={`Sent as metadata.${metadataKey}.`}
+        size="2"
+        value={sessionId}
+        placeholder="sess_123"
+        onChange={event => setSessionId(event.target.value)}
+      /> */}
+
+      <div>
+        <Switch
+          label="Generate Response"
+          checked={generate}
+          disabled={isBusy}
+          onCheckedChange={value => setGenerate(!!value)}
+        />
+        <Text size="1" color="gray600" style={{ marginTop: 6 }}>
+          {generate
+            ? 'Calls the routed model through the gateway. Billed like any request.'
+            : "Routing only. The model isn't called; only the decision model is billed when rules read signals."}
+        </Text>
+      </div>
+    </OptionsBody>
+  );
+
   return (
-    <>
+    <Root>
       {(availability.blocker || (generate && sessionBlocked) || !liveVersion || notice) && (
         <Notices>
           {!liveVersion ? (
@@ -383,198 +472,105 @@ export let VirtualModelTestScene = ({
         </Notices>
       )}
 
-      <Layout>
-        <ChatFrame>
-          <ChatHeaderBar>
-            <ChatHeaderGroup>
-              <ModelChip slug={virtualModel.slug} virtualModel link={false} />
-              {activeVersion == 'draft' ? (
-                <Badge size="1" color="orange">
-                  Draft
-                </Badge>
-              ) : (
-                <Badge size="1" color="green">
-                  {versionLabel}
-                </Badge>
-              )}
-            </ChatHeaderGroup>
+      <Frame>
+        <ChatHeaderBar>
+          <ChatHeaderGroup>
+            <ModelChip slug={virtualModel.slug} virtualModel link={false} />
+          </ChatHeaderGroup>
 
-            <ChatHeaderGroup>
-              <Link to={links.virtualModelHref(virtualModel.id, 'definition')}>
-                <Button as="span" size="1" variant="ghost" iconLeft={<RiFlowChart />}>
-                  Edit Rules
+          <ChatHeaderGroup>
+            <FloatingPopover
+              align="end"
+              width={340}
+              title="Test Options"
+              description="Choose what to test and how the request looks."
+              trigger={
+                <Button
+                  type="button"
+                  size="1"
+                  variant="outline"
+                  iconLeft={<RiEqualizerLine />}
+                >
+                  Options
                 </Button>
-              </Link>
-              <Button
-                type="button"
-                size="1"
-                variant="ghost"
-                iconLeft={<RiDeleteBinLine />}
-                disabled={!thread.messages.length}
-                onClick={clear}
-              >
-                Clear
-              </Button>
-            </ChatHeaderGroup>
-          </ChatHeaderBar>
-
-          <ChatMessages
-            messages={thread.messages}
-            empty={
-              <ChatEmptyState
-                icon={<RiGitMergeLine />}
-                title={`Chat with ${virtualModel.slug}`}
-                description="Every reply shows which rule and model handled it, so you can check your routing before apps depend on it."
-                suggestions={suggestions}
-                disabled={blocked}
-                onSuggestion={suggestion => {
-                  let preset = suggestions.find(entry => entry.id == suggestion.id);
-                  send({
-                    text: suggestion.text,
-                    images: !!preset?.images,
-                    tools: !!preset?.tools
-                  });
-                }}
-              />
-            }
-            renderReply={message => {
-              let routed = routes[message.id];
-
-              if (routed) {
-                return (
-                  <TestRouteCard
-                    result={routed.result}
-                    definition={routed.definition}
-                    versionLabel={routed.versionLabel}
-                    defaultOpen={message.id == lastReplyId}
-                  />
-                );
               }
+            >
+              {options}
+            </FloatingPopover>
+            <Button
+              type="button"
+              size="1"
+              variant="ghost"
+              iconLeft={<RiDeleteBinLine />}
+              disabled={!thread.messages.length}
+              onClick={clear}
+            >
+              Clear
+            </Button>
+          </ChatHeaderGroup>
+        </ChatHeaderBar>
 
+        <ChatMessages
+          messages={thread.messages}
+          empty={
+            <ChatEmptyState
+              icon={<RiGitMergeLine />}
+              title={`Chat with ${virtualModel.slug}`}
+              description="Every reply shows which rule and model handled it, so you can check your routing before apps depend on it."
+              suggestions={suggestions}
+              disabled={blocked}
+              onSuggestion={suggestion => {
+                let preset = suggestions.find(entry => entry.id == suggestion.id);
+                send({
+                  text: suggestion.text,
+                  images: !!preset?.images,
+                  tools: !!preset?.tools
+                });
+              }}
+            />
+          }
+          renderReply={message => {
+            let routed = routes[message.id];
+
+            if (routed) {
               return (
-                <AssistantReply
-                  message={message}
-                  footer={
-                    <ReplyMeta
-                      instanceId={instanceId}
-                      message={message}
-                      canReadLogs={access.canReadLogs}
-                      onViewRequest={openRequest}
-                      renderLog={log => <RouteTrace log={log} />}
-                    />
-                  }
+                <TestRouteCard
+                  result={routed.result}
+                  definition={routed.definition}
+                  versionLabel={routed.versionLabel}
+                  defaultOpen={message.id == lastReplyId}
                 />
               );
-            }}
-          />
+            }
 
-          <ChatComposer
-            value={text}
-            onChange={setText}
-            onSend={() => send()}
-            onStop={thread.stop}
-            isStreaming={thread.isStreaming && !test.isLoading}
-            disabled={blocked || test.isLoading}
-            placeholder={`Send a message to ${virtualModel.slug}…`}
-          />
-        </ChatFrame>
-
-        <Settings>
-          <Box title="Version">
-            <Flex direction="column" gap={8}>
-              <OptionToggle
-                fullWidth
-                ariaLabel="Version"
-                value={activeVersion}
-                onChange={value => setVersion(value as TestVersion)}
-                items={[
-                  ...(draft.isDirty ? [{ id: 'draft', label: 'Draft' }] : []),
-                  { id: 'live', label: `Live v${liveVersion?.number ?? '?'}` }
-                ]}
-              />
-              <Text size="1" color="gray600">
-                {activeVersion == 'draft'
-                  ? 'Includes unsaved edits from the Definition tab.'
-                  : 'What apps get right now.'}
-              </Text>
-            </Flex>
-          </Box>
-
-          {signals.length > 0 && definition.decision && (
-            <Box title="Signals" description="Force a value to test a specific rule.">
-              <Flex direction="column" gap={10}>
-                {signals.map(([name, signal]) => (
-                  <Select
-                    key={name}
-                    label={name}
-                    size="2"
-                    value={forced[name] ?? ''}
-                    onChange={value => setForced(current => ({ ...current, [name]: value }))}
-                    items={[
-                      { id: '', label: `Decided by ${definition.decision!.model}` },
-                      ...getSignalChoices(signal).map(choice => ({
-                        id: choice,
-                        label: choice
-                      }))
-                    ]}
+            return (
+              <AssistantReply
+                message={message}
+                footer={
+                  <ReplyMeta
+                    instanceId={instanceId}
+                    message={message}
+                    canReadLogs={access.canReadLogs}
+                    onViewRequest={openRequest}
+                    renderLog={log => <RouteTrace log={log} />}
                   />
-                ))}
-              </Flex>
-            </Box>
-          )}
-
-          <Box title="Request">
-            <Flex direction="column" gap={12}>
-              <Flex gap={14} wrap="wrap">
-                <Checkbox
-                  label="Has Image"
-                  checked={hasImage}
-                  onCheckedChange={value => setHasImage(!!value)}
-                />
-                <Checkbox
-                  label="Has Tools"
-                  checked={hasTools}
-                  onCheckedChange={value => setHasTools(!!value)}
-                />
-              </Flex>
-
-              <Input
-                label="Session ID"
-                description={`Sent as metadata.${metadataKey}.`}
-                size="2"
-                value={sessionId}
-                placeholder="sess_123"
-                onChange={event => setSessionId(event.target.value)}
+                }
               />
+            );
+          }}
+        />
 
-              <div>
-                <Switch
-                  label="Generate Response"
-                  checked={generate}
-                  disabled={isBusy}
-                  onCheckedChange={value => setGenerate(!!value)}
-                />
-                <Text size="1" color="gray600" style={{ marginTop: 6 }}>
-                  {generate
-                    ? 'Calls the routed model through the gateway. Billed like any request.'
-                    : "Routing only. The model isn't called; only the decision model is billed when rules read signals."}
-                </Text>
-              </div>
-            </Flex>
-          </Box>
-
-          <Button
-            type="button"
-            variant="outline"
-            iconLeft={<RiCodeSSlashLine />}
-            onClick={viewCode}
-          >
-            View Code
-          </Button>
-        </Settings>
-      </Layout>
-
+        <ChatComposer
+          value={text}
+          onChange={setText}
+          onSend={() => send()}
+          onStop={thread.stop}
+          isStreaming={thread.isStreaming && !test.isLoading}
+          disabled={blocked || test.isLoading}
+          placeholder={`Send a message to ${virtualModel.slug}…`}
+        />
+      </Frame>
       <RequestPanel inferenceLogId={requestId} onClose={() => setRequestId(null)} />
-    </>
+    </Root>
   );
 };

@@ -1,9 +1,5 @@
 import { normalizeRestoredMessages, type PlaygroundMessage } from './messages';
-import {
-  defaultPlaygroundParams,
-  type PlaygroundCacheMode,
-  type PlaygroundParams
-} from './request';
+import { defaultPlaygroundParams, type PlaygroundParams } from './request';
 
 let storageVersion = 1;
 
@@ -13,12 +9,15 @@ export type PlaygroundPaneState = {
   messages: PlaygroundMessage[];
 };
 
+export type PlaygroundBoxId = 'model' | 'systemPrompt' | 'parameters';
+
+let playgroundBoxIds: PlaygroundBoxId[] = ['model', 'systemPrompt', 'parameters'];
+
 export type PlaygroundState = {
   compare: boolean;
   activePane: number;
   systemPrompt: string;
-  metadata: { key: string; value: string }[];
-  cache: PlaygroundCacheMode;
+  collapsed: PlaygroundBoxId[];
   panes: PlaygroundPaneState[];
 };
 
@@ -32,8 +31,7 @@ export let createPlaygroundState = (): PlaygroundState => ({
   compare: false,
   activePane: 0,
   systemPrompt: '',
-  metadata: [],
-  cache: 'default',
+  collapsed: [],
   panes: [createPaneState(), createPaneState()]
 });
 
@@ -80,13 +78,9 @@ export let parsePlaygroundState = (raw: string | null): PlaygroundState | null =
     compare: value.compare === true,
     activePane: value.activePane === 1 ? 1 : 0,
     systemPrompt: typeof value.systemPrompt == 'string' ? value.systemPrompt : '',
-    metadata: Array.isArray(value.metadata)
-      ? value.metadata.filter(
-          (entry: unknown): entry is { key: string; value: string } =>
-            isObject(entry) && typeof entry.key == 'string' && typeof entry.value == 'string'
-        )
+    collapsed: Array.isArray(value.collapsed)
+      ? playgroundBoxIds.filter(id => value.collapsed.includes(id))
       : [],
-    cache: value.cache == 'skip' || value.cache == 'refresh' ? value.cache : 'default',
     panes: [panes[0] ?? base.panes[0], panes[1] ?? base.panes[1]]
   };
 };

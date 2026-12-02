@@ -1,6 +1,6 @@
 import type { DashboardInstanceAiGatewayInferenceLogsGetOutput } from '@metorial/dashboard-sdk';
-import { Badge, Button, Tooltip } from '@metorial/ui';
-import { RiFileList3Line } from '@remixicon/react';
+import { Badge, Button, Tooltip, useCopy } from '@metorial/ui';
+import { RiCheckLine, RiFileCopyLine, RiFileList3Line } from '@remixicon/react';
 import React from 'react';
 import { formatDurationMs, formatTokens, formatUsd } from '../common/format';
 import { ModelChip } from '../common/modelChip';
@@ -38,10 +38,12 @@ let MetaContent = ({
   let inputTokens = log?.usage?.input.total ?? message.usage?.inputTokens;
   let outputTokens = log?.usage?.output.total ?? message.usage?.outputTokens;
   let cached = log?.cache?.hit ?? message.cache?.status == 'hit';
+  let showServedModel = !!servedModel && servedModel != message.requestedModel;
+  let { copied, copy } = useCopy(message.text);
 
   return (
     <ReplyMetaRow>
-      {servedModel && <ModelChip slug={servedModel} link={false} />}
+      {showServedModel && <ModelChip slug={servedModel!} link={false} logoSize={20} />}
       {provider && (
         <Tooltip content={`Served by ${provider}`}>
           <ProviderLogo provider={provider} />
@@ -63,6 +65,17 @@ let MetaContent = ({
         </Badge>
       )}
       {logGaveUp && <span>Details will appear in Requests shortly</span>}
+      {message.text && (
+        <Button
+          type="button"
+          size="1"
+          variant="ghost"
+          iconLeft={copied ? <RiCheckLine /> : <RiFileCopyLine />}
+          onClick={() => copy()}
+        >
+          Copy
+        </Button>
+      )}
       {message.requestId && onViewRequest && !logGaveUp && (
         <Button
           type="button"
@@ -132,7 +145,7 @@ export let ReplyMeta = ({
     );
   }
 
-  if (!message.servedModel && !message.usage) return null;
+  if (!message.servedModel && !message.usage && !message.text) return null;
 
   return (
     <MetaContent message={message} onViewRequest={canReadLogs ? onViewRequest : undefined} />

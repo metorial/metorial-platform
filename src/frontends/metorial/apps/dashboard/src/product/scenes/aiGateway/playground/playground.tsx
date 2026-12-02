@@ -2,26 +2,24 @@ import { useAiGatewayInferenceLog } from '@metorial/state';
 import {
   Button,
   Callout,
-  Flex,
+  FloatingPopover,
   Input,
-  KeyValueInput,
   OptionToggle,
-  Select,
   Text,
   theme
 } from '@metorial/ui';
-import { Box } from '@metorial/ui-product';
 import {
+  RiAddLine,
   RiChat3Line,
-  RiCodeSSlashLine,
-  RiDeleteBinLine,
-  RiLayoutColumnLine,
+  RiChatNewLine,
+  RiCloseLine,
+  RiEqualizer2Line,
   RiLightbulbLine,
   RiMailLine,
-  RiTableLine,
-  RiQuillPenLine
+  RiQuillPenLine,
+  RiTableLine
 } from '@remixicon/react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { RequestPanel } from '../requests/requestPanel';
@@ -30,50 +28,47 @@ import { gatewayDefaultModel } from '../common/codeTabs';
 import { GatewayNotExposedCallout } from '../common/endpointCopy';
 import { useGatewayVirtualModelOptions } from '../common/entityOptions';
 import { useOpenRequest, useRequestPanelParam } from '../common/links';
-import { ModelChip } from '../common/modelChip';
+import { LabLogo, VirtualModelIcon } from '../common/logos';
+import { labSlugFromModel, ModelChip } from '../common/modelChip';
 import { ModelPicker } from '../common/pickers';
+import { GatewayStatusBanner } from '../common/statusBanner';
 import { PlaygroundBlockerCallout, usePlaygroundAvailability } from './availability';
 import { ChatComposer } from './composer';
-import { fromTurns, toTurns } from './messages';
-import { ParameterFields, useModelCapabilities } from './parameters';
+import {
+  FloatingBox,
+  FloatingColumn,
+  FloatingStack,
+  PlaygroundBand,
+  PlaygroundCanvas,
+  PlaygroundColumn,
+  PlaygroundFooterNote,
+  PlaygroundNotices,
+  PlaygroundRoot,
+  PlaygroundTitle,
+  PlaygroundTopBar,
+  useIsCompact
+} from './layout';
+import { fromTurns } from './messages';
+import type { PlaygroundAssistantMessage } from './messages';
+import { ParameterFields, summarizeParams, useModelCapabilities } from './parameters';
 import { fromReplayBody } from './replay';
 import { ReplyMeta } from './replyMeta';
-import {
-  buildChatBody,
-  type PlaygroundCacheMode,
-  type PlaygroundImage,
-  type PlaygroundTurn,
-  toMetadata
-} from './request';
+import type { PlaygroundImage } from './request';
 import { usePlaygroundSession } from './session';
 import {
   createPlaygroundState,
   loadPlaygroundState,
+  type PlaygroundBoxId,
   type PlaygroundPaneState,
   savePlaygroundState,
   type PlaygroundState
 } from './storage';
-import {
-  AssistantReply,
-  ChatEmptyState,
-  ChatFrame,
-  ChatHeaderBar,
-  ChatHeaderGroup,
-  ChatMessages,
-  type ChatSuggestion
-} from './thread';
+import { AssistantReply, ChatEmptyState, ChatMessages, type ChatSuggestion } from './thread';
 import { useChatThread } from './useChatThread';
-import { showPlaygroundCode } from './viewCode';
 
 let persistDelayMs = 400;
 
 let paneLabels = ['Model A', 'Model B'];
-
-let cacheItems: { id: PlaygroundCacheMode; label: string }[] = [
-  { id: 'default', label: 'Default' },
-  { id: 'skip', label: 'Skip Cache' },
-  { id: 'refresh', label: 'Refresh Cache' }
-];
 
 let suggestions: ChatSuggestion[] = [
   {
@@ -102,39 +97,53 @@ type PaneSettings = Omit<PlaygroundPaneState, 'messages'>;
 
 type PlaygroundSettings = Omit<PlaygroundState, 'panes'> & { panes: PaneSettings[] };
 
-let Layout = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 20px;
-  align-items: start;
+let PlaygroundMain = styled.div`
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+`;
 
-  @media (max-width: 1000px) {
-    grid-template-columns: minmax(0, 1fr);
+let ModelRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  > :nth-child(2) {
+    flex: 1;
+    min-width: 0;
   }
 `;
 
-let Settings = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
+let ModelRowLabel = styled.span`
+  flex: 0 0 auto;
+  width: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: ${theme.colors.gray650};
+  text-align: center;
 `;
 
-let Panes = styled.div<{ $compare: boolean }>`
+let Panes = styled.div`
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: ${p => (p.$compare ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)')};
+  display: flex;
 `;
 
 let Pane = styled.div`
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
 
+  &:last-child {
+    --scroll-reserve: var(--playground-reserve, 0px);
+    flex-basis: var(--scroll-reserve);
+  }
+
   & + & {
-    border-left: 1px solid ${theme.colors.gray400};
+    border-left: 1px solid ${theme.colors.gray300};
   }
 `;
 
@@ -143,17 +152,12 @@ let PaneHeader = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 38px;
-  padding: 6px 12px;
-  border-bottom: 1px solid ${theme.colors.gray300};
-  background: ${theme.colors.background};
-`;
+  min-height: 36px;
+  padding: 0 24px 6px;
 
-let Notices = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
+  ${Pane}:last-child > & {
+    padding-right: calc(24px + var(--scroll-reserve, 0px));
+  }
 `;
 
 let toSettings = (state: PlaygroundState): PlaygroundSettings => ({
@@ -177,6 +181,9 @@ let loadInitialState = (instanceId: string, model: string | null) => {
 
 export let PlaygroundScene = ({ instanceId }: { instanceId: string }) => {
   let access = useGatewayAccess();
+  let rootRef = useRef<HTMLDivElement | null>(null);
+  let compact = useIsCompact(rootRef);
+  let [settingsOpen, setSettingsOpen] = useState(false);
   let availability = usePlaygroundAvailability();
   let session = usePlaygroundSession(instanceId);
   let virtualModels = useGatewayVirtualModelOptions(instanceId, { value: 'slug' });
@@ -217,8 +224,6 @@ export let PlaygroundScene = ({ instanceId }: { instanceId: string }) => {
   let activePanes = settings.compare ? [0, 1] : [0];
   let editedPane = settings.compare ? settings.activePane : 0;
   let edited = settings.panes[editedPane];
-  let metadata = useMemo(() => toMetadata(settings.metadata), [settings.metadata]);
-  let cache = access.caching ? settings.cache : 'default';
 
   let updateSettings = (patch: Partial<PlaygroundSettings>) =>
     setSettings(current => ({ ...current, ...patch }));
@@ -295,7 +300,6 @@ export let PlaygroundScene = ({ instanceId }: { instanceId: string }) => {
           compare: false,
           activePane: 0,
           systemPrompt: conversation.systemPrompt,
-          metadata: Object.entries(log.metadata ?? {}).map(([key, value]) => ({ key, value })),
           panes: [{ model, params: conversation.params }, current.panes[1]]
         }));
         setNotice(null);
@@ -336,8 +340,6 @@ export let PlaygroundScene = ({ instanceId }: { instanceId: string }) => {
           model: pane.model,
           systemPrompt: settings.systemPrompt,
           params: pane.params,
-          metadata,
-          cache,
           getSession: session.getSession
         }
       );
@@ -362,26 +364,25 @@ export let PlaygroundScene = ({ instanceId }: { instanceId: string }) => {
     });
   };
 
-  let viewCode = () => {
-    let model = edited.model ?? gatewayDefaultModel;
-    let draft = text.trim();
-    let turns: PlaygroundTurn[] = [
-      ...toTurns(threads[editedPane].messages),
-      ...(draft ? [{ role: 'user' as const, text: draft, images }] : [])
-    ];
+  let isOpen = (id: PlaygroundBoxId) => !settings.collapsed.includes(id);
 
-    showPlaygroundCode({
-      model,
-      metadata,
-      inferenceUrl: availability.inferenceUrl,
-      body: buildChatBody({
-        model,
-        systemPrompt: settings.systemPrompt,
-        turns: turns.length ? turns : [{ role: 'user', text: 'Hello!' }],
-        params: edited.params
-      })
-    });
-  };
+  let toggleBox = (id: PlaygroundBoxId) =>
+    setSettings(current => ({
+      ...current,
+      collapsed: current.collapsed.includes(id)
+        ? current.collapsed.filter(entry => entry != id)
+        : [...current.collapsed, id]
+    }));
+
+  let replyAvatar = (message: PlaygroundAssistantMessage) =>
+    !message.servedModel && isVirtual(message.requestedModel) ? (
+      <VirtualModelIcon size={24} />
+    ) : (
+      <LabLogo
+        lab={labSlugFromModel(message.servedModel ?? message.requestedModel)}
+        size={24}
+      />
+    );
 
   let composerPlaceholder = blocked
     ? 'Sending is unavailable'
@@ -403,7 +404,7 @@ export let PlaygroundScene = ({ instanceId }: { instanceId: string }) => {
               <ModelChip slug={pane.model} virtualModel={isVirtual(pane.model)} link={false} />
             ) : (
               <Text size="1" color="gray600">
-                Choose {paneLabels[index]} in the settings.
+                Choose {paneLabels[index]} in the Model box.
               </Text>
             )}
             <Text size="1" color="gray600">
@@ -413,6 +414,7 @@ export let PlaygroundScene = ({ instanceId }: { instanceId: string }) => {
         )}
 
         <ChatMessages
+          variant="canvas"
           messages={thread.messages}
           empty={
             index == 0 ? (
@@ -423,8 +425,8 @@ export let PlaygroundScene = ({ instanceId }: { instanceId: string }) => {
                 }
                 description={
                   settings.compare
-                    ? 'Each message goes to both models with the same system prompt, metadata and history.'
-                    : 'Requests go through your real routing, connections, guardrails and limits, and show up in Requests.'
+                    ? 'Each message goes to both models with the same system prompt and history.'
+                    : 'Try any model or virtual model against your real routing, connections and limits.'
                 }
                 suggestions={settings.compare ? undefined : suggestions}
                 disabled={blocked || missingModel}
@@ -435,6 +437,7 @@ export let PlaygroundScene = ({ instanceId }: { instanceId: string }) => {
           renderReply={message => (
             <AssistantReply
               message={message}
+              avatar={replyAvatar(message)}
               footer={
                 <ReplyMeta
                   instanceId={instanceId}
@@ -450,180 +453,235 @@ export let PlaygroundScene = ({ instanceId }: { instanceId: string }) => {
     );
   };
 
-  return (
+  let notices = (
     <>
-      {(availability.blocker || sessionBlocked || notice) && (
-        <Notices>
-          {availability.blocker ? (
-            <PlaygroundBlockerCallout
-              blocker={availability.blocker}
-              instanceId={instanceId}
-              canWrite={access.canWrite}
-            />
-          ) : session.failure?.status == 412 ? (
-            <GatewayNotExposedCallout />
-          ) : session.failure?.status == 403 ? (
-            <PlaygroundBlockerCallout
-              blocker="no_write"
-              instanceId={instanceId}
-              canWrite={false}
-            />
-          ) : null}
+      <GatewayStatusBanner config={access.config.data} />
 
-          {notice && <Callout color="gray">{notice}</Callout>}
-        </Notices>
-      )}
+      {availability.blocker ? (
+        <PlaygroundBlockerCallout
+          blocker={availability.blocker}
+          instanceId={instanceId}
+          canWrite={access.canWrite}
+        />
+      ) : session.failure?.status == 412 ? (
+        <GatewayNotExposedCallout />
+      ) : session.failure?.status == 403 ? (
+        <PlaygroundBlockerCallout
+          blocker="no_write"
+          instanceId={instanceId}
+          canWrite={false}
+        />
+      ) : null}
 
-      <Layout>
-        <ChatFrame>
-          <ChatHeaderBar>
-            <ChatHeaderGroup>
-              {settings.compare ? (
-                <Text size="2" weight="strong">
-                  Compare
-                </Text>
-              ) : settings.panes[0].model ? (
-                <ModelChip
-                  slug={settings.panes[0].model}
-                  virtualModel={isVirtual(settings.panes[0].model)}
-                  link={false}
-                />
-              ) : (
-                <Text size="2" color="gray600">
-                  No model selected
-                </Text>
-              )}
-            </ChatHeaderGroup>
+      {notice && <Callout color="gray">{notice}</Callout>}
+    </>
+  );
 
-            <ChatHeaderGroup>
-              <Button
-                type="button"
-                size="1"
-                variant={settings.compare ? 'outline' : 'ghost'}
-                iconLeft={<RiLayoutColumnLine />}
-                disabled={isStreaming}
-                onClick={toggleCompare}
-              >
-                {settings.compare ? 'Single Model' : 'Compare'}
-              </Button>
+  let modelSummary = settings.compare ? (
+    '2 models'
+  ) : settings.panes[0].model ? (
+    <ModelChip
+      slug={settings.panes[0].model}
+      virtualModel={isVirtual(settings.panes[0].model)}
+      link={false}
+    />
+  ) : (
+    'None'
+  );
+
+  let renderModelPicker = (index: number) => (
+    <ModelPicker
+      instanceId={instanceId}
+      hideLabel
+      label={settings.compare ? paneLabels[index] : 'Model'}
+      value={settings.panes[index].model}
+      disabled={isStreaming}
+      onChange={model => updatePane(index, { model })}
+    />
+  );
+
+  let boxes = (
+    <FloatingStack>
+      <FloatingBox
+        title="Model"
+        summary={modelSummary}
+        open={isOpen('model')}
+        onToggle={() => toggleBox('model')}
+        flat={compact}
+      >
+        {settings.compare ? (
+          <>
+            {[0, 1].map(index => (
+              <ModelRow key={index}>
+                <ModelRowLabel>{index == 0 ? 'A' : 'B'}</ModelRowLabel>
+                {renderModelPicker(index)}
+                {index == 1 && (
+                  <Button
+                    type="button"
+                    size="2"
+                    variant="ghost"
+                    iconLeft={<RiCloseLine />}
+                    aria-label="Stop Comparing"
+                    title="Stop Comparing"
+                    disabled={isStreaming}
+                    onClick={toggleCompare}
+                  />
+                )}
+              </ModelRow>
+            ))}
+          </>
+        ) : (
+          <>
+            {renderModelPicker(0)}
+            <div>
               <Button
                 type="button"
                 size="1"
                 variant="ghost"
-                iconLeft={<RiDeleteBinLine />}
-                disabled={isEmpty}
-                onClick={clear}
+                iconLeft={<RiAddLine />}
+                disabled={isStreaming}
+                onClick={toggleCompare}
               >
-                Clear
+                Compare With Another Model
               </Button>
-            </ChatHeaderGroup>
-          </ChatHeaderBar>
+            </div>
+          </>
+        )}
+      </FloatingBox>
 
-          <Panes $compare={settings.compare}>{activePanes.map(renderPane)}</Panes>
+      <FloatingBox
+        title="System Prompt"
+        summary={settings.systemPrompt.trim().split('\n')[0] || 'None'}
+        open={isOpen('systemPrompt')}
+        onToggle={() => toggleBox('systemPrompt')}
+        flat={compact}
+      >
+        <Input
+          as="textarea"
+          label="System Prompt"
+          hideLabel
+          minRows={3}
+          maxRows={10}
+          placeholder="You are a helpful assistant."
+          value={settings.systemPrompt}
+          onChange={event => updateSettings({ systemPrompt: event.target.value })}
+        />
+        {settings.compare && (
+          <Text size="1" color="gray600">
+            Shared by both models.
+          </Text>
+        )}
+      </FloatingBox>
 
-          <ChatComposer
-            value={text}
-            onChange={setText}
-            onSend={() => send()}
-            onStop={stop}
-            isStreaming={isStreaming}
-            disabled={blocked || missingModel}
-            placeholder={composerPlaceholder}
-            allowImages={acceptsImages}
-            images={images}
-            onImagesChange={setImages}
+      <FloatingBox
+        title="Parameters"
+        summary={summarizeParams(edited.params, capabilities[editedPane])}
+        open={isOpen('parameters')}
+        onToggle={() => toggleBox('parameters')}
+        flat={compact}
+      >
+        {settings.compare && (
+          <OptionToggle
+            fullWidth
+            size="1"
+            itemMinWidth={0}
+            ariaLabel="Model to configure"
+            value={String(settings.activePane)}
+            onChange={value => updateSettings({ activePane: value == '1' ? 1 : 0 })}
+            items={paneLabels.map((label, index) => ({ id: String(index), label }))}
           />
-        </ChatFrame>
+        )}
 
-        <Settings>
-          {settings.compare && (
-            <OptionToggle
-              fullWidth
-              ariaLabel="Model to configure"
-              value={String(settings.activePane)}
-              onChange={value => updateSettings({ activePane: value == '1' ? 1 : 0 })}
-              items={paneLabels.map((label, index) => ({ id: String(index), label }))}
-            />
-          )}
+        <ParameterFields
+          value={edited.params}
+          capabilities={capabilities[editedPane]}
+          onChange={params => updatePane(editedPane, { params })}
+        />
+      </FloatingBox>
+    </FloatingStack>
+  );
 
-          <Box title={settings.compare ? paneLabels[editedPane] : 'Model'}>
-            <ModelPicker
-              instanceId={instanceId}
-              hideLabel
-              value={edited.model}
-              disabled={isStreaming}
-              onChange={model => updatePane(editedPane, { model })}
-            />
-          </Box>
-
-          <Box title="Parameters">
-            <ParameterFields
-              value={edited.params}
-              capabilities={capabilities[editedPane]}
-              onChange={params => updatePane(editedPane, { params })}
-            />
-          </Box>
-
-          <Box
-            title="System Prompt"
-            description={settings.compare ? 'Shared by both models.' : undefined}
-          >
-            <Input
-              as="textarea"
-              label="System Prompt"
-              hideLabel
-              minRows={3}
-              maxRows={10}
-              placeholder="You are a helpful assistant."
-              value={settings.systemPrompt}
-              onChange={event => updateSettings({ systemPrompt: event.target.value })}
-            />
-          </Box>
-
-          <Box
-            title="Metadata"
-            description="Sent as the x-metorial-metadata header. Rules, limits and logs can use it."
-          >
-            <KeyValueInput
-              label="Metadata"
-              hideLabel
-              keyPlaceholder="session_id"
-              valuePlaceholder="value"
-              value={settings.metadata}
-              onChange={metadata => updateSettings({ metadata })}
-            />
-          </Box>
-
-          {access.caching && (
-            <Box title="Cache">
-              <Select
-                label="Cache"
-                hideLabel
-                value={settings.cache}
-                items={cacheItems}
-                onChange={value => updateSettings({ cache: value as PlaygroundCacheMode })}
-              />
-            </Box>
-          )}
-
-          <Flex direction="column" gap={6}>
+  return (
+    <PlaygroundRoot ref={rootRef}>
+      <PlaygroundCanvas $compact={compact}>
+        <PlaygroundTopBar>
+          <PlaygroundTitle>
+            <h1>Playground</h1>
             <Button
               type="button"
-              variant="outline"
-              iconLeft={<RiCodeSSlashLine />}
-              disabled={!edited.model}
-              onClick={viewCode}
+              size="1"
+              variant="ghost"
+              iconLeft={<RiChatNewLine />}
+              disabled={isEmpty || isStreaming}
+              onClick={clear}
             >
-              View Code
+              New Chat
             </Button>
-            <Text size="1" color="gray600" align="center">
-              Playground requests are billed like any other request.
-            </Text>
-          </Flex>
-        </Settings>
-      </Layout>
+          </PlaygroundTitle>
+
+          {compact && (
+            <FloatingPopover
+              open={settingsOpen}
+              onOpenChange={setSettingsOpen}
+              side="bottom"
+              align="end"
+              width={320}
+              trigger={
+                <Button
+                  type="button"
+                  size="2"
+                  variant="outline"
+                  iconLeft={<RiEqualizer2Line />}
+                >
+                  Settings
+                </Button>
+              }
+            >
+              <div style={{ padding: 10 }}>{boxes}</div>
+            </FloatingPopover>
+          )}
+        </PlaygroundTopBar>
+
+        {(access.config.data?.disabled ||
+          access.config.data?.billingRestriction ||
+          availability.blocker ||
+          sessionBlocked ||
+          notice) && (
+          <PlaygroundBand>
+            <PlaygroundNotices>{notices}</PlaygroundNotices>
+          </PlaygroundBand>
+        )}
+
+        <PlaygroundMain>
+          <Panes>{activePanes.map(renderPane)}</Panes>
+        </PlaygroundMain>
+
+        <PlaygroundBand>
+          <PlaygroundColumn>
+            <ChatComposer
+              framed={false}
+              value={text}
+              onChange={setText}
+              onSend={() => send()}
+              onStop={stop}
+              isStreaming={isStreaming}
+              disabled={blocked || missingModel}
+              placeholder={composerPlaceholder}
+              allowImages={acceptsImages}
+              images={images}
+              onImagesChange={setImages}
+            />
+            <PlaygroundFooterNote>
+              Requests go through your real routing and limits, show up in Requests and are
+              billed like any other.
+            </PlaygroundFooterNote>
+          </PlaygroundColumn>
+        </PlaygroundBand>
+      </PlaygroundCanvas>
+
+      {!compact && <FloatingColumn aria-label="Playground settings">{boxes}</FloatingColumn>}
 
       <RequestPanel inferenceLogId={requestId} onClose={() => setRequestId(null)} />
-    </>
+    </PlaygroundRoot>
   );
 };

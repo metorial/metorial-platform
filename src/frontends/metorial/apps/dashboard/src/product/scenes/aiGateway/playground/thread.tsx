@@ -1,5 +1,6 @@
-import { Callout, Text, theme } from '@metorial/ui';
+import { Button, Callout, Text, theme } from '@metorial/ui';
 import {
+  RiArrowDownLine,
   RiArrowDownSLine,
   RiArrowRightSLine,
   RiBrainLine,
@@ -34,8 +35,8 @@ export let ChatHeaderBar = styled.div`
   justify-content: space-between;
   gap: 10px;
   min-height: 46px;
-  padding: 8px 10px 8px 12px;
-  border-bottom: 1px solid ${theme.colors.gray400};
+  padding: 8px 20px 8px 20px;
+  border-bottom: 1px solid ${theme.colors.gray300};
   background: ${theme.colors.background};
 `;
 
@@ -46,37 +47,64 @@ export let ChatHeaderGroup = styled.div`
   min-width: 0;
 `;
 
-let Scroll = styled.div`
+export type ChatMessagesVariant = 'framed' | 'canvas';
+
+let Scroll = styled.div<{ $variant: ChatMessagesVariant }>`
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  background: ${theme.colors.gray100};
+  padding: ${p =>
+    p.$variant == 'canvas' ? '8px calc(24px + var(--scroll-reserve, 0px)) 24px 24px' : '16px'};
+  background: ${theme.colors.background};
 `;
 
-let UserRow = styled.div`
+let Column = styled.div<{ $variant: ChatMessagesVariant }>`
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+  max-width: ${p => (p.$variant == 'canvas' ? '712px' : 'none')};
+  margin: 0 auto;
+`;
+
+let JumpToLatest = styled.div`
+  position: sticky;
+  bottom: 4px;
+  display: flex;
+  justify-content: center;
+  height: 0;
+  overflow: visible;
+
+  > * {
+    transform: translateY(-100%);
+    box-shadow: ${theme.shadows.small};
+  }
+`;
+
+export let UserRow = styled.div`
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
 `;
 
-let UserBubbleSurface = styled.div`
+export let UserBubbleSurface = styled.div`
   max-width: 78%;
-  padding: 10px 13px;
-  border-radius: 12px;
-  background: ${theme.colors.gray900};
-  color: ${theme.colors.white900};
+  padding: 9px 14px;
+  border-radius: 16px;
+  background: ${theme.colors.gray250};
+  color: ${theme.colors.foreground};
   font-size: 14px;
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 `;
 
-let Thumbnails = styled.div`
+export let Thumbnails = styled.div`
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -84,7 +112,7 @@ let Thumbnails = styled.div`
   max-width: 78%;
 `;
 
-let Thumbnail = styled.img`
+export let Thumbnail = styled.img`
   width: 64px;
   height: 64px;
   object-fit: cover;
@@ -93,63 +121,75 @@ let Thumbnail = styled.img`
   background: ${theme.colors.background};
 `;
 
-let AssistantRow = styled.div`
+export let AssistantRow = styled.div`
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+`;
+
+export let AssistantAvatar = styled.div`
+  flex: 0 0 auto;
+  display: flex;
+  padding-top: 1px;
+`;
+
+export let AssistantContent = styled.div`
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-`;
-
-let AssistantBubbleSurface = styled.div`
-  max-width: 88%;
-  min-width: 0;
-  padding: 10px 13px;
-  border-radius: 12px;
-  border: 1px solid ${theme.colors.gray400};
-  background: ${theme.colors.background};
-  display: flex;
-  flex-direction: column;
   gap: 8px;
 `;
 
-let bounce = keyframes`
-  0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
-  40% { opacity: 1; transform: translateY(-3px); }
+export let AssistantBody = styled.div`
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.6;
 `;
 
-let Typing = styled.div`
-  display: inline-flex;
-  gap: 4px;
-  padding: 13px 14px;
-  border-radius: 12px;
-  border: 1px solid ${theme.colors.gray400};
-  background: ${theme.colors.background};
+let shimmer = keyframes`
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+`;
 
-  span {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: ${theme.colors.gray550};
-    animation: ${bounce} 1s infinite ease-in-out;
-  }
+let Thinking = styled.div`
+  padding: 2px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: transparent;
+  background: linear-gradient(
+    90deg,
+    ${theme.colors.gray550} 0%,
+    ${theme.colors.gray550} 35%,
+    ${theme.colors.gray900} 50%,
+    ${theme.colors.gray550} 65%,
+    ${theme.colors.gray550} 100%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: ${shimmer} 1.6s linear infinite;
 
-  span:nth-child(2) {
-    animation-delay: 0.15s;
-  }
-
-  span:nth-child(3) {
-    animation-delay: 0.3s;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    color: ${theme.colors.gray600};
   }
 `;
 
-let Disclosure = styled.button`
+export let Disclosure = styled.button`
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: none;
-  background: none;
+  gap: 5px;
+  padding: 3px 10px 3px 8px;
+  border: 1px solid ${theme.colors.gray350};
+  border-radius: 999px;
+  background: ${theme.colors.background};
   color: ${theme.colors.gray650};
   font: inherit;
   font-size: 12px;
@@ -163,12 +203,14 @@ let Disclosure = styled.button`
 
   &:hover {
     color: ${theme.colors.gray900};
+    background: ${theme.colors.gray150};
   }
 `;
 
-let Reasoning = styled.div`
-  padding: 8px 10px;
-  border-left: 2px solid ${theme.colors.gray400};
+export let Reasoning = styled.div`
+  margin-top: 8px;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid ${theme.colors.gray350};
   color: ${theme.colors.gray700};
   font-size: 13px;
   line-height: 1.55;
@@ -176,14 +218,14 @@ let Reasoning = styled.div`
   overflow-wrap: anywhere;
 `;
 
-let ToolCall = styled.div`
+export let ToolCall = styled.div`
   border: 1px solid ${theme.colors.gray300};
   border-radius: 8px;
   background: ${theme.colors.gray100};
   overflow: hidden;
 `;
 
-let ToolCallHeader = styled.div`
+export let ToolCallHeader = styled.div`
   display: flex;
   align-items: center;
   gap: 6px;
@@ -199,7 +241,7 @@ let ToolCallHeader = styled.div`
   }
 `;
 
-let ToolCallArgs = styled.pre`
+export let ToolCallArgs = styled.pre`
   margin: 0;
   padding: 8px 10px;
   border-top: 1px solid ${theme.colors.gray300};
@@ -213,13 +255,13 @@ export let ReplyMetaRow = styled.div`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  padding-left: 2px;
+  gap: 2px 12px;
+  min-height: 28px;
   font-size: 12px;
   color: ${theme.colors.gray600};
 `;
 
-let prettyJson = (value: string) => {
+export let prettyJson = (value: string) => {
   try {
     return JSON.stringify(JSON.parse(value), null, 2);
   } catch {
@@ -240,7 +282,7 @@ export let UserBubble = ({ message }: { message: PlaygroundUserMessage }) => (
   </UserRow>
 );
 
-let ReasoningBlock = ({ text, live }: { text: string; live: boolean }) => {
+export let ReasoningBlock = ({ text, live }: { text: string; live: boolean }) => {
   let [open, setOpen] = useState(live);
 
   useEffect(() => {
@@ -261,70 +303,67 @@ let ReasoningBlock = ({ text, live }: { text: string; live: boolean }) => {
 
 export let AssistantReply = ({
   message,
+  avatar,
   footer
 }: {
   message: PlaygroundAssistantMessage;
+  avatar?: React.ReactNode;
   footer?: React.ReactNode;
 }) => {
   let streaming = message.status == 'streaming';
   let hasOutput = !!message.text || !!message.reasoning || message.toolCalls.length > 0;
-
-  if (message.status == 'pending' || (streaming && !hasOutput)) {
-    return (
-      <AssistantRow>
-        <Typing aria-label="Waiting for the model">
-          <span />
-          <span />
-          <span />
-        </Typing>
-      </AssistantRow>
-    );
-  }
+  let waiting = message.status == 'pending' || (streaming && !hasOutput);
 
   return (
     <AssistantRow>
-      {hasOutput && (
-        <AssistantBubbleSurface>
-          {message.reasoning && (
-            <ReasoningBlock text={message.reasoning} live={streaming && !message.text} />
-          )}
+      {avatar && <AssistantAvatar>{avatar}</AssistantAvatar>}
 
-          {message.text && <MessageMarkdown text={message.text} streaming={streaming} />}
+      <AssistantContent>
+        {waiting && <Thinking aria-label="Waiting for the model">Thinking…</Thinking>}
 
-          {message.toolCalls.map(call => (
-            <ToolCall key={call.index}>
-              <ToolCallHeader>
-                <RiToolsLine />
-                {call.name || 'Tool call'}
-              </ToolCallHeader>
-              {call.arguments && <ToolCallArgs>{prettyJson(call.arguments)}</ToolCallArgs>}
-            </ToolCall>
-          ))}
-        </AssistantBubbleSurface>
-      )}
+        {!waiting && hasOutput && (
+          <AssistantBody>
+            {message.reasoning && (
+              <ReasoningBlock text={message.reasoning} live={streaming && !message.text} />
+            )}
 
-      {message.status == 'error' && message.error && (
-        <Callout
-          color={
-            message.error.kind == 'limit' || message.error.kind == 'guardrail'
-              ? 'orange'
-              : 'red'
-          }
-        >
-          <strong>{message.error.title}.</strong> {message.error.message}
-          {message.error.code &&
-            message.error.kind != 'limit' &&
-            message.error.kind != 'guardrail' && <> ({message.error.code})</>}
-        </Callout>
-      )}
+            {message.text && <MessageMarkdown text={message.text} streaming={streaming} />}
 
-      {message.status == 'cancelled' && (
-        <Text size="1" color="gray600">
-          Stopped.
-        </Text>
-      )}
+            {message.toolCalls.map(call => (
+              <ToolCall key={call.index}>
+                <ToolCallHeader>
+                  <RiToolsLine />
+                  {call.name || 'Tool call'}
+                </ToolCallHeader>
+                {call.arguments && <ToolCallArgs>{prettyJson(call.arguments)}</ToolCallArgs>}
+              </ToolCall>
+            ))}
+          </AssistantBody>
+        )}
 
-      {footer}
+        {message.status == 'error' && message.error && (
+          <Callout
+            color={
+              message.error.kind == 'limit' || message.error.kind == 'guardrail'
+                ? 'orange'
+                : 'red'
+            }
+          >
+            <strong>{message.error.title}.</strong> {message.error.message}
+            {message.error.code &&
+              message.error.kind != 'limit' &&
+              message.error.kind != 'guardrail' && <> ({message.error.code})</>}
+          </Callout>
+        )}
+
+        {message.status == 'cancelled' && (
+          <Text size="1" color="gray600">
+            Stopped.
+          </Text>
+        )}
+
+        {footer}
+      </AssistantContent>
     </AssistantRow>
   );
 };
@@ -333,39 +372,69 @@ export let ChatMessages = ({
   messages,
   empty,
   renderReply,
-  renderUser
+  renderUser,
+  variant = 'framed'
 }: {
   messages: PlaygroundMessage[];
   empty?: React.ReactNode;
   renderReply: (message: PlaygroundAssistantMessage, index: number) => React.ReactNode;
   renderUser?: (message: PlaygroundUserMessage) => React.ReactNode;
+  variant?: ChatMessagesVariant;
 }) => {
   let ref = useRef<HTMLDivElement | null>(null);
   let stick = useRef(true);
+  let [away, setAway] = useState(false);
 
   useLayoutEffect(() => {
     let element = ref.current;
     if (element && stick.current) element.scrollTop = element.scrollHeight;
   }, [messages]);
 
+  let jumpToLatest = () => {
+    let element = ref.current;
+    if (!element) return;
+
+    stick.current = true;
+    setAway(false);
+    element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
+  };
+
   return (
     <Scroll
       ref={ref}
+      $variant={variant}
       onScroll={event => {
         let element = event.currentTarget;
         stick.current =
           element.scrollHeight - element.scrollTop - element.clientHeight < stickToBottomPx;
+        setAway(!stick.current);
       }}
     >
-      {messages.length == 0
-        ? empty
-        : messages.map((message, index) => (
-            <React.Fragment key={message.id}>
-              {message.role == 'user'
-                ? (renderUser?.(message) ?? <UserBubble message={message} />)
-                : renderReply(message, index)}
-            </React.Fragment>
-          ))}
+      <Column $variant={variant}>
+        {messages.length == 0
+          ? empty
+          : messages.map((message, index) => (
+              <React.Fragment key={message.id}>
+                {message.role == 'user'
+                  ? (renderUser?.(message) ?? <UserBubble message={message} />)
+                  : renderReply(message, index)}
+              </React.Fragment>
+            ))}
+      </Column>
+
+      {away && messages.length > 0 && (
+        <JumpToLatest>
+          <Button
+            type="button"
+            size="1"
+            variant="outline"
+            iconLeft={<RiArrowDownLine />}
+            onClick={jumpToLatest}
+          >
+            Jump to Latest
+          </Button>
+        </JumpToLatest>
+      )}
     </Scroll>
   );
 };
@@ -385,7 +454,7 @@ let EmptyWrapper = styled.div`
 let EmptyIcon = styled.div`
   width: 44px;
   height: 44px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -402,7 +471,8 @@ let EmptyIcon = styled.div`
 `;
 
 let EmptyTitle = styled.div`
-  font-size: 15px;
+  font-size: 18px;
+  letter-spacing: -0.01em;
   font-weight: 600;
   color: ${theme.colors.gray900};
 `;
@@ -419,16 +489,16 @@ let Suggestions = styled.div`
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   width: 100%;
-  margin-top: 16px;
+  margin-top: 22px;
 `;
 
 let Suggestion = styled.button`
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid ${theme.colors.gray400};
-  border-radius: 10px;
+  padding: 12px 14px;
+  border: 1px solid ${theme.colors.gray350};
+  border-radius: 12px;
   background: ${theme.colors.background};
   color: ${theme.colors.gray800};
   font: inherit;
@@ -453,8 +523,8 @@ let Suggestion = styled.button`
   }
 
   &:hover:not(:disabled) {
-    border-color: ${theme.colors.gray550};
-    background: ${theme.colors.gray150};
+    border-color: ${theme.colors.gray450};
+    background: ${theme.colors.gray100};
   }
 
   &:disabled {

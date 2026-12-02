@@ -1,6 +1,7 @@
 import { useAiGatewayModel } from '@metorial/state';
-import { Button, Flex, Input, Select, Slider, Text } from '@metorial/ui';
+import { Button, Flex, Input, OptionToggle, Slider, Text } from '@metorial/ui';
 import React from 'react';
+import { formatTokens } from '../common/format';
 import type { PlaygroundParams } from './request';
 
 let allReasoningEfforts = ['minimal', 'low', 'medium', 'high'];
@@ -43,6 +44,20 @@ export let useModelCapabilities = (
   };
 };
 
+export let summarizeParams = (params: PlaygroundParams, capabilities: ModelCapabilities) => {
+  let parts = [
+    capabilities.supportsTemperature && params.temperature !== null
+      ? `Temp ${params.temperature}`
+      : null,
+    capabilities.reasoningEfforts && params.reasoningEffort
+      ? `${titleCase(params.reasoningEffort)} effort`
+      : null,
+    params.maxOutputTokens ? `${formatTokens(params.maxOutputTokens)} max` : null
+  ].filter(Boolean);
+
+  return parts.length ? parts.join(' · ') : 'Model defaults';
+};
+
 export let ParameterFields = ({
   value,
   onChange,
@@ -57,7 +72,7 @@ export let ParameterFields = ({
   let set = (patch: Partial<PlaygroundParams>) => onChange({ ...value, ...patch });
 
   return (
-    <Flex direction="column" gap={14}>
+    <Flex direction="column" gap={12}>
       {capabilities.supportsTemperature && (
         <div>
           <Slider
@@ -71,7 +86,7 @@ export let ParameterFields = ({
           />
           <Flex justify="space-between" align="center" gap={8}>
             <Text size="1" color="gray600">
-              {value.temperature === null ? 'Using the model default.' : 'Custom value.'}
+              {value.temperature === null ? 'Model default' : 'Custom'}
             </Text>
             {value.temperature !== null && (
               <Button
@@ -86,6 +101,25 @@ export let ParameterFields = ({
             )}
           </Flex>
         </div>
+      )}
+
+      {capabilities.reasoningEfforts && (
+        <OptionToggle
+          label="Reasoning Effort"
+          size="1"
+          fullWidth
+          itemMinWidth={0}
+          value={value.reasoningEffort ?? 'default'}
+          disabled={disabled}
+          onChange={effort => set({ reasoningEffort: effort == 'default' ? null : effort })}
+          items={[
+            { id: 'default', label: 'Default' },
+            ...capabilities.reasoningEfforts.map(effort => ({
+              id: effort,
+              label: titleCase(effort)
+            }))
+          ]}
+        />
       )}
 
       <Input
@@ -106,23 +140,6 @@ export let ParameterFields = ({
           set({ maxOutputTokens: Number.isFinite(parsed) && parsed > 0 ? parsed : null });
         }}
       />
-
-      {capabilities.reasoningEfforts && (
-        <Select
-          label="Reasoning Effort"
-          size="2"
-          value={value.reasoningEffort ?? 'default'}
-          disabled={disabled}
-          onChange={effort => set({ reasoningEffort: effort == 'default' ? null : effort })}
-          items={[
-            { id: 'default', label: 'Default' },
-            ...capabilities.reasoningEfforts.map(effort => ({
-              id: effort,
-              label: titleCase(effort)
-            }))
-          ]}
-        />
-      )}
     </Flex>
   );
 };
