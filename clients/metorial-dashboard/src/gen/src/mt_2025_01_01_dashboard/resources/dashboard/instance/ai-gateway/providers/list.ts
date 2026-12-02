@@ -17,7 +17,7 @@ export type DashboardInstanceAiGatewayProvidersListOutput = {
       | 'decision';
     website: string | null;
     docs: string | null;
-    logo: string | null;
+    logoUrl: string | null;
     status: 'active' | 'retired';
     supported: boolean;
     modelCount: number;
@@ -34,7 +34,7 @@ export type DashboardInstanceAiGatewayProvidersListOutput = {
 export let mapDashboardInstanceAiGatewayProvidersListOutput =
   /* @__PURE__ */ createMapper<DashboardInstanceAiGatewayProvidersListOutput>([
     7,
-    [1, ['model_count']]
+    [1, ['logo_url', 'model_count']]
   ]);
 
 export type DashboardInstanceAiGatewayProvidersListQuery = {
@@ -43,7 +43,7 @@ export type DashboardInstanceAiGatewayProvidersListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & {};
+} & { id?: string | string[] | undefined };
 
 export let mapDashboardInstanceAiGatewayProvidersListQuery =
   /* @__PURE__ */ createMapper<DashboardInstanceAiGatewayProvidersListQuery>(0);

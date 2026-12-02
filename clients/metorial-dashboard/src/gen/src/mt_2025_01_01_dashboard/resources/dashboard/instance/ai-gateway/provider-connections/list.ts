@@ -193,7 +193,8 @@ export type DashboardInstanceAiGatewayProviderConnectionsListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
-  provider?: string | undefined;
+  id?: string | string[] | undefined;
+  provider?: string | string[] | undefined;
   status?:
     | 'pending'
     | 'valid'

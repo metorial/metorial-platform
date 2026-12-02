@@ -74,8 +74,9 @@ export type AiGatewayModelsListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
-  lab?: string | undefined;
-  kind?: string | undefined;
+  id?: string | string[] | undefined;
+  lab?: string | string[] | undefined;
+  kind?: string | string[] | undefined;
   search?: string | undefined;
   capability?:
     | 'tools'

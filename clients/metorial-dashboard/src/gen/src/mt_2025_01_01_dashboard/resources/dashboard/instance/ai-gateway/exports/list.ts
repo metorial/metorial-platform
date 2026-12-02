@@ -282,7 +282,7 @@ export type DashboardInstanceAiGatewayExportsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & {};
+} & { id?: string | string[] | undefined };
 
 export let mapDashboardInstanceAiGatewayExportsListQuery =
   /* @__PURE__ */ createMapper<DashboardInstanceAiGatewayExportsListQuery>(0);

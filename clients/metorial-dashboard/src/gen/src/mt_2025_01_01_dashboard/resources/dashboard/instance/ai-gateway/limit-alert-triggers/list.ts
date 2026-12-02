@@ -54,7 +54,8 @@ export type DashboardInstanceAiGatewayLimitAlertTriggersListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
-  limitAlertId?: string | undefined;
+  id?: string | string[] | undefined;
+  limitAlertId?: string | string[] | undefined;
   delivered?: boolean | undefined;
   createdAt?: { gt?: Date | undefined; lt?: Date | undefined } | undefined;
 };

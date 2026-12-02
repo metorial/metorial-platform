@@ -176,7 +176,7 @@ export type ManagementInstanceAiGatewayVirtualModelsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & {};
+} & { id?: string | string[] | undefined };
 
 export let mapManagementInstanceAiGatewayVirtualModelsListQuery =
   /* @__PURE__ */ createMapper<ManagementInstanceAiGatewayVirtualModelsListQuery>(

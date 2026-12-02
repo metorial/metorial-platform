@@ -77,7 +77,8 @@ export type ManagementInstanceAiGatewayTokensListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
-  consumerId?: string | undefined;
+  id?: string | string[] | undefined;
+  consumerId?: string | string[] | undefined;
   status?:
     | 'active'
     | 'expired'

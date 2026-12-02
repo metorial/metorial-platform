@@ -64,8 +64,8 @@ export type ManagementInstanceAiGatewayLimitsListQuery = {
     | 'consumer'
     | ('instance' | 'token' | 'consumer')[]
     | undefined;
-  tokenId?: string | undefined;
-  consumerId?: string | undefined;
+  tokenId?: string | string[] | undefined;
+  consumerId?: string | string[] | undefined;
   metric?:
     | 'requests'
     | 'tokens'

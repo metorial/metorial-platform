@@ -153,7 +153,10 @@ export type ManagementInstanceAiGatewayModelOfferingsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & { modelId?: string | undefined; provider?: string | undefined };
+} & {
+  modelId?: string | string[] | undefined;
+  provider?: string | string[] | undefined;
+};
 
 export let mapManagementInstanceAiGatewayModelOfferingsListQuery =
   /* @__PURE__ */ createMapper<ManagementInstanceAiGatewayModelOfferingsListQuery>(

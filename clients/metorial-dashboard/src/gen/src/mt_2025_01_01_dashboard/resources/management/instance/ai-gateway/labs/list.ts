@@ -9,7 +9,7 @@ export type ManagementInstanceAiGatewayLabsListOutput = {
     name: string;
     description: string | null;
     website: string | null;
-    logo: string | null;
+    logoUrl: string | null;
     status: 'active' | 'retired';
   }[];
   pagination: {
@@ -22,7 +22,8 @@ export type ManagementInstanceAiGatewayLabsListOutput = {
 
 export let mapManagementInstanceAiGatewayLabsListOutput =
   /* @__PURE__ */ createMapper<ManagementInstanceAiGatewayLabsListOutput>([
-    7, 0
+    7,
+    [1, ['logo_url']]
   ]);
 
 export type ManagementInstanceAiGatewayLabsListQuery = {
@@ -31,7 +32,7 @@ export type ManagementInstanceAiGatewayLabsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & {};
+} & { id?: string | string[] | undefined };
 
 export let mapManagementInstanceAiGatewayLabsListQuery =
   /* @__PURE__ */ createMapper<ManagementInstanceAiGatewayLabsListQuery>(0);

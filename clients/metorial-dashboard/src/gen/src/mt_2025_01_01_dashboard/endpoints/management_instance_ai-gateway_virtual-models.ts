@@ -4,6 +4,8 @@ import {
 } from '@metorial/util-endpoint';
 
 import {
+  mapDashboardInstanceAiGatewayVirtualModelsApplyTemplateBody,
+  mapDashboardInstanceAiGatewayVirtualModelsApplyTemplateOutput,
   mapDashboardInstanceAiGatewayVirtualModelsCreateBody,
   mapDashboardInstanceAiGatewayVirtualModelsCreateFromTemplateBody,
   mapDashboardInstanceAiGatewayVirtualModelsCreateFromTemplateOutput,
@@ -24,6 +26,8 @@ import {
   mapDashboardInstanceAiGatewayVirtualModelsUpdateOutput,
   mapDashboardInstanceAiGatewayVirtualModelsValidateBody,
   mapDashboardInstanceAiGatewayVirtualModelsValidateOutput,
+  type DashboardInstanceAiGatewayVirtualModelsApplyTemplateBody,
+  type DashboardInstanceAiGatewayVirtualModelsApplyTemplateOutput,
   type DashboardInstanceAiGatewayVirtualModelsCreateBody,
   type DashboardInstanceAiGatewayVirtualModelsCreateFromTemplateBody,
   type DashboardInstanceAiGatewayVirtualModelsCreateFromTemplateOutput,
@@ -195,6 +199,40 @@ export class MetorialManagementInstanceAiGatewayVirtualModelsEndpoint {
 
     return this._post(request).transform(
       mapDashboardInstanceAiGatewayVirtualModelsCreateFromTemplateOutput
+    );
+  }
+
+  /**
+   * @name Apply template to AI gateway virtual model
+   * @description Creates and activates a new version from a template using the instance’s suggested models. Requires the starter version to still be the only version.
+   *
+   * @param `instanceId` - string
+   * @param `virtualModelId` - string
+   * @param `body` - DashboardInstanceAiGatewayVirtualModelsApplyTemplateBody
+   * @param `opts` - { headers?: Record<string, string> }
+   * @returns DashboardInstanceAiGatewayVirtualModelsApplyTemplateOutput
+   * @see https://metorial.com/api
+   * @see https://metorial.com/docs
+   */
+  applyTemplate(
+    instanceId: string,
+    virtualModelId: string,
+    body: DashboardInstanceAiGatewayVirtualModelsApplyTemplateBody,
+    opts?: { headers?: Record<string, string> }
+  ): Promise<DashboardInstanceAiGatewayVirtualModelsApplyTemplateOutput> {
+    let path = `instances/${encodeURIComponent(instanceId)}/ai-gateway/virtual-models/${encodeURIComponent(virtualModelId)}/apply-template`;
+
+    let request = {
+      path,
+      body: mapDashboardInstanceAiGatewayVirtualModelsApplyTemplateBody.transformTo(
+        body
+      ),
+
+      ...(opts?.headers ? { headers: opts.headers } : {})
+    } as any;
+
+    return this._post(request).transform(
+      mapDashboardInstanceAiGatewayVirtualModelsApplyTemplateOutput
     );
   }
 

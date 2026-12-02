@@ -282,7 +282,7 @@ export type ManagementInstanceAiGatewayExportsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & {};
+} & { id?: string | string[] | undefined };
 
 export let mapManagementInstanceAiGatewayExportsListQuery =
   /* @__PURE__ */ createMapper<ManagementInstanceAiGatewayExportsListQuery>(0);

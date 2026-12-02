@@ -17,7 +17,7 @@ export type ManagementInstanceAiGatewayProvidersListOutput = {
       | 'decision';
     website: string | null;
     docs: string | null;
-    logo: string | null;
+    logoUrl: string | null;
     status: 'active' | 'retired';
     supported: boolean;
     modelCount: number;
@@ -34,7 +34,7 @@ export type ManagementInstanceAiGatewayProvidersListOutput = {
 export let mapManagementInstanceAiGatewayProvidersListOutput =
   /* @__PURE__ */ createMapper<ManagementInstanceAiGatewayProvidersListOutput>([
     7,
-    [1, ['model_count']]
+    [1, ['logo_url', 'model_count']]
   ]);
 
 export type ManagementInstanceAiGatewayProvidersListQuery = {
@@ -43,7 +43,7 @@ export type ManagementInstanceAiGatewayProvidersListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & {};
+} & { id?: string | string[] | undefined };
 
 export let mapManagementInstanceAiGatewayProvidersListQuery =
   /* @__PURE__ */ createMapper<ManagementInstanceAiGatewayProvidersListQuery>(

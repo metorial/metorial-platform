@@ -87,6 +87,7 @@ export type AiGatewayLogDrainsListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
+  id?: string | string[] | undefined;
   provider?:
     | 'webhook'
     | 'otlp'

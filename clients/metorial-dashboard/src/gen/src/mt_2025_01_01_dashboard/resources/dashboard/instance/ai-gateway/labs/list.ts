@@ -9,7 +9,7 @@ export type DashboardInstanceAiGatewayLabsListOutput = {
     name: string;
     description: string | null;
     website: string | null;
-    logo: string | null;
+    logoUrl: string | null;
     status: 'active' | 'retired';
   }[];
   pagination: {
@@ -22,7 +22,8 @@ export type DashboardInstanceAiGatewayLabsListOutput = {
 
 export let mapDashboardInstanceAiGatewayLabsListOutput =
   /* @__PURE__ */ createMapper<DashboardInstanceAiGatewayLabsListOutput>([
-    7, 0
+    7,
+    [1, ['logo_url']]
   ]);
 
 export type DashboardInstanceAiGatewayLabsListQuery = {
@@ -31,7 +32,7 @@ export type DashboardInstanceAiGatewayLabsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & {};
+} & { id?: string | string[] | undefined };
 
 export let mapDashboardInstanceAiGatewayLabsListQuery =
   /* @__PURE__ */ createMapper<DashboardInstanceAiGatewayLabsListQuery>(0);

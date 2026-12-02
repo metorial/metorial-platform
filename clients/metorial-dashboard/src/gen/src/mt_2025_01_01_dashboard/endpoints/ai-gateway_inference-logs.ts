@@ -4,10 +4,12 @@ import {
 } from '@metorial/util-endpoint';
 
 import {
+  mapDashboardInstanceAiGatewayInferenceLogsDeleteOutput,
   mapDashboardInstanceAiGatewayInferenceLogsGetOutput,
   mapDashboardInstanceAiGatewayInferenceLogsGetQuery,
   mapDashboardInstanceAiGatewayInferenceLogsListOutput,
   mapDashboardInstanceAiGatewayInferenceLogsListQuery,
+  type DashboardInstanceAiGatewayInferenceLogsDeleteOutput,
   type DashboardInstanceAiGatewayInferenceLogsGetOutput,
   type DashboardInstanceAiGatewayInferenceLogsGetQuery,
   type DashboardInstanceAiGatewayInferenceLogsListOutput,
@@ -100,6 +102,33 @@ export class MetorialAiGatewayInferenceLogsEndpoint {
 
     return this._get(request).transform(
       mapDashboardInstanceAiGatewayInferenceLogsGetOutput
+    );
+  }
+
+  /**
+   * @name Delete AI gateway inference log
+   * @description Permanently deletes an inference log and its stored request and response content. Usage totals computed from the log change accordingly.
+   *
+   * @param `inferenceLogId` - string
+   * @param `opts` - { headers?: Record<string, string> }
+   * @returns DashboardInstanceAiGatewayInferenceLogsDeleteOutput
+   * @see https://metorial.com/api
+   * @see https://metorial.com/docs
+   */
+  delete(
+    inferenceLogId: string,
+    opts?: { headers?: Record<string, string> }
+  ): Promise<DashboardInstanceAiGatewayInferenceLogsDeleteOutput> {
+    let path = `ai-gateway/inference-logs/${encodeURIComponent(inferenceLogId)}`;
+
+    let request = {
+      path,
+
+      ...(opts?.headers ? { headers: opts.headers } : {})
+    } as any;
+
+    return this._delete(request).transform(
+      mapDashboardInstanceAiGatewayInferenceLogsDeleteOutput
     );
   }
 }

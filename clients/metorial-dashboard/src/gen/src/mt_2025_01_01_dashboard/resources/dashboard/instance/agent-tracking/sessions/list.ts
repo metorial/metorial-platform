@@ -145,6 +145,7 @@ export type DashboardInstanceAgentTrackingSessionsListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
+  id?: string | string[] | undefined;
   memberId?: string | string[] | undefined;
   modelId?: string | string[] | undefined;
   clientFamily?: string | string[] | undefined;

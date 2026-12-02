@@ -36,8 +36,9 @@ export type AiGatewayAlertRecipientsListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
-  limitAlertId?: string | undefined;
-  memberId?: string | undefined;
+  id?: string | string[] | undefined;
+  limitAlertId?: string | string[] | undefined;
+  memberId?: string | string[] | undefined;
   allAlerts?: boolean | undefined;
 };
 

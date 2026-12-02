@@ -148,7 +148,7 @@ export type AiGatewayVirtualModelsVersionsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & {};
+} & { id?: string | string[] | undefined };
 
 export let mapAiGatewayVirtualModelsVersionsListQuery =
   /* @__PURE__ */ createMapper<AiGatewayVirtualModelsVersionsListQuery>(0);

@@ -148,7 +148,7 @@ export type DashboardInstanceAiGatewayVirtualModelsVersionsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & {};
+} & { id?: string | string[] | undefined };
 
 export let mapDashboardInstanceAiGatewayVirtualModelsVersionsListQuery =
   /* @__PURE__ */ createMapper<DashboardInstanceAiGatewayVirtualModelsVersionsListQuery>(

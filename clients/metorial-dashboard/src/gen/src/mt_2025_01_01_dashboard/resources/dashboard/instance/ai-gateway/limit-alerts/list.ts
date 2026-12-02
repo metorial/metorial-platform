@@ -78,17 +78,17 @@ export type DashboardInstanceAiGatewayLimitAlertsListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
-  limitId?: string | undefined;
+  limitId?: string | string[] | undefined;
   scope?:
     | 'instance'
     | 'token'
     | 'consumer'
     | ('instance' | 'token' | 'consumer')[]
     | undefined;
-  tokenId?: string | undefined;
-  consumerId?: string | undefined;
+  tokenId?: string | string[] | undefined;
+  consumerId?: string | string[] | undefined;
   enabled?: boolean | undefined;
-  memberId?: string | undefined;
+  memberId?: string | string[] | undefined;
   id?: string | string[] | undefined;
 };
 

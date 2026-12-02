@@ -360,6 +360,7 @@ export type AiGatewayInferenceLogsListQuery = {
   cacheHit?: boolean | undefined;
   guardrailCheck?: string | undefined;
   guardrailAction?: 'block' | 'redact' | 'flag' | undefined;
+  id?: string | string[] | undefined;
   from?: Date | undefined;
   to?: Date | undefined;
   requestId?: string | undefined;

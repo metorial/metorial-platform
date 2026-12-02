@@ -9,7 +9,7 @@ export type AiGatewayLabsListOutput = {
     name: string;
     description: string | null;
     website: string | null;
-    logo: string | null;
+    logoUrl: string | null;
     status: 'active' | 'retired';
   }[];
   pagination: {
@@ -21,7 +21,7 @@ export type AiGatewayLabsListOutput = {
 };
 
 export let mapAiGatewayLabsListOutput =
-  /* @__PURE__ */ createMapper<AiGatewayLabsListOutput>([7, 0]);
+  /* @__PURE__ */ createMapper<AiGatewayLabsListOutput>([7, [1, ['logo_url']]]);
 
 export type AiGatewayLabsListQuery = {
   limit?: number | undefined;
@@ -29,7 +29,7 @@ export type AiGatewayLabsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & {};
+} & { id?: string | string[] | undefined };
 
 export let mapAiGatewayLabsListQuery =
   /* @__PURE__ */ createMapper<AiGatewayLabsListQuery>(0);
