@@ -615,7 +615,7 @@ let auth = async (args: DaemonArgs) => {
   let instance = await devInstance(args);
   let devLogin = await import('../dev-login');
   let result = await devLogin.login(instance.url, instance.root, {
-    email: args.positional[0]!,
+    user: args.positional[0]!,
     create: args.flags.has('create'),
     redirect: args.values.redirect
   });

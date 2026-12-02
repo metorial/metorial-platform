@@ -13,6 +13,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "amazon/ergo-1.0": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "OpenRouter lists Amazon Ergo (canonical slug amazon/ergo-1.0-20261201, HF repo Amazon-FMR/Ergo), Amazon's first open-weight agentic reasoning model released today. The model index has no ergo entry yet.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "amazon/titan-embed-image-v1": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -653,6 +660,13 @@
     "reason": "ScaleDown's Summarize, a task-specific abstractive summarization model over 1M context (per OpenRouter/ScaleDown listings, snapshot 2026-09-28); a real new model the index has no ScaleDown entry for.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "scaledown/toolcall:free": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "ScaleDown Toolcall is a new alpha constrained-decoding model (docs.scaledown.ai, alpha since late 2026); the model index has no scaledown entry, so defer until it is cataloged",
+    "by": "agent",
+    "at": "2026-12-01"
   },
   "sourceful/riverflow-v2.6-pro": {
     "decision": "defer",

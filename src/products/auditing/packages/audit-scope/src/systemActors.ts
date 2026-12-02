@@ -174,7 +174,7 @@ for (let [key, definition] of Object.entries(systemActors) as [
 }
 
 export let isSystemActorKey = (id: string): id is SystemActorKey =>
-  Object.hasOwn(systemActors, id);
+  Object.prototype.hasOwnProperty.call(systemActors, id);
 
 export let resolveSystemActor = (id: string | null | undefined): SystemActorInfo => {
   let key = id ? (isSystemActorKey(id) ? id : legacyIdToKey.get(id)) : undefined;

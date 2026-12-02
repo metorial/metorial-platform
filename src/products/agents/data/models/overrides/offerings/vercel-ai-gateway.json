@@ -90,6 +90,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "amazon/ergo-1.0": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "Vercel AI Gateway lists Amazon Ergo 1.0, the new open-weight agentic reasoning model Amazon announced at re:Invent on 2026-12-01. The model index has no ergo entry yet.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "amazon/titan-embed-text-v2": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -426,6 +433,13 @@
     "by": "agent",
     "at": "2026-11-17"
   },
+  "liquid/d1.3-ultra": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "Liquid AI released d1.3-ultra on 2026-11-27 as a new decision model recursively improved from d1-ultra; the index only has liquid/d1 (2026-09-29), so defer until models.dev adds d1.3-ultra.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "liquid/lfm2.5-24b-a2b": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -677,6 +691,13 @@
     "reason": "ScaleDown's Summarize-1, a task-specific abstractive-summarization model for long documents and transcripts (per Vercel's listing); a real new model the index has no ScaleDown entry for.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "scaledown/toolcall": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "ScaleDown's Toolcall is a real Constrained Decoding Model (alpha) that only returns schema-valid tool calls; the model index has no ScaleDown models to link it to.",
+    "by": "agent",
+    "at": "2026-12-01"
   },
   "spacexai/grok-4.20-multi-agent-beta": {
     "decision": "link",
