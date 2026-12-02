@@ -1,6 +1,7 @@
 import { ServiceError, validationError } from '@lowerdeck/error';
 import { type Context, createHono } from '@lowerdeck/hono';
 import { v, type ValidationType } from '@lowerdeck/validation';
+import { db } from '@mtsrc/slates-hub-db/db';
 import {
   MAX_ATTACHMENTS_PER_INVOCATION,
   maxTotalAttachmentBytesPerInvocation,
@@ -75,6 +76,14 @@ export let liveInvocationApp = createHono<LiveInvocationEnv>()
     let payload = token ? await resolveLiveInvocationToken(token) : null;
     if (!token || !payload) {
       return c.json({ error: 'invalid_or_expired_token' }, 401);
+    }
+
+    let tenant = await db.tenant.findUnique({
+      where: { oid: payload.tenantOid },
+      select: { status: true }
+    });
+    if (tenant?.status !== 'active') {
+      return c.json({ error: 'tenant_inactive' }, 403);
     }
 
     c.set('liveInvocationToken', token);

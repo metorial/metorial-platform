@@ -102,3 +102,23 @@ Fabric.listen('organization.updated:after', async event => {
 Fabric.listen('organization.created:after', async event => {
   await syncOrgSingleQueue.add({ orgId: event.organization.id });
 });
+
+Fabric.listen('organization.deleted:after', async event => {
+  await syncOrgSingleQueue.add({ orgId: event.organization.id });
+});
+
+Fabric.listen('organization.banned:after', async event => {
+  await syncOrgSingleQueue.add({ orgId: event.organization.id });
+});
+
+Fabric.listen('organization.restored:after', async event => {
+  await syncOrgSingleQueue.add({ orgId: event.organization.id });
+});
+
+Fabric.listen('organization.unbanned:after', async event => {
+  await syncOrgSingleQueue.add({ orgId: event.organization.id });
+});
+
+Fabric.listen('organization.purged:after', async event => {
+  await syncOrgSingleQueue.add({ orgId: event.organization.id });
+});

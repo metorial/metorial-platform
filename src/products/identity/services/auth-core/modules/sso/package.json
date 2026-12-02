@@ -16,6 +16,7 @@
     "@lowerdeck/id": "workspace:2.0.0",
     "@lowerdeck/pagination": "workspace:2.0.0",
     "@lowerdeck/queue": "workspace:2.0.0",
+    "@lowerdeck/retention-runner": "workspace:2.0.0",
     "@lowerdeck/queue-checkpoint": "workspace:2.0.0",
     "@lowerdeck/service": "workspace:2.0.0",
     "@lowerdeck/ssrf": "workspace:2.0.0",

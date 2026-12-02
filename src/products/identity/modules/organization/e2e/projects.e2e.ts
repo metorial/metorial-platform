@@ -101,19 +101,21 @@ describe('module-organization projects', () => {
     expect((await second.lookup(freedSlug)).id).toBe(second.project.id);
   });
 
-  it('does not delete projects or resolve them from another organization', async () => {
+  it('schedules a project for deletion and stops resolving it', async () => {
     let { fixture, project, lookup } = await createProject();
     let other = await loadOrganizationFixture(otherOrg.ids);
 
-    await expectServiceError(
-      projectService.deleteProject({
-        project,
-        organization: fixture.organization,
-        auditScope: fixture.auditScope
-      }),
-      'not_implemented'
-    );
     await expectServiceError(lookup(project.id, other.organization), 'not_found');
     await expectServiceError(lookup(project.slug, other.organization), 'not_found');
+
+    let deleted = await projectService.deleteProject({
+      project,
+      organization: fixture.organization,
+      auditScope: fixture.auditScope
+    });
+    expect(deleted.status).toBe('pending_deletion');
+
+    await expectServiceError(lookup(project.id), 'not_found');
+    await expectServiceError(lookup(project.slug), 'not_found');
   });
 });

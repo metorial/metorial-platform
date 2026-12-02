@@ -1405,9 +1405,20 @@ model ServerVersion {
   @@index([serverOid, isCurrent])
 }
 
+enum TenantStatus {
+  active
+  suspended
+  deleted
+}
+
 model Tenant {
   oid BigInt @id
   id  String @unique
+
+  status         TenantStatus @default(active)
+  deletedAt      DateTime?
+  purgeStartedAt DateTime?
+  purgedAt       DateTime?
 
   identifier String @unique
   name       String

@@ -20,6 +20,7 @@ import { getConfig } from '@metorial/config';
 import { db } from '@metorial/db';
 import { generateSnowflakeId } from '@metorial/id';
 import { getCookie } from 'hono/cookie';
+import { isInstanceAccessible } from './integrationRuntime';
 import { handleMcpRequest } from './mcp';
 import {
   buildOAuthClientConfig,
@@ -61,6 +62,9 @@ let resolvePublicRoute = async (
 ): Promise<ResolvedPublicMcpRoute> => {
   let route = await publicMcpRouteService.resolveSlug({ slug: input.slug });
   if (!route) throw new PublicMcpRouteNotFound(true);
+  if (!(await isInstanceAccessible({ oid: route.instanceOid }))) {
+    throw new PublicMcpRouteNotFound(true);
+  }
 
   let urls = getConfig().urls;
   let apiOrigin = trimSlash(resolveOutpostOrigin(getOutpostAuth(c)) ?? urls.apiUrl);

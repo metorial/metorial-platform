@@ -176,7 +176,7 @@ let createAndConfirmWebhook = async (
 
 export let reconcileRepositoryWebhook = async (repoId: string) => {
   let repo = await db.scmRepository.findUnique({
-    where: { id: repoId },
+    where: { id: repoId, tenant: { status: 'active' } },
     include: { installation: { include: { backend: true } } }
   });
   if (!repo) return;

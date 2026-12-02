@@ -12,6 +12,8 @@ model Organization {
   settings Json @default("{}")
 
   archivedAt DateTime?
+
+  erasingAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -45,6 +47,8 @@ model Project {
   usageRetentionDays   Int @default(400)
 
   archivedAt DateTime?
+
+  erasingAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -79,6 +83,8 @@ model Instance {
   settings Json @default("{}")
 
   archivedAt DateTime?
+
+  erasingAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 

@@ -8,13 +8,14 @@ export let resolveClient = async (clientId: string) => {
     },
     include: { app: true }
   });
-  if (account?.status == 'active') {
+  if (account?.status == 'active' && account.app.status == 'active') {
     return { app: account.app, account };
   }
 
   let app = await db.app.findFirst({
     where: {
-      OR: [{ clientId }, { slug: clientId }, { id: clientId }]
+      OR: [{ clientId }, { slug: clientId }, { id: clientId }],
+      status: 'active'
     }
   });
   if (!app) throw new ServiceError(notFoundError('app'));
@@ -27,7 +28,7 @@ export let resolveApp = async (clientId: string) => {
 };
 
 export let getHorizonApp = () =>
-  db.app.findFirst({ where: { mode: 'horizon' }, orderBy: { oid: 'desc' } });
+  db.app.findFirst({ where: { mode: 'horizon', status: 'active' }, orderBy: { oid: 'desc' } });
 
 export let resolveClientOrDefault = async (clientId?: string | null) => {
   if (clientId) return resolveClient(clientId);

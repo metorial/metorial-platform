@@ -1,4 +1,4 @@
-import { uniqueId } from '@lowerdeck/testing-tools';
+import { eventually, uniqueId } from '@lowerdeck/testing-tools';
 import { describe, expect, it } from 'vitest';
 import {
   acceptedStatus,
@@ -392,25 +392,37 @@ describe('erasure', () => {
   let counts = async (...targets: { instance: { id: string } }[]) =>
     Promise.all(targets.map(async target => (await instanceRecords(target.instance)).length));
 
+  let untilDeleted = async (erase: () => Promise<{ status: string }>) => {
+    let first = await erase();
+    expect(first.status).toBe('deleting');
+
+    await eventually(async () => {
+      expect((await erase()).status).toBe('deleted');
+    });
+  };
+
   it('erases one instance', async () => {
     let { first, sibling, cousin, stranger } = await seed();
 
-    let result = await agentTracking().instance.erase({
-      organizationId: first.organization.id,
-      instanceId: first.instance.id
-    });
+    await untilDeleted(() =>
+      agentTracking().instance.erase({
+        organizationId: first.organization.id,
+        instanceId: first.instance.id
+      })
+    );
 
-    expect(result).toEqual({ instanceId: first.instance.id, erasing: true });
     expect(await counts(first, sibling, cousin, stranger)).toEqual([0, 1, 1, 1]);
   });
 
   it('erases one project', async () => {
     let { first, sibling, cousin, stranger } = await seed();
 
-    await agentTracking().project.erase({
-      organizationId: first.organization.id,
-      projectId: first.project.id
-    });
+    await untilDeleted(() =>
+      agentTracking().project.erase({
+        organizationId: first.organization.id,
+        projectId: first.project.id
+      })
+    );
 
     expect(await counts(first, sibling, cousin, stranger)).toEqual([0, 0, 1, 1]);
   });
@@ -419,28 +431,25 @@ describe('erasure', () => {
     let { first, sibling, cousin, stranger } = await seed();
 
     await agentTracking().organization.archive({ organizationId: first.organization.id });
-    let result = await agentTracking().organization.erase({
-      organizationId: first.organization.id
-    });
+    await untilDeleted(() =>
+      agentTracking().organization.erase({ organizationId: first.organization.id })
+    );
 
-    expect(result).toEqual({ organizationId: first.organization.id, erasing: true });
     expect(await counts(first, sibling, cousin, stranger)).toEqual([0, 0, 0, 1]);
     expect(await storedRecords({ organizationId: first.organization.id })).toEqual([]);
   });
 
-  it('does not erase unknown scopes', async () => {
+  it('reports unknown scopes as already deleted', async () => {
     let { organization } = await createScope();
 
     expect(
-      await rpcErrorCode(
-        agentTracking().instance.erase({
-          organizationId: organization.id,
-          instanceId: uniqueId('missing')
-        })
-      )
-    ).toBe('not_found');
+      await agentTracking().instance.erase({
+        organizationId: organization.id,
+        instanceId: uniqueId('missing')
+      })
+    ).toEqual({ status: 'deleted' });
     expect(
-      await rpcErrorCode(agentTracking().organization.erase({ organizationId: uniqueId('x') }))
-    ).toBe('not_found');
+      await agentTracking().organization.erase({ organizationId: uniqueId('x') })
+    ).toEqual({ status: 'deleted' });
   });
 });

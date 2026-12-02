@@ -13,6 +13,7 @@ import {
   instanceService,
   organizationService
 } from '@metorial/module-organization';
+import { assertTenantAccessible } from '@metorial/tenant-access';
 import { resourceActorService } from '@metorial/module-resource-actor';
 import { Scope } from '../definitions';
 import { AuthInfo } from './authentication';
@@ -385,6 +386,7 @@ class AccessService {
     if (d.organizationId != org.id && d.organizationId != org.slug) {
       throw new ServiceError(notFoundError('organization', d.organizationId));
     }
+    assertTenantAccessible({ organization: org });
 
     return {
       type: 'actor' as const,
@@ -432,6 +434,11 @@ class AccessService {
       if (d.instanceId != instance.id && d.instanceId != instance.slug) {
         throw new ServiceError(notFoundError('instance', d.instanceId));
       }
+      assertTenantAccessible({
+        organization: d.authInfo.restrictions.organization,
+        project: instance.project,
+        instance
+      });
 
       return {
         type: 'fine_grained' as const,
@@ -520,6 +527,11 @@ class AccessService {
       if (d.instanceId != instance.id && d.instanceId != instance.slug) {
         throw new ServiceError(notFoundError('instance', d.instanceId));
       }
+      assertTenantAccessible({
+        organization: d.authInfo.restrictions.organization,
+        project: instance.project,
+        instance
+      });
 
       return {
         type: 'actor' as const,

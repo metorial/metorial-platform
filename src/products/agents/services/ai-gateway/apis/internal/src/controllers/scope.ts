@@ -5,6 +5,7 @@ import {
   organizationService,
   projectService
 } from '@mtsrc/ai-gateway-module-scope';
+import { scopeErasureService } from '@mtsrc/ai-gateway-module-erasure';
 import { gatewayLimitsSchema, instanceSettingsSchema } from '@mtsrc/ai-gateway-spec';
 import {
   instancePresenter,
@@ -44,7 +45,12 @@ export let organizationController = app.controller({
       });
 
       return organizationPresenter(organization);
-    })
+    }),
+
+  erase: app
+    .handler()
+    .input(v.object({ organizationId: v.string() }))
+    .do(async ctx => await scopeErasureService.eraseOrganization(ctx.input))
 });
 
 export let projectController = app.controller({
@@ -93,7 +99,12 @@ export let projectController = app.controller({
       });
 
       return projectPresenter(project, ctx.organization);
-    })
+    }),
+
+  erase: app
+    .handler()
+    .input(v.object({ organizationId: v.string(), projectId: v.string() }))
+    .do(async ctx => await scopeErasureService.eraseProject(ctx.input))
 });
 
 export let instanceController = app.controller({
@@ -166,5 +177,10 @@ export let instanceController = app.controller({
       });
 
       return instancePresenter(instance, ctx.organization);
-    })
+    }),
+
+  erase: app
+    .handler()
+    .input(v.object({ organizationId: v.string(), instanceId: v.string() }))
+    .do(async ctx => await scopeErasureService.eraseInstance(ctx.input))
 });

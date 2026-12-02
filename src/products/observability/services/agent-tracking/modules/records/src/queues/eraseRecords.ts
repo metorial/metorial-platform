@@ -65,18 +65,18 @@ export let eraseRecordsQueue = createQueue<EraseRecordsJob>({
   workerOpts: { concurrency: 1 }
 });
 
-export let eraseRecordsProcessor = eraseRecordsQueue.process(async data => {
-  let filter = eraseFilter(data.collection, data.scope);
+export let eraseRecordsChunk = async (job: EraseRecordsJob) => {
+  let filter = eraseFilter(job.collection, job.scope);
   if (!Object.keys(filter).length) {
-    throw new Error(`Refusing to erase ${data.collection} without a scope filter.`);
+    throw new Error(`Refusing to erase ${job.collection} without a scope filter.`);
   }
 
   let store = getStore();
   await store.ready();
 
-  let collection = store.collections()[data.collection] as StoreCollections['events'];
+  let collection = store.collections()[job.collection] as StoreCollections['events'];
 
-  let result = await deleteInChunks({
+  return await deleteInChunks({
     chunkSize,
     maxChunks: maxChunksPerJob,
     selectKeys: async limit => {
@@ -89,6 +89,10 @@ export let eraseRecordsProcessor = eraseRecordsQueue.process(async data => {
     },
     deleteKeys: ids => collection.deleteMany({ ...filter, _id: { $in: ids } })
   });
+};
+
+export let eraseRecordsProcessor = eraseRecordsQueue.process(async data => {
+  let result = await eraseRecordsChunk(data);
 
   if (result.hasMore) await eraseRecordsQueue.add(data, hourlyPacedDelay());
 });

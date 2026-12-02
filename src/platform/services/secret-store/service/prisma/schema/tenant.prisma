@@ -1,9 +1,16 @@
+enum TenantStatus {
+  active
+  suspended
+  deleted
+}
+
 model Tenant {
   oid BigInt @id
   id  String @unique
 
-  identifier String @unique
+  identifier String       @unique
   name       String
+  status     TenantStatus @default(active)
 
   keyReuseTimeSeconds Int?
 
@@ -13,10 +20,16 @@ model Tenant {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
+  deletedAt      DateTime?
+  purgeStartedAt DateTime?
+  purgedAt       DateTime?
+
   keyProviders   KeyProvider[]   @relation("TenantKeyProviders")
   keys           Key[]
   keyErrors      KeyError[]
   secrets        Secret[]
   secretVersions SecretVersion[]
   secretUses     SecretUse[]
+
+  @@index([status])
 }

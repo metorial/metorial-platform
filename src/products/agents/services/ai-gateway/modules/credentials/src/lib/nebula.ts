@@ -113,3 +113,9 @@ export let disableConnectionSecret = async (d: {
     secretId: d.nebulaSecretId
   });
 };
+
+export let deleteOrganizationNebulaTenant = async (d: { organization: Organization }) => {
+  if (!d.organization.nebulaTenantId) return { status: 'deleted' as const };
+
+  return await getNebulaClient().tenant.delete({ tenantId: d.organization.nebulaTenantId });
+};

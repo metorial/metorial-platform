@@ -1,15 +1,18 @@
 import { combineQueueProcessors } from '@metorial/queue';
 import './listeners/networking';
+import './listeners/tenantLifecycle';
 import { backfillProcessors } from './queues/backfill';
 import { egressProcessors } from './queues/egress';
 import { imageBuildProcessors } from './queues/imageBuild';
 import { imageBuildCancelProcessors } from './queues/imageBuildCancel';
 import { imageBuildUploadProcessors } from './queues/imageBuildUpload';
+import { instanceHibernateProcessors } from './queues/instanceHibernate';
 import { imageRemoteProcessors } from './queues/imageRemote';
 import { searchProcessors } from './queues/search';
 import { stalledImageBuildProcessors } from './queues/stalledImageBuilds';
 import { syncImagesProcessors } from './queues/syncImages';
 import { syncSpecsProcessors } from './queues/syncSpecs';
+import { tenantSuspendProcessors } from './queues/tenantSuspend';
 
 export {
   getRegional,
@@ -38,8 +41,10 @@ export let sandboxQueueProcessor = combineQueueProcessors([
   imageBuildCancelProcessors,
   imageBuildUploadProcessors,
   imageRemoteProcessors,
+  instanceHibernateProcessors,
   searchProcessors,
   stalledImageBuildProcessors,
   syncImagesProcessors,
-  syncSpecsProcessors
+  syncSpecsProcessors,
+  tenantSuspendProcessors
 ]);

@@ -5100,6 +5100,7 @@ enum InstanceType {
 
 enum InstanceStatus {
   active
+  pending_deletion
   deleted
 }
 
@@ -5147,6 +5148,7 @@ model Instance {
 
   createdAt DateTime  @default(now())
   deletedAt DateTime?
+  purgedAt  DateTime?
   updatedAt DateTime  @default(now()) @updatedAt
 
   machineAccesses                      MachineAccess[]
@@ -5601,7 +5603,9 @@ enum OrganizationType {
 
 enum OrganizationStatus {
   active
+  pending_deletion
   deleted
+  banned
 }
 
 enum OrganizationAuthVersion {
@@ -5646,7 +5650,11 @@ model Organization {
   resourceGroupOid BigInt?        @unique
   resourceGroup    ResourceGroup? @relation(fields: [resourceGroupOid], references: [oid], onDelete: SetNull)
 
+  bannedAt  DateTime?
+  banReason String?
+
   deletedAt DateTime?
+  purgedAt  DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @default(now()) @updatedAt
 
@@ -5791,6 +5799,7 @@ model ProfileUpdate {
 
 enum ProjectStatus {
   active
+  pending_deletion
   deleted
 }
 
@@ -5873,6 +5882,7 @@ model Project {
 
   createdAt DateTime  @default(now())
   deletedAt DateTime?
+  purgedAt  DateTime?
   updatedAt DateTime  @default(now()) @updatedAt
 
   instances            Instance[]
@@ -5921,6 +5931,109 @@ model Project {
   agentClients                           AgentClient[]
 
   @@index([previousSlugs])
+}
+
+enum ResourceDeletionResourceType {
+  organization
+  project
+  instance
+}
+
+enum ResourceDeletionStatus {
+  scheduled
+  cancelled
+  superseded
+  purging
+  finalizing
+  completed
+}
+
+enum ResourceDeletionSource {
+  dashboard
+  admin
+  enterprise_admin
+  system
+  ban
+}
+
+enum ResourceDeletionStepStage {
+  purge
+  finalize
+}
+
+enum ResourceDeletionStepStatus {
+  pending
+  running
+  waiting
+  completed
+  failed
+}
+
+model ResourceDeletion {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  resourceType ResourceDeletionResourceType
+  resourceId   String
+  nameSnapshot String?
+
+  organizationOid BigInt
+  projectOid      BigInt?
+  instanceOid     BigInt?
+
+  status    ResourceDeletionStatus
+  source    ResourceDeletionSource
+  reason    String?
+  immediate Boolean                @default(false)
+
+  requestedByActorOid BigInt?
+  requestedByAdminId  String?
+
+  parentDeletionOid BigInt?
+  parentDeletion    ResourceDeletion?  @relation("ResourceDeletionParent", fields: [parentDeletionOid], references: [oid], onDelete: SetNull)
+  childDeletions    ResourceDeletion[] @relation("ResourceDeletionParent")
+
+  scheduledFor   DateTime
+  finalizeAfter  DateTime
+  purgeStartedAt DateTime?
+  purgedAt       DateTime?
+  completedAt    DateTime?
+  cancelledAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  steps ResourceDeletionStep[]
+
+  @@index([status, scheduledFor])
+  @@index([status, finalizeAfter])
+  @@index([organizationOid])
+  @@index([resourceType, resourceId])
+}
+
+model ResourceDeletionStep {
+  oid BigInt @id @default(autoincrement())
+
+  handlerKey String
+  stage      ResourceDeletionStepStage
+  status     ResourceDeletionStepStatus
+
+  /// [ResourceDeletionStepCursor]
+  cursor       Json?
+  attempts     Int     @default(0)
+  deletedCount BigInt  @default(0)
+  lastError    String?
+
+  deletionOid BigInt
+  deletion    ResourceDeletion @relation(fields: [deletionOid], references: [oid], onDelete: Cascade)
+
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+
+  @@unique([deletionOid, handlerKey, stage])
+  @@index([status, updatedAt])
 }
 
 model Team {
@@ -9029,6 +9142,7 @@ model ResourceActor {
 enum UserStatus {
   active
   deleted
+  banned
 }
 
 enum UserType {

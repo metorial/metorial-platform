@@ -94,7 +94,8 @@ class SessionService {
       !res ||
       res.device.id != d.deviceId ||
       res.device.clientSecret != d.deviceClientSecret ||
-      res.session.expiresAt < new Date()
+      res.session.expiresAt < new Date() ||
+      res.user.status == 'banned'
     )
       return null;
 
@@ -106,6 +107,33 @@ class SessionService {
     if (changed) findAuthSessionCached.clear(d);
 
     return res;
+  }
+
+  async setUserBanned(d: { userId: string; banned: boolean }) {
+    let user = await db.user.findUnique({ where: { id: d.userId } });
+    if (!user) throw new ServiceError(notFoundError('user', d.userId));
+    if (user.status == 'deleted') return user;
+
+    let targetStatus = d.banned ? ('banned' as const) : ('active' as const);
+    if (user.status != targetStatus) {
+      user = await db.user.update({
+        where: { oid: user.oid },
+        data: { status: targetStatus }
+      });
+      await markAresUserChanged({ userId: user.id });
+    }
+
+    if (d.banned) {
+      let now = new Date();
+      await db.authDeviceUserSession.updateMany({
+        where: { userOid: user.oid, loggedOutAt: null },
+        data: { loggedOutAt: now, expiresAt: now }
+      });
+    }
+
+    await this.clearCache(user);
+
+    return user;
   }
 
   async logout(d: { session: AuthDeviceUserSession; owner?: string }) {
@@ -163,7 +191,7 @@ class SessionService {
     if (!session) throw new ServiceError(notFoundError('session', d.sessionId));
 
     let app = await db.app.findUnique({ where: { slug: d.appSlug } });
-    if (!app || app.oid !== session.appOid) {
+    if (!app || app.status !== 'active' || app.oid !== session.appOid) {
       throw new ServiceError(
         forbiddenError({ message: 'Session does not belong to the claiming app' })
       );

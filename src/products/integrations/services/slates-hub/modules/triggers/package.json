@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./ingestWebhookRequest": "./src/lib/ingestWebhookRequest.ts",
+    "./orphanedTargets": "./src/queues/trigger/_orphanedTargets.ts",
     "./slateWebhookEvent": "./src/services/slateWebhookEvent.ts",
     "./slateWebhookRegistration": "./src/services/slateWebhookRegistration.ts",
     "./triggerDelivery": "./src/services/triggerDelivery.ts",

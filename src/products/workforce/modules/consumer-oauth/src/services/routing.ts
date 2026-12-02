@@ -4,6 +4,7 @@ import { getConfig } from '@metorial/config';
 import { db, Organization, Portal } from '@metorial/db';
 import { resolveMagicMcpTargetByIdOrAlias } from '@metorial/module-magic';
 import { portalService } from '@metorial/module-portal';
+import { accessibleInstanceWhere } from '@metorial/tenant-access';
 import { DashboardConsumerSurface } from './_types';
 
 class ConsumerOAuthRoutingService {
@@ -59,7 +60,8 @@ class ConsumerOAuthRoutingService {
       let surface = await db.consumerSurface.findFirst({
         where: {
           id: d.portalId,
-          status: 'active'
+          status: 'active',
+          instance: accessibleInstanceWhere
         },
         include: {
           instance: {
@@ -111,6 +113,7 @@ class ConsumerOAuthRoutingService {
     let portal = await db.portal.findFirst({
       where: {
         status: 'active',
+        instance: accessibleInstanceWhere,
         surface: {
           status: 'active'
         },
@@ -148,7 +151,8 @@ class ConsumerOAuthRoutingService {
         : await db.consumerSurface.findFirst({
             where: {
               id: d.portalId,
-              status: 'active'
+              status: 'active',
+              instance: accessibleInstanceWhere
             },
             include: {
               instance: {
@@ -188,7 +192,8 @@ class ConsumerOAuthRoutingService {
     let skillPlugin = await db.skillPlugin.findFirst({
       where: {
         OR: [{ id: d.skillPluginId }, { slug: d.skillPluginId }],
-        status: 'active'
+        status: 'active',
+        instance: accessibleInstanceWhere
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       include: {

@@ -6,6 +6,7 @@ import {
   TRIGGER_EVENT_DELIVER_MAX_AGE_MS,
   TRIGGER_EVENT_DELIVER_MAX_ATTEMPTS
 } from '../trigger/_config';
+import { areTenantCallbacksDisabled } from '../../lib/tenantCallbacks';
 
 let include = {
   triggerRegistrationInstance: {
@@ -50,7 +51,7 @@ export let triggerEventProcessQueueProcessor = triggerEventProcessQueue.process(
   if (
     !callbackInstance ||
     registration.status !== 'active' ||
-    registration.tenant.disableCallbacks ||
+    areTenantCallbacksDisabled(registration.tenant) ||
     event.status !== 'mapped'
   ) {
     await db.triggerEventDispatch.deleteMany({ where: { eventOid: event.oid } });

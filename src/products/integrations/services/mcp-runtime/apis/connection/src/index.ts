@@ -9,6 +9,7 @@ import {
 import { toConnectionError } from '@mtsrc/mcp-runtime-network';
 import { serverConnectionPresenter } from '@mtsrc/mcp-runtime-presenters';
 import { tenantService } from '@mtsrc/mcp-runtime-module-tenants';
+import { watchTenantConnection } from './tenantWatch';
 
 export { websocket };
 
@@ -32,6 +33,7 @@ export let connectionApp = createHono().get(
     });
 
     let mcp = new AsyncConnection();
+    let unwatchTenant: (() => void) | undefined;
 
     let failConnection = (ws: WSContext<any>, error: unknown) => {
       mcp.fail(error);
@@ -42,6 +44,12 @@ export let connectionApp = createHono().get(
 
     return {
       onOpen: async (_, ws) => {
+        unwatchTenant = watchTenantConnection(tenant.oid, () => {
+          send(ws, 'error', { code: 'tenant_inactive', message: 'The tenant is not active.' });
+          send(ws, 'close', undefined);
+          setTimeout(() => ws.close(), 100);
+        });
+
         send(ws, 'connected', {});
         send(ws, 'connection', { connection: serverConnectionPresenter(connection) });
 
@@ -77,6 +85,7 @@ export let connectionApp = createHono().get(
       },
 
       onClose: async (_, ws) => {
+        unwatchTenant?.();
         await mcp.terminate();
       }
     };

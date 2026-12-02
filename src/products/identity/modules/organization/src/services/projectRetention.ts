@@ -1,12 +1,7 @@
 import { forbiddenError, ServiceError } from '@lowerdeck/error';
 import { Service } from '@lowerdeck/service';
 import type { AuditScope } from '@metorial/audit-scope';
-import {
-  addAfterTransactionHook,
-  Organization,
-  Project,
-  withTransaction
-} from '@metorial/db';
+import { addAfterTransactionHook, Organization, Project, withTransaction } from '@metorial/db';
 import { Fabric } from '@metorial/fabric';
 import { syncSubspaceTenantQueue } from '../queues/syncSubspaceTenant';
 

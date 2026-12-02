@@ -3,6 +3,7 @@ import { Service } from '@lowerdeck/service';
 import { UnifiedApiKey } from '@metorial/api-keys';
 import { Context } from '@metorial/context';
 import { db } from '@metorial/db';
+import { isTenantAccessible } from '@metorial/tenant-access';
 import { differenceInMinutes } from 'date-fns';
 import { getScopeDefinition, Scope, scopes } from '../definitions';
 import type { FineGrainedAccessTagGrant } from './authentication';
@@ -46,7 +47,14 @@ class FineGrainedAuthService {
       }
     });
 
-    if (!fineGrainedKey) {
+    if (
+      !fineGrainedKey ||
+      !isTenantAccessible({
+        organization: fineGrainedKey.instance.organization,
+        project: fineGrainedKey.instance.project,
+        instance: fineGrainedKey.instance
+      })
+    ) {
       throw new ServiceError(
         unauthorizedError({
           message: 'Invalid API key',

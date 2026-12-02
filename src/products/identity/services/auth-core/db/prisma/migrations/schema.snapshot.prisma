@@ -184,6 +184,11 @@ enum AppMode {
   horizon
 }
 
+enum AppStatus {
+  active
+  deleted
+}
+
 model App {
   oid BigInt @id
   id  String @unique
@@ -191,7 +196,8 @@ model App {
   clientId String  @unique
   slug     String? @unique
 
-  mode AppMode @default(standard)
+  mode   AppMode   @default(standard)
+  status AppStatus @default(active)
 
   hasTerms Boolean @default(true)
 
@@ -211,12 +217,17 @@ model App {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
+  deletedAt      DateTime?
+  purgeStartedAt DateTime?
+  purgedAt       DateTime?
+
   tenants                Tenant[]
   users                  User[]
   authIntents            AuthIntent[]
   authAttempts           AuthAttempt[]
   authDeviceUserSessions AuthDeviceUserSession[]
   emailDomains           EmailDomain[]
+  accessBlocks           AccessBlock[]
   userEmails             UserEmail[]
   oauthProviders         AppOAuthProvider[]
   accounts               Account[]
@@ -1267,6 +1278,9 @@ model SsoTenant {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
+  deletedAt      DateTime?
+  purgeStartedAt DateTime?
+
   connections      SsoConnection[]
   connectionSetups SsoConnectionSetup[]
   users            SsoUser[]
@@ -1394,6 +1408,29 @@ model SsoUserChange {
   @@index([tenantOid, createdAt])
   @@index([scimOperationOid])
   @@index([createdAt])
+}
+
+enum AccessBlockKind {
+  email
+  domain
+}
+
+model AccessBlock {
+  oid BigInt @id
+  id  String @unique
+
+  kind  AccessBlockKind
+  value String
+  banRef String
+
+  appOid BigInt?
+  app    App?   @relation(fields: [appOid], references: [oid])
+
+  createdAt DateTime @default(now())
+
+  @@unique([appOid, kind, value, banRef])
+  @@index([appOid, kind, value])
+  @@index([banRef])
 }
 
 model EmailDomain {
@@ -1634,6 +1671,7 @@ enum UserOwner {
 enum UserStatus {
   active
   deleted
+  banned
 }
 
 enum UserSignupMethod {

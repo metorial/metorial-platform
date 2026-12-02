@@ -81,3 +81,15 @@ Fabric.listen('organization.project.instance.updated:after', async event => {
 Fabric.listen('organization.project.instance.created:after', async event => {
   await syncInstanceSingleQueue.add({ instanceId: event.instance.id });
 });
+
+Fabric.listen('organization.project.instance.deleted:after', async event => {
+  await syncInstanceSingleQueue.add({ instanceId: event.instance.id });
+});
+
+Fabric.listen('organization.project.instance.restored:after', async event => {
+  await syncInstanceSingleQueue.add({ instanceId: event.instance.id });
+});
+
+Fabric.listen('organization.project.instance.purged:after', async event => {
+  await syncInstanceSingleQueue.add({ instanceId: event.instance.id });
+});

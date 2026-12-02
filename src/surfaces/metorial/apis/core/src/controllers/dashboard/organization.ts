@@ -3,6 +3,7 @@ import { v } from '@lowerdeck/validation';
 import { organizationService } from '@metorial/module-organization';
 import { Controller, Path } from '@metorial/rest';
 import { checkAccess } from '../../middleware/checkAccess';
+import { getSecretVerification } from '../../lib/secretVerification';
 import { isDashboardGroup } from '../../middleware/isDashboard';
 import { organizationGroup } from '../../middleware/organizationGroup';
 import { userGroup } from '../../middleware/userGroup';
@@ -114,15 +115,17 @@ export let dashboardOrganizationController = Controller.create(
         Path('/dashboard/organizations/:organizationId', 'dashboard.organizations.delete'),
         {
           name: 'Delete organization',
-          description: 'Delete the current organization'
+          description:
+            'Schedule the organization for deletion. Personal organizations and organizations managed by an enterprise cannot be deleted this way. Metorial support can restore it until the grace period ends.'
         }
       )
       .use(checkAccess({ possibleScopes: ['organization:write'] }))
       .output(organizationPresenter)
       .do(async ctx => {
-        let organization = await organizationService.deleteOrganization({
+        let { organization } = await organizationService.deleteOrganization({
           organization: ctx.organization,
-          auditScope: ctx.auditScope
+          auditScope: ctx.auditScope,
+          verification: getSecretVerification(ctx)
         });
 
         return organizationPresenter.present({ organization });

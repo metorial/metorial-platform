@@ -1,5 +1,6 @@
 import { createCachedFunction } from '@metorial/cache';
 import { db, OutpostService } from '@metorial/db';
+import { accessibleInstanceWhere } from '@metorial/tenant-access';
 import { base64url } from '@metorial-outpost/crypto';
 import type { OutpostManifest } from '@metorial-outpost/server';
 import {
@@ -89,7 +90,10 @@ export let cachedManifest = createCachedFunction<
     let outpost = await db.outpost.findFirst({
       where: { id: i.outpostId, status: 'active' },
       include: {
-        access: { include: { organization: true, project: true, instance: true } }
+        access: {
+          where: { instance: accessibleInstanceWhere },
+          include: { organization: true, project: true, instance: true }
+        }
       }
     });
     if (!outpost) return { status: 'unknown' };
@@ -130,6 +134,7 @@ export let cachedInstanceAccessGrant = createCachedFunction<
         outpost: { id: i.outpostId, status: 'active' },
         projectOid: i.projectOid,
         instanceOid: i.instanceOid,
+        instance: accessibleInstanceWhere,
         services: { has: i.service as unknown as OutpostService }
       },
       select: { oid: true }

@@ -4,6 +4,7 @@ import { Prisma } from '@mtsrc/slates-hub-db/client';
 import { db } from '@mtsrc/slates-hub-db/db';
 import { env } from '@mtsrc/slates-hub-env/env';
 import { snowflake } from '@mtsrc/slates-hub-db/id';
+import { callbacksEnabledTenantWhere } from '../../lib/tenantCallbacks';
 
 export let triggerStateLeaseMs = 30 * 60 * 1000;
 
@@ -37,7 +38,7 @@ export let claimTriggerInstance = async (instanceId: string) => {
       where: {
         id: instanceId,
         OR: [{ stateClaimUntil: null }, { stateClaimUntil: { lte: now } }],
-        triggerRegistration: { status: 'active', tenant: { disableCallbacks: false } }
+        triggerRegistration: { status: 'active', tenant: callbacksEnabledTenantWhere }
       },
       data: {
         stateClaimToken: token,
@@ -73,7 +74,7 @@ export let commitTriggerInstance = async (
         oid: instance.oid,
         stateClaimToken: instance.stateClaimToken,
         stateClaimUntil: { gt: new Date() },
-        triggerRegistration: { status: 'active', tenant: { disableCallbacks: false } }
+        triggerRegistration: { status: 'active', tenant: callbacksEnabledTenantWhere }
       },
       data: {
         state:

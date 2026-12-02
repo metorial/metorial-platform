@@ -25,7 +25,8 @@
     "@metorial/queue": "^1.0.0",
     "object-storage-client": "workspace:*",
     "@metorial/settings": "workspace:*",
-    "@metorial/shared-settings": "workspace:*"
+    "@metorial/shared-settings": "workspace:*",
+    "@metorial/tenant-access": "^1.0.0"
   },
   "devDependencies": {
     "@metorial/tsconfig": "^1.0.0",

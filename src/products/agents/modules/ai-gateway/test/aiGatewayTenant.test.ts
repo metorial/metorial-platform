@@ -27,12 +27,13 @@ vi.mock('../src/lib/client', () => ({
 import { db } from '@metorial/db';
 import { aiGatewayTenantService } from '../src/services/aiGatewayTenant';
 
-let organization = { oid: 1n, id: 'org_1', name: 'Acme' };
-let project = { oid: 2n, id: 'proj_1', name: 'Production' };
+let organization = { oid: 1n, id: 'org_1', name: 'Acme', status: 'active' };
+let project = { oid: 2n, id: 'proj_1', name: 'Production', status: 'active' };
 let instance = {
   oid: 3n,
   id: 'inst_1',
   name: 'Default',
+  status: 'active',
   aiGatewayInstanceId: null as string | null,
   organization,
   project

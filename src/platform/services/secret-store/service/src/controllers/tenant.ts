@@ -33,6 +33,15 @@ export let tenantController = app.controller({
       return tenantPresenter(tenant);
     }),
 
+  delete: app
+    .handler()
+    .input(
+      v.object({
+        tenantId: v.string()
+      })
+    )
+    .do(async ctx => await tenantService.deleteTenant({ tenantId: ctx.input.tenantId })),
+
   get: tenantApp
     .handler()
     .input(

@@ -4,6 +4,7 @@ import { db } from '@mtsrc/slates-hub-db/db';
 import { env } from '@mtsrc/slates-hub-env/env';
 import { TRIGGER_POLL_SEARCH_BATCH_SIZE } from '../trigger/_config';
 import { triggerPollQueue } from './poll';
+import { callbacksEnabledTenantWhere } from '../../lib/tenantCallbacks';
 
 export let triggerScheduleSearchCron = createCron(
   {
@@ -31,7 +32,7 @@ export let triggerScheduleSearchQueueProcessor = triggerScheduleSearchQueue.proc
         isDisabled: false,
         OR: [{ claimedUntil: null }, { claimedUntil: { lte: cutoff } }],
         triggerRegistrationInstance: {
-          triggerRegistration: { status: 'active', tenant: { disableCallbacks: false } }
+          triggerRegistration: { status: 'active', tenant: callbacksEnabledTenantWhere }
         },
         nextRunAt: { lte: cutoff },
         id: data.cursor ? { gt: data.cursor } : undefined

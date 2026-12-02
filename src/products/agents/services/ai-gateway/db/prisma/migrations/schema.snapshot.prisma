@@ -319,6 +319,7 @@ model Organization {
   nebulaTenantId String?
 
   archivedAt DateTime?
+  erasingAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -347,6 +348,7 @@ model Project {
   billingRestrictionReason String?
 
   archivedAt DateTime?
+  erasingAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -375,6 +377,7 @@ model Instance {
   limits Json @default("[]")
 
   archivedAt DateTime?
+  erasingAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 

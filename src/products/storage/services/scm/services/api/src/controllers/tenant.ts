@@ -31,6 +31,27 @@ export let tenantController = app.controller({
       return tenantPresenter(tenant);
     }),
 
+  suspend: app
+    .handler()
+    .input(v.object({ tenantId: v.string() }))
+    .do(async ctx => {
+      let tenant = await tenantService.getTenantForLifecycle({ id: ctx.input.tenantId });
+      return tenantPresenter(await tenantService.suspendTenant({ tenant }));
+    }),
+
+  resume: app
+    .handler()
+    .input(v.object({ tenantId: v.string() }))
+    .do(async ctx => {
+      let tenant = await tenantService.getTenantForLifecycle({ id: ctx.input.tenantId });
+      return tenantPresenter(await tenantService.resumeTenant({ tenant }));
+    }),
+
+  delete: app
+    .handler()
+    .input(v.object({ tenantId: v.string() }))
+    .do(async ctx => await tenantService.deleteTenant({ tenantId: ctx.input.tenantId })),
+
   get: tenantApp
     .handler()
     .input(

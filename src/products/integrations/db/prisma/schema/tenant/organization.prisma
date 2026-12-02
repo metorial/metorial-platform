@@ -5,7 +5,9 @@ enum OrganizationType {
 
 enum OrganizationStatus {
   active
+  pending_deletion
   deleted
+  banned
 }
 
 model Organization {

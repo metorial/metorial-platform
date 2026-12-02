@@ -211,7 +211,7 @@ class UserServiceImpl {
       firstName: string;
       lastName: string;
       image: PrismaJson.EntityImage;
-      status: 'active' | 'deleted';
+      status: 'active' | 'deleted' | 'banned';
       lastLoginAt: Date | null;
       lastActiveAt: Date | null;
       deletedAt: Date | null;
@@ -272,6 +272,10 @@ class UserServiceImpl {
           (d.input.lastActiveAt && d.input.lastActiveAt > existing.lastActiveAt)
             ? d.input.lastActiveAt
             : existing.lastActiveAt;
+        let status =
+          existing?.status == 'banned' && d.input.status == 'active'
+            ? 'banned'
+            : d.input.status;
         let user = existing
           ? await tdb.user.update({
               where: { oid: existing.oid },
@@ -281,7 +285,7 @@ class UserServiceImpl {
                 firstName: d.input.firstName,
                 lastName: d.input.lastName,
                 image: d.input.image,
-                status: d.input.status,
+                status,
                 deletedAt: d.input.deletedAt,
                 lastLoginAt,
                 lastActiveAt,
