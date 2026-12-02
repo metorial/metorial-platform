@@ -40,7 +40,7 @@ let ZdrModelChecks = ({
     let count = new Set(affected.flatMap(item => item.virtualModels.map(vm => vm.id))).size;
 
     return (
-      <Callout color="yellow">
+      <Callout color="orange">
         <Flex direction="column" gap={8}>
           <Text size="2" weight="strong">
             {count == 1

@@ -23,7 +23,6 @@ import {
   RiKey2Line,
   RiLineChartLine,
   RiMessage3Line,
-  RiNotification3Line,
   RiRouteLine,
   RiSettings3Line,
   RiShieldCheckLine,
@@ -518,11 +517,6 @@ export let ProjectPageLayout = () => {
                     gatewayPaths.tokens(...params)
                   ),
                   gatewayItem(<RiSpeedUpLine />, 'Limits', gatewayPaths.limits(...params)),
-                  gatewayItem(
-                    <RiNotification3Line />,
-                    'Spend Alerts',
-                    gatewayPaths.alerts(...params)
-                  ),
                   ...(aiGateway.guardrails
                     ? [
                         gatewayItem(

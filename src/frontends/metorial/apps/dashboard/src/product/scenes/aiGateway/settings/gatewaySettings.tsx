@@ -2,8 +2,6 @@ import { renderWithLoader, useForm } from '@metorial/data-hooks';
 import { Paths } from '@metorial/frontend-config';
 import { useAiGatewayConfig } from '@metorial/state';
 import {
-  Attributes,
-  Button,
   Callout,
   confirm,
   Flex,
@@ -13,17 +11,15 @@ import {
   Text,
   theme
 } from '@metorial/ui';
-import { Box, Table } from '@metorial/ui-product';
-import { RiArrowRightLine, RiCodeSSlashLine } from '@remixicon/react';
+import { Box } from '@metorial/ui-product';
+import { RiArrowRightLine } from '@remixicon/react';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
-import { formatRelativeTime } from '../../../lib/formatDate';
 import { useInstanceContext } from '../../../lib/dataList';
 import { useGatewayAccess } from '../common/access';
-import { gatewayMetadataHeader, showGatewayQuickstart } from '../common/codeTabs';
-import { EndpointCopy, gatewayRoutes, useGatewayInferenceUrl } from '../common/endpointCopy';
 import { GatewayStatusBadge } from '../common/statusBadge';
+import { SaveChangesButton } from './saveChangesButton';
 import { ControlWidth, SettingRow, SettingRows } from './settingRow';
 import {
   configToSettingsValues,
@@ -37,7 +33,6 @@ import {
   retentionItems,
   toSettingsUpdateBody
 } from './settingsForm';
-import { UnsavedChangesBar } from './unsavedChangesBar';
 import { ZdrImpactCallout } from './zdrImpactCallout';
 
 let routeOperations: Record<string, string> = {
@@ -107,109 +102,6 @@ let LinkRow = styled(Link)`
     color: ${theme.colors.gray600};
   }
 `;
-
-let StatusBox = ({ config }: { config: GatewayConfig }) => (
-  <Attributes
-    title="Status"
-    itemWidth="220px"
-    attributes={[
-      {
-        label: 'Gateway',
-        content: config.disabled ? (
-          <GatewayStatusBadge status="disabled" />
-        ) : (
-          <GatewayStatusBadge status="active" />
-        )
-      },
-      {
-        label: 'Metorial Billing',
-        content: config.billingRestriction ? (
-          <GatewayStatusBadge status="paused_by_error" label="Paused" />
-        ) : (
-          <GatewayStatusBadge status="active" />
-        )
-      },
-      ...(config.disabled
-        ? [
-            {
-              label: 'Disabled',
-              content: (
-                <Text size="2">
-                  {formatRelativeTime(config.disabled.since)}
-                  {config.disabled.reason ? ` · ${config.disabled.reason}` : ''}
-                </Text>
-              )
-            }
-          ]
-        : []),
-      ...(config.billingRestriction
-        ? [
-            {
-              label: 'Billing Paused',
-              content: (
-                <Text size="2">
-                  {formatRelativeTime(config.billingRestriction.since)}
-                  {config.billingRestriction.reason
-                    ? ` · ${config.billingRestriction.reason}`
-                    : ''}
-                </Text>
-              )
-            }
-          ]
-        : []),
-      { label: 'Last Changed', content: formatRelativeTime(config.updatedAt) }
-    ]}
-  />
-);
-
-let EndpointBox = ({ inferenceUrl }: { inferenceUrl: string | null }) => {
-  let resolved = useGatewayInferenceUrl(inferenceUrl);
-
-  return (
-    <Box
-      title="Endpoint"
-      description="Point any OpenAI- or Anthropic-compatible SDK at this URL and use a gateway token as the API key."
-      rightActions={
-        resolved.inferenceUrl ? (
-          <Button
-            type="button"
-            size="2"
-            variant="outline"
-            iconLeft={<RiCodeSSlashLine />}
-            onClick={() => showGatewayQuickstart({ inferenceUrl })}
-          >
-            View Quickstart
-          </Button>
-        ) : undefined
-      }
-    >
-      <EndpointCopy inferenceUrl={inferenceUrl} fullWidth />
-
-      {resolved.inferenceUrl ? (
-        <>
-          <div style={{ marginTop: 14 }}>
-            <Table
-              headers={['Route', 'Compatible With', 'Operations']}
-              data={gatewayRoutes.map(route => [
-                <Mono key="route">
-                  {route.method} {route.path}
-                </Mono>,
-                routeCompatibility[route.path] ?? route.label,
-                routeOperations[route.path] ?? '—'
-              ])}
-            />
-          </div>
-
-          <Footnote>
-            Pass request metadata in the <Mono>{gatewayMetadataHeader}</Mono> header (JSON, up
-            to 20 string values). Responses include <Mono>x-metorial-model</Mono>,{' '}
-            <Mono>x-metorial-provider</Mono> and <Mono>x-metorial-request-id</Mono>.
-          </Footnote>
-        </>
-      ) : null}
-    </Box>
-  );
-};
 
 let MoreSettingsBox = ({ config }: { config: GatewayConfig }) => {
   let access = useGatewayAccess();
@@ -461,11 +353,10 @@ let SettingsForm = ({
       {children}
 
       {canWrite ? (
-        <UnsavedChangesBar
+        <SaveChangesButton
           dirty={form.dirty}
           saving={update.isLoading}
           saved={update.isSuccess}
-          onDiscard={() => form.resetForm({ values: initialValues })}
           onSave={() => void form.submitForm()}
           error={<update.RenderError />}
         />
@@ -485,8 +376,6 @@ export let GatewaySettings = () => {
         </Callout>
       ) : null}
 
-      <StatusBox config={config.data} />
-      <EndpointBox inferenceUrl={config.data.inferenceUrl} />
       <SettingsForm
         instanceId={access.instanceId!}
         config={config.data}
