@@ -13,16 +13,6 @@ export type AiGatewayTokensGetOutput = {
     email: string;
   } | null;
   allowedModels: string[];
-  limits: {
-    id: string;
-    metric: 'requests' | 'tokens' | 'spend_usd';
-    amount: number;
-    interval: '1m' | '1h' | '1d' | '1mo';
-    mode: 'enforce' | 'monitor';
-    used: number | null;
-    windowStart: Date | null;
-    resetsAt: Date | null;
-  }[];
   metadata: Record<string, string>;
   guardrails: {
     pii: {
@@ -53,7 +43,6 @@ export let mapAiGatewayTokensGetOutput =
   /* @__PURE__ */ mapObject<AiGatewayTokensGetOutput>(
     [
       'allowed_models',
-      ['limits', 0, [2, [1, [['window_start', 1, 4], 'resets_at']]]],
       ['guardrails', 0, [1, ['blocked_terms']]],
       'last_used_at',
       'last_used_user_agent',

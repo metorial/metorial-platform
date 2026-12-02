@@ -14,7 +14,7 @@ import {
 
 /**
  * @name AI gateway configuration controller
- * @description Settings, limits and log retention for every request made through the AI gateway in this instance.
+ * @description Settings and log retention for every request made through the AI gateway in this instance.
  *
  * @see https://metorial.com/api
  * @see https://metorial.com/docs
@@ -41,7 +41,7 @@ export class MetorialDashboardInstanceAiGatewayConfigEndpoint {
 
   /**
    * @name Get AI gateway configuration
-   * @description Retrieves the instance's AI gateway settings and limits, along with the limits and restrictions of your plan.
+   * @description Retrieves the instance's AI gateway settings, along with the limits and restrictions of your plan.
    *
    * @param `instanceId` - string
    * @param `opts` - { headers?: Record<string, string> }
@@ -68,7 +68,7 @@ export class MetorialDashboardInstanceAiGatewayConfigEndpoint {
 
   /**
    * @name Update AI gateway configuration
-   * @description Updates the log retention, settings or limits. Fields you omit keep their current value.
+   * @description Updates the log retention or settings. Fields you omit keep their current value.
    *
    * @param `instanceId` - string
    * @param `body` - DashboardInstanceAiGatewayConfigUpdateBody

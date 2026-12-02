@@ -24,7 +24,7 @@ import {
 
 /**
  * @name AI gateway tokens controller
- * @description API keys for the AI gateway. Each token can be limited to certain models and given its own rate and spend limits.
+ * @description API keys for the AI gateway. Each token can be limited to certain models and can have limits of its own.
  *
  * @see https://metorial.com/api
  * @see https://metorial.com/docs
@@ -142,7 +142,7 @@ export class MetorialDashboardInstanceAiGatewayTokensEndpoint {
 
   /**
    * @name Update AI gateway token
-   * @description Updates the name, allowed models, limits, metadata, guardrails or expiry of a token.
+   * @description Updates the name, allowed models, metadata, guardrails or expiry of a token. Limits are managed with the limits endpoints.
    *
    * @param `instanceId` - string
    * @param `tokenId` - string

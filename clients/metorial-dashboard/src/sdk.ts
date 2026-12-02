@@ -8,13 +8,16 @@ import {
   MetorialDashboardEndpoint,
   MetorialDashboardInstanceAgentsEndpoint,
   MetorialDashboardInstanceAgentsInstancesEndpoint,
+  MetorialDashboardInstanceAiGatewayAlertRecipientsEndpoint,
   MetorialDashboardInstanceAiGatewayCacheEndpoint,
   MetorialDashboardInstanceAiGatewayConfigEndpoint,
-  MetorialDashboardInstanceAiGatewayConsumerLimitsEndpoint,
   MetorialDashboardInstanceAiGatewayExportsEndpoint,
   MetorialDashboardInstanceAiGatewayGuardrailsEndpoint,
   MetorialDashboardInstanceAiGatewayInferenceLogsEndpoint,
   MetorialDashboardInstanceAiGatewayLabsEndpoint,
+  MetorialDashboardInstanceAiGatewayLimitAlertsEndpoint,
+  MetorialDashboardInstanceAiGatewayLimitAlertTriggersEndpoint,
+  MetorialDashboardInstanceAiGatewayLimitsEndpoint,
   MetorialDashboardInstanceAiGatewayLogDrainsEndpoint,
   MetorialDashboardInstanceAiGatewayModelOfferingsEndpoint,
   MetorialDashboardInstanceAiGatewayModelsEndpoint,
@@ -22,7 +25,6 @@ import {
   MetorialDashboardInstanceAiGatewayProviderConnectionsEndpoint,
   MetorialDashboardInstanceAiGatewayProvidersEndpoint,
   MetorialDashboardInstanceAiGatewayRoutingEndpoint,
-  MetorialDashboardInstanceAiGatewaySpendAlertsEndpoint,
   MetorialDashboardInstanceAiGatewayTokensEndpoint,
   MetorialDashboardInstanceAiGatewayUsageEndpoint,
   MetorialDashboardInstanceAiGatewayVirtualModelsEndpoint,
@@ -1294,7 +1296,12 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
       manager
     ),
     tokens: new MetorialDashboardInstanceAiGatewayTokensEndpoint(manager),
-    consumerLimits: new MetorialDashboardInstanceAiGatewayConsumerLimitsEndpoint(manager),
+    limits: new MetorialDashboardInstanceAiGatewayLimitsEndpoint(manager),
+    limitAlerts: new MetorialDashboardInstanceAiGatewayLimitAlertsEndpoint(manager),
+    limitAlertTriggers: new MetorialDashboardInstanceAiGatewayLimitAlertTriggersEndpoint(
+      manager
+    ),
+    alertRecipients: new MetorialDashboardInstanceAiGatewayAlertRecipientsEndpoint(manager),
     playground: {
       sessions: new MetorialDashboardInstanceAiGatewayPlaygroundSessionsEndpoint(manager)
     },
@@ -1310,7 +1317,6 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
     ),
     usage: new MetorialDashboardInstanceAiGatewayUsageEndpoint(manager),
     inferenceLogs: new MetorialDashboardInstanceAiGatewayInferenceLogsEndpoint(manager),
-    spendAlerts: new MetorialDashboardInstanceAiGatewaySpendAlertsEndpoint(manager),
     exports: new MetorialDashboardInstanceAiGatewayExportsEndpoint(manager),
     logDrains: new MetorialDashboardInstanceAiGatewayLogDrainsEndpoint(manager),
     guardrails: new MetorialDashboardInstanceAiGatewayGuardrailsEndpoint(manager),
