@@ -1,50 +1,91 @@
 import { renderWithLoader } from '@metorial/data-hooks';
 import { Paths } from '@metorial/frontend-config';
-import { JsonViewer, type JsonValue } from '@metorial/json-viewer';
+import { PageHeader } from '@metorial/layout';
 import { useAiGatewayInferenceLog, useCurrentInstance } from '@metorial/state';
-import { Button, Datalist, Flex, Panel, Spacer, Tabs, Text, useCopy } from '@metorial/ui';
-import { RiExternalLinkLine, RiFlaskLine, RiLink, RiPlayLine } from '@remixicon/react';
-import React, { useState } from 'react';
+import { Button, Flex, Panel, theme, useCopy } from '@metorial/ui';
+import { RiArrowRightLine, RiExternalLinkLine, RiLink, RiPlayLine } from '@remixicon/react';
+import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useInstanceContext } from '../../../lib/dataList';
 import { useGatewayAccess } from '../common/access';
-import { formatDurationMs, formatUsd } from '../common/format';
+import { formatUsd } from '../common/format';
 import { requestHref, useGatewayLinks } from '../common/links';
 import { ModelChip } from '../common/modelChip';
 import { GatewayStatusBadge } from '../common/statusBadge';
-import { useSearchParamOption } from '../usage/params';
-import { RequestContentTab } from './contentView';
-import { formatExactTime, RequestMetadataTab, RequestOverviewTab } from './details';
-import { Mono } from './parts';
-import { RouteTrace } from './routeTrace';
+import { RequestConversation } from './contentView';
 import {
-  dialectLabels,
-  operationLabels,
-  servedModelSlug,
-  sourceLabels,
-  type AiGatewayInferenceLog
-} from './summary';
-import { describeRoute, useConnectionNames } from './table';
+  CacheCallout,
+  ErrorCallouts,
+  formatExactTime,
+  hasGuardrailMatches,
+  RequestDetails,
+  RequestFigures,
+  RequestGuardrails,
+  RequestMetadata,
+  RequestTiming,
+  TokenLedger
+} from './details';
+import { RequestSection } from './parts';
+import { RouteTrace } from './routeTrace';
+import { servedModelSlug, type AiGatewayInferenceLog } from './summary';
 
 type Variant = 'page' | 'panel';
 
-let tabIds = ['overview', 'routing', 'content', 'metadata', 'raw'] as const;
-
-type TabId = (typeof tabIds)[number];
-
-let tabs: { id: TabId; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'routing', label: 'Routing' },
-  { id: 'content', label: 'Content' },
-  { id: 'metadata', label: 'Metadata' },
-  { id: 'raw', label: 'Raw JSON' }
-];
-
-let Summary = styled.div`
+let Stack = styled.div<{ $gap: number }>`
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: ${p => p.$gap}px;
+  min-width: 0;
+`;
+
+let PageColumns = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 40px;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+let PanelPair = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 32px;
+
+  @media (max-width: 720px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+let MetaRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  font-size: 13px;
+  color: ${theme.colors.gray650};
+`;
+
+let Arrow = styled.span`
+  display: inline-flex;
+  color: ${theme.colors.gray500};
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+`;
+
+let PanelTop = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 `;
 
 let replayable = (log: AiGatewayInferenceLog) =>
@@ -55,19 +96,53 @@ let useRequestUrl = (inferenceLogId: string) => {
   return new URL(links.requestHref(inferenceLogId), window.location.origin).toString();
 };
 
-export let CopyRequestLink = ({ inferenceLogId }: { inferenceLogId: string }) => {
+let CopyRequestLink = ({ inferenceLogId }: { inferenceLogId: string }) => {
   let { copy } = useCopy(useRequestUrl(inferenceLogId));
 
   return (
-    <Button size="2" variant="outline" iconLeft={<RiLink />} onClick={() => copy()}>
-      Copy Link
-    </Button>
+    <Button
+      size="2"
+      variant="outline"
+      icon={<RiLink />}
+      aria-label="Copy Link"
+      title="Copy Link"
+      onClick={() => copy()}
+    />
+  );
+};
+
+let RequestMeta = ({ log }: { log: AiGatewayInferenceLog }) => {
+  let links = useGatewayLinks();
+  let served = servedModelSlug(log);
+  let requestedDiffers = !log.virtualModel && log.requestedModel != served;
+
+  return (
+    <MetaRow>
+      <GatewayStatusBadge status={log.status} />
+      {log.virtualModel ? (
+        <>
+          <ModelChip slug={log.virtualModel.slug} virtualModelId={log.virtualModel.id} />
+          <Arrow>
+            <RiArrowRightLine />
+          </Arrow>
+        </>
+      ) : null}
+      <ModelChip slug={served} lab={log.model?.labSlug} />
+      {requestedDiffers ? <span>requested {log.requestedModel}</span> : null}
+      <span>{formatExactTime(log.createdAt)}</span>
+      {log.token ? (
+        <span>
+          via <Link to={links.tokenHref(log.token.id)}>{log.token.name}</Link>
+        </span>
+      ) : null}
+    </MetaRow>
   );
 };
 
 let RequestActions = ({ log, variant }: { log: AiGatewayInferenceLog; variant: Variant }) => {
   let ctx = useInstanceContext();
   let links = useGatewayLinks();
+  let navigate = useNavigate();
   let canReplay = replayable(log);
 
   let playgroundHref = `${Paths.instance.aiGateway.playground(
@@ -81,91 +156,41 @@ let RequestActions = ({ log, variant }: { log: AiGatewayInferenceLog; variant: V
     : null;
 
   return (
-    <Flex gap={8} wrap="wrap">
+    <Flex gap={8} align="center">
       {canReplay ? (
-        <Link to={playgroundHref}>
-          <Button as="span" size="2" variant="outline" iconLeft={<RiPlayLine />}>
-            Open in Playground
-          </Button>
-        </Link>
+        <Button
+          size="2"
+          iconLeft={<RiPlayLine />}
+          onClick={() => navigate(playgroundHref)}
+          menu={
+            testHref
+              ? [
+                  {
+                    id: 'test',
+                    label: 'Test in Virtual Model',
+                    onClick: () => navigate(testHref)
+                  }
+                ]
+              : undefined
+          }
+        >
+          Open in Playground
+        </Button>
       ) : null}
-      {canReplay && testHref ? (
-        <Link to={testHref}>
-          <Button as="span" size="2" variant="outline" iconLeft={<RiFlaskLine />}>
-            Test in Virtual Model
-          </Button>
-        </Link>
-      ) : null}
+      <CopyRequestLink inferenceLogId={log.id} />
       {variant == 'panel' ? (
-        <>
-          <Link to={links.requestHref(log.id)}>
-            <Button as="span" size="2" variant="outline" iconLeft={<RiExternalLinkLine />}>
-              Open Page
-            </Button>
-          </Link>
-          <CopyRequestLink inferenceLogId={log.id} />
-        </>
+        <Link to={links.requestHref(log.id)}>
+          <Button
+            as="span"
+            size="2"
+            variant="outline"
+            icon={<RiExternalLinkLine />}
+            aria-label="Open Page"
+            title="Open Page"
+          />
+        </Link>
       ) : null}
     </Flex>
-  );
-};
-
-let RequestSummary = ({
-  instanceId,
-  log,
-  variant
-}: {
-  instanceId: string;
-  log: AiGatewayInferenceLog;
-  variant: Variant;
-}) => {
-  let links = useGatewayLinks();
-  let connectionNames = useConnectionNames(instanceId);
-  let served = servedModelSlug(log);
-
-  return (
-    <Summary>
-      <Flex align="center" gap={10} wrap="wrap">
-        <GatewayStatusBadge status={log.status} />
-        {log.virtualModel ? (
-          <ModelChip slug={log.virtualModel.slug} virtualModelId={log.virtualModel.id} />
-        ) : null}
-        <ModelChip slug={served} lab={log.model?.labSlug} />
-        <Text as="span" size="2" color="gray600">
-          {formatExactTime(log.createdAt)}
-        </Text>
-      </Flex>
-
-      <RequestActions log={log} variant={variant} />
-
-      <Datalist
-        items={[
-          { label: 'Request ID', value: <Mono>{log.id}</Mono> },
-          { label: 'Requested', value: <Mono>{log.requestedModel}</Mono> },
-          { label: 'Served By', value: log.model ? <Mono>{log.model.slug}</Mono> : '—' },
-          {
-            label: 'Provider',
-            value: log.route
-              ? describeRoute(log.route, connectionNames)
-              : 'Not sent to a provider'
-          },
-          {
-            label: 'Token',
-            value: log.token ? (
-              <Link to={links.tokenHref(log.token.id)}>{log.token.name}</Link>
-            ) : (
-              <Mono>{log.tokenId}</Mono>
-            )
-          },
-          ...(log.consumer ? [{ label: 'Consumer', value: log.consumer.name }] : []),
-          { label: 'API', value: dialectLabels[log.dialect] },
-          { label: 'Operation', value: operationLabels[log.operation] },
-          { label: 'Source', value: sourceLabels[log.source] },
-          { label: 'Duration', value: formatDurationMs(log.timing.totalMs) },
-          { label: 'Cost', value: formatUsd(log.cost.totalUsd) }
-        ]}
-      />
-    </Summary>
   );
 };
 
@@ -181,11 +206,7 @@ let DetailBody = ({
   let ctx = useInstanceContext();
   let access = useGatewayAccess();
   let navigate = useNavigate();
-  let [pageTab, setPageTab] = useSearchParamOption('tab', tabIds, 'overview');
-  let [panelTab, setPanelTab] = useState<TabId>('overview');
-
-  let tab = variant == 'page' ? pageTab : panelTab;
-  let setTab = variant == 'page' ? setPageTab : setPanelTab;
+  let metadata = Object.entries(log.metadata ?? {});
 
   let openRequest = (id: string) => navigate(requestHref(ctx, id));
 
@@ -195,27 +216,122 @@ let DetailBody = ({
     ctx.instance
   );
 
-  return (
-    <>
-      <RequestSummary instanceId={instanceId} log={log} variant={variant} />
-      <Spacer size={24} />
+  let overview = (
+    <Stack $gap={16}>
+      <RequestFigures log={log} />
+      <RequestTiming log={log} />
+      <ErrorCallouts log={log} />
+      <CacheCallout log={log} onOpenRequest={openRequest} />
+    </Stack>
+  );
 
-      <Tabs current={tab} tabs={tabs} action={id => setTab(id as TabId)} />
+  let conversation = (
+    <RequestConversation
+      instanceId={instanceId}
+      log={log}
+      inferenceUrl={access.config.data?.inferenceUrl}
+      settingsHref={settingsHref}
+      canWrite={access.canWrite}
+      plain={variant == 'page'}
+    />
+  );
 
-      {tab == 'overview' ? <RequestOverviewTab log={log} onOpenRequest={openRequest} /> : null}
-      {tab == 'routing' ? <RouteTrace log={log} /> : null}
-      {tab == 'content' ? (
-        <RequestContentTab
-          instanceId={instanceId}
-          log={log}
-          inferenceUrl={access.config.data?.inferenceUrl}
-          settingsHref={settingsHref}
-          canWrite={access.canWrite}
+  let guardrails =
+    log.guardrails && hasGuardrailMatches(log) ? (
+      <RequestSection
+        title="Guardrails"
+        aside={log.guardrails.blocked ? 'Blocked this request' : 'Matched without blocking'}
+      >
+        <RequestGuardrails guardrails={log.guardrails} />
+      </RequestSection>
+    ) : null;
+
+  let tokens = (
+    <RequestSection
+      title="Tokens & Cost"
+      plain={variant == 'page'}
+      aside={formatUsd(log.cost.totalUsd)}
+    >
+      <TokenLedger log={log} />
+    </RequestSection>
+  );
+
+  let route = (
+    <RequestSection title="Route">
+      <RouteTrace log={log} />
+    </RequestSection>
+  );
+
+  let details = (
+    <RequestSection title="Details">
+      <RequestDetails log={log} />
+    </RequestSection>
+  );
+
+  let metadataSection = (
+    <RequestSection title="Metadata" aside={metadata.length ? undefined : 'None sent'}>
+      {metadata.length ? <RequestMetadata metadata={metadata} /> : null}
+    </RequestSection>
+  );
+
+  if (variant == 'page') {
+    return (
+      <Stack $gap={28}>
+        <PageHeader
+          size="5"
+          title="Request"
+          pagination={[
+            {
+              label: 'Requests',
+              href: Paths.instance.aiGateway.requests(
+                ctx.organization,
+                ctx.project,
+                ctx.instance
+              )
+            },
+            { label: log.id, href: requestHref(ctx, log.id) }
+          ]}
+          subHeader={<RequestMeta log={log} />}
+          actions={<RequestActions log={log} variant="page" />}
         />
-      ) : null}
-      {tab == 'metadata' ? <RequestMetadataTab log={log} /> : null}
-      {tab == 'raw' ? <JsonViewer value={log as unknown as JsonValue} /> : null}
-    </>
+
+        {overview}
+
+        <PageColumns>
+          <Stack $gap={20}>
+            {conversation}
+            {guardrails}
+          </Stack>
+          <Stack $gap={20}>
+            {tokens}
+            {route}
+            {details}
+            {metadataSection}
+          </Stack>
+        </PageColumns>
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack $gap={20}>
+      <PanelTop>
+        <RequestMeta log={log} />
+        <RequestActions log={log} variant="panel" />
+      </PanelTop>
+
+      {overview}
+      {conversation}
+      {guardrails}
+
+      <PanelPair>
+        {tokens}
+        {route}
+      </PanelPair>
+
+      {details}
+      {metadataSection}
+    </Stack>
   );
 };
 
@@ -268,7 +384,6 @@ let PanelBody = ({ inferenceLogId }: { inferenceLogId: string }) => {
           inferenceLogId={inferenceLogId}
           variant="panel"
         />
-        <Spacer size={10} />
       </Panel.Content>
     </>
   );
@@ -284,7 +399,7 @@ export let RequestPanel = ({
   <Panel.Wrapper
     isOpen={!!inferenceLogId}
     onOpenChange={open => !open && onClose()}
-    width={960}
+    width={880}
   >
     {inferenceLogId ? <PanelBody inferenceLogId={inferenceLogId} /> : null}
   </Panel.Wrapper>

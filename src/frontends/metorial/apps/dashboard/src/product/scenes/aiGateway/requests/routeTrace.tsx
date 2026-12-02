@@ -1,18 +1,16 @@
 import { useCurrentInstance } from '@metorial/state';
-import { Badge, Callout, Datalist, Flex, Text } from '@metorial/ui';
-import { Table } from '@metorial/ui-product';
+import { Badge, Flex, Text, theme } from '@metorial/ui';
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { formatDurationMs, formatTokens, formatUsd } from '../common/format';
+import styled from 'styled-components';
+import { formatDurationMs, formatUsd } from '../common/format';
 import { useGatewayLinks } from '../common/links';
-import { ProviderLogo } from '../common/logos';
+import { ProviderLogo, VirtualModelIcon } from '../common/logos';
 import { ModelChip } from '../common/modelChip';
 import { GatewayStatusBadge } from '../common/statusBadge';
-import { GatewayCard, GatewayStack } from '../usage/card';
-import { InsetPanel, Mono, Muted, Timeline, TimelineItem, type TimelineTone } from './parts';
+import { Mono, Timeline, TimelineItem, type TimelineTone } from './parts';
 import {
   errorStageLabels,
-  routeReasonLabels,
   ruleOutcomes,
   skippedTargetLabels,
   type AiGatewayInferenceLog
@@ -30,7 +28,39 @@ let attemptTones: Record<AiGatewayInferenceLog['attempts'][number]['outcome'], T
     cancelled: 'gray'
   };
 
-let decisionSources = { customer: 'Your connection', platform: 'Metorial' };
+let Detail = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: ${theme.colors.gray700};
+`;
+
+let Row = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+`;
+
+let Duration = styled.span`
+  margin-left: auto;
+  font-size: 12px;
+  color: ${theme.colors.gray600};
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+`;
+
+let Signal = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: ${theme.colors.gray200};
+`;
 
 let formatSignal = (value: unknown) => {
   if (value === null || value === undefined) return '—';
@@ -39,251 +69,221 @@ let formatSignal = (value: unknown) => {
   return JSON.stringify(value);
 };
 
-let DecisionCard = ({ decision }: { decision: Decision }) => {
+let reasonText = (route: VirtualModelRoute) => {
+  if (route.reason == 'sticky') return 'Reused the model picked earlier in this session.';
+  if (route.reason == 'default') return 'No rule matched, so the default route was used.';
+
+  return route.ruleId ? (
+    <>
+      Rule <Mono>{route.ruleId}</Mono> matched.
+    </>
+  ) : (
+    'A rule matched.'
+  );
+};
+
+let DecisionDetail = ({ decision }: { decision: Decision }) => {
   let forced = new Set(decision.forced);
   let signals = Object.entries(decision.signals ?? {});
 
   return (
-    <InsetPanel>
-      <Text as="span" size="2" weight="strong">
-        Routing Model
-      </Text>
+    <>
+      <span>
+        Routing model <Mono>{decision.model}</Mono>{' '}
+        {decision.cached ? 'reused an earlier decision' : 'decided'} in{' '}
+        {formatDurationMs(decision.latencyMs)}
+        {decision.costUsd ? `, costing ${formatUsd(decision.costUsd)}` : ''}.
+      </span>
 
       {decision.error ? (
-        <Callout color="red">
-          {decision.error.code}: {decision.error.message}
-        </Callout>
+        <Text size="1" color="red700">
+          <Mono>{decision.error.code}</Mono> {decision.error.message}
+        </Text>
       ) : null}
 
-      <Datalist
-        items={[
-          { label: 'Model', value: <Mono>{decision.model}</Mono> },
-          {
-            label: 'Billed To',
-            value: decision.source ? decisionSources[decision.source] : '—'
-          },
-          {
-            label: 'Cached',
-            value: decision.cached ? 'Yes, reused an earlier decision' : 'No'
-          },
-          { label: 'Latency', value: formatDurationMs(decision.latencyMs) },
-          { label: 'Input Tokens', value: formatTokens(decision.inputTokens) },
-          { label: 'Cost', value: formatUsd(decision.costUsd) }
-        ]}
-      />
-
       {signals.length ? (
-        <Table
-          headers={['Signal', 'Value']}
-          data={signals.map(([name, value]) => [
-            <Flex key="name" align="center" gap={6}>
-              <Mono>{name}</Mono>
+        <Row>
+          {signals.map(([name, value]) => (
+            <Signal key={name}>
+              <Mono>
+                {name} = {formatSignal(value)}
+              </Mono>
               {forced.has(name) ? (
                 <Badge size="1" color="purple">
                   Forced
                 </Badge>
               ) : null}
-            </Flex>,
-            <Mono key="value">{formatSignal(value)}</Mono>
-          ])}
-        />
+            </Signal>
+          ))}
+        </Row>
       ) : null}
-    </InsetPanel>
+    </>
   );
 };
 
-let VirtualModelRouting = ({ route }: { route: VirtualModelRoute }) => {
+let VirtualModelStep = ({ route }: { route: VirtualModelRoute }) => {
   let links = useGatewayLinks();
+  let failedRules = route.trace.filter(step => step.outcome != 'matched');
 
   return (
-    <GatewayCard title="Virtual Model">
-      <GatewayStack $gap={16}>
-        <Datalist
-          items={[
-            {
-              label: 'Virtual Model',
-              value: (
-                <Link to={links.virtualModelHref(route.id)}>
-                  <Mono>{route.slug}</Mono>
-                </Link>
-              )
-            },
-            {
-              label: 'Version',
-              value: (
-                <Link to={links.virtualModelHref(route.id, 'versions')}>
-                  v{route.versionNumber}
-                </Link>
-              )
-            },
-            {
-              label: 'Matched Rule',
-              value: route.ruleId ? <Mono>{route.ruleId}</Mono> : <Muted>None</Muted>
-            },
-            { label: 'Reason', value: routeReasonLabels[route.reason] },
-            {
-              label: 'Targets',
-              value: route.targets.length ? (
-                <Flex gap={6} wrap="wrap">
-                  {route.targets.map(target => (
-                    <ModelChip key={target} slug={target} />
-                  ))}
-                </Flex>
-              ) : (
-                <Muted>—</Muted>
-              )
-            }
-          ]}
-        />
-
-        {route.decision ? <DecisionCard decision={route.decision} /> : null}
-
-        {route.trace.length ? (
-          <Flex direction="column" gap={10}>
+    <TimelineItem
+      tone="blue"
+      title={
+        <Flex align="center" gap={8}>
+          <VirtualModelIcon size={20} />
+          <Link to={links.virtualModelHref(route.id)}>
             <Text as="span" size="2" weight="strong">
-              Rule Trace
+              {route.slug}
             </Text>
-            <Timeline>
-              {route.trace.map((step, i) => {
-                let outcome = ruleOutcomes[step.outcome] ?? {
-                  label: step.outcome.replace(/_/g, ' '),
-                  color: 'gray' as const
-                };
-
-                return (
-                  <TimelineItem
-                    key={`${step.ruleId}-${i}`}
-                    tone={outcome.color}
-                    title={<Mono>{step.ruleId}</Mono>}
-                    meta={
-                      <Badge size="1" color={outcome.color}>
-                        {outcome.label}
-                      </Badge>
-                    }
-                  >
-                    {step.error ? (
-                      <Text size="1" color="red700">
-                        {step.error}
-                      </Text>
-                    ) : null}
-                  </TimelineItem>
-                );
-              })}
-            </Timeline>
-            {route.reason != 'rule' ? (
-              <Text size="1" color="gray600">
-                {route.reason == 'sticky'
-                  ? 'The session reused the model picked earlier, so no rules ran.'
-                  : 'No rule matched, so the default route served the request.'}
-              </Text>
-            ) : null}
-          </Flex>
-        ) : null}
-
-        {route.skippedTargets.length ? (
-          <Flex direction="column" gap={10}>
-            <Text as="span" size="2" weight="strong">
-              Skipped Targets
+          </Link>
+          <Link to={`${links.virtualModelHref(route.id)}?panel=history`}>
+            <Text as="span" size="1" color="gray600">
+              v{route.versionNumber}
             </Text>
-            <Table
-              headers={['Model', 'Reason']}
-              data={route.skippedTargets.map(target => [
-                <ModelChip key="model" slug={target.model} />,
-                skippedTargetLabels[target.reason] ?? target.reason
-              ])}
-            />
-          </Flex>
-        ) : null}
-      </GatewayStack>
-    </GatewayCard>
-  );
-};
-
-let noAttemptReason = (log: AiGatewayInferenceLog) => {
-  if (log.cache?.hit) return 'Served from the response cache, so no provider was called.';
-  if (log.status == 'rejected') return 'Rejected before any provider was called.';
-  return 'No provider was tried.';
-};
-
-let ProviderAttempts = ({ log }: { log: AiGatewayInferenceLog }) => {
-  let instance = useCurrentInstance();
-  let connectionNames = useConnectionNames(instance.data?.id);
-  let links = useGatewayLinks();
-
-  return (
-    <GatewayCard
-      title="Provider Attempts"
-      description={
-        log.attempts.length > 1
-          ? `${log.attempts.length} attempts, each falling back to the next provider.`
-          : undefined
+          </Link>
+        </Flex>
       }
     >
-      {log.attempts.length ? (
-        <Timeline>
-          {log.attempts.map((attempt, i) => {
-            let name = describeRoute(attempt, connectionNames);
+      <Detail>
+        <span>{reasonText(route)}</span>
 
-            return (
-              <TimelineItem
-                key={i}
-                tone={attemptTones[attempt.outcome]}
-                title={
-                  <Flex align="center" gap={8}>
-                    <ProviderLogo
-                      provider={
-                        attempt.connectionOwner == 'platform' ? 'metorial' : attempt.provider
-                      }
-                    />
-                    {attempt.connectionId && attempt.connectionOwner == 'customer' ? (
-                      <Link to={links.connectionHref(attempt.connectionId)}>
-                        <Text as="span" size="2" weight="strong">
-                          {name}
-                        </Text>
-                      </Link>
-                    ) : (
-                      <Text as="span" size="2" weight="strong">
-                        {name}
-                      </Text>
-                    )}
-                    {attempt.vendorModelId ? <Mono>{attempt.vendorModelId}</Mono> : null}
-                  </Flex>
-                }
-                meta={
-                  <>
-                    <GatewayStatusBadge status={attempt.outcome} size="1" />
-                    <Text as="span" size="1" color="gray600">
-                      {formatDurationMs(attempt.durationMs)}
-                    </Text>
-                  </>
-                }
-              >
-                {attempt.error ? (
-                  <Text size="1" color="red700">
-                    <Mono>{attempt.error.code}</Mono> {attempt.error.message}
-                    {attempt.error.httpStatus ? ` · HTTP ${attempt.error.httpStatus}` : ''}
-                    {attempt.error.stage ? ` · ${errorStageLabels[attempt.error.stage]}` : ''}
-                  </Text>
-                ) : null}
-              </TimelineItem>
-            );
-          })}
-        </Timeline>
-      ) : (
-        <Muted>{noAttemptReason(log)}</Muted>
-      )}
-    </GatewayCard>
+        {failedRules.length ? (
+          <Row>
+            {failedRules.map((step, i) => {
+              let outcome = ruleOutcomes[step.outcome] ?? {
+                label: step.outcome.replace(/_/g, ' '),
+                color: 'gray' as const
+              };
+
+              return (
+                <Badge key={`${step.ruleId}-${i}`} size="1" color={outcome.color}>
+                  {step.ruleId}: {outcome.label}
+                </Badge>
+              );
+            })}
+          </Row>
+        ) : null}
+
+        {route.trace
+          .filter(step => step.error)
+          .map((step, i) => (
+            <Text key={i} size="1" color="red700">
+              <Mono>{step.ruleId}</Mono> {step.error}
+            </Text>
+          ))}
+
+        {route.decision ? <DecisionDetail decision={route.decision} /> : null}
+
+        {route.targets.length > 1 ? (
+          <Row>
+            Targets
+            {route.targets.map(target => (
+              <ModelChip key={target} slug={target} logoSize={16} />
+            ))}
+          </Row>
+        ) : null}
+
+        {route.skippedTargets.map(target => (
+          <Row key={target.model}>
+            Skipped <ModelChip slug={target.model} logoSize={16} />
+            <span>({skippedTargetLabels[target.reason] ?? target.reason})</span>
+          </Row>
+        ))}
+      </Detail>
+    </TimelineItem>
   );
 };
 
-export let RouteTrace = ({ log }: { log: AiGatewayInferenceLog }) => (
-  <GatewayStack $gap={16}>
-    {log.virtualModel ? (
-      <VirtualModelRouting route={log.virtualModel} />
-    ) : (
-      <Callout color="gray">Called a model directly, so no virtual model rules ran.</Callout>
-    )}
+let AttemptStep = ({
+  attempt,
+  connectionNames
+}: {
+  attempt: AiGatewayInferenceLog['attempts'][number];
+  connectionNames: ReturnType<typeof useConnectionNames>;
+}) => {
+  let links = useGatewayLinks();
+  let name = describeRoute(attempt, connectionNames);
 
-    <ProviderAttempts log={log} />
-  </GatewayStack>
-);
+  return (
+    <TimelineItem
+      tone={attemptTones[attempt.outcome]}
+      title={
+        <Flex align="center" gap={8} style={{ minWidth: 0, flex: 1 }}>
+          <ProviderLogo
+            provider={attempt.connectionOwner == 'platform' ? 'metorial' : attempt.provider}
+          />
+          {attempt.connectionId && attempt.connectionOwner == 'customer' ? (
+            <Link to={links.connectionHref(attempt.connectionId)}>
+              <Text as="span" size="2" weight="strong">
+                {name}
+              </Text>
+            </Link>
+          ) : (
+            <Text as="span" size="2" weight="strong">
+              {name}
+            </Text>
+          )}
+          {attempt.vendorModelId ? <Mono>{attempt.vendorModelId}</Mono> : null}
+          <Duration>{formatDurationMs(attempt.durationMs)}</Duration>
+        </Flex>
+      }
+    >
+      {attempt.outcome != 'succeeded' || attempt.error ? (
+        <Detail>
+          <Row>
+            <GatewayStatusBadge status={attempt.outcome} size="1" />
+            {attempt.error ? (
+              <Text as="span" size="1" color="red700">
+                <Mono>{attempt.error.code}</Mono> {attempt.error.message}
+                {attempt.error.httpStatus ? ` · HTTP ${attempt.error.httpStatus}` : ''}
+                {attempt.error.stage ? ` · ${errorStageLabels[attempt.error.stage]}` : ''}
+              </Text>
+            ) : null}
+          </Row>
+        </Detail>
+      ) : null}
+    </TimelineItem>
+  );
+};
+
+let endStep = (log: AiGatewayInferenceLog): { tone: TimelineTone; text: string } => {
+  if (log.cache?.hit) return { tone: 'green', text: 'Served from the response cache' };
+  if (log.guardrails?.blocked) return { tone: 'orange', text: 'Blocked by a guardrail' };
+  if (log.status == 'rejected') return { tone: 'orange', text: 'Rejected by the gateway' };
+  return { tone: 'gray', text: 'No provider was tried' };
+};
+
+export let RouteTrace = ({ log }: { log: AiGatewayInferenceLog }) => {
+  let instance = useCurrentInstance();
+  let connectionNames = useConnectionNames(instance.data?.id);
+  let end = endStep(log);
+
+  return (
+    <Flex direction="column" gap={8}>
+      <Timeline>
+        {log.virtualModel ? <VirtualModelStep route={log.virtualModel} /> : null}
+
+        {log.attempts.map((attempt, i) => (
+          <AttemptStep key={i} attempt={attempt} connectionNames={connectionNames} />
+        ))}
+
+        {!log.attempts.length ? (
+          <TimelineItem
+            tone={end.tone}
+            title={
+              <Text as="span" size="2" weight="strong">
+                {end.text}
+              </Text>
+            }
+          />
+        ) : null}
+      </Timeline>
+
+      {!log.virtualModel ? (
+        <Text size="1" color="gray600">
+          Called the model directly, so no virtual model rules ran.
+        </Text>
+      ) : null}
+    </Flex>
+  );
+};

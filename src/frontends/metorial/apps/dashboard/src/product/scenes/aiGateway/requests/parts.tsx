@@ -106,3 +106,56 @@ export let InsetPanel = styled.div`
   border-radius: 8px;
   background: ${theme.colors.gray100};
 `;
+
+let SectionRoot = styled.section<{ $plain: boolean }>`
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding-top: ${p => (p.$plain ? '0' : '16px')};
+  border-top: ${p => (p.$plain ? 'none' : `1px solid ${theme.colors.gray300}`)};
+`;
+
+let SectionHeader = styled.header`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+
+  h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: ${theme.colors.foreground};
+  }
+`;
+
+let SectionAside = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  font-size: 12px;
+  color: ${theme.colors.gray600};
+  white-space: nowrap;
+`;
+
+export let RequestSection = ({
+  title,
+  aside,
+  plain = false,
+  children
+}: {
+  title: string;
+  aside?: React.ReactNode;
+  plain?: boolean;
+  children?: React.ReactNode;
+}) => (
+  <SectionRoot $plain={plain}>
+    <SectionHeader>
+      <h2>{title}</h2>
+      {aside ? <SectionAside>{aside}</SectionAside> : null}
+    </SectionHeader>
+    {children}
+  </SectionRoot>
+);

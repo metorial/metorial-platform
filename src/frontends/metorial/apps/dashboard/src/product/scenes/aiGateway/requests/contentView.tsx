@@ -1,120 +1,163 @@
 import { renderWithLoader } from '@metorial/data-hooks';
 import { JsonViewer, type JsonValue } from '@metorial/json-viewer';
-import { Markdown } from '@metorial/markdown';
 import { useAiGatewayInferenceLog } from '@metorial/state';
+import { Button, Callout, Text, theme, useCopy } from '@metorial/ui';
 import {
-  Badge,
-  Button,
-  Callout,
-  Flex,
-  OptionToggle,
-  Text,
-  theme,
-  useCopy
-} from '@metorial/ui';
-import { RiFileCopyLine } from '@remixicon/react';
+  RiArrowDownSLine,
+  RiArrowRightSLine,
+  RiFileCopyLine,
+  RiFileTextLine,
+  RiToolsLine
+} from '@remixicon/react';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
-import { GatewayStack } from '../usage/card';
+import { formatTokens } from '../common/format';
+import { LabLogo } from '../common/logos';
+import { labSlugFromModel } from '../common/modelChip';
+import { MessageMarkdown } from '../playground/markdown';
+import {
+  AssistantAvatar,
+  AssistantBody,
+  AssistantContent,
+  AssistantRow,
+  Disclosure,
+  prettyJson,
+  Reasoning,
+  ReasoningBlock,
+  ReplyMetaRow,
+  Thumbnail,
+  Thumbnails,
+  ToolCall,
+  ToolCallArgs,
+  ToolCallHeader,
+  UserBubbleSurface,
+  UserRow
+} from '../playground/thread';
 import {
   normalizeDialectContent,
   type GatewayContentMessage,
   type GatewayContentPart
 } from './content';
 import { buildGatewayCurl } from './curl';
-import { Mono } from './parts';
-import type { AiGatewayInferenceLog } from './summary';
+import { Mono, RequestSection } from './parts';
+import { servedModelSlug, type AiGatewayInferenceLog } from './summary';
 
 let collapseAt = 1200;
 
-let roleLabels: Record<string, string> = {
-  system: 'System',
-  developer: 'Developer',
-  user: 'User',
-  assistant: 'Assistant',
-  tool: 'Tool'
+let promptLabels: Record<string, string> = {
+  system: 'System Prompt',
+  developer: 'Developer Prompt'
 };
 
-let Message = styled.div<{ $response: boolean }>`
-  border: 1px solid ${theme.colors.gray300};
-  border-radius: 10px;
-  background: ${({ $response }) => ($response ? theme.colors.gray100 : theme.colors.background)};
-  overflow: hidden;
-`;
-
-let MessageHeader = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid ${theme.colors.gray300};
-`;
-
-let MessageBody = styled.div`
+let Thread = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
+  gap: 22px;
   min-width: 0;
-  overflow-wrap: anywhere;
 `;
 
-let Collapsed = styled.div<{ $collapsed: boolean }>`
-  max-height: ${({ $collapsed }) => ($collapsed ? '240px' : 'none')};
+let Collapsible = styled.div<{ $collapsed: boolean }>`
+  max-height: ${({ $collapsed }) => ($collapsed ? '220px' : 'none')};
   overflow: hidden;
+  mask-image: ${({ $collapsed }) =>
+    $collapsed ? 'linear-gradient(to bottom, black 70%, transparent)' : 'none'};
 `;
 
-let Reasoning = styled.div`
-  padding: 8px 10px;
-  border-left: 2px solid ${theme.colors.gray400};
-  color: ${theme.colors.gray700};
-  font-size: 13px;
-  white-space: pre-wrap;
+let Blocks = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
 `;
 
-let Block = styled.div`
-  border: 1px solid ${theme.colors.gray300};
-  border-radius: 8px;
-  padding: 8px 10px;
-  background: ${theme.colors.background};
-  font-size: 13px;
+let ResponseTag = styled.span`
+  font-weight: 600;
+  color: ${theme.colors.blue900};
 `;
 
-let Image = styled.img`
-  max-width: 320px;
-  max-height: 240px;
-  border-radius: 6px;
-  border: 1px solid ${theme.colors.gray300};
-`;
+let isText = (part: GatewayContentPart) => part.type == 'text';
 
-let LongText = ({ children }: { children: string }) => {
-  let long = children.length > collapseAt;
+let isBubblePart = (part: GatewayContentPart) => part.type == 'text' || part.type == 'image';
+
+let toJsonText = (value: unknown) =>
+  typeof value == 'string' ? prettyJson(value) : JSON.stringify(value ?? null, null, 2);
+
+let messageText = (message: GatewayContentMessage) =>
+  message.parts
+    .filter(isText)
+    .map(part => (part as { text: string }).text)
+    .join('\n\n');
+
+let Expandable = ({ long, children }: { long: boolean; children: React.ReactNode }) => {
   let [expanded, setExpanded] = useState(false);
 
+  if (!long) return <>{children}</>;
+
   return (
-    <Flex direction="column" gap={6}>
-      <Collapsed $collapsed={long && !expanded}>
-        <Markdown>{children}</Markdown>
-      </Collapsed>
-      {long ? (
-        <div>
-          <Button size="1" variant="ghost" onClick={() => setExpanded(value => !value)}>
-            {expanded ? 'Show Less' : 'Show All'}
-          </Button>
-        </div>
-      ) : null}
-    </Flex>
+    <>
+      <Collapsible $collapsed={!expanded}>{children}</Collapsible>
+      <div>
+        <Button size="1" variant="ghost" onClick={() => setExpanded(value => !value)}>
+          {expanded ? 'Show Less' : 'Show All'}
+        </Button>
+      </div>
+    </>
   );
 };
 
-let Part = ({ part }: { part: GatewayContentPart }) => {
-  if (part.type == 'text') return <LongText>{part.text}</LongText>;
-  if (part.type == 'reasoning') return <Reasoning>{part.text}</Reasoning>;
+let ToolBlock = ({
+  icon,
+  title,
+  body
+}: {
+  icon: React.ReactNode;
+  title: React.ReactNode;
+  body: string | null;
+}) => (
+  <ToolCall>
+    <ToolCallHeader>
+      {icon}
+      {title}
+    </ToolCallHeader>
+    {body ? (
+      <Expandable long={body.length > collapseAt}>
+        <ToolCallArgs>{body}</ToolCallArgs>
+      </Expandable>
+    ) : null}
+  </ToolCall>
+);
+
+let BlockPart = ({ part }: { part: GatewayContentPart }) => {
+  if (part.type == 'tool_call') {
+    return (
+      <ToolBlock icon={<RiToolsLine />} title={part.name} body={toJsonText(part.input)} />
+    );
+  }
+
+  if (part.type == 'tool_result') {
+    return (
+      <ToolBlock
+        icon={<RiToolsLine />}
+        title={
+          <>
+            {part.isError ? 'Tool Error' : 'Tool Result'}
+            {part.id ? <Mono>{part.id}</Mono> : null}
+          </>
+        }
+        body={toJsonText(part.output)}
+      />
+    );
+  }
+
+  if (part.type == 'file') {
+    return <ToolBlock icon={<RiFileTextLine />} title={part.name ?? 'File'} body={null} />;
+  }
 
   if (part.type == 'image') {
     return part.url && /^(https?:|data:image\/)/.test(part.url) ? (
-      <Image src={part.url} alt="Image input" />
+      <Thumbnail src={part.url} alt="Image input" />
     ) : (
       <Text size="1" color="gray600">
         Image
@@ -122,67 +165,129 @@ let Part = ({ part }: { part: GatewayContentPart }) => {
     );
   }
 
-  if (part.type == 'file') {
+  if (part.type == 'other') {
     return (
-      <Text size="1" color="gray600">
-        File{part.name ? `: ${part.name}` : ''}
-      </Text>
+      <ToolBlock icon={<RiFileTextLine />} title={part.kind} body={toJsonText(part.value)} />
     );
   }
 
-  if (part.type == 'tool_call') {
-    return (
-      <Block>
-        <Flex align="center" gap={6} style={{ marginBottom: 6 }}>
-          <Badge color="blue">Tool Call</Badge>
-          <Mono>{part.name}</Mono>
-        </Flex>
-        <JsonViewer value={(part.input ?? null) as JsonValue} />
-      </Block>
-    );
-  }
+  return null;
+};
 
-  if (part.type == 'tool_result') {
-    return (
-      <Block>
-        <Flex align="center" gap={6} style={{ marginBottom: 6 }}>
-          <Badge color={part.isError ? 'red' : 'gray'}>
-            {part.isError ? 'Tool Error' : 'Tool Result'}
-          </Badge>
-          {part.id ? <Mono>{part.id}</Mono> : null}
-        </Flex>
-        {typeof part.output == 'string' ? (
-          <LongText>{part.output}</LongText>
-        ) : (
-          <JsonViewer value={(part.output ?? null) as JsonValue} />
-        )}
-      </Block>
-    );
-  }
+let PromptMessage = ({ message }: { message: GatewayContentMessage }) => {
+  let [open, setOpen] = useState(false);
+  let text = messageText(message);
 
   return (
-    <Block>
-      <Badge color="gray">{part.kind}</Badge>
-      <JsonViewer value={(part.value ?? null) as JsonValue} />
-    </Block>
+    <div>
+      <Disclosure type="button" onClick={() => setOpen(value => !value)}>
+        {open ? <RiArrowDownSLine /> : <RiArrowRightSLine />}
+        {promptLabels[message.role] ?? message.role}
+      </Disclosure>
+      {open ? (
+        <Reasoning>
+          <Expandable long={text.length > collapseAt}>{text}</Expandable>
+        </Reasoning>
+      ) : null}
+    </div>
   );
 };
 
-let MessageCard = ({ message }: { message: GatewayContentMessage }) => (
-  <Message $response={message.origin == 'response'}>
-    <MessageHeader>
-      <Text as="span" size="2" weight="strong">
-        {roleLabels[message.role] ?? message.role}
-      </Text>
-      {message.origin == 'response' ? <Badge color="gray">Response</Badge> : null}
-    </MessageHeader>
-    <MessageBody>
-      {message.parts.map((part, index) => (
-        <Part key={index} part={part} />
-      ))}
-    </MessageBody>
-  </Message>
+let UserMessage = ({ message }: { message: GatewayContentMessage }) => {
+  let text = messageText(message);
+  let images = message.parts.filter(part => part.type == 'image');
+  let blocks = message.parts.filter(part => !isBubblePart(part));
+
+  return (
+    <>
+      {images.length || text ? (
+        <UserRow>
+          {images.length ? (
+            <Thumbnails>
+              {images.map((part, index) => (
+                <BlockPart key={index} part={part} />
+              ))}
+            </Thumbnails>
+          ) : null}
+          {text ? (
+            <UserBubbleSurface>
+              <Expandable long={text.length > collapseAt}>{text}</Expandable>
+            </UserBubbleSurface>
+          ) : null}
+        </UserRow>
+      ) : null}
+
+      {blocks.length ? (
+        <Blocks>
+          {blocks.map((part, index) => (
+            <BlockPart key={index} part={part} />
+          ))}
+        </Blocks>
+      ) : null}
+    </>
+  );
+};
+
+let CopyText = ({ text }: { text: string }) => {
+  let { copy } = useCopy(text);
+
+  return (
+    <Button size="1" variant="ghost" iconLeft={<RiFileCopyLine />} onClick={() => copy()}>
+      Copy
+    </Button>
+  );
+};
+
+let AssistantMessage = ({
+  message,
+  avatar,
+  footer
+}: {
+  message: GatewayContentMessage;
+  avatar: React.ReactNode;
+  footer?: React.ReactNode;
+}) => (
+  <AssistantRow>
+    <AssistantAvatar>{avatar}</AssistantAvatar>
+    <AssistantContent>
+      <AssistantBody>
+        {message.parts.map((part, index) =>
+          part.type == 'text' ? (
+            <MessageMarkdown key={index} text={part.text} />
+          ) : part.type == 'reasoning' ? (
+            <ReasoningBlock key={index} text={part.text} live={false} />
+          ) : (
+            <BlockPart key={index} part={part} />
+          )
+        )}
+      </AssistantBody>
+      {footer}
+    </AssistantContent>
+  </AssistantRow>
 );
+
+let ResponseFooter = ({
+  log,
+  message
+}: {
+  log: AiGatewayInferenceLog;
+  message: GatewayContentMessage;
+}) => {
+  let text = messageText(message);
+
+  return (
+    <ReplyMetaRow>
+      <ResponseTag>Response</ResponseTag>
+      {log.finishReason ? (
+        <span>
+          Finished: <Mono>{log.finishReason}</Mono>
+        </span>
+      ) : null}
+      {log.usage ? <span>{formatTokens(log.usage.output.total)} output tokens</span> : null}
+      {text ? <CopyText text={text} /> : null}
+    </ReplyMetaRow>
+  );
+};
 
 let CopyCurl = ({ curl }: { curl: string }) => {
   let { copy } = useCopy(curl);
@@ -194,15 +299,29 @@ let CopyCurl = ({ curl }: { curl: string }) => {
   );
 };
 
-let LoadedContent = ({
+let RawBodies = ({ content }: { content: NonNullable<AiGatewayInferenceLog['content']> }) => (
+  <Blocks>
+    <Text size="2" color="gray600">
+      The messages in this request couldn’t be read, so the stored bodies are shown instead.
+    </Text>
+    <JsonViewer value={content.request as JsonValue} />
+    {content.response ? <JsonViewer value={content.response as JsonValue} /> : null}
+  </Blocks>
+);
+
+let LoadedConversation = ({
   log,
-  inferenceUrl
+  inferenceUrl,
+  plain
 }: {
   log: AiGatewayInferenceLog;
   inferenceUrl: string | null | undefined;
+  plain: boolean;
 }) => {
-  let [view, setView] = useState<'messages' | 'raw'>('messages');
   let messages = useMemo(() => normalizeDialectContent(log.dialect, log.content), [log]);
+  let lastResponse = messages.findLastIndex(message => message.origin == 'response');
+  let served = servedModelSlug(log);
+  let avatar = <LabLogo lab={log.model?.labSlug ?? labSlugFromModel(served)} size={24} />;
 
   let curl = log.replayBody
     ? buildGatewayCurl({
@@ -213,113 +332,119 @@ let LoadedContent = ({
       })
     : null;
 
-  if (!log.content) {
-    return (
-      <Callout color="gray">
-        The content of this request expired. Metadata is kept longer than prompts and
-        responses.
-      </Callout>
-    );
-  }
-
   return (
-    <GatewayStack $gap={12}>
-      <Flex align="center" justify="space-between" gap={12}>
-        <OptionToggle
-          size="1"
-          ariaLabel="Content view"
-          value={view}
-          onChange={value => setView(value as 'messages' | 'raw')}
-          items={[
-            { id: 'messages', label: 'Messages' },
-            { id: 'raw', label: 'Raw' }
-          ]}
-        />
-        {curl ? <CopyCurl curl={curl} /> : null}
-      </Flex>
-
-      {view == 'raw' ? (
-        <GatewayStack $gap={12}>
-          <Text size="2" weight="strong">
-            Request
-          </Text>
-          <JsonViewer value={log.content.request as JsonValue} />
-          <Text size="2" weight="strong">
-            Response
-          </Text>
-          {log.content.response ? (
-            <JsonViewer value={log.content.response as JsonValue} />
-          ) : (
-            <Text size="2" color="gray600">
-              No response was recorded.
-            </Text>
-          )}
-        </GatewayStack>
+    <RequestSection
+      title="Conversation"
+      plain={plain}
+      aside={
+        <>
+          {messages.length ? (
+            <span>
+              {messages.length} {messages.length == 1 ? 'message' : 'messages'}
+            </span>
+          ) : null}
+          {curl ? <CopyCurl curl={curl} /> : null}
+        </>
+      }
+    >
+      {!log.content ? (
+        <Callout color="gray">
+          The content of this request expired. Metadata is kept longer than prompts and
+          responses.
+        </Callout>
       ) : messages.length ? (
-        messages.map((message, index) => <MessageCard key={index} message={message} />)
+        <Thread>
+          {messages.map((message, index) => {
+            if (promptLabels[message.role]) {
+              return <PromptMessage key={index} message={message} />;
+            }
+
+            if (message.role == 'assistant') {
+              return (
+                <AssistantMessage
+                  key={index}
+                  message={message}
+                  avatar={avatar}
+                  footer={
+                    index == lastResponse ? (
+                      <ResponseFooter log={log} message={message} />
+                    ) : undefined
+                  }
+                />
+              );
+            }
+
+            return <UserMessage key={index} message={message} />;
+          })}
+        </Thread>
       ) : (
-        <Text size="2" color="gray600">
-          No messages could be read from this request. Switch to Raw to see the stored body.
-        </Text>
+        <RawBodies content={log.content} />
       )}
-    </GatewayStack>
+    </RequestSection>
   );
 };
 
-let ContentLoader = ({
+let ConversationLoader = ({
   instanceId,
   inferenceLogId,
-  inferenceUrl
+  inferenceUrl,
+  plain
 }: {
   instanceId: string;
   inferenceLogId: string;
   inferenceUrl: string | null | undefined;
+  plain: boolean;
 }) => {
   let content = useAiGatewayInferenceLog(instanceId, inferenceLogId, { includeContent: true });
 
   return renderWithLoader({ content })(({ content }) => (
-    <LoadedContent log={content.data} inferenceUrl={inferenceUrl} />
+    <LoadedConversation log={content.data} inferenceUrl={inferenceUrl} plain={plain} />
   ));
 };
 
-export let RequestContentTab = ({
+export let RequestConversation = ({
   instanceId,
   log,
   inferenceUrl,
   settingsHref,
-  canWrite
+  canWrite,
+  plain = false
 }: {
   instanceId: string;
   log: AiGatewayInferenceLog;
   inferenceUrl: string | null | undefined;
   settingsHref: string;
   canWrite: boolean;
+  plain?: boolean;
 }) => {
   if (!log.hasContent) {
     return (
-      <Callout
-        color="gray"
-        action={
-          canWrite ? (
-            <Link to={settingsHref}>
-              <Button as="span" size="1" variant="outline">
-                Open Settings
-              </Button>
-            </Link>
-          ) : undefined
-        }
-      >
-        This request was logged without its prompt and response. Content logging was off, or
-        the content has expired.
-      </Callout>
+      <RequestSection title="Conversation" plain={plain}>
+        <Callout
+          color="gray"
+          action={
+            canWrite ? (
+              <Link to={settingsHref}>
+                <Button as="span" size="1" variant="outline">
+                  Open Settings
+                </Button>
+              </Link>
+            ) : undefined
+          }
+        >
+          This request was logged without its prompt and response. Content logging was off, or
+          the content has expired.
+        </Callout>
+      </RequestSection>
     );
   }
 
   return (
-    <ContentLoader
+    <ConversationLoader
       instanceId={instanceId}
       inferenceLogId={log.id}
       inferenceUrl={inferenceUrl}
+      plain={plain}
     />
   );
 };
