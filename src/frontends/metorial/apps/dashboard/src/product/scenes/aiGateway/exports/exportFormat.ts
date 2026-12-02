@@ -169,6 +169,28 @@ export let formatExportRange = (from: Date | string, to: Date | string) => {
   return `${start.toLocaleString(undefined, options)} – ${end.toLocaleString(undefined, options)}`;
 };
 
+let nameDateFormat: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+
+export let formatExportName = (
+  gatewayExport: Pick<GatewayExport, 'kind' | 'groupBy' | 'from' | 'to'>
+) => {
+  let start = new Date(gatewayExport.from);
+  let end = new Date(gatewayExport.to);
+  let withYear = start.getFullYear() != end.getFullYear();
+  let options = withYear ? { ...nameDateFormat, year: 'numeric' as const } : nameDateFormat;
+
+  let startLabel = start.toLocaleDateString(undefined, options);
+  let endLabel = end.toLocaleDateString(undefined, options);
+  let range = startLabel == endLabel ? startLabel : `${startLabel} – ${endLabel}`;
+
+  let label =
+    gatewayExport.kind == 'usage' && gatewayExport.groupBy
+      ? `${exportKindLabels.usage} by ${exportGroupByLabels[gatewayExport.groupBy]}`
+      : exportKindLabels[gatewayExport.kind];
+
+  return `${label} · ${range}`;
+};
+
 export type ExportActorNames = Map<string, string>;
 
 export let exportCreatedByLabel = (

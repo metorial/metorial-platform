@@ -8,21 +8,18 @@ import {
 import { Badge, Button, Flex, Text, toast, Tooltip } from '@metorial/ui';
 import { RiDownload2Line } from '@remixicon/react';
 import React, { useEffect, useMemo, useRef } from 'react';
-import { formatBytes } from '../../../lib/formatBytes';
 import { formatRelativeTime } from '../../../lib/formatDate';
 import { useInstanceContext } from '../../../lib/dataList';
-import { formatCount } from '../common/format';
 import { GatewayStatusBadge } from '../common/statusBadge';
 import {
   describeExportFilter,
   exportCreatedByLabel,
   exportFormatLabels,
   exportKindLabels,
-  formatExportRange,
+  formatExportName,
   type GatewayExport,
   isExportActive,
-  summarizeExportFilter,
-  summarizeExportShape
+  summarizeExportFilter
 } from './exportFormat';
 
 let pollIntervalMs = 3000;
@@ -119,14 +116,7 @@ let CreatedBy = ({ gatewayExport }: { gatewayExport: GatewayExport }) => {
 };
 
 let ExportStatus = ({ gatewayExport }: { gatewayExport: GatewayExport }) => {
-  let detail =
-    gatewayExport.status == 'completed'
-      ? `${formatCount(gatewayExport.rows)} rows · ${formatBytes(gatewayExport.file?.fileSize ?? gatewayExport.bytes)}`
-      : isExportActive(gatewayExport.status) && gatewayExport.rows > 0
-        ? `${formatCount(gatewayExport.rows)} rows so far`
-        : null;
-
-  let badge = <GatewayStatusBadge status={gatewayExport.status} size="1" />;
+  let badge = <GatewayStatusBadge status={gatewayExport.status} size="2" />;
 
   return (
     <Flex direction="column" gap={4} align="start">
@@ -141,18 +131,13 @@ let ExportStatus = ({ gatewayExport }: { gatewayExport: GatewayExport }) => {
         {gatewayExport.truncated ? (
           <Tooltip content="The export hit the row limit and does not include every request.">
             <span>
-              <Badge color="orange" size="1">
+              <Badge color="orange" size="2">
                 Truncated
               </Badge>
             </span>
           </Tooltip>
         ) : null}
       </Flex>
-      {detail ? (
-        <Text size="1" color="gray600">
-          {detail}
-        </Text>
-      ) : null}
     </Flex>
   );
 };
@@ -182,33 +167,13 @@ let DownloadButton = ({ gatewayExport }: { gatewayExport: GatewayExport }) => {
 
 let columns: TableColumn<GatewayExport, {}>[] = [
   col.custom<GatewayExport>({
-    id: 'kind',
-    header: 'Export',
+    id: 'name',
+    header: 'Name',
     render: gatewayExport => (
-      <Flex direction="column" gap={4} align="start">
-        <Flex gap={6} align="center">
-          <Text size="2" weight="strong">
-            {exportKindLabels[gatewayExport.kind]}
-          </Text>
-          <Badge color="gray" size="1">
-            {exportFormatLabels[gatewayExport.format]}
-          </Badge>
-          {gatewayExport.includeContent ? (
-            <Badge color="blue" size="1">
-              Content
-            </Badge>
-          ) : null}
-        </Flex>
-        <Text size="1" color="gray600">
-          {summarizeExportShape(gatewayExport)}
-        </Text>
-      </Flex>
+      <Text size="2" weight="strong">
+        {formatExportName(gatewayExport)}
+      </Text>
     )
-  }),
-  col.text<GatewayExport>({
-    id: 'range',
-    header: 'Range',
-    get: gatewayExport => formatExportRange(gatewayExport.from, gatewayExport.to)
   }),
   col.custom<GatewayExport>({
     id: 'filter',
@@ -253,8 +218,6 @@ let columns: TableColumn<GatewayExport, {}>[] = [
     header: 'Expires',
     get: gatewayExport => formatRelativeTime(gatewayExport.expiresAt)
   }),
-  col.createdAt<GatewayExport>({ isDefault: false }),
-  col.id<GatewayExport>({ header: 'Export ID' }),
   col.custom<GatewayExport>({
     id: 'download',
     header: '',
@@ -263,7 +226,8 @@ let columns: TableColumn<GatewayExport, {}>[] = [
 ];
 
 let ExportsDataList = createDataList('ai-gateway-exports', {
-  hidePaginationWhenUnavailable: true
+  hidePaginationWhenUnavailable: true,
+  customizable: false
 })
   .context(useInstanceContext)
   .paginated<GatewayExport>(({ ctx }) => {
