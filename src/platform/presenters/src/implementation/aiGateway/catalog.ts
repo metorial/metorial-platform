@@ -193,7 +193,7 @@ export let v1AiGatewayLabPresenter = Presenter.create(aiGatewayLabType)
     name: lab.name,
     description: lab.description,
     website: lab.website,
-    logo: lab.logo,
+    logo_url: lab.logo,
     status: lab.status
   }))
   .schema(
@@ -207,7 +207,7 @@ export let v1AiGatewayLabPresenter = Presenter.create(aiGatewayLabType)
       name: v.string({ description: "The lab's display name" }),
       description: v.nullable(v.string({ description: "The lab's description" })),
       website: v.nullable(v.string({ description: "The lab's website" })),
-      logo: v.nullable(v.string({ description: "The URL of the lab's logo" })),
+      logo_url: v.nullable(v.string({ description: "The URL of the lab's logo" })),
       status: v.enumOf(catalogEntryStatuses, {
         description: 'retired labs no longer release or serve models'
       })
@@ -225,7 +225,7 @@ export let v1AiGatewayProviderPresenter = Presenter.create(aiGatewayProviderType
     kind: provider.kind,
     website: provider.website,
     docs: provider.docs,
-    logo: provider.logo,
+    logo_url: provider.logo,
     status: provider.status,
 
     supported: provider.supported,
@@ -260,7 +260,7 @@ export let v1AiGatewayProviderPresenter = Presenter.create(aiGatewayProviderType
       ),
       website: v.nullable(v.string({ description: "The provider's website" })),
       docs: v.nullable(v.string({ description: "The URL of the provider's documentation" })),
-      logo: v.nullable(v.string({ description: "The URL of the provider's logo" })),
+      logo_url: v.nullable(v.string({ description: "The URL of the provider's logo" })),
       status: v.enumOf(catalogEntryStatuses, {
         description: 'retired providers no longer serve models'
       }),
