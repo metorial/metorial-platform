@@ -48,6 +48,12 @@ export let aiGatewayInferenceLogsLoader = createLoader({
   mutators: {}
 });
 
+export let useDeleteAiGatewayInferenceLog = aiGatewayInferenceLogsLoader.createExternalMutator(
+  (i: { instanceId: string; inferenceLogId: string }) =>
+    withAuth(sdk => sdk.aiGateway.inferenceLogs.delete(i.instanceId, i.inferenceLogId)),
+  { disableToast: true }
+);
+
 export let useAiGatewayInferenceLogs = (
   instanceId: string | null | undefined,
   query?: DashboardInstanceAiGatewayInferenceLogsListQuery | null

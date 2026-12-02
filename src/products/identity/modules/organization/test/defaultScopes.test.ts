@@ -17,6 +17,7 @@ let sensitiveScopes = [
   'organization.access_policy:write',
   'instance.network:write',
   'instance.ai_gateway.inference_log:read',
+  'instance.ai_gateway.inference_log:write',
   'instance.monitor:manage',
   'instance.agent_tracking:read',
   'instance.agent_tracking:write',

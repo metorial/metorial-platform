@@ -10,7 +10,11 @@ import { Controller } from '@metorial/rest';
 import { requireParam } from '../../../lib/requireParam';
 import { checkAccess } from '../../../middleware/checkAccess';
 import { instancePath } from '../../../middleware/instanceGroup';
-import { aiGatewayInferenceLogReadScopes, aiGatewayInstanceGroup } from './_middleware';
+import {
+  aiGatewayInferenceLogReadScopes,
+  aiGatewayInferenceLogWriteScopes,
+  aiGatewayInstanceGroup
+} from './_middleware';
 import { toAiGatewayUsageFilter, usageFilterQueryFields } from './_usageFilter';
 
 export let aiGatewayInferenceLogController = Controller.create(
@@ -115,6 +119,42 @@ export let aiGatewayInferenceLogController = Controller.create(
           instance: ctx.instance,
           inferenceLogId: requireParam(ctx.params, 'inferenceLogId'),
           includeContent: ctx.query.include_content ?? false
+        });
+
+        let [consumers, gatewayTokens] = await Promise.all([
+          aiGatewayConsumerService.findForRefs({
+            instance: ctx.instance,
+            refs: [log.consumerRef]
+          }),
+          aiGatewayTokenService.findForIds({ instance: ctx.instance, ids: [log.token_id] })
+        ]);
+
+        return aiGatewayInferenceLogPresenter.present({
+          log,
+          consumer: consumers.get(log.consumerRef),
+          gatewayToken: gatewayTokens.get(log.token_id)
+        });
+      }),
+
+    delete: aiGatewayInstanceGroup
+      .delete(
+        instancePath(
+          'ai-gateway/inference-logs/:inferenceLogId',
+          'aiGateway.inferenceLogs.delete'
+        ),
+        {
+          name: 'Delete AI gateway inference log',
+          description:
+            'Permanently deletes an inference log and its stored request and response content. Usage totals computed from the log change accordingly.'
+        }
+      )
+      .use(checkAccess({ possibleScopes: [...aiGatewayInferenceLogWriteScopes] }))
+      .output(aiGatewayInferenceLogPresenter)
+      .do(async ctx => {
+        let log = await aiGatewayInferenceLogService.delete({
+          instance: ctx.instance,
+          inferenceLogId: requireParam(ctx.params, 'inferenceLogId'),
+          auditScope: ctx.auditScope
         });
 
         let [consumers, gatewayTokens] = await Promise.all([

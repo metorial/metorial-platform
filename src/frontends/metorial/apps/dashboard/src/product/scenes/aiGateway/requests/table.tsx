@@ -1,10 +1,9 @@
 import { aiGatewayProviderConnectionsLoader } from '@metorial/state';
-import { Badge, Flex, Text } from '@metorial/ui';
+import { Badge, Flex, RenderDate, Text } from '@metorial/ui';
 import { Table } from '@metorial/ui-product';
 import { RiArrowRightSLine } from '@remixicon/react';
 import React, { useMemo } from 'react';
 import styled from 'styled-components';
-import { formatRelativeTime } from '../../../lib/formatDate';
 import { gatewayRecentLimit } from '../common/entityOptions';
 import { formatDurationMs, formatTokens, formatUsd } from '../common/format';
 import { ProviderLogo } from '../common/logos';
@@ -18,11 +17,6 @@ import {
 } from './summary';
 
 export type GatewayConnectionNames = Map<string, string>;
-
-let exactTime = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'medium'
-});
 
 let guardrailColors = { block: 'orange', redact: 'purple', flag: 'yellow' } as const;
 
@@ -75,22 +69,15 @@ let Muted = ({ children }: { children: React.ReactNode }) => (
   </Text>
 );
 
-let TimeCell = ({ date }: { date: Date }) => (
-  <span title={exactTime.format(new Date(date))}>
-    <Text as="span" size="2">
-      {formatRelativeTime(date)}
-    </Text>
-  </span>
+export let TimeCell = ({ date }: { date: Date }) => (
+  <Text as="span" size="2">
+    <RenderDate date={date} />
+  </Text>
 );
 
-let StatusCell = ({ log }: { log: AiGatewayInferenceLogItem }) => (
+export let StatusCell = ({ log }: { log: AiGatewayInferenceLogItem }) => (
   <Stack>
     <GatewayStatusBadge status={log.status} size="1" />
-    {log.error && (log.status == 'failed' || log.status == 'rejected') ? (
-      <Text as="span" size="1" color="red700">
-        <Mono>{log.error.code}</Mono>
-      </Text>
-    ) : null}
   </Stack>
 );
 
@@ -122,7 +109,7 @@ export let RequestModel = ({
   </Flex>
 );
 
-let ModelCell = ({ log }: { log: AiGatewayInferenceLogItem }) => {
+export let ModelCell = ({ log }: { log: AiGatewayInferenceLogItem }) => {
   let guardrails = guardrailBadges(log.guardrails);
   let hasBadges = log.attempts.length > 1 || log.cache?.hit || guardrails.length > 0;
 
@@ -152,7 +139,7 @@ let ModelCell = ({ log }: { log: AiGatewayInferenceLogItem }) => {
   );
 };
 
-let ProviderCell = ({
+export let ProviderCell = ({
   log,
   connectionNames
 }: {
@@ -174,7 +161,7 @@ let ProviderCell = ({
   );
 };
 
-let TokensCell = ({ log }: { log: AiGatewayInferenceLogItem }) => {
+export let TokensCell = ({ log }: { log: AiGatewayInferenceLogItem }) => {
   let usage = log.cache?.hit ? log.cache.servedUsage : log.usage;
   if (!usage) return <Muted>—</Muted>;
 
@@ -188,7 +175,7 @@ let TokensCell = ({ log }: { log: AiGatewayInferenceLogItem }) => {
   );
 };
 
-let CostCell = ({ log }: { log: AiGatewayInferenceLogItem }) =>
+export let CostCell = ({ log }: { log: AiGatewayInferenceLogItem }) =>
   log.cache?.hit ? (
     <Stack>
       <Text as="span" size="2">
@@ -204,7 +191,7 @@ let CostCell = ({ log }: { log: AiGatewayInferenceLogItem }) =>
     </Text>
   );
 
-let LatencyCell = ({ log }: { log: AiGatewayInferenceLogItem }) => (
+export let LatencyCell = ({ log }: { log: AiGatewayInferenceLogItem }) => (
   <Text as="span" size="2">
     {log.timing.timeToFirstTokenMs !== null
       ? `${formatDurationMs(log.timing.timeToFirstTokenMs)} · ${formatDurationMs(log.timing.totalMs)}`
@@ -212,7 +199,40 @@ let LatencyCell = ({ log }: { log: AiGatewayInferenceLogItem }) => (
   </Text>
 );
 
-let TokenCell = ({ log }: { log: AiGatewayInferenceLogItem }) => (
+export let ActorCell = ({ log }: { log: AiGatewayInferenceLogItem }) => {
+  if (log.consumer) {
+    return (
+      <Stack>
+        <Text as="span" size="2" weight="strong" truncate>
+          {log.consumer.name || log.consumer.email}
+        </Text>
+        {log.consumer.name && log.consumer.email ? (
+          <Text as="span" size="1" color="gray600" truncate>
+            {log.consumer.email}
+          </Text>
+        ) : null}
+      </Stack>
+    );
+  }
+
+  if (log.token) {
+    return (
+      <Text as="span" size="2" weight="strong" truncate>
+        {log.token.name}
+      </Text>
+    );
+  }
+
+  return log.source == 'playground' ? (
+    <Text as="span" size="2" weight="strong">
+      Playground
+    </Text>
+  ) : (
+    <Mono>{log.tokenId.slice(0, 14)}…</Mono>
+  );
+};
+
+export let TokenCell = ({ log }: { log: AiGatewayInferenceLogItem }) => (
   <Stack>
     {log.token ? (
       <Text as="span" size="2" truncate>

@@ -309,6 +309,19 @@ export let recordAiGatewayLogDrainDeleted = async (
   });
 };
 
+export let recordAiGatewayInferenceLogDeleted = async (
+  event: FabricEvents['ai_gateway.inference_log.deleted:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(
+      event.auditScope,
+      'ai_gateway_inference_log',
+      'delete',
+      { payload: event.inferenceLog, recordedAt }
+    );
+  });
+};
+
 export let recordAiGatewayCachePurged = async (
   event: FabricEvents['ai_gateway.cache.purged:after']
 ) => {
@@ -364,3 +377,7 @@ Fabric.listen(
   recordAiGatewayLogDrainSecretRotated
 );
 Fabric.listen('ai_gateway.log_drain.deleted:after', recordAiGatewayLogDrainDeleted);
+Fabric.listen(
+  'ai_gateway.inference_log.deleted:after',
+  recordAiGatewayInferenceLogDeleted
+);

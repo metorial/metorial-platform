@@ -9,6 +9,7 @@ import {
 export let aiGatewayReadScope = 'instance.ai_gateway:read';
 export let aiGatewayWriteScope = 'instance.ai_gateway:write';
 export let aiGatewayLogReadScope = 'instance.ai_gateway.inference_log:read';
+export let aiGatewayLogWriteScope = 'instance.ai_gateway.inference_log:write';
 
 let isOn = (flags: Record<string, unknown> | undefined, key: string) => flags?.[key] === true;
 
@@ -51,7 +52,8 @@ export let useGatewayAccess = () => {
     instanceId: instance.data?.id,
     canRead: has(aiGatewayReadScope),
     canWrite: has(aiGatewayWriteScope),
-    canReadLogs: has(aiGatewayLogReadScope)
+    canReadLogs: has(aiGatewayLogReadScope),
+    canDeleteLogs: has(aiGatewayLogWriteScope)
   };
 };
 

@@ -1,6 +1,7 @@
 import type {
   AuditAiGatewayAlertRecipient,
   AuditAiGatewayConfig,
+  AuditAiGatewayInferenceLog,
   AuditAiGatewayLimit,
   AuditAiGatewayLimitAlert,
   AuditAiGatewayLogDrain,
@@ -59,6 +60,16 @@ export let toAuditLogDrain = (logDrain: AiGatewayLogDrain): AuditAiGatewayLogDra
   filter: logDrain.filter as Record<string, unknown>,
   includeContent: logDrain.includeContent,
   status: logDrain.status
+});
+
+export let toAuditInferenceLog = (log: {
+  id: string;
+  requested_model: string;
+  status: string;
+}): AuditAiGatewayInferenceLog => ({
+  id: log.id,
+  requestedModel: log.requested_model,
+  status: log.status
 });
 
 export let toAuditConfig = (instance: AiGatewayInstance): AuditAiGatewayConfig => ({

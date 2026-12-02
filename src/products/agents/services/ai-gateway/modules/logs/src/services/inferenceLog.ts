@@ -211,6 +211,24 @@ class InferenceLogServiceImpl {
     return { log, content };
   }
 
+  async deleteLog(d: { instance: LogInstance; organizationId: string; logId: string }) {
+    let store = assertStore();
+    await store.ready();
+
+    let log = await store.inferenceLogs
+      .findOneAndDelete({
+        _id: d.logId,
+        organizationId: d.organizationId,
+        instanceId: d.instance.id
+      })
+      .lean<InferenceLogDocument>();
+    if (!log) throw new ServiceError(notFoundError('inference_log'));
+
+    await store.inferenceContents.deleteOne({ _id: d.logId, organizationId: d.organizationId });
+
+    return log;
+  }
+
   async usageBreakdown(d: {
     instance: LogInstance;
     filter: UsageFilter;

@@ -13,6 +13,7 @@ export type {
   AuditAiGatewayConfig,
   AuditAiGatewayLimit,
   AuditAiGatewayLimitAlert,
+  AuditAiGatewayInferenceLog,
   AuditAiGatewayLogDrain,
   AuditAiGatewayProviderConnection,
   AuditAiGatewayToken,

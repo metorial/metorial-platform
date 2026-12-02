@@ -62,6 +62,25 @@ export let inferenceLogController = app.controller({
       return inferenceLogPresenter(log, ctx.input.includeContent ? content : undefined);
     }),
 
+  delete: instanceApp
+    .handler()
+    .input(
+      v.object({
+        organizationId: v.string(),
+        instanceId: v.string(),
+        inferenceLogId: v.string()
+      })
+    )
+    .do(async ctx => {
+      let log = await inferenceLogService.deleteLog({
+        instance: ctx.instance,
+        organizationId: ctx.organization.id,
+        logId: ctx.input.inferenceLogId
+      });
+
+      return inferenceLogPresenter(log);
+    }),
+
   usageBreakdown: instanceApp
     .handler()
     .input(

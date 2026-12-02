@@ -47,7 +47,8 @@ let TableCell = styled.td`
 `;
 
 let TableHeader = styled.th`
-  border-bottom: 2px solid ${theme.colors.gray300};
+  background: ${theme.colors.gray100};
+  border-bottom: 1px solid ${theme.colors.gray300};
   text-align: left;
 `;
 

@@ -1,10 +1,9 @@
-import { renderWithLoader, renderWithPagination } from '@metorial/data-hooks';
+import { renderWithLoader } from '@metorial/data-hooks';
 import type { DashboardInstanceAiGatewayInferenceLogsListQuery } from '@metorial/dashboard-sdk';
 import { Paths } from '@metorial/frontend-config';
 import { PageHeader } from '@metorial/layout';
 import { EventsChartCard, type EventsChartBucket } from '@metorial/metrics-page';
-import { useAiGatewayInferenceLogs } from '@metorial/state';
-import { Button, Callout, Flex, Text, theme } from '@metorial/ui';
+import { Button, Callout, Flex, Text } from '@metorial/ui';
 import { useDebounced } from '@metorial/use-debounced';
 import {
   RiCodeSSlashLine,
@@ -14,8 +13,6 @@ import {
 } from '@remixicon/react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import styled from 'styled-components';
-import { useInterval } from 'react-use';
 import { useInstanceContext } from '../../../lib/dataList';
 import { aiGatewayLogReadScope, useGatewayAccess, type GatewayAccess } from '../common/access';
 import { showGatewayQuickstart } from '../common/codeTabs';
@@ -38,11 +35,11 @@ import { GatewayContentLayout } from '../common/layout';
 import { createTokenHref, useRequestPanelParam } from '../common/links';
 import { showCreateExportDialog } from '../exports/createExportDialog';
 import { useGatewayTraffic } from '../overview/traffic';
-import { GatewayCardEmpty, GatewayStack } from '../usage/card';
+import { GatewayStack } from '../usage/card';
 import { useGatewayTimeline } from '../usage/kpis';
 import { gatewayIntervalMs } from '../usage/series';
+import { GatewayRequestsDeletableList, GatewayRequestsList } from './list';
 import { RequestPanel } from './requestPanel';
-import { GatewayRequestTable, useConnectionNames } from './table';
 
 let pollMs = 15 * 1000;
 
@@ -77,34 +74,6 @@ export let RequestsNoAccess = ({ title = 'Requests' }: { title?: string }) => (
     </Callout>
   </GatewayContentLayout>
 );
-
-let Frame = styled.div`
-  display: flex;
-  flex-direction: column;
-  border: 1px solid ${theme.colors.gray400};
-  border-radius: 10px;
-  background: ${theme.colors.background};
-  box-shadow: ${theme.shadows.small};
-  overflow: hidden;
-
-  thead th {
-    background: ${theme.colors.gray100};
-    border-top: 1px solid ${theme.colors.gray300};
-    border-bottom-width: 1px;
-  }
-`;
-
-let ListBody = styled.div`
-  th:first-child,
-  td:first-child {
-    padding-left: 12px;
-  }
-
-  th:last-child,
-  td:last-child {
-    padding-right: 12px;
-  }
-`;
 
 let ContentLoggingCallout = ({ access }: { access: GatewayAccess }) => {
   let ctx = useInstanceContext();
@@ -250,42 +219,6 @@ let TrafficStrip = ({
   );
 };
 
-let RequestsList = ({
-  instanceId,
-  query,
-  polling,
-  panelOpen,
-  filtered,
-  onOpen
-}: {
-  instanceId: string;
-  query: DashboardInstanceAiGatewayInferenceLogsListQuery;
-  polling: boolean;
-  panelOpen: boolean;
-  filtered: boolean;
-  onOpen: (id: string) => void;
-}) => {
-  let [params] = useSearchParams();
-  let connectionNames = useConnectionNames(instanceId);
-  let logs = useAiGatewayInferenceLogs(instanceId, query);
-  let onFirstPage = !params.get('before') && !params.get('after');
-
-  useInterval(() => logs.refetch(), polling && onFirstPage && !panelOpen ? pollMs : null);
-
-  return renderWithPagination(logs, {
-    padding: 12,
-    emptyState: (
-      <GatewayCardEmpty>
-        {filtered
-          ? 'No requests match these filters in this range.'
-          : 'No requests in this range.'}
-      </GatewayCardEmpty>
-    )
-  })(({ data }) => (
-    <GatewayRequestTable logs={data.items} connectionNames={connectionNames} onOpen={onOpen} />
-  ));
-};
-
 let RequestsContent = ({ access }: { access: GatewayAccess }) => {
   let ctx = useInstanceContext();
   let instanceId = access.instanceId;
@@ -316,6 +249,7 @@ let RequestsContent = ({ access }: { access: GatewayAccess }) => {
     setQuery({ range: { type: 'preset', preset: defaultPreset }, interval: 'auto' });
 
   let empty = traffic == 'empty';
+  let RequestsList = access.canDeleteLogs ? GatewayRequestsDeletableList : GatewayRequestsList;
 
   return (
     <GatewayContentLayout>
@@ -379,6 +313,7 @@ let RequestsContent = ({ access }: { access: GatewayAccess }) => {
               fields={requestFilterFields(access)}
               searchState={search.state}
               placeholder="Search by request ID or filter…"
+              barEnd={<RequestsList.ColumnPicker />}
             />
 
             {search.value ? (
@@ -389,39 +324,42 @@ let RequestsContent = ({ access }: { access: GatewayAccess }) => {
             ) : null}
           </Flex>
 
-          <Frame>
-            {search.value ? null : (
-              <TrafficStrip
-                instanceId={instanceId}
-                filter={filter}
-                range={bounds}
-                interval={range.interval}
-                selection={custom ? bounds : null}
-                toolbar={
-                  <GatewayRangeToolbar
-                    value={query}
-                    onChange={setQuery}
-                    retentionDays={access.config.data?.logRetentionDays}
-                    hideInterval
-                    size="1"
-                  />
-                }
-                onRangeChange={setRange}
-                onClear={resetRange}
-              />
-            )}
-
-            <ListBody>
-              <RequestsList
-                instanceId={instanceId}
-                query={logsQuery}
-                polling={live}
-                panelOpen={!!requestId}
-                filtered={hasGatewayFilter(filter)}
-                onOpen={setRequestId}
-              />
-            </ListBody>
-          </Frame>
+          <RequestsList
+            instanceId={instanceId}
+            query={logsQuery}
+            framed
+            hideToolbar
+            pollMs={live ? pollMs : undefined}
+            selectedItemId={requestId ?? undefined}
+            onItemClick={row => setRequestId(row.id)}
+            emptyState={
+              hasGatewayFilter(filter)
+                ? 'No requests match these filters in this range.'
+                : 'No requests in this range.'
+            }
+            topContent={
+              search.value ? null : (
+                <TrafficStrip
+                  instanceId={instanceId}
+                  filter={filter}
+                  range={bounds}
+                  interval={range.interval}
+                  selection={custom ? bounds : null}
+                  toolbar={
+                    <GatewayRangeToolbar
+                      value={query}
+                      onChange={setQuery}
+                      retentionDays={access.config.data?.logRetentionDays}
+                      hideInterval
+                      size="1"
+                    />
+                  }
+                  onRangeChange={setRange}
+                  onClear={resetRange}
+                />
+              )
+            }
+          />
         </GatewayStack>
       )}
 

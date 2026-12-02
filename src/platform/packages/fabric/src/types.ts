@@ -937,6 +937,12 @@ export type AuditAiGatewayLogDrain = {
   status: string;
 };
 
+export type AuditAiGatewayInferenceLog = {
+  id: string;
+  requestedModel: string;
+  status: string;
+};
+
 export type SandboxMachineLifecycleAction = 'start' | 'pause' | 'hibernate' | 'restart';
 export type SandboxMachineAccessKind = 'shell' | 'files' | 'port';
 export type SandboxMachineExecOutcome = 'exited' | 'deadline' | 'disconnected' | 'rejected';
@@ -1140,6 +1146,7 @@ export interface FabricEvents {
   'ai_gateway.log_drain.updated:after': { auditScope: AuditScope; instance: Instance; logDrain: AuditAiGatewayLogDrain; previousLogDrain: AuditAiGatewayLogDrain };
   'ai_gateway.log_drain.secret_rotated:after': { auditScope: AuditScope; instance: Instance; logDrain: AuditAiGatewayLogDrain };
   'ai_gateway.log_drain.deleted:after': { auditScope: AuditScope; instance: Instance; logDrain: AuditAiGatewayLogDrain };
+  'ai_gateway.inference_log.deleted:after': { auditScope: AuditScope; instance: Instance; inferenceLog: AuditAiGatewayInferenceLog };
 
   'sandbox.machine.created:after': { auditScope: AuditScope; machine: AuditSandboxMachine };
   'sandbox.machine.updated:after': { auditScope: AuditScope; machine: AuditSandboxMachine; previousMachine: AuditSandboxMachine };

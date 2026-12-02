@@ -1,5 +1,6 @@
 import type { FilterPayload, TableFilter } from '@metorial/filter-bar';
 import React from 'react';
+import { Columns } from './components/columnPicker';
 import { DataListComponent } from './components/shell';
 import type { DataListConfig } from './config';
 import { paginatedState, useClientItemsState, type ItemsSourceOptions } from './helpers/state';
@@ -292,8 +293,16 @@ export class DataList<
       layouts: this.opts.layouts.length > 0 ? this.opts.layouts : ['table']
     };
 
-    return (props: StateProps & DataListCommonProps<Item>) =>
+    let component = (props: StateProps & DataListCommonProps<Item>) =>
       React.createElement(DataListComponent, { config, props });
+
+    let ColumnPicker = () =>
+      React.createElement(Columns, {
+        columns: config.columns,
+        layoutObserver: config.layoutObserver
+      });
+
+    return Object.assign(component, { ColumnPicker });
   }
 }
 

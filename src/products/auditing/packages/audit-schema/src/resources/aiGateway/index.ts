@@ -2,6 +2,7 @@ import { resourceSet } from '../../_lib/resource';
 import { aiGatewayAlertRecipientAuditResource } from './alertRecipient';
 import { aiGatewayConfigAuditResource } from './config';
 import { aiGatewayExportAuditResource } from './export';
+import { aiGatewayInferenceLogAuditResource } from './inferenceLog';
 import { aiGatewayLimitAuditResource } from './limit';
 import { aiGatewayLimitAlertAuditResource } from './limitAlert';
 import { aiGatewayLogDrainAuditResource } from './logDrain';
@@ -20,5 +21,6 @@ export let aiGatewayResources = resourceSet({
   ai_gateway_virtual_model: aiGatewayVirtualModelAuditResource,
   ai_gateway_export: aiGatewayExportAuditResource,
   ai_gateway_log_drain: aiGatewayLogDrainAuditResource,
+  ai_gateway_inference_log: aiGatewayInferenceLogAuditResource,
   ai_gateway_response_cache: aiGatewayResponseCacheAuditResource
 });

@@ -145,6 +145,21 @@ export let useDataListController = (
     variant
   });
 
+  let canPoll =
+    !!props.pollMs &&
+    !!source.refresh &&
+    variant != 'preview' &&
+    !source.hasMoreBefore &&
+    !props.selectedItemId;
+  let refresh = source.refresh;
+
+  useEffect(() => {
+    if (!canPoll || !refresh) return;
+
+    let interval = setInterval(refresh, props.pollMs);
+    return () => clearInterval(interval);
+  }, [canPoll, refresh, props.pollMs]);
+
   let enriched = config.enrich ? config.enrich(source.items, { props, ctx }) : null;
 
   let items = useMemo(() => {

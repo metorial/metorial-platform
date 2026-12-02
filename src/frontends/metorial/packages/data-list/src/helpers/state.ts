@@ -10,7 +10,8 @@ export let paginatedState = <Item extends { id: string }>(
   hasMoreBefore: loader.data?.pagination.hasMoreBefore ?? false,
   items: loader.data?.items ?? [],
   loadNext: loader.next,
-  loadPrevious: loader.previous
+  loadPrevious: loader.previous,
+  refresh: loader.refetch
 });
 
 let noop = () => {};
