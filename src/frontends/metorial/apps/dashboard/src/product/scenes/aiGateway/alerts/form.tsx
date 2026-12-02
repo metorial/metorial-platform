@@ -1,18 +1,20 @@
 import { useForm } from '@metorial/data-hooks';
 import { Paths } from '@metorial/frontend-config';
 import {
-  useAiGatewayConfig,
-  useAiGatewayConsumerLimits,
-  useAiGatewayToken,
-  useCreateAiGatewaySpendAlert,
+  aiGatewayAlertRecipientsLoader,
+  aiGatewayLimitsLoader,
+  useCreateAiGatewayAlertRecipient,
+  useCreateAiGatewayLimitAlert,
   useCurrentOrganization,
-  useUpdateAiGatewaySpendAlertById
+  useDeleteAiGatewayAlertRecipient,
+  useUpdateAiGatewayLimitAlert
 } from '@metorial/state';
 import {
   Button,
   Callout,
   Dialog,
   Error as FieldError,
+  Input,
   InputDescription,
   InputLabel,
   MultiSelect,
@@ -30,32 +32,36 @@ import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { useInstanceContext } from '../../../lib/dataList';
 import { useGatewayMemberOptions } from '../common/entityOptions';
-import { formatLimit } from '../common/format';
 import { tokenHref, withGatewayQuery } from '../common/links';
 import { ConsumerPicker, TokenPicker } from '../common/pickers';
 import {
-  defaultSpendAlertThresholds,
-  getRecipientsError,
-  getSpendLimits,
+  defaultLimitAlertThresholds,
+  formatAlertLimit,
+  getMembersError,
   getThresholdsError,
-  type GatewaySpendAlert,
+  type GatewayLimitAlert,
   isValidThreshold,
+  type LimitAlertScope,
+  limitAlertThresholdPresets,
   sortThresholds,
-  type SpendAlertScope,
-  spendAlertScopes,
-  spendAlertThresholdPresets,
   toggleThreshold
 } from './lib';
-import { SpendAlertTarget } from './summary';
+import { AlertTarget } from './summary';
 
-export type SpendAlertPrefill = {
-  scope?: SpendAlertScope;
+export type LimitAlertPrefill = {
+  scope?: LimitAlertScope;
   tokenId?: string;
   tokenName?: string;
   consumerId?: string;
   consumerName?: string;
   limitId?: string;
 };
+
+let alertScopes: { id: LimitAlertScope; label: string }[] = [
+  { id: 'instance', label: 'Instance' },
+  { id: 'token', label: 'Token' },
+  { id: 'consumer', label: 'Consumer' }
+];
 
 let Field = styled.div`
   display: flex;
@@ -84,7 +90,7 @@ let ThresholdsField = ({
   onChange: (value: number[]) => void;
 }) => {
   let [custom, setCustom] = useState<number | null>(null);
-  let options = sortThresholds([...spendAlertThresholdPresets, ...value]);
+  let options = sortThresholds([...limitAlertThresholdPresets, ...value]);
   let error = getThresholdsError(value);
 
   let addCustom = () => {
@@ -151,14 +157,18 @@ let ThresholdsField = ({
   );
 };
 
-let MembersField = ({
+export let MembersField = ({
   value,
   initialLabels,
-  onChange
+  onChange,
+  label = 'Members',
+  description = 'Organization members to notify, of any role. Up to 50.'
 }: {
   value: string[];
   initialLabels: Record<string, string>;
   onChange: (value: string[]) => void;
+  label?: string;
+  description?: string;
 }) => {
   let organization = useCurrentOrganization();
   let [search, setSearch] = useState('');
@@ -168,8 +178,8 @@ let MembersField = ({
 
   return (
     <MultiSelect
-      label="Members"
-      description="Organization members to notify, of any role. Up to 50."
+      label={label}
+      description={description}
       placeholder="Search members"
       searchable
       searchPlaceholder="Search members"
@@ -194,34 +204,38 @@ let MembersField = ({
   );
 };
 
-let useTargetSpendLimits = (
+let useTargetLimits = (
   instanceId: string,
-  scope: SpendAlertScope,
+  scope: LimitAlertScope,
   tokenId: string,
   consumerId: string
 ) => {
-  let config = useAiGatewayConfig(scope == 'instance' ? instanceId : null);
-  let token = useAiGatewayToken(instanceId, scope == 'token' && tokenId ? tokenId : null);
-  let consumer = useAiGatewayConsumerLimits(
-    instanceId,
-    scope == 'consumer' && consumerId ? consumerId : null
+  let target = scope == 'instance' ? 'instance' : scope == 'token' ? tokenId : consumerId;
+  let limits = aiGatewayLimitsLoader.use(
+    target
+      ? {
+          instanceId,
+          scope,
+          tokenId: scope == 'token' ? tokenId : undefined,
+          consumerId: scope == 'consumer' ? consumerId : undefined,
+          limit: 100,
+          order: 'asc'
+        }
+      : null
   );
 
-  let source = scope == 'instance' ? config : scope == 'token' ? token : consumer;
-  let target = scope == 'instance' ? 'instance' : scope == 'token' ? tokenId : consumerId;
-
   return {
-    limits: target ? getSpendLimits(source.data?.limits) : [],
-    isLoading: !!target && source.isLoading
+    limits: target ? (limits.data?.items ?? []) : [],
+    isLoading: !!target && limits.isLoading
   };
 };
 
-let NoSpendLimitCallout = ({
+let NoLimitCallout = ({
   scope,
   tokenId,
   consumerId
 }: {
-  scope: SpendAlertScope;
+  scope: LimitAlertScope;
   tokenId: string;
   consumerId: string;
 }) => {
@@ -248,73 +262,112 @@ let NoSpendLimitCallout = ({
       action={
         <Link to={href}>
           <Button as="span" size="1" variant="outline">
-            Set a Spend Limit
+            Set a Limit
           </Button>
         </Link>
       }
     >
-      {noun} has no spend limit. Alerts fire at a percentage of one.
+      {noun} has no limits. Alerts fire at a percentage of one.
     </Callout>
   );
 };
 
-export let showSpendAlertDialog = (opts: {
+let useAlertRecipientRecords = (instanceId: string, alert: GatewayLimitAlert | undefined) => {
+  let recipients = aiGatewayAlertRecipientsLoader.use(
+    alert ? { instanceId, limitAlertId: alert.id, limit: 100 } : null
+  );
+
+  return {
+    items: recipients.data?.items ?? [],
+    isLoading: !!alert && recipients.isLoading
+  };
+};
+
+export let showLimitAlertDialog = (opts: {
   instanceId: string;
-  alert?: GatewaySpendAlert;
-  prefill?: SpendAlertPrefill;
+  alert?: GatewayLimitAlert;
+  prefill?: LimitAlertPrefill;
 }) =>
   showModal(({ dialogProps, close }) => {
     let alert = opts.alert;
     let prefill = opts.prefill ?? {};
-    let create = useCreateAiGatewaySpendAlert();
-    let update = useUpdateAiGatewaySpendAlertById();
+    let create = useCreateAiGatewayLimitAlert();
+    let update = useUpdateAiGatewayLimitAlert();
+    let addRecipient = useCreateAiGatewayAlertRecipient();
+    let removeRecipient = useDeleteAiGatewayAlertRecipient();
+    let recipients = useAlertRecipientRecords(opts.instanceId, alert);
     let mutator = alert ? update : create;
 
     let form = useForm({
       initialValues: {
-        scope: alert?.scope ?? prefill.scope ?? ('instance' as SpendAlertScope),
+        scope: alert?.scope ?? prefill.scope ?? ('instance' as LimitAlertScope),
         tokenId: prefill.tokenId ?? '',
         consumerId: prefill.consumerId ?? '',
         limitId: prefill.limitId ?? '',
-        thresholds: alert?.thresholds ?? defaultSpendAlertThresholds,
-        notifyAdmins: alert?.notifyAdmins ?? true,
-        memberIds: alert?.members.map(member => member.id) ?? ([] as string[]),
+        name: alert?.name ?? '',
+        thresholds: alert?.thresholds ?? defaultLimitAlertThresholds,
+        memberIds: alert?.recipients.map(member => member.id) ?? ([] as string[]),
         enabled: alert?.enabled ?? true
       },
       onSubmit: async values => {
-        if (getThresholdsError(values.thresholds)) return;
-        if (getRecipientsError(values.notifyAdmins, values.memberIds)) return;
+        if (getThresholdsError(values.thresholds) || getMembersError(values.memberIds)) return;
 
-        let recipients = {
+        let name = values.name.trim();
+
+        if (!alert) {
+          let [res] = await create.mutate({
+            instanceId: opts.instanceId,
+            limitId: values.limitId,
+            name: name || undefined,
+            thresholds: values.thresholds,
+            enabled: values.enabled,
+            memberIds: values.memberIds
+          });
+
+          if (res) close();
+          return;
+        }
+
+        let [res] = await update.mutate({
+          instanceId: opts.instanceId,
+          limitAlertId: alert.id,
+          name: name || null,
           thresholds: values.thresholds,
-          notifyAdmins: values.notifyAdmins,
-          memberIds: values.memberIds,
           enabled: values.enabled
-        };
+        });
+        if (!res) return;
 
-        let [res] = alert
-          ? await update.mutate({
-              instanceId: opts.instanceId,
-              spendAlertId: alert.id,
-              ...recipients
-            })
-          : await create.mutate({
-              instanceId: opts.instanceId,
-              scope: values.scope,
-              limitId: values.limitId,
-              tokenId: values.scope == 'token' ? values.tokenId : undefined,
-              consumerId: values.scope == 'consumer' ? values.consumerId : undefined,
-              ...recipients
-            });
+        let current = new Set(recipients.items.map(item => item.member?.id));
+        let next = new Set(values.memberIds);
 
-        if (res) close();
+        let results = await Promise.all([
+          ...values.memberIds
+            .filter(memberId => !current.has(memberId))
+            .map(memberId =>
+              addRecipient.mutate({
+                instanceId: opts.instanceId,
+                limitAlertId: alert.id,
+                memberId
+              })
+            ),
+          ...recipients.items
+            .filter(item => item.member && !next.has(item.member.id))
+            .map(item =>
+              removeRecipient.mutate({
+                instanceId: opts.instanceId,
+                alertRecipientId: item.id
+              })
+            )
+        ]);
+
+        if (results.every(([result]) => result)) close();
       }
     });
 
     let { scope, tokenId, consumerId, limitId } = form.values;
-    let target = useTargetSpendLimits(opts.instanceId, scope, tokenId, consumerId);
+    let target = useTargetLimits(opts.instanceId, scope, tokenId, consumerId);
     let hasTarget = scope == 'instance' || (scope == 'token' ? !!tokenId : !!consumerId);
-    let recipientsError = getRecipientsError(form.values.notifyAdmins, form.values.memberIds);
+    let membersError = getMembersError(form.values.memberIds);
 
     let limitIds = target.limits.map(limit => limit.id).join(',');
     useEffect(() => {
@@ -325,31 +378,34 @@ export let showSpendAlertDialog = (opts: {
 
     let canSubmit =
       !getThresholdsError(form.values.thresholds) &&
-      !recipientsError &&
+      !membersError &&
+      !recipients.isLoading &&
       (!!alert || (hasTarget && !!limitId));
+
+    let isSaving = mutator.isLoading || addRecipient.isLoading || removeRecipient.isLoading;
 
     return (
       <Dialog.Wrapper {...dialogProps} width={540}>
-        <Dialog.Title>{alert ? 'Edit Spend Alert' : 'Add Spend Alert'}</Dialog.Title>
+        <Dialog.Title>{alert ? 'Edit Alert' : 'Add Alert'}</Dialog.Title>
         <Dialog.Description>
           Recipients get an in-app notification and an email, depending on their notification
-          settings.
+          settings. Members set to receive every alert are notified as well.
         </Dialog.Description>
 
         <form onSubmit={form.handleSubmit}>
           {alert ? (
             <Field>
               <InputLabel>Limit</InputLabel>
-              <SpendAlertTarget alert={alert} />
+              <AlertTarget alert={alert} />
             </Field>
           ) : (
             <>
               <OptionToggle
                 label="Scope"
-                items={spendAlertScopes}
+                items={alertScopes}
                 value={scope}
                 size="2"
-                onChange={value => form.setFieldValue('scope', value as SpendAlertScope)}
+                onChange={value => form.setFieldValue('scope', value as LimitAlertScope)}
               />
 
               {scope == 'token' && (
@@ -383,25 +439,30 @@ export let showSpendAlertDialog = (opts: {
                   <Spacer size={12} />
                   {target.limits.length ? (
                     <Select
-                      label="Spend Limit"
+                      label="Limit"
                       items={target.limits.map(limit => ({
                         id: limit.id,
-                        label: `${formatLimit(limit)}${limit.mode == 'monitor' ? ' · Monitor' : ''}`
+                        label: `${formatAlertLimit(limit)}${limit.mode == 'monitor' ? ' · Monitor' : ''}`
                       }))}
                       value={limitId}
                       onChange={value => form.setFieldValue('limitId', value)}
                     />
                   ) : (
-                    <NoSpendLimitCallout
-                      scope={scope}
-                      tokenId={tokenId}
-                      consumerId={consumerId}
-                    />
+                    <NoLimitCallout scope={scope} tokenId={tokenId} consumerId={consumerId} />
                   )}
                 </>
               )}
             </>
           )}
+
+          <Spacer size={16} />
+
+          <Input
+            label="Name"
+            placeholder="Name (optional)"
+            value={form.values.name}
+            onChange={event => form.setFieldValue('name', event.target.value)}
+          />
 
           <Spacer size={16} />
 
@@ -412,25 +473,16 @@ export let showSpendAlertDialog = (opts: {
 
           <Spacer size={16} />
 
-          <Switch
-            label="All Organization Admins"
-            description="Notify every admin, including admins added later."
-            checked={form.values.notifyAdmins}
-            onCheckedChange={value => form.setFieldValue('notifyAdmins', value)}
-          />
-
-          <Spacer size={12} />
-
           <MembersField
             value={form.values.memberIds}
             initialLabels={Object.fromEntries(
-              (alert?.members ?? []).map(member => [member.id, member.name || member.email])
+              (alert?.recipients ?? []).map(member => [member.id, member.name || member.email])
             )}
             onChange={value => form.setFieldValue('memberIds', value)}
           />
-          {recipientsError && (
+          {membersError && (
             <FieldError style={{ marginTop: 6 }} size={12}>
-              {recipientsError}
+              {membersError}
             </FieldError>
           )}
 
@@ -445,13 +497,15 @@ export let showSpendAlertDialog = (opts: {
           <Spacer size={16} />
 
           <mutator.RenderError />
+          <addRecipient.RenderError />
+          <removeRecipient.RenderError />
 
           <Dialog.Actions>
             <Button
               type="button"
               variant="outline"
               size="2"
-              disabled={mutator.isLoading}
+              disabled={isSaving}
               onClick={close}
             >
               Cancel
@@ -460,7 +514,7 @@ export let showSpendAlertDialog = (opts: {
               type="submit"
               size="2"
               disabled={!canSubmit}
-              loading={mutator.isLoading}
+              loading={isSaving}
               success={mutator.isSuccess}
             >
               {alert ? 'Save' : 'Add Alert'}

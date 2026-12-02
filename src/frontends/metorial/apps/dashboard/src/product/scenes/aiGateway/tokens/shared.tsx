@@ -1,7 +1,7 @@
 import type { DashboardInstanceAiGatewayTokensGetOutput } from '@metorial/dashboard-sdk';
 import { autoMetricsInterval, type MetricsQuery } from '@metorial/metrics-page';
 import { useAiGatewayUsageBreakdown } from '@metorial/state';
-import { Badge, Text, theme } from '@metorial/ui';
+import { Text, theme } from '@metorial/ui';
 import { RiUser3Line } from '@remixicon/react';
 import React, { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -9,7 +9,6 @@ import styled from 'styled-components';
 import { useGatewayVirtualModelOptions } from '../common/entityOptions';
 import { useGatewayRange } from '../common/filter/range';
 import { gatewayPanelParams } from '../common/links';
-import { LimitUsageBar } from '../common/limitUsageBar';
 import { ModelChip } from '../common/modelChip';
 import { isModelPattern } from './lib';
 
@@ -53,13 +52,6 @@ let ConsumerName = styled.span`
     height: 14px;
     color: ${theme.colors.gray600};
   }
-`;
-
-let LimitCell = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 150px;
 `;
 
 export let useTokenSpendRange = () => useGatewayRange(tokenSpendQuery);
@@ -155,29 +147,6 @@ export let TokenConsumer = ({ consumer }: { consumer: GatewayToken['consumer'] }
       —
     </Text>
   );
-
-export let TokenLimitSummary = ({ limits }: { limits: GatewayToken['limits'] }) => {
-  let [first, ...rest] = limits;
-
-  if (!first) {
-    return (
-      <Text size="2" color="gray600">
-        No limit
-      </Text>
-    );
-  }
-
-  return (
-    <LimitCell>
-      <LimitUsageBar limit={first} showPercent />
-      {rest.length > 0 && (
-        <Badge color="gray" size="1">
-          +{rest.length}
-        </Badge>
-      )}
-    </LimitCell>
-  );
-};
 
 export let useTokenPanelParams = () => {
   let [params, setParams] = useSearchParams();

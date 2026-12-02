@@ -32,13 +32,11 @@ import {
   useGatewayModelOptions,
   useGatewayVirtualModelOptions
 } from '../common/entityOptions';
-import type { GatewayLimit } from '../common/format';
 import {
   isLimitDraftsValid,
   type LimitDraft,
   LimitsEditor,
-  limitsToDrafts,
-  toLimitsBody
+  toTokenLimitsBody
 } from '../common/limitsEditor';
 import { ConsumerPicker } from '../common/pickers';
 import { showTokenSecret } from '../common/tokenSecret';
@@ -172,12 +170,10 @@ export let ExpiryField = ({
 let LimitsField = ({
   value,
   onChange,
-  usage,
   description
 }: {
   value: LimitDraft[];
   onChange: (value: LimitDraft[]) => void;
-  usage?: GatewayLimit[];
   description: string;
 }) => (
   <Field>
@@ -186,7 +182,6 @@ let LimitsField = ({
     <LimitsEditor
       value={value}
       onChange={onChange}
-      usage={usage}
       emptyMessage="No token limits. Instance limits still apply."
     />
   </Field>
@@ -237,7 +232,7 @@ export let showCreateTokenDialog = (opts: {
           name: values.name.trim(),
           consumerId: consumerId || undefined,
           allowedModels: values.allowedModels.length ? values.allowedModels : undefined,
-          limits: limits.length ? toLimitsBody(limits) : undefined,
+          limits: limits.length ? toTokenLimitsBody(limits) : undefined,
           expiresAt: expiresAt ?? undefined
         });
         if (!token) return;
@@ -403,7 +398,6 @@ export let showEditTokenDialog = (opts: { instanceId: string; token: GatewayToke
     let update = token.useUpdateMutator();
     let current = token.data ?? opts.token;
 
-    let [limits, setLimits] = useState<LimitDraft[]>(() => limitsToDrafts(current.limits));
     let [metadata, setMetadata] = useState<KeyValueEntry[]>(() =>
       recordToKeyValueEntries(current.metadata)
     );
@@ -418,12 +412,11 @@ export let showEditTokenDialog = (opts: { instanceId: string; token: GatewayToke
       },
       onSubmit: async values => {
         let expiresAt = resolveTokenExpiry(values.expiryPreset, values.expiryDate);
-        if (expiresAt === undefined || metadataError || !isLimitDraftsValid(limits)) return;
+        if (expiresAt === undefined || metadataError) return;
 
         let [res] = await update.mutate({
           name: values.name.trim(),
           allowedModels: values.allowedModels,
-          limits: toLimitsBody(limits),
           metadata: keyValueEntriesToRecord(metadata),
           expiresAt
         });
@@ -452,15 +445,6 @@ export let showEditTokenDialog = (opts: { instanceId: string; token: GatewayToke
             instanceId={opts.instanceId}
             value={form.values.allowedModels}
             onChange={value => form.setFieldValue('allowedModels', value)}
-          />
-
-          <Spacer size={16} />
-
-          <LimitsField
-            value={limits}
-            onChange={setLimits}
-            usage={current.limits}
-            description="Rejected with 429 once an enforced limit is reached. Removing a spend limit also deletes its spend alerts."
           />
 
           <Spacer size={16} />

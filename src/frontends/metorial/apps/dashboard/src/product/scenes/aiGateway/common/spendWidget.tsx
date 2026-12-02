@@ -1,13 +1,13 @@
 import { Paths } from '@metorial/frontend-config';
 import {
-  useAiGatewayConfig,
+  aiGatewayLimitsLoader,
   useCurrentInstance,
   useCurrentOrganization,
   useCurrentProject,
   useDashboardFlags
 } from '@metorial/state';
 import { Progress, theme } from '@metorial/ui';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { getAiGatewayFeatures } from './access';
@@ -61,11 +61,17 @@ export let GatewaySpendWidget = () => {
   let features = getAiGatewayFeatures(
     flags.data?.flags as Record<string, unknown> | undefined
   );
-  let config = useAiGatewayConfig(
-    features.enabled && features.paid ? instance.data?.id : null
+  let instanceId = features.enabled && features.paid ? instance.data?.id : null;
+  let query = useMemo(
+    () =>
+      instanceId
+        ? { instanceId, scope: 'instance' as const, limit: 100, order: 'asc' as const }
+        : null,
+    [instanceId]
   );
+  let limits = aiGatewayLimitsLoader.use(query);
 
-  let limit = findMonthlySpendLimit(config.data?.limits);
+  let limit = findMonthlySpendLimit(limits.data?.items);
   if (!features.enabled || !features.paid || !limit) return null;
 
   let month = (limit.windowStart ? new Date(limit.windowStart) : new Date()).toLocaleString(

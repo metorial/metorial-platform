@@ -6,10 +6,10 @@ import {
   type TableColumn
 } from '@metorial/data-list';
 import {
-  useAiGatewaySpendAlerts,
-  useDeleteAiGatewaySpendAlertById,
-  useTestAiGatewaySpendAlertById,
-  useUpdateAiGatewaySpendAlertById
+  useAiGatewayLimitAlerts,
+  useDeleteAiGatewayLimitAlert,
+  useTestAiGatewayLimitAlert,
+  useUpdateAiGatewayLimitAlert
 } from '@metorial/state';
 import { Switch, Text, toast } from '@metorial/ui';
 import { RiEditLine, RiMailSendLine } from '@remixicon/react';
@@ -18,21 +18,23 @@ import { Link } from 'react-router-dom';
 import { useInstanceContext } from '../../../lib/dataList';
 import { tokenHref } from '../common/links';
 import { LimitUsageBar } from '../common/limitUsageBar';
-import { showSpendAlertDialog } from './form';
-import { formatSpendAlertTarget, type GatewaySpendAlert } from './lib';
+import { showLimitAlertDialog } from './form';
+import { formatAlertTarget, type GatewayLimitAlert } from './lib';
 import {
-  getAlertLimitUsage,
-  SpendAlertLastSent,
-  SpendAlertLimit,
-  SpendAlertRecipients,
+  AlertLastSent,
+  AlertLimit,
+  AlertRecipients,
+  AlertStatusBadge,
   ThresholdChips
 } from './summary';
 
-type SpendAlertsListProps = { canWrite: boolean };
+type LimitAlertsListProps = { canWrite: boolean };
 
-let EnabledSwitch = ({ alert, canWrite }: { alert: GatewaySpendAlert; canWrite: boolean }) => {
+let allScopes = ['instance', 'token', 'consumer'] as const;
+
+let EnabledSwitch = ({ alert, canWrite }: { alert: GatewayLimitAlert; canWrite: boolean }) => {
   let ctx = useInstanceContext();
-  let update = useUpdateAiGatewaySpendAlertById();
+  let update = useUpdateAiGatewayLimitAlert();
 
   return (
     <div onClick={event => event.stopPropagation()}>
@@ -43,16 +45,16 @@ let EnabledSwitch = ({ alert, canWrite }: { alert: GatewaySpendAlert; canWrite: 
         disabled={!canWrite || update.isLoading || !ctx.instanceId}
         onCheckedChange={enabled =>
           ctx.instanceId &&
-          update.mutate({ instanceId: ctx.instanceId, spendAlertId: alert.id, enabled })
+          update.mutate({ instanceId: ctx.instanceId, limitAlertId: alert.id, enabled })
         }
       />
     </div>
   );
 };
 
-let AlertTarget = ({ alert }: { alert: GatewaySpendAlert }) => {
+let AlertTarget = ({ alert }: { alert: GatewayLimitAlert }) => {
   let ctx = useInstanceContext();
-  let label = formatSpendAlertTarget(alert);
+  let label = formatAlertTarget(alert);
 
   return (
     <div>
@@ -67,115 +69,113 @@ let AlertTarget = ({ alert }: { alert: GatewaySpendAlert }) => {
           {label}
         </Text>
       )}
-      <SpendAlertLimit alert={alert} />
+      <AlertLimit alert={alert} />
     </div>
   );
 };
 
-let columns: TableColumn<GatewaySpendAlert, SpendAlertsListProps>[] = [
-  col.custom<GatewaySpendAlert>({
+let columns: TableColumn<GatewayLimitAlert, LimitAlertsListProps>[] = [
+  col.custom<GatewayLimitAlert>({
     id: 'limit',
     header: 'Limit',
     render: alert => <AlertTarget alert={alert} />
   }),
-  col.custom<GatewaySpendAlert>({
+  col.custom<GatewayLimitAlert>({
     id: 'period',
     header: 'This Period',
-    render: alert => {
-      let usage = getAlertLimitUsage(alert);
-      return usage ? (
-        <div style={{ minWidth: 150 }}>
-          <LimitUsageBar limit={usage} showPercent />
-        </div>
-      ) : (
-        <Text size="2" color="gray600">
-          —
-        </Text>
-      );
-    }
+    render: alert => (
+      <div style={{ minWidth: 150 }}>
+        <LimitUsageBar limit={alert.limit} showPercent />
+      </div>
+    )
   }),
-  col.custom<GatewaySpendAlert>({
+  col.custom<GatewayLimitAlert>({
     id: 'thresholds',
     header: 'Notify At',
     render: alert => <ThresholdChips thresholds={alert.thresholds} />
   }),
-  col.custom<GatewaySpendAlert>({
+  col.custom<GatewayLimitAlert>({
     id: 'recipients',
     header: 'Recipients',
-    render: alert => <SpendAlertRecipients alert={alert} />
+    render: alert => <AlertRecipients alert={alert} />
   }),
-  col.custom<GatewaySpendAlert>({
+  col.custom<GatewayLimitAlert>({
     id: 'lastSent',
     header: 'Last Sent',
-    render: alert => <SpendAlertLastSent alert={alert} />
+    render: alert => <AlertLastSent alert={alert} />
   }),
-  col.custom<GatewaySpendAlert, SpendAlertsListProps>({
+  col.custom<GatewayLimitAlert>({
+    id: 'status',
+    header: 'Status',
+    render: alert => <AlertStatusBadge status={alert.status} />
+  }),
+  col.custom<GatewayLimitAlert, LimitAlertsListProps>({
     id: 'enabled',
     header: 'Enabled',
     render: (alert, props) => <EnabledSwitch alert={alert} canWrite={props.canWrite} />
   }),
-  col.createdAt<GatewaySpendAlert>({ isDefault: false }),
-  col.id<GatewaySpendAlert>({ header: 'Alert ID' })
+  col.createdAt<GatewayLimitAlert>({ isDefault: false }),
+  col.id<GatewayLimitAlert>({ header: 'Alert ID' })
 ];
 
-let createSpendAlertsList = () =>
-  createDataList<SpendAlertsListProps>('ai-gateway-spend-alerts', {
+let createLimitAlertsList = () =>
+  createDataList<LimitAlertsListProps>('ai-gateway-limit-alerts', {
     hidePaginationWhenUnavailable: true
   })
     .context(useInstanceContext)
-    .paginated<GatewaySpendAlert, SpendAlertsListProps>(({ ctx }) =>
-      useAiGatewaySpendAlerts(ctx.instanceId, { order: 'desc' })
+    .paginated<GatewayLimitAlert, LimitAlertsListProps>(({ ctx }) =>
+      useAiGatewayLimitAlerts(ctx.instanceId, { scope: [...allScopes], order: 'desc' })
     )
     .columns(columns);
 
-let SpendAlertsList = createSpendAlertsList()
+let LimitAlertsList = createLimitAlertsList()
   .itemActions([
-    defineAction<GatewaySpendAlert, SpendAlertsListProps>({
+    defineAction<GatewayLimitAlert, LimitAlertsListProps>({
       id: 'edit',
       label: 'Edit',
       icon: <RiEditLine />,
       useRun:
         ({ ctx }) =>
         alert => {
-          if (ctx.instanceId) showSpendAlertDialog({ instanceId: ctx.instanceId, alert });
+          if (ctx.instanceId) showLimitAlertDialog({ instanceId: ctx.instanceId, alert });
         }
     }),
-    defineAction<GatewaySpendAlert, SpendAlertsListProps>({
+    defineAction<GatewayLimitAlert, LimitAlertsListProps>({
       id: 'test',
       label: 'Send Test',
       icon: <RiMailSendLine />,
       useRun: ({ ctx }) => {
-        let test = useTestAiGatewaySpendAlertById();
+        let test = useTestAiGatewayLimitAlert();
 
         return async alert => {
           if (!ctx.instanceId) return;
           let [res] = await test.mutate({
             instanceId: ctx.instanceId,
-            spendAlertId: alert.id
+            limitAlertId: alert.id
           });
           if (res) toast.success('Test sent to you');
         };
       }
     }),
-    deleteAction<GatewaySpendAlert, SpendAlertsListProps>({
-      noun: 'Spend Alert',
+    deleteAction<GatewayLimitAlert, LimitAlertsListProps>({
+      noun: 'Alert',
       bulk: false,
-      name: alert => formatSpendAlertTarget(alert),
-      useMutate: () => useDeleteAiGatewaySpendAlertById(),
-      input: (alert, { ctx }) => ({ instanceId: ctx.instanceId, spendAlertId: alert.id })
+      name: alert => formatAlertTarget(alert),
+      useMutate: () => useDeleteAiGatewayLimitAlert(),
+      input: (alert, { ctx }) => ({ instanceId: ctx.instanceId, limitAlertId: alert.id })
     })
   ])
   .build();
 
-let ReadOnlySpendAlertsList = createSpendAlertsList().build();
+let ReadOnlyLimitAlertsList = createLimitAlertsList().build();
 
-export let SpendAlertsTable = ({
+export let LimitAlertsTable = ({
   canWrite,
   emptyState
 }: {
   canWrite: boolean;
   emptyState: () => React.ReactNode;
 }) => {
-  let List = canWrite ? SpendAlertsList : ReadOnlySpendAlertsList;
+  let List = canWrite ? LimitAlertsList : ReadOnlyLimitAlertsList;
   return <List canWrite={canWrite} emptyState={{ initial: emptyState }} />;
 };

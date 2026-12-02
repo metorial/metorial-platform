@@ -2,6 +2,7 @@ import type { DashboardInstanceAiGatewayConfigGetOutput } from '@metorial/dashbo
 import { EmptyState } from '@metorial/empty-state';
 import { Paths } from '@metorial/frontend-config';
 import {
+  aiGatewayLimitsLoader,
   aiGatewayProviderConnectionsLoader,
   aiGatewayTokensLoader,
   aiGatewayVirtualModelsLoader,
@@ -129,6 +130,7 @@ let GetStarted = ({
   });
   let tokens = aiGatewayTokensLoader.use({ instanceId, limit: 1, status: 'active' });
   let virtualModels = aiGatewayVirtualModelsLoader.use({ instanceId, limit: 1 });
+  let limits = aiGatewayLimitsLoader.use({ instanceId, limit: 1 });
 
   let metorialEnabled = config.settings.metorialModels.enabled;
   let hasConnection = (connections.data?.items ?? []).some(
@@ -140,7 +142,7 @@ let GetStarted = ({
     !!tokens.data?.items.length,
     false,
     !!virtualModels.data?.items.length,
-    config.limits.length > 0
+    !!limits.data?.items.length
   ];
   let states = stepStates(done, 3);
   let completed = done.filter(Boolean).length;

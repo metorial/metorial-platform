@@ -4,7 +4,7 @@ import {
   formatNumber,
   formatPercent as formatChartPercent
 } from '@metorial/chart';
-import type { DashboardInstanceAiGatewayConfigGetOutput } from '@metorial/dashboard-sdk';
+import type { DashboardInstanceAiGatewayLimitsListOutput } from '@metorial/dashboard-sdk';
 
 let missing = '—';
 
@@ -22,7 +22,7 @@ let metricLabels = {
   spend_usd: 'Spend (USD)'
 } as const;
 
-export type GatewayLimit = DashboardInstanceAiGatewayConfigGetOutput['limits'][number];
+export type GatewayLimit = DashboardInstanceAiGatewayLimitsListOutput['items'][number];
 
 export type GatewayLimitMetric = GatewayLimit['metric'];
 

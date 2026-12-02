@@ -12,7 +12,6 @@ import {
   AllowedModels,
   type GatewayToken,
   TokenConsumer,
-  TokenLimitSummary,
   useTokenUsage,
   useVirtualModelSlugs
 } from './shared';
@@ -87,11 +86,6 @@ let TokensList = createDataList<TokensListProps>('ai-gateway-tokens')
           virtualModelSlugs={token.virtualModelSlugs}
         />
       )
-    }),
-    col.custom<TokenRow>({
-      id: 'limit',
-      header: 'Limit',
-      render: token => <TokenLimitSummary limits={token.limits} />
     }),
     col.custom<TokenRow>({
       id: 'spend',

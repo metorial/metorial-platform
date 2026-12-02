@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  getClosestLimit,
   getMetadataError,
   isModelPattern,
   normalizeAllowedModels,
   parseTokenStatusFilter,
-  rankTokensByLimitUsage,
+  rankLimitsByUsage,
   resolveTokenExpiry
 } from './lib';
 
@@ -79,30 +78,24 @@ describe('getMetadataError', () => {
 });
 
 describe('limit ranking', () => {
-  let tokens = [
-    { id: 'none', limits: [] },
-    { id: 'low', limits: [{ amount: 100, used: 10 }] },
-    {
-      id: 'high',
-      limits: [
-        { amount: 100, used: 20 },
-        { amount: 10, used: 9 }
-      ]
-    },
-    { id: 'mid', limits: [{ amount: 100, used: 50 }] }
+  let limits = [
+    { id: 'low', amount: 100, used: 10 },
+    { id: 'high', amount: 10, used: 9 },
+    { id: 'unknown', amount: 100, used: null },
+    { id: 'mid', amount: 100, used: 50 }
   ];
 
-  it('ranks tokens with limits by their closest limit', () => {
-    expect(rankTokensByLimitUsage(tokens).map(token => token.id)).toEqual([
+  it('ranks limits by how close they are to being reached', () => {
+    expect(rankLimitsByUsage(limits).map(limit => limit.id)).toEqual([
       'high',
       'mid',
-      'low'
+      'low',
+      'unknown'
     ]);
-    expect(rankTokensByLimitUsage(tokens, 1).map(token => token.id)).toEqual(['high']);
+    expect(rankLimitsByUsage(limits, 1).map(limit => limit.id)).toEqual(['high']);
   });
 
-  it('picks the closest limit', () => {
-    expect(getClosestLimit(tokens[2]!.limits)).toEqual({ amount: 10, used: 9 });
-    expect(getClosestLimit([])).toBeUndefined();
+  it('handles an empty list', () => {
+    expect(rankLimitsByUsage([])).toEqual([]);
   });
 });

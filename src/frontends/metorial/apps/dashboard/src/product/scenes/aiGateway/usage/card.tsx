@@ -33,8 +33,14 @@ let HeaderActions = styled.div`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 8px 16px;
   margin-left: auto;
+
+  & > * {
+    flex: none;
+    width: auto;
+  }
 `;
 
 let Content = styled.div<{ $flush: boolean }>`

@@ -70,26 +70,9 @@ export let getMetadataError = (entries: KeyValueEntry[]) => {
 
 type LimitWithUsage = Pick<GatewayLimit, 'amount' | 'used'>;
 
-export let getHighestLimitRatio = (limits: LimitWithUsage[]) =>
-  limits.reduce((max, limit) => Math.max(max, getUsageRatio(limit.used, limit.amount)), 0);
-
-export let rankTokensByLimitUsage = <T extends { limits: LimitWithUsage[] }>(
-  tokens: T[],
-  max = 5
-) =>
-  tokens
-    .filter(token => token.limits.length > 0)
-    .map(token => ({ token, ratio: getHighestLimitRatio(token.limits) }))
+export let rankLimitsByUsage = <T extends LimitWithUsage>(limits: T[], max = 5) =>
+  limits
+    .map(limit => ({ limit, ratio: getUsageRatio(limit.used, limit.amount) }))
     .sort((a, b) => b.ratio - a.ratio)
     .slice(0, max)
-    .map(entry => entry.token);
-
-export let getClosestLimit = <T extends LimitWithUsage>(limits: T[]) =>
-  limits.reduce<T | undefined>(
-    (closest, limit) =>
-      !closest ||
-      getUsageRatio(limit.used, limit.amount) > getUsageRatio(closest.used, closest.amount)
-        ? limit
-        : closest,
-    undefined
-  );
+    .map(entry => entry.limit);

@@ -3,11 +3,18 @@ import type {
   DashboardInstanceAiGatewayProviderConnectionsListOutput
 } from '@metorial/dashboard-sdk';
 import { Paths } from '@metorial/frontend-config';
+import { aiGatewayLimitsLoader } from '@metorial/state';
 import { Button, Callout, Flex } from '@metorial/ui';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { type InstanceContext, useInstanceContext } from '../../../lib/dataList';
-import { formatLimitInterval, formatLimitMetric, formatPercent, formatUsd } from './format';
+import {
+  formatLimitInterval,
+  formatLimitMetric,
+  formatPercent,
+  formatUsd,
+  type GatewayLimit
+} from './format';
 import { formatUsage, getUsageLevel, getUsageRatio } from './limitUsageBar';
 import { connectionHref } from './links';
 
@@ -54,6 +61,7 @@ let describeInterval = (seconds: number) => {
 export let getGatewayAttentionItems = (input: {
   config: Config | null | undefined;
   connections?: Connection[] | null;
+  limits?: GatewayLimit[] | null;
   context: Pick<InstanceContext, 'organization' | 'project' | 'instance'>;
   kinds?: GatewayAttentionKind[];
 }): GatewayAttentionItem[] => {
@@ -108,7 +116,7 @@ export let getGatewayAttentionItems = (input: {
   }
 
   if (kinds.has('limits')) {
-    for (let limit of config?.limits ?? []) {
+    for (let limit of input.limits ?? []) {
       if (limit.used === null) continue;
 
       let level = getUsageLevel(limit.used, limit.amount);
@@ -177,10 +185,20 @@ export let AttentionCallouts = ({
   connections?: Connection[] | null;
   kinds?: GatewayAttentionKind[];
 }) => {
-  let { organization, project, instance } = useInstanceContext();
+  let { organization, project, instance, instanceId } = useInstanceContext();
+  let wantsLimits = (kinds ?? defaultAttentionKinds).includes('limits');
+  let query = useMemo(
+    () =>
+      instanceId && wantsLimits
+        ? { instanceId, scope: 'instance' as const, limit: 100, order: 'asc' as const }
+        : null,
+    [instanceId, wantsLimits]
+  );
+  let limits = aiGatewayLimitsLoader.use(query);
   let items = getGatewayAttentionItems({
     config,
     connections,
+    limits: limits.data?.items,
     kinds,
     context: { organization, project, instance }
   });

@@ -1,5 +1,4 @@
 import {
-  DashboardInstanceAiGatewayConsumerLimitsUpdateBody,
   DashboardInstanceAiGatewayTokensCreateBody,
   DashboardInstanceAiGatewayTokensListQuery,
   DashboardInstanceAiGatewayTokensUpdateBody
@@ -63,30 +62,3 @@ export let useCreateAiGatewayToken = aiGatewayTokensLoader.createExternalMutator
   },
   { disableToast: true }
 );
-
-export let aiGatewayConsumerLimitsLoader = createLoader({
-  name: 'aiGatewayConsumerLimits',
-  parents: [],
-  fetch: (i: { instanceId: string; consumerId: string }) =>
-    withAuth(sdk => sdk.aiGateway.consumerLimits.get(i.instanceId, i.consumerId)),
-  mutators: {
-    replace: (
-      body: DashboardInstanceAiGatewayConsumerLimitsUpdateBody,
-      { input: { instanceId, consumerId } }
-    ) => withAuth(sdk => sdk.aiGateway.consumerLimits.update(instanceId, consumerId, body))
-  }
-});
-
-export let useAiGatewayConsumerLimits = (
-  instanceId: string | null | undefined,
-  consumerId: string | null | undefined
-) => {
-  let data = aiGatewayConsumerLimitsLoader.use(
-    instanceId && consumerId ? { instanceId, consumerId } : null
-  );
-
-  return {
-    ...data,
-    useReplaceMutator: data.useMutator('replace')
-  };
-};

@@ -1,13 +1,15 @@
-import { Badge, Text, theme, Tooltip } from '@metorial/ui';
+import { Badge, type ColorType, Text, theme, Tooltip } from '@metorial/ui';
 import { RiMailLine } from '@remixicon/react';
 import React from 'react';
 import styled from 'styled-components';
-import { formatLimit } from '../common/format';
 import { LimitUsageBar } from '../common/limitUsageBar';
 import {
+  alertStatusLabels,
+  formatAlertLimit,
+  formatAlertTarget,
   formatLastTrigger,
-  formatSpendAlertTarget,
-  type GatewaySpendAlert,
+  type GatewayLimitAlert,
+  type LimitAlertStatus,
   summarizeRecipients
 } from './lib';
 
@@ -54,28 +56,22 @@ let Meta = styled.div`
   margin-top: 4px;
 `;
 
-export let getAlertLimitUsage = (alert: GatewaySpendAlert) =>
-  alert.limit.amount === null
-    ? null
-    : {
-        metric: 'spend_usd' as const,
-        amount: alert.limit.amount,
-        used: alert.limit.used,
-        interval: alert.limit.interval ?? undefined,
-        mode: alert.limit.mode ?? undefined,
-        resetsAt: alert.limit.resetsAt
-      };
+let statusColors: Record<LimitAlertStatus, ColorType> = {
+  active: 'green',
+  disabled: 'gray',
+  no_recipients: 'orange'
+};
 
-export let SpendAlertLimit = ({ alert }: { alert: GatewaySpendAlert }) => (
+export let AlertStatusBadge = ({ status }: { status: LimitAlertStatus }) => (
+  <Badge color={statusColors[status]} size="1">
+    {alertStatusLabels[status]}
+  </Badge>
+);
+
+export let AlertLimit = ({ alert }: { alert: GatewayLimitAlert }) => (
   <LimitLine>
     <Text size="1" color="gray600">
-      {alert.limit.amount !== null && alert.limit.interval
-        ? formatLimit({
-            metric: 'spend_usd',
-            amount: alert.limit.amount,
-            interval: alert.limit.interval
-          })
-        : 'Limit removed'}
+      {formatAlertLimit(alert.limit)}
     </Text>
     {alert.limit.mode == 'monitor' && (
       <Badge color="gray" size="1">
@@ -85,12 +81,12 @@ export let SpendAlertLimit = ({ alert }: { alert: GatewaySpendAlert }) => (
   </LimitLine>
 );
 
-export let SpendAlertTarget = ({ alert }: { alert: GatewaySpendAlert }) => (
+export let AlertTarget = ({ alert }: { alert: GatewayLimitAlert }) => (
   <div>
     <Text size="2" weight="strong">
-      {formatSpendAlertTarget(alert)}
+      {formatAlertTarget(alert)}
     </Text>
-    <SpendAlertLimit alert={alert} />
+    <AlertLimit alert={alert} />
   </div>
 );
 
@@ -104,9 +100,17 @@ export let ThresholdChips = ({ thresholds }: { thresholds: number[] }) => (
   </Chips>
 );
 
-export let SpendAlertRecipients = ({ alert }: { alert: GatewaySpendAlert }) => {
+export let AlertRecipients = ({ alert }: { alert: GatewayLimitAlert }) => {
   let { labels, more } = summarizeRecipients(alert);
   let all = summarizeRecipients(alert, Infinity).labels;
+
+  if (alert.recipientCount == 0) {
+    return (
+      <Text size="2" color="gray600">
+        None
+      </Text>
+    );
+  }
 
   let content = (
     <Recipients>
@@ -127,30 +131,22 @@ export let SpendAlertRecipients = ({ alert }: { alert: GatewaySpendAlert }) => {
   );
 };
 
-export let SpendAlertLastSent = ({ alert }: { alert: GatewaySpendAlert }) => (
+export let AlertLastSent = ({ alert }: { alert: GatewayLimitAlert }) => (
   <Text size="2" color={alert.lastTrigger ? undefined : 'gray600'}>
     {formatLastTrigger(alert.lastTrigger)}
   </Text>
 );
 
-export let SpendAlertRowSummary = ({ alert }: { alert: GatewaySpendAlert }) => {
-  let usage = getAlertLimitUsage(alert);
-
-  return (
-    <Row>
-      <div>
-        <SpendAlertLimit alert={alert} />
-        <Meta>
-          <ThresholdChips thresholds={alert.thresholds} />
-          <SpendAlertRecipients alert={alert} />
-          {!alert.enabled && (
-            <Badge color="gray" size="1">
-              Disabled
-            </Badge>
-          )}
-        </Meta>
-      </div>
-      {usage && <LimitUsageBar limit={usage} />}
-    </Row>
-  );
-};
+export let AlertRowSummary = ({ alert }: { alert: GatewayLimitAlert }) => (
+  <Row>
+    <div>
+      <AlertLimit alert={alert} />
+      <Meta>
+        <ThresholdChips thresholds={alert.thresholds} />
+        <AlertRecipients alert={alert} />
+        {alert.status != 'active' && <AlertStatusBadge status={alert.status} />}
+      </Meta>
+    </div>
+    <LimitUsageBar limit={alert.limit} />
+  </Row>
+);

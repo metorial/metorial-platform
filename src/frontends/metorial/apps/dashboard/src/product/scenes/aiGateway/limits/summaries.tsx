@@ -1,20 +1,17 @@
-import type {
-  DashboardInstanceAiGatewayConfigGetOutput,
-  DashboardInstanceAiGatewayTokensListQuery
-} from '@metorial/dashboard-sdk';
+import type { DashboardInstanceAiGatewayConfigGetOutput } from '@metorial/dashboard-sdk';
 import { renderWithLoader } from '@metorial/data-hooks';
 import { Paths } from '@metorial/frontend-config';
-import { useAiGatewayTokens } from '@metorial/state';
+import { aiGatewayLimitsLoader } from '@metorial/state';
 import { Button, Callout, Spacer, Text } from '@metorial/ui';
 import { Box } from '@metorial/ui-product';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { useInstanceContext } from '../../../lib/dataList';
 import { formatLimit } from '../common/format';
 import { tokenHref } from '../common/links';
 import { LimitUsageBar } from '../common/limitUsageBar';
-import { getClosestLimit, rankTokensByLimitUsage } from '../tokens/lib';
+import { rankLimitsByUsage } from '../tokens/lib';
 import { formatPlanLimitLabel } from './lib';
 
 type GatewayConfig = DashboardInstanceAiGatewayConfigGetOutput;
@@ -78,20 +75,18 @@ export let PlanLimitsBox = ({ config }: { config: GatewayConfig }) => (
   </Box>
 );
 
-let tokenLimitsQuery: DashboardInstanceAiGatewayTokensListQuery = {
-  limit: 50,
-  order: 'desc',
-  status: 'active'
-};
-
 export let TokenLimitsBox = ({ instanceId }: { instanceId: string }) => {
   let ctx = useInstanceContext();
-  let tokens = useAiGatewayTokens(instanceId, tokenLimitsQuery);
+  let query = useMemo(
+    () => ({ instanceId, scope: 'token' as const, limit: 100, order: 'desc' as const }),
+    [instanceId]
+  );
+  let limits = aiGatewayLimitsLoader.use(query);
 
   return (
     <Box
       title="Token Limits"
-      description="Recently created tokens with limits, closest to a limit first"
+      description="Token limits, closest to being reached first"
       rightActions={
         <Link
           to={Paths.instance.aiGateway.tokens(ctx.organization, ctx.project, ctx.instance)}
@@ -102,42 +97,42 @@ export let TokenLimitsBox = ({ instanceId }: { instanceId: string }) => {
         </Link>
       }
     >
-      {renderWithLoader({ tokens })(({ tokens }) => {
-        let ranked = rankTokensByLimitUsage(tokens.data.items);
+      {renderWithLoader({ limits })(({ limits }) => {
+        let ranked = rankLimitsByUsage(limits.data.items);
 
         if (!ranked.length) {
           return (
             <Text size="2" color="gray600">
-              No active tokens have their own limits.
+              No tokens have their own limits.
             </Text>
           );
         }
 
         return (
           <Stack>
-            {ranked.map(token => {
-              let limit = getClosestLimit(token.limits)!;
-
-              return (
-                <TokenRow key={token.id}>
-                  <LimitUsageBar
-                    limit={limit}
-                    showPercent
-                    label={
-                      <Link to={tokenHref(ctx, token.id)}>
+            {ranked.map(limit => (
+              <TokenRow key={limit.id}>
+                <LimitUsageBar
+                  limit={limit}
+                  showPercent
+                  label={
+                    limit.token ? (
+                      <Link to={tokenHref(ctx, limit.token.id)}>
                         <Text as="span" size="2" weight="strong">
-                          {token.name}
+                          {limit.token.name}
                         </Text>
                         <Text as="span" size="1" color="gray600">
                           {' · '}
                           {formatLimit(limit)}
                         </Text>
                       </Link>
-                    }
-                  />
-                </TokenRow>
-              );
-            })}
+                    ) : (
+                      formatLimit(limit)
+                    )
+                  }
+                />
+              </TokenRow>
+            ))}
           </Stack>
         );
       })}

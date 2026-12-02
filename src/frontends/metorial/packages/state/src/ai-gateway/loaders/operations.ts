@@ -6,9 +6,6 @@ import {
   DashboardInstanceAiGatewayLogDrainsListQuery,
   DashboardInstanceAiGatewayLogDrainsUpdateBody,
   DashboardInstanceAiGatewayPlaygroundSessionsCreateBody,
-  DashboardInstanceAiGatewaySpendAlertsCreateBody,
-  DashboardInstanceAiGatewaySpendAlertsListQuery,
-  DashboardInstanceAiGatewaySpendAlertsUpdateBody,
   MetorialDashboardSDK
 } from '@metorial/dashboard-sdk';
 import { createLoader, useMutation } from '@metorial/data-hooks';
@@ -17,68 +14,6 @@ import { withAuth } from '../../user';
 import { aiGatewayUsageBreakdownLoader, aiGatewayUsageTimelineLoader } from './usage';
 
 type CachePurgeBody = Parameters<MetorialDashboardSDK['aiGateway']['cache']['purge']>[1];
-
-export let aiGatewaySpendAlertsLoader = createLoader({
-  name: 'aiGatewaySpendAlerts',
-  parents: [],
-  fetch: (i: { instanceId: string } & DashboardInstanceAiGatewaySpendAlertsListQuery) => {
-    let { instanceId, ...query } = i;
-    return withAuth(sdk => sdk.aiGateway.spendAlerts.list(instanceId, query));
-  },
-  mutators: {}
-});
-
-export let useAiGatewaySpendAlerts = (
-  instanceId: string | null | undefined,
-  query?: DashboardInstanceAiGatewaySpendAlertsListQuery | null
-) =>
-  usePaginator(
-    pagination =>
-      aiGatewaySpendAlertsLoader.use(
-        instanceId && query !== null ? { instanceId, ...pagination, ...(query ?? {}) } : null
-      ),
-    JSON.stringify([instanceId, query ?? {}])
-  );
-
-export let aiGatewaySpendAlertLoader = createLoader({
-  name: 'aiGatewaySpendAlert',
-  parents: [aiGatewaySpendAlertsLoader],
-  fetch: (i: { instanceId: string; spendAlertId: string }) =>
-    withAuth(sdk => sdk.aiGateway.spendAlerts.get(i.instanceId, i.spendAlertId)),
-  mutators: {
-    update: (
-      body: DashboardInstanceAiGatewaySpendAlertsUpdateBody,
-      { input: { instanceId, spendAlertId } }
-    ) => withAuth(sdk => sdk.aiGateway.spendAlerts.update(instanceId, spendAlertId, body)),
-    delete: (_: {}, { input: { instanceId, spendAlertId } }) =>
-      withAuth(sdk => sdk.aiGateway.spendAlerts.delete(instanceId, spendAlertId)),
-    test: (_: {}, { input: { instanceId, spendAlertId } }) =>
-      withAuth(sdk => sdk.aiGateway.spendAlerts.test(instanceId, spendAlertId))
-  }
-});
-
-export let useAiGatewaySpendAlert = (
-  instanceId: string | null | undefined,
-  spendAlertId: string | null | undefined
-) => {
-  let data = aiGatewaySpendAlertLoader.use(
-    instanceId && spendAlertId ? { instanceId, spendAlertId } : null
-  );
-
-  return {
-    ...data,
-    useUpdateMutator: data.useMutator('update'),
-    useDeleteMutator: data.useMutator('delete'),
-    useTestMutator: data.useMutator('test')
-  };
-};
-
-export let useCreateAiGatewaySpendAlert = aiGatewaySpendAlertsLoader.createExternalMutator(
-  (i: DashboardInstanceAiGatewaySpendAlertsCreateBody & { instanceId: string }) => {
-    let { instanceId, ...body } = i;
-    return withAuth(sdk => sdk.aiGateway.spendAlerts.create(instanceId, body));
-  }
-);
 
 export let aiGatewayExportsLoader = createLoader({
   name: 'aiGatewayExports',

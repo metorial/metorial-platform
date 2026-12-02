@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { formatLimit } from '../common/format';
 import {
-  countAlertsByLimit,
+  formatAlertLimit,
+  formatAlertTarget,
   formatLastTrigger,
-  formatSpendAlertTarget,
-  getRecipientsError,
-  getSpendLimits,
+  getMembersError,
   getThresholdsError,
   sortThresholds,
   summarizeRecipients,
   toggleThreshold
 } from './lib';
 
-type Member = Parameters<typeof summarizeRecipients>[0]['members'][number];
+type Recipient = Parameters<typeof summarizeRecipients>[0]['recipients'][number];
 
-let member = (id: string, name: string | null, email = `${id}@example.com`) =>
-  ({ id, name, email }) as Member;
+let recipient = (id: string, name: string, email = `${id}@example.com`) =>
+  ({ id, name, email, role: 'member' }) as Recipient;
 
 describe('thresholds', () => {
   it('sorts, dedupes and drops invalid values', () => {
@@ -34,55 +34,47 @@ describe('thresholds', () => {
   });
 });
 
-describe('getRecipientsError', () => {
-  it('requires admins or at least one member', () => {
-    expect(getRecipientsError(false, [])).toBe('Pick at least one recipient.');
-    expect(getRecipientsError(true, [])).toBeNull();
-    expect(getRecipientsError(false, ['a'])).toBeNull();
-  });
-
-  it('caps members', () => {
-    expect(
-      getRecipientsError(
-        true,
-        Array.from({ length: 51 }, (_, i) => `${i}`)
-      )
-    ).toBe('At most 50 members.');
+describe('getMembersError', () => {
+  it('allows no members and caps at 50', () => {
+    expect(getMembersError([])).toBeNull();
+    expect(getMembersError(Array.from({ length: 50 }, (_, i) => `${i}`))).toBeNull();
+    expect(getMembersError(Array.from({ length: 51 }, (_, i) => `${i}`))).toBe(
+      'At most 50 members.'
+    );
   });
 });
 
-describe('getSpendLimits', () => {
-  it('keeps spend limits only', () => {
-    expect(
-      getSpendLimits([
-        { id: 'a', metric: 'spend_usd' as const },
-        { id: 'b', metric: 'requests' as const }
-      ]).map(limit => limit.id)
-    ).toEqual(['a']);
-    expect(getSpendLimits(null)).toEqual([]);
+describe('formatAlertLimit', () => {
+  it('prefixes the limit name when there is one', () => {
+    let limit = { metric: 'requests', amount: 100, interval: '1h' } as const;
+
+    expect(formatAlertLimit({ ...limit, name: null })).toBe(formatLimit(limit));
+    expect(formatAlertLimit({ ...limit, name: 'Burst' })).toBe(
+      `Burst · ${formatLimit(limit)}`
+    );
   });
 });
 
-describe('formatSpendAlertTarget', () => {
+describe('formatAlertTarget', () => {
   it('describes each scope', () => {
-    expect(formatSpendAlertTarget({ scope: 'instance', token: null, consumer: null })).toBe(
-      'Instance spend limit'
+    expect(formatAlertTarget({ scope: 'instance', token: null, consumer: null })).toBe(
+      'Instance'
     );
     expect(
-      formatSpendAlertTarget({
+      formatAlertTarget({
         scope: 'token',
         token: { id: 't', name: 'Support' },
         consumer: null
       })
     ).toBe('Token · Support');
     expect(
-      formatSpendAlertTarget({
+      formatAlertTarget({
         scope: 'consumer',
         token: null,
         consumer: { id: 'c', name: '', email: 'acme@example.com' }
       } as any)
     ).toBe('Consumer · acme@example.com');
-    expect(formatSpendAlertTarget({ scope: 'token', token: null, consumer: null })).toBe(
+    expect(formatAlertTarget({ scope: 'token', token: null, consumer: null })).toBe(
       'Token · Deleted token'
     );
   });
@@ -94,11 +86,11 @@ describe('formatLastTrigger', () => {
 
     let createdAt = new Date('2026-11-21T12:00:00.000Z');
     expect(
-      formatLastTrigger({ threshold: 75, usedUsd: 10, createdAt, deliveredAt: null }, 'en-US')
+      formatLastTrigger({ threshold: 75, used: 10, createdAt, deliveredAt: null }, 'en-US')
     ).toBe('Pending · 75%');
     expect(
       formatLastTrigger(
-        { threshold: 75, usedUsd: 10, createdAt, deliveredAt: createdAt },
+        { threshold: 75, used: 10, createdAt, deliveredAt: createdAt },
         'en-US'
       )
     ).toBe('Nov 21 · 75%');
@@ -106,27 +98,19 @@ describe('formatLastTrigger', () => {
 });
 
 describe('summarizeRecipients', () => {
-  it('lists admins first and counts the rest', () => {
+  it('shows names and counts the rest', () => {
     expect(
       summarizeRecipients({
-        notifyAdmins: true,
-        members: [member('a', 'Ada'), member('b', null), member('c', 'Cy')]
+        recipients: [recipient('a', 'Ada'), recipient('b', ''), recipient('c', 'Cy')],
+        recipientCount: 3
       })
-    ).toEqual({ labels: ['All admins', 'Ada', 'b@example.com'], more: 1 });
-  });
-});
+    ).toEqual({ labels: ['Ada', 'b@example.com', 'Cy'], more: 0 });
 
-describe('countAlertsByLimit', () => {
-  it('counts instance alerts per limit', () => {
-    let limit = (id: string) => ({ id }) as any;
-    let counts = countAlertsByLimit([
-      { scope: 'instance', limit: limit('a') },
-      { scope: 'instance', limit: limit('a') },
-      { scope: 'token', limit: limit('a') },
-      { scope: 'instance', limit: limit('b') }
-    ]);
-
-    expect(counts.get('a')).toBe(2);
-    expect(counts.get('b')).toBe(1);
+    expect(
+      summarizeRecipients({
+        recipients: [recipient('a', 'Ada'), recipient('b', 'Bo')],
+        recipientCount: 7
+      })
+    ).toEqual({ labels: ['Ada', 'Bo'], more: 5 });
   });
 });

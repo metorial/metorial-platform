@@ -40,13 +40,9 @@ export let AiGatewayLimitsPage = () => {
         ({ config }) =>
           instanceId && (
             <>
-              <SpendForecastCallouts config={config.data} />
+              <SpendForecastCallouts instanceId={instanceId} />
 
-              <InstanceLimitsBox
-                instanceId={instanceId}
-                config={config.data}
-                canWrite={access.canWrite}
-              />
+              <InstanceLimitsBox instanceId={instanceId} canWrite={access.canWrite} />
 
               <Spacer size={20} />
 

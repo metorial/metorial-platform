@@ -1,6 +1,6 @@
 import { renderWithLoader, renderWithPagination } from '@metorial/data-hooks';
 import { MetricsSummary } from '@metorial/metrics-page';
-import { useAiGatewaySpendAlerts, useAiGatewayToken } from '@metorial/state';
+import { useAiGatewayLimitAlerts, useAiGatewayToken } from '@metorial/state';
 import {
   Button,
   confirm,
@@ -21,11 +21,11 @@ import { formatRelativeTime } from '../../../lib/formatDate';
 import { useGatewayAccess } from '../common/access';
 import { formatCount, formatUsd } from '../common/format';
 import { useGatewayLinks } from '../common/links';
-import { LimitUsageBar } from '../common/limitUsageBar';
 import { GatewayStatusBadge, getTokenStatus } from '../common/statusBadge';
 import { showTokenGuardrailsDialog } from '../guardrails/tokenGuardrailsDialog';
-import { SpendAlertRowSummary } from '../alerts/summary';
-import { showSpendAlertDialog } from '../alerts/form';
+import { showLimitAlertDialog } from '../alerts/form';
+import { AlertRowSummary } from '../alerts/summary';
+import { LimitRecords, useOwnerLimits } from '../limits/limitRecords';
 import { showEditTokenDialog } from './forms';
 import {
   AllowedModels,
@@ -104,7 +104,7 @@ let RevokeButton = ({ instanceId, token }: { instanceId: string; token: GatewayT
   );
 };
 
-let TokenSpendAlerts = ({
+let TokenAlerts = ({
   instanceId,
   token,
   canWrite
@@ -113,20 +113,21 @@ let TokenSpendAlerts = ({
   token: GatewayToken;
   canWrite: boolean;
 }) => {
-  let alerts = useAiGatewaySpendAlerts(instanceId, { tokenId: token.id, limit: 20 });
-  let hasSpendLimit = token.limits.some(limit => limit.metric == 'spend_usd');
+  let alerts = useAiGatewayLimitAlerts(instanceId, { tokenId: token.id, limit: 20 });
+  let limits = useOwnerLimits(instanceId, { scope: 'token', tokenId: token.id });
+  let hasLimits = (limits.data?.items.length ?? 0) > 0;
 
   return (
     <Box
-      title="Spend Alerts"
-      description="Notify organization members before this token's spend limit is reached."
+      title="Alerts"
+      description="Notify organization members before one of this token's limits is reached."
       rightActions={
-        canWrite && hasSpendLimit ? (
+        canWrite && hasLimits ? (
           <Button
             size="1"
             variant="outline"
             onClick={() =>
-              showSpendAlertDialog({
+              showLimitAlertDialog({
                 instanceId,
                 prefill: { scope: 'token', tokenId: token.id, tokenName: token.name }
               })
@@ -140,15 +141,15 @@ let TokenSpendAlerts = ({
       {renderWithPagination(alerts, {
         emptyState: (
           <Text size="2" color="gray600">
-            {hasSpendLimit
+            {hasLimits
               ? 'No alerts for this token.'
-              : 'Add a spend limit to this token to set up alerts.'}
+              : 'Add a limit to this token to set up alerts.'}
           </Text>
         )
       })(alerts => (
         <AlertList>
           {alerts.data.items.map(alert => (
-            <SpendAlertRowSummary key={alert.id} alert={alert} />
+            <AlertRowSummary key={alert.id} alert={alert} />
           ))}
         </AlertList>
       ))}
@@ -225,18 +226,32 @@ let TokenDetails = ({ instanceId, token }: { instanceId: string; token: GatewayT
         />
       </Box>
 
-      <Box title="Limits" rightActions={editButton}>
-        {token.limits.length ? (
-          <Stack>
-            {token.limits.map(limit => (
-              <LimitUsageBar key={limit.id} limit={limit} showPercent size="2" />
-            ))}
-          </Stack>
-        ) : (
-          <Text size="2" color="gray600">
-            No token limits. Instance limits still apply.
-          </Text>
-        )}
+      <Box title="Limits">
+        <LimitRecords
+          instanceId={instanceId}
+          owner={{ scope: 'token', tokenId: token.id }}
+          canWrite={canEdit}
+          emptyMessage="No token limits. Instance limits still apply."
+          rowActions={limit => (
+            <Button
+              size="1"
+              variant="outline"
+              onClick={() =>
+                showLimitAlertDialog({
+                  instanceId,
+                  prefill: {
+                    scope: 'token',
+                    tokenId: token.id,
+                    tokenName: token.name,
+                    limitId: limit.id
+                  }
+                })
+              }
+            >
+              Add Alert
+            </Button>
+          )}
+        />
       </Box>
 
       {access.guardrails && (
@@ -275,7 +290,7 @@ let TokenDetails = ({ instanceId, token }: { instanceId: string; token: GatewayT
         )}
       </Box>
 
-      <TokenSpendAlerts instanceId={instanceId} token={token} canWrite={access.canWrite} />
+      <TokenAlerts instanceId={instanceId} token={token} canWrite={access.canWrite} />
 
       <Flex gap={8}>
         {access.canReadLogs && (
