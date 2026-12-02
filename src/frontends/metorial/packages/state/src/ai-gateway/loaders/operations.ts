@@ -124,7 +124,8 @@ let testAiGatewayGuardrails = (
   return withAuth(sdk => sdk.aiGateway.guardrails.test(instanceId, body));
 };
 
-export let useTestAiGatewayGuardrails = () => useMutation(testAiGatewayGuardrails);
+export let useTestAiGatewayGuardrails = () =>
+  useMutation(testAiGatewayGuardrails, { disableToast: true });
 
 export let usePurgeAiGatewayCache = aiGatewayUsageBreakdownLoader.createExternalMutator(
   (i: CachePurgeBody & { instanceId: string }) => {

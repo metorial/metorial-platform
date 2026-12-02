@@ -1317,7 +1317,6 @@ let InstancePaths = Object.assign(
       connections: aiGatewayPage('connections'),
       tokens: aiGatewayPage('tokens'),
       limits: aiGatewayPage('limits'),
-      alerts: aiGatewayPage('alerts'),
       guardrails: aiGatewayPage('guardrails'),
       caching: aiGatewayPage('caching'),
       exports: aiGatewayPage('exports'),
@@ -1326,7 +1325,8 @@ let InstancePaths = Object.assign(
       request: aiGatewayEntityPage('request'),
       model: aiGatewayEntityPage('model'),
       virtualModel: aiGatewayEntityPage('virtual-model'),
-      connection: aiGatewayEntityPage('connection')
+      connection: aiGatewayEntityPage('connection'),
+      token: aiGatewayEntityPage('token')
     },
 
     identity: instanceIdentityPaths,
