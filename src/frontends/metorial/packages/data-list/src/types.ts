@@ -38,6 +38,7 @@ export type DataListSourceOptions<FilterValues = any, Ctx = any> = {
   filter: Record<string, FilterPayload>;
   filters: FilterValues;
   search?: string;
+  sort?: string;
   ctx: Ctx;
   limit?: number;
   variant: DataListVariant;

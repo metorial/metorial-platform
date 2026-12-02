@@ -199,6 +199,14 @@ export class DataList<
     return this;
   }
 
+  sort(options: { id: string; label: string }[], opts?: { default?: string }) {
+    let fallback = opts?.default ?? options[0]?.id;
+    if (!fallback) throw new Error('Sort needs at least one option.');
+
+    this.opts.sort = { options, default: fallback };
+    return this;
+  }
+
   headerActions(
     headerActions: (d: {
       filter: Record<string, FilterPayload>;

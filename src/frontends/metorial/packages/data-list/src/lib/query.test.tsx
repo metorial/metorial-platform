@@ -111,3 +111,54 @@ it('starts with the filters in the URL on the first render', async () => {
   });
   expect(firstRender).toMatchObject([{ id: 'status', value: ['failed'] }]);
 });
+
+it('applies defaults on mount but keeps a cleared default cleared when other params change', async () => {
+  let kindFilters: any[] = [
+    {
+      id: 'kind',
+      fields: ['kind'],
+      label: 'Kind',
+      description: 'Filter by kind',
+      type: 'select',
+      options: [],
+      defaultValue: ['chat']
+    }
+  ];
+  let current: any[] = [];
+  let setKind: any;
+
+  let KindList = () => {
+    let filterState = useInitialFilterState(kindFilters);
+    current = filterState[0];
+    setKind = filterState[1];
+    let search = useState('');
+    useFilterQuery({
+      filters: kindFilters,
+      filterState,
+      searchState: search,
+      debouncedSearch: search[0]
+    });
+    return null;
+  };
+
+  seen = [];
+  let root = createRoot(document.createElement('div'));
+  await act(async () => {
+    root.render(
+      <MemoryRouter initialEntries={['/models']}>
+        <KindList />
+        <Probe />
+      </MemoryRouter>
+    );
+  });
+  expect(current).toMatchObject([{ id: 'kind', value: ['chat'] }]);
+  expect(seen.at(-1)).toBe('/models?kind=chat');
+
+  await act(async () => setKind([]));
+  expect(seen.at(-1)).toBe('/models');
+
+  await act(async () => {
+    nav('/models?sort=price', { replace: true });
+  });
+  expect(current).toEqual([]);
+});

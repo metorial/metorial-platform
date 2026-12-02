@@ -30,6 +30,7 @@ export type DataListConfig = {
   itemActions: DataListItemAction<any, any, any>[];
   filters?: TableFilter<any>[] | ((props: any, ctx: any) => DataListFilterDefs);
   search?: { placeholder: string };
+  sort?: { options: { id: string; label: string }[]; default: string };
   link?: (item: any, props: any, ctx: any) => string | null | undefined;
   clickable?: (row: any, props: any) => void;
   rowPanel?: (row: any) => React.ReactNode;

@@ -12,6 +12,7 @@ import {
   useLayoutView
 } from './lib/layoutState';
 import { useFilterQuery, useInitialFilterState } from './lib/query';
+import { useSortState } from './lib/sortState';
 import type {
   DataListCommonProps,
   DataListCustomLayout,
@@ -114,7 +115,8 @@ export let useDataListController = (
   );
 
   let syncUrl = variant == 'page' && !props.hideToolbar;
-  let filterState = useInitialFilterState(syncUrl ? filters : noFilters);
+  let filterState = useInitialFilterState(syncUrl ? filters : noFilters, filters);
+  let [sort, setSort] = useSortState(config.sort, syncUrl);
 
   let filterPayload = useMemo(() => getFilterPayload(filterState[0]), [filterState[0]]);
 
@@ -140,6 +142,7 @@ export let useDataListController = (
     filter: filterPayload,
     filters: parsedFilters,
     search: debouncedSearch || undefined,
+    sort,
     ctx,
     limit: props.listLimit,
     variant
@@ -481,6 +484,8 @@ export let useDataListController = (
     debouncedSearch,
     hasActiveSearch,
     hasActiveFilters,
+    sort,
+    setSort,
 
     state,
     items: state.items,
