@@ -496,6 +496,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "subquadratic/subq-savant-1.4": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "SubQ Savant 1.4 is a real new 4M-context reasoning model from Subquadratic Inc. (Nov 2026, early access); the index has no subquadratic models, so there is nothing to link to.",
+    "by": "agent",
+    "at": "2026-12-02"
+  },
   "tencent/hunyuan-a13b-instruct": {
     "decision": "defer",
     "until": "2026-12-12",
