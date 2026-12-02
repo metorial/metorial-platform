@@ -1,199 +1,199 @@
-import { Datalist, RenderDate, Skeleton, Spacer, Text, theme } from '@metorial/ui';
-import { Box } from '@metorial/ui-product';
-import { RiCheckLine, RiCloseLine } from '@remixicon/react';
-import React from 'react';
+import { renderWithLoader } from '@metorial/data-hooks';
+import { Button, InlineCopy, OptionToggle } from '@metorial/ui';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import styled from 'styled-components';
 import { useGatewayAccess } from '../common/access';
-import { GatewayCodeTabs } from '../common/codeTabs';
-import { formatContext, formatPricePerMillion, formatTokens } from '../common/format';
-import { useGatewayLinks } from '../common/links';
-import { ProviderLogo } from '../common/logos';
 import {
-  capabilityLabels,
-  gatewayCapabilities,
-  getModelCapabilities,
-  type GatewayModel
-} from '../catalog/model';
-import { ModelSlug } from '../catalog/modelDisplay';
+  GatewayCodeBody,
+  GatewayCodeLanguageToggle,
+  getGatewaySnippets,
+  type GatewayCodeLanguage
+} from '../common/codeTabs';
+import { useGatewayInferenceUrl } from '../common/endpointCopy';
+import type { GatewayUsageFilter } from '../common/filter/types';
+import { useGatewayLinks, useOpenRequest } from '../common/links';
+import type { GatewayModel } from '../catalog/model';
+import { recentDays, useRecentRange } from '../catalog/range';
+import { GatewayModelRequestsList } from '../requests/list';
+import { GatewayCard, GatewayStack } from '../usage/card';
+import { GatewayKpiTiles, useGatewayTotals } from '../usage/kpis';
+import { GatewayTrafficChart } from '../usage/trafficChart';
+import { ModelProviderSetup } from './providerSetup';
+import { useModelRoutePreview } from './shared';
 
-let modalityLabels: Record<string, string> = {
-  text: 'Text',
-  image: 'Images',
-  audio: 'Audio',
-  video: 'Video',
-  pdf: 'PDFs',
-  file: 'Files'
-};
+type Range = { from: Date; to: Date };
 
-let Stack = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-`;
+let recentRequestLimit = 5;
 
-let Checklist = styled.ul`
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 8px 16px;
-`;
+let usageIntervals = [
+  { id: '1', days: 1, label: '24h' },
+  { id: '7', days: 7, label: '7d' },
+  { id: '30', days: 30, label: '30d' }
+];
 
-let CheckItem = styled.li<{ $on: boolean }>`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: ${p => (p.$on ? theme.colors.gray900 : theme.colors.gray500)};
-
-  svg {
-    color: ${p => (p.$on ? theme.colors.green900 : theme.colors.gray500)};
-    flex-shrink: 0;
-  }
-`;
-
-let Source = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 12px;
-`;
-
-let formatModalities = (modalities: string[]) =>
-  modalities.length ? modalities.map(m => modalityLabels[m] ?? m).join(', ') : '—';
-
-let price = (value: number | null | undefined) => formatPricePerMillion(value);
-
-let PricingBox = ({ model }: { model: GatewayModel }) => {
+let ModelUsage = ({
+  filter,
+  range,
+  days,
+  onDaysChange
+}: {
+  filter: GatewayUsageFilter;
+  range: Range;
+  days: number;
+  onDaysChange: (days: number) => void;
+}) => {
+  let access = useGatewayAccess();
   let links = useGatewayLinks();
-  let pricing = model.pricing;
 
   return (
-    <Box
-      title="Pricing"
-      description="USD per million tokens. Provider prices can differ; compare them on the Providers tab."
-    >
-      {pricing ? (
-        <Datalist
-          variant="table"
-          items={[
-            { label: 'Input', value: price(pricing.input) },
-            { label: 'Output', value: price(pricing.output) }
-          ]}
-        />
-      ) : (
-        <Text size="2" color="gray600">
-          No provider lists a price for this model.
-        </Text>
-      )}
+    <GatewayStack $gap={16}>
+      <GatewayCard
+        title="Usage"
+        actions={
+          <>
+            <OptionToggle
+              size="1"
+              ariaLabel="Usage interval"
+              itemMinWidth={0}
+              items={usageIntervals.map(({ id, label }) => ({ id, label }))}
+              value={String(days)}
+              onChange={next => onDaysChange(Number(next))}
+            />
 
-      {pricing && (
-        <Source>
-          <ProviderLogo provider={pricing.provider} size={20} />
-          <Text size="1" color="gray600">
-            {pricing.available
-              ? 'Cheapest route you can use, at the price you are billed'
-              : 'Cheapest listed price. None of your routes serve this model yet'}
-            {' · '}
-            <Link to={links.modelHref(model.slug, 'providers')}>Compare Providers</Link>
-          </Text>
-        </Source>
-      )}
-    </Box>
+            <Link to={links.usageFor(filter, range)}>
+              <Button as="span" size="1" variant="outline">
+                View More
+              </Button>
+            </Link>
+          </>
+        }
+        flush
+      >
+        <GatewayKpiTiles
+          instanceId={access.instanceId!}
+          filter={filter}
+          range={range}
+          frameless
+        />
+      </GatewayCard>
+
+      <GatewayTrafficChart
+        instanceId={access.instanceId!}
+        filter={filter}
+        range={range}
+        title="Traffic"
+        metrics={['requests', 'spend', 'tokens']}
+        linkToRequests={access.canReadLogs}
+      />
+    </GatewayStack>
+  );
+};
+
+let ModelRecentRequests = ({
+  model,
+  filter,
+  range
+}: {
+  model: GatewayModel;
+  filter: GatewayUsageFilter;
+  range: Range;
+}) => {
+  let access = useGatewayAccess();
+  let links = useGatewayLinks();
+  let openRequest = useOpenRequest();
+  let query = useMemo(
+    () => ({ model: [model.slug], limit: recentRequestLimit, order: 'desc' as const }),
+    [model.slug]
+  );
+
+  return (
+    <GatewayCard
+      title="Recent Requests"
+      description="Newest first"
+      actions={
+        <Link to={links.requestsFor(filter, range)}>
+          <Button as="span" size="1" variant="outline">
+            View All
+          </Button>
+        </Link>
+      }
+      flush
+    >
+      <GatewayModelRequestsList
+        instanceId={access.instanceId!}
+        query={query}
+        listVariant="preview"
+        listLimit={recentRequestLimit}
+        sidePadding={18}
+        onItemClick={row => openRequest(row.id)}
+        emptyState="No requests yet."
+      />
+    </GatewayCard>
+  );
+};
+
+let ModelCode = ({ model }: { model: GatewayModel }) => {
+  let access = useGatewayAccess();
+  let resolved = useGatewayInferenceUrl(access.config.data?.inferenceUrl);
+  let [language, setLanguage] = useState<GatewayCodeLanguage>('curl');
+  let snippets = getGatewaySnippets({
+    inferenceUrl: resolved.inferenceUrl,
+    model: model.slug
+  });
+  let snippet = snippets[language];
+
+  return (
+    <GatewayCard
+      title="Use This Model"
+      description="Call it by slug, with a gateway token as the API key."
+      actions={
+        <>
+          <GatewayCodeLanguageToggle
+            snippets={snippets}
+            value={language}
+            onChange={setLanguage}
+          />
+          <InlineCopy value={snippet.code} tooltip="Copy Code" />
+        </>
+      }
+      flush
+    >
+      <GatewayCodeBody snippet={snippet} />
+    </GatewayCard>
   );
 };
 
 export let ModelOverview = ({ model }: { model: GatewayModel }) => {
   let access = useGatewayAccess();
-  let capabilities = getModelCapabilities(model);
+  let [days, setDays] = useState(recentDays);
+  let range = useRecentRange(days);
+  let longestRange = useRecentRange(
+    Math.max(...usageIntervals.map(interval => interval.days))
+  );
+  let filter = useMemo<GatewayUsageFilter>(() => ({ model: [model.slug] }), [model.slug]);
+  let preview = useModelRoutePreview(model.slug);
+  let totals = useGatewayTotals({
+    instanceId: access.instanceId,
+    filter,
+    range: longestRange
+  });
 
   return (
-    <Stack>
-      <Box title="About">
-        {model.description && (
-          <>
-            <Text size="2">{model.description}</Text>
-            <Spacer height={14} />
-          </>
-        )}
-        <Datalist
-          variant="table"
-          items={[
-            { label: 'Slug', value: <ModelSlug slug={model.slug} /> },
-            { label: 'Lab', value: model.lab.name },
-            ...(model.familySlug ? [{ label: 'Family', value: model.familySlug }] : []),
-            {
-              label: 'Released',
-              value: model.releaseDate ? <RenderDate date={model.releaseDate} /> : '—'
-            },
-            { label: 'Weights', value: model.openWeights ? 'Open' : 'Closed' }
-          ]}
-        />
-      </Box>
+    <GatewayStack>
+      {renderWithLoader(
+        { preview },
+        { error: () => <ModelProviderSetup model={model} /> }
+      )(({ preview }) =>
+        preview.data.candidates.length ? null : <ModelProviderSetup model={model} />
+      )}
 
-      <Box
-        title="Use This Model"
-        description="Call it by slug through any of the gateway’s APIs with a gateway token."
-      >
-        <GatewayCodeTabs model={model.slug} inferenceUrl={access.config.data?.inferenceUrl} />
-      </Box>
+      <ModelUsage filter={filter} range={range} days={days} onDaysChange={setDays} />
 
-      <PricingBox model={model} />
+      {access.canReadLogs && totals.data && totals.data.total.requests > 0 && (
+        <ModelRecentRequests model={model} filter={filter} range={range} />
+      )}
 
-      <Box title="Limits">
-        <Datalist
-          variant="table"
-          items={[
-            { label: 'Context Window', value: `${formatContext(model.contextWindow)} tokens` },
-            { label: 'Max Output', value: `${formatTokens(model.maxOutputTokens)} tokens` }
-          ]}
-        />
-      </Box>
-
-      <Box title="Capabilities">
-        <Checklist>
-          {gatewayCapabilities
-            .filter(capability => capability != 'embeddings' || model.kind == 'embedding')
-            .map(capability => {
-              let on = capabilities.includes(capability);
-
-              return (
-                <CheckItem key={capability} $on={on}>
-                  {on ? <RiCheckLine size={15} /> : <RiCloseLine size={15} />}
-                  {capabilityLabels[capability]}
-                </CheckItem>
-              );
-            })}
-          <CheckItem $on={model.capabilities.temperature}>
-            {model.capabilities.temperature ? (
-              <RiCheckLine size={15} />
-            ) : (
-              <RiCloseLine size={15} />
-            )}
-            Temperature
-          </CheckItem>
-          <CheckItem $on={model.capabilities.attachments}>
-            {model.capabilities.attachments ? (
-              <RiCheckLine size={15} />
-            ) : (
-              <RiCloseLine size={15} />
-            )}
-            Attachments
-          </CheckItem>
-        </Checklist>
-
-        <Spacer height={14} />
-
-        <Datalist
-          variant="table"
-          items={[
-            { label: 'Input', value: formatModalities(model.modalities.input) },
-            { label: 'Output', value: formatModalities(model.modalities.output) }
-          ]}
-        />
-      </Box>
-    </Stack>
+      <ModelCode model={model} />
+    </GatewayStack>
   );
 };

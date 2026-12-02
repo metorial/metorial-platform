@@ -9,7 +9,7 @@ import {
   useAiGatewayUsageBreakdown,
   useAiGatewayVirtualModelInsights
 } from '@metorial/state';
-import { Button, Flex, Text, Title } from '@metorial/ui';
+import { Button, Flex, Text } from '@metorial/ui';
 import { SideBox } from '@metorial/ui-product';
 import { RiCodeSSlashLine, RiKey2Line } from '@remixicon/react';
 import React, { useMemo } from 'react';
@@ -389,26 +389,36 @@ export let OverviewMetrics = ({
 
       <AttentionCallouts config={config} connections={connections.data?.items} />
 
-      <Flex justify="space-between" align="center" gap={12} wrap="wrap">
-        <Title as="h2" size="4" weight="strong">
-          Traffic
-        </Title>
-        <GatewayRangeToolbar
-          value={query}
-          onChange={onQueryChange}
-          retentionDays={config.logRetentionDays}
-          hideInterval
-          justify="end"
-        />
-      </Flex>
+      <GatewayCard
+        title="Usage"
+        actions={
+          <>
+            <GatewayRangeToolbar
+              value={query}
+              onChange={onQueryChange}
+              retentionDays={config.logRetentionDays}
+              hideInterval
+              size="1"
+              justify="end"
+            />
 
-      <GatewayKpiTiles
-        instanceId={instanceId}
-        filter={{}}
-        range={bounds}
-        interval={range.interval}
-        hrefFor={() => links.usageFor(null, query)}
-      />
+            <Link to={links.usageFor(null, query)}>
+              <Button as="span" size="1" variant="outline">
+                View More
+              </Button>
+            </Link>
+          </>
+        }
+        flush
+      >
+        <GatewayKpiTiles
+          instanceId={instanceId}
+          filter={{}}
+          range={bounds}
+          interval={range.interval}
+          frameless
+        />
+      </GatewayCard>
 
       <GatewayTrafficChart
         instanceId={instanceId}

@@ -1,15 +1,11 @@
 import { PageHeader } from '@metorial/layout';
 import { MetricTile } from '@metorial/metrics-page';
-import { Button, Callout } from '@metorial/ui';
-import { RiAddLine, RiBookOpenLine } from '@remixicon/react';
-import React from 'react';
-import { Link } from 'react-router-dom';
+import { Callout } from '@metorial/ui';
 import styled from 'styled-components';
 import { useInstanceContext } from '../../../lib/dataList';
 import { useGatewayAccess } from '../common/access';
 import { useGatewayRangeParams } from '../common/filter/range';
 import { GatewayContentLayout } from '../common/layout';
-import { createTokenHref } from '../common/links';
 import { OverviewMetrics } from './metrics';
 import { OverviewSetup } from './setup';
 import { useGatewayTraffic } from './traffic';
@@ -73,24 +69,7 @@ export let AiGatewayOverview = () => {
     <GatewayContentLayout>
       <PageHeader
         title="AI Gateway"
-        description="One endpoint for every model. Route with rules, bring your own provider keys or use Metorial’s, and see cost and latency for every request."
-        actions={
-          <>
-            <a href={gatewayDocsUrl} target="_blank" rel="noreferrer">
-              <Button as="span" size="2" variant="outline" iconLeft={<RiBookOpenLine />}>
-                Docs
-              </Button>
-            </a>
-
-            {access.canWrite ? (
-              <Link to={createTokenHref(ctx)}>
-                <Button as="span" size="2" iconLeft={<RiAddLine />}>
-                  Create Token
-                </Button>
-              </Link>
-            ) : null}
-          </>
-        }
+        description="Optimize, govern, and track your AI usage across providers."
       />
 
       {body}
