@@ -51,6 +51,11 @@ let Toolbar = styled.div`
   background: ${theme.colors.gray100};
 `;
 
+let ToolbarSlot = styled.div<{ $width?: number }>`
+  flex: none;
+  width: ${p => (p.$width ? `${p.$width}px` : 'auto')};
+`;
+
 let ToolbarEnd = styled.div`
   margin-left: auto;
 `;
@@ -425,30 +430,32 @@ export let VirtualModelReplay = ({ virtualModel }: { virtualModel: VirtualModel 
       )}
 
       <Toolbar>
-        <Text size="2" color="gray700">
+        <Text as="span" size="2" color="gray700">
           Replay
         </Text>
         {draft.isDirty ? (
-          <OptionToggle
-            size="2"
-            ariaLabel="Definition to replay"
-            itemMinWidth={0}
-            items={[
-              { id: 'draft', label: 'Draft' },
-              { id: 'live', label: `v${liveNumber}` }
-            ]}
-            value={effectiveSource}
-            onChange={value => setSource(value as 'draft' | 'live')}
-          />
+          <ToolbarSlot>
+            <OptionToggle
+              size="2"
+              ariaLabel="Definition to replay"
+              itemMinWidth={0}
+              items={[
+                { id: 'draft', label: 'Draft' },
+                { id: 'live', label: `v${liveNumber}` }
+              ]}
+              value={effectiveSource}
+              onChange={value => setSource(value as 'draft' | 'live')}
+            />
+          </ToolbarSlot>
         ) : (
-          <Text size="2" weight="strong">
+          <Text as="span" size="2" weight="strong">
             v{liveNumber}
           </Text>
         )}
-        <Text size="2" color="gray700">
+        <Text as="span" size="2" color="gray700">
           on the
         </Text>
-        <div style={{ width: 170 }}>
+        <ToolbarSlot $width={170}>
           <Select
             label="Requests"
             hideLabel
@@ -460,7 +467,7 @@ export let VirtualModelReplay = ({ virtualModel }: { virtualModel: VirtualModel 
             }))}
             onChange={value => setLimit(Number(value))}
           />
-        </div>
+        </ToolbarSlot>
         <ToolbarEnd>
           <Button
             size="2"
