@@ -342,12 +342,26 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "TEE/gemma4-31b-heretic": {
+    "decision": "exclude",
+    "category": "fine-tune",
+    "reason": "Abliterated ('heretic') community derivative of Google's Gemma 4 31B IT (coder3101/gemma-4-31B-it-heretic-TEE on Chutes); a fine-tune/abliteration is not the base model and the index has no entry for it.",
+    "by": "agent",
+    "at": "2026-12-02"
+  },
   "TEE/glm-5.3-uncensored": {
     "decision": "exclude",
     "category": "fine-tune",
     "reason": "GLM 5.3 Uncensored is an experimental uncensored derivative of Z.ai's GLM-5.3 with its refusal mechanism modified, produced by a third party. It is not the canonical GLM-5.3 and the index has no separate entry for it.",
     "by": "agent",
     "at": "2026-11-25"
+  },
+  "TEE/qwen3.8-27b-uncensored-fp8": {
+    "decision": "exclude",
+    "category": "fine-tune",
+    "reason": "Third-party (orcarouter) uncensored/abliterated FP8 build of Qwen3.8-27B that strips safety refusals; a fine-tune/derivative is not the base model, and the index has no entry for this variant.",
+    "by": "agent",
+    "at": "2026-12-02"
   },
   "TheDrummer/Anubis-70B-v1": {
     "decision": "exclude",
