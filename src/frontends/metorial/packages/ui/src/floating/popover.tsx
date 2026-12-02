@@ -1,7 +1,7 @@
 import { Popover } from '@base-ui/react/popover';
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { styled } from 'styled-components';
-import { useIsInDialog, useZindex } from '../dialog/state';
+import { DialogProvider, useDialogContext, useIsInDialog, useZindex } from '../dialog/state';
 import { theme } from '../theme';
 import { floatingPopupSurface } from './tokens';
 
@@ -77,6 +77,16 @@ export let FloatingPopover = ({
   description
 }: FloatingPopoverProps) => {
   let isInDialog = useIsInDialog();
+  let parentDialog = useDialogContext();
+  let popupRef = useRef<HTMLElement | null>(null);
+  let nestedDialog = useMemo(
+    () => ({
+      isOpen: true,
+      onOpenChange: parentDialog?.onOpenChange ?? (() => {}),
+      contentRef: popupRef
+    }),
+    [parentDialog?.onOpenChange]
+  );
   let [internalOpen, setInternalOpen] = useState(false);
   let zIndex = useZindex(open ?? internalOpen);
 
@@ -99,6 +109,7 @@ export let FloatingPopover = ({
           style={{ zIndex }}
         >
           <Popup
+            ref={popupRef as React.Ref<HTMLDivElement>}
             $width={typeof width == 'number' ? `${width}px` : width}
             data-metorial-menu-content={isInDialog ? '' : undefined}
           >
@@ -109,7 +120,7 @@ export let FloatingPopover = ({
               </Head>
             )}
 
-            {children}
+            <DialogProvider value={nestedDialog}>{children}</DialogProvider>
           </Popup>
         </Positioner>
       </Popover.Portal>

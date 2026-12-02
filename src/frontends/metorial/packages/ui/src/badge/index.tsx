@@ -124,6 +124,7 @@ export let Badge = (props: BadgeProps) => {
 
   let { children, color, size = '2', style, loading } = props;
   let styles = getBadgeStyles({ color, size });
+  let hideDot = color == 'gray' || color == 'black';
 
   if (
     typeof children == 'string' &&
@@ -145,13 +146,15 @@ export let Badge = (props: BadgeProps) => {
         gap: '6px'
       }}
     >
-      <BadgeIndicator
-        loading={loading}
-        size={indicatorSizes[size]}
-        color={theme.colors[getColorKey(color, '800')]}
-      >
-        <i style={{ ...styles.dot, flexShrink: 0 }} />
-      </BadgeIndicator>
+      {(loading || !hideDot) && (
+        <BadgeIndicator
+          loading={loading}
+          size={indicatorSizes[size]}
+          color={theme.colors[getColorKey(color, '800')]}
+        >
+          <i style={{ ...styles.dot, flexShrink: 0 }} />
+        </BadgeIndicator>
+      )}
 
       <span
         style={{
