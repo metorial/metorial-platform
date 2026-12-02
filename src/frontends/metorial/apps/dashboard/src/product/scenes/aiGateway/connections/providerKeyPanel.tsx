@@ -141,7 +141,12 @@ let ExistingConnection = ({
                 Details
               </Button>
             </Link>
-            <Button size="2" type="submit" loading={update.isLoading} success={update.isSuccess}>
+            <Button
+              size="2"
+              type="submit"
+              loading={update.isLoading}
+              success={update.isSuccess}
+            >
               Replace & Check
             </Button>
           </Actions>
@@ -213,7 +218,13 @@ let NewKeyForm = ({
   );
 };
 
-let PanelBody = ({ instanceId, provider }: { instanceId: string; provider: PanelProvider }) => {
+let PanelBody = ({
+  instanceId,
+  provider
+}: {
+  instanceId: string;
+  provider: PanelProvider;
+}) => {
   let access = useGatewayAccess();
   let connections = useAllProviderConnections(instanceId);
   let [adding, setAdding] = useState(false);

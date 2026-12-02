@@ -247,11 +247,7 @@ let DetailBody = ({
     ) : null;
 
   let tokens = (
-    <RequestSection
-      title="Tokens & Cost"
-      plain={variant == 'page'}
-      aside={formatUsd(log.cost.totalUsd)}
-    >
+    <RequestSection title="Tokens & Cost" plain={variant == 'page'}>
       <TokenLedger log={log} />
     </RequestSection>
   );

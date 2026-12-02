@@ -2,17 +2,16 @@ import { renderWithLoader } from '@metorial/data-hooks';
 import { useAiGatewayProviders } from '@metorial/state';
 import { Badge, Button, confirm, Switch, Text, theme } from '@metorial/ui';
 import { Box } from '@metorial/ui-product';
-import React from 'react';
 import styled from 'styled-components';
-import { useGatewayAccess } from '../common/access';
-import { formatCount, formatUsd } from '../common/format';
-import { MetorialLogoTile, ProviderLogo } from '../common/logos';
 import {
   isConnectableProvider,
   metorialProviderSlug,
   type GatewayProvider
 } from '../catalog/model';
 import { recentDays } from '../catalog/range';
+import { useGatewayAccess } from '../common/access';
+import { formatCount, formatUsd } from '../common/format';
+import { MetorialLogoTile, ProviderLogo } from '../common/logos';
 import { sortConnectionsByPriority, type GatewayConnection } from '../models/offeringStatus';
 import { useAllProviderConnections, useRecentUsageBy, type UsageRow } from './data';
 import { showProviderKeyPanel } from './providerKeyPanel';
@@ -93,11 +92,11 @@ let Mono = styled.span`
   color: ${theme.colors.gray700};
 `;
 
-let MetorialCard = ({ stats }: { stats: UsageRow | undefined }) => {
+export let useMetorialModelsToggle = () => {
   let access = useGatewayAccess();
   let config = access.config;
   let update = config.useUpdateMutator();
-  let enabled = config.data?.settings.metorialModels.enabled ?? false;
+  let saved = config.data?.settings.metorialModels.enabled ?? false;
 
   let setEnabled = (value: boolean) => {
     let save = () => update.mutate({ settings: { metorialModels: { enabled: value } } });
@@ -112,6 +111,20 @@ let MetorialCard = ({ stats }: { stats: UsageRow | undefined }) => {
       onConfirm: save
     });
   };
+
+  return {
+    update,
+    setEnabled,
+    enabled:
+      update.isLoading && update.input
+        ? !!update.input.settings?.metorialModels?.enabled
+        : saved,
+    disabled: !access.canWrite || !config.data || update.isLoading
+  };
+};
+
+let MetorialCard = ({ stats }: { stats: UsageRow | undefined }) => {
+  let { update, enabled, setEnabled, disabled } = useMetorialModelsToggle();
 
   return (
     <Box
@@ -128,12 +141,8 @@ let MetorialCard = ({ stats }: { stats: UsageRow | undefined }) => {
         <Switch
           label="Use models billed via Metorial"
           hideLabel
-          checked={
-            update.isLoading && update.input
-              ? !!update.input.settings?.metorialModels?.enabled
-              : enabled
-          }
-          disabled={!access.canWrite || !config.data || update.isLoading}
+          checked={enabled}
+          disabled={disabled}
           onCheckedChange={setEnabled}
         />
       }
@@ -187,9 +196,9 @@ let ProviderRow = ({
 
   return (
     <Row onClick={open}>
-      <ProviderLogo provider={provider} size={36} />
+      <ProviderLogo provider={provider} size={28} />
       <RowName>
-        <Text size="3" weight="strong" truncate>
+        <Text size="2" weight="strong" truncate>
           {provider.name}
         </Text>
       </RowName>

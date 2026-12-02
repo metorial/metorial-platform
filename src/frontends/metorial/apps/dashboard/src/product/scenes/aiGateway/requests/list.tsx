@@ -27,6 +27,48 @@ type ListProps = {
   query: DashboardInstanceAiGatewayInferenceLogsListQuery;
 };
 
+let statusColumn = col.custom<InferenceLog>({
+  id: 'status',
+  header: 'Status',
+  render: log => <StatusCell log={log} />
+});
+
+let providerColumn = col.custom<
+  InferenceLog,
+  ListProps,
+  { connectionNames: Map<string, string> }
+>({
+  id: 'provider',
+  header: 'Provider',
+  render: (log, _props, ctx) => (
+    <ProviderCell log={log} connectionNames={ctx.connectionNames} />
+  )
+});
+
+let tokensColumn = col.custom<InferenceLog>({
+  id: 'tokens',
+  header: 'Tokens',
+  render: log => <TokensCell log={log} />
+});
+
+let costColumn = col.custom<InferenceLog>({
+  id: 'cost',
+  header: 'Cost',
+  render: log => <CostCell log={log} />
+});
+
+let latencyColumn = col.custom<InferenceLog>({
+  id: 'latency',
+  header: 'Latency',
+  render: log => <LatencyCell log={log} />
+});
+
+let timeColumn = col.custom<InferenceLog>({
+  id: 'time',
+  header: 'Time',
+  render: log => <TimeCell date={log.createdAt} />
+});
+
 let createList = (name: string, canDelete: boolean) =>
   createDataList<ListProps>(name)
     .context(props => ({ connectionNames: useConnectionNames(props.instanceId) }))
@@ -37,43 +79,17 @@ let createList = (name: string, canDelete: boolean) =>
         header: 'Actor',
         render: log => <ActorCell log={log} />
       }),
-      col.custom<InferenceLog>({
-        id: 'status',
-        header: 'Status',
-        render: log => <StatusCell log={log} />
-      }),
+      statusColumn,
       col.custom<InferenceLog>({
         id: 'model',
         header: 'Model',
         render: log => <ModelCell log={log} />
       }),
-      col.custom<InferenceLog, ListProps, { connectionNames: Map<string, string> }>({
-        id: 'provider',
-        header: 'Provider',
-        render: (log, _props, ctx) => (
-          <ProviderCell log={log} connectionNames={ctx.connectionNames} />
-        )
-      }),
-      col.custom<InferenceLog>({
-        id: 'tokens',
-        header: 'Tokens',
-        render: log => <TokensCell log={log} />
-      }),
-      col.custom<InferenceLog>({
-        id: 'cost',
-        header: 'Cost',
-        render: log => <CostCell log={log} />
-      }),
-      col.custom<InferenceLog>({
-        id: 'latency',
-        header: 'Latency',
-        render: log => <LatencyCell log={log} />
-      }),
-      col.custom<InferenceLog>({
-        id: 'time',
-        header: 'Time',
-        render: log => <TimeCell date={log.createdAt} />
-      }),
+      providerColumn,
+      tokensColumn,
+      costColumn,
+      latencyColumn,
+      timeColumn,
       col.custom<InferenceLog>({
         id: 'token',
         header: 'Token',
@@ -155,3 +171,11 @@ let createList = (name: string, canDelete: boolean) =>
 export let GatewayRequestsList = createList('ai-gateway-requests', false);
 
 export let GatewayRequestsDeletableList = createList('ai-gateway-requests', true);
+
+export let GatewayModelRequestsList = createDataList<ListProps>('ai-gateway-model-requests', {
+  customizable: false
+})
+  .context(props => ({ connectionNames: useConnectionNames(props.instanceId) }))
+  .paginated(({ props }) => useAiGatewayInferenceLogs(props.instanceId, props.query))
+  .columns([timeColumn, statusColumn, providerColumn, tokensColumn, costColumn, latencyColumn])
+  .build();

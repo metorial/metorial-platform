@@ -206,7 +206,7 @@ export let ErrorCallouts = ({ log }: { log: AiGatewayInferenceLog }) => {
         : 'The gateway rejected this request';
 
     return (
-      <Callout color="yellow">
+      <Callout color="orange">
         <strong>{who}.</strong> {log.error.message}
         {meta.length ? <> · {meta.join(' · ')}</> : null}
       </Callout>
@@ -425,7 +425,7 @@ export let TokenLedger = ({ log }: { log: AiGatewayInferenceLog }) => {
   return (
     <>
       {billed && !billed.priced ? (
-        <Callout color="yellow">
+        <Callout color="orange">
           No price is known for{' '}
           {billed.unpricedComponents
             .map(component => unpricedComponentLabels[component] ?? component)
@@ -479,8 +479,6 @@ export let TokenLedger = ({ log }: { log: AiGatewayInferenceLog }) => {
       ) : (
         <Muted>No tokens used.</Muted>
       )}
-
-      {notes.length ? <Note>{notes.join(' ')}</Note> : null}
     </>
   );
 };
@@ -519,7 +517,7 @@ export let RequestDetails = ({ log }: { log: AiGatewayInferenceLog }) => {
     <>
       <Datalist
         items={[
-          { label: 'Request ID', value: <Mono>{log.id}</Mono> },
+          { label: 'Request ID', value: <span>{log.id}</span> },
           {
             label: 'API',
             value: `${dialectLabels[log.dialect]} (${operationLabels[log.operation]})`
@@ -529,7 +527,7 @@ export let RequestDetails = ({ log }: { log: AiGatewayInferenceLog }) => {
             value: log.token ? (
               <Link to={links.tokenHref(log.token.id)}>{log.token.name}</Link>
             ) : (
-              <Mono>{log.tokenId}</Mono>
+              <span>{log.tokenId}</span>
             )
           },
           ...(log.consumer
@@ -540,15 +538,14 @@ export let RequestDetails = ({ log }: { log: AiGatewayInferenceLog }) => {
             ? [{ label: 'Max Output', value: formatTokens(log.request.maxOutputTokens) }]
             : []),
           ...(log.requestId
-            ? [{ label: 'Client Request ID', value: <Mono>{log.requestId}</Mono> }]
+            ? [{ label: 'Client Request ID', value: <span>{log.requestId}</span> }]
             : []),
           ...(log.request.userAgent
-            ? [{ label: 'User Agent', value: <Mono>{log.request.userAgent}</Mono> }]
+            ? [{ label: 'User Agent', value: <span>{log.request.userAgent}</span> }]
             : []),
           ...(log.cache && !log.cache.hit ? [{ label: 'Response Cache', value: 'Miss' }] : [])
         ]}
       />
-      <Note>Log kept until {formatExactTime(log.expiresAt)}.</Note>
     </>
   );
 };
@@ -557,8 +554,8 @@ export let RequestMetadata = ({ metadata }: { metadata: [string, unknown][] }) =
   <>
     <Datalist
       items={metadata.map(([key, value]) => ({
-        label: <Mono>{key}</Mono>,
-        value: <Mono>{String(value)}</Mono>
+        label: <span>{key}</span>,
+        value: <span>{String(value)}</span>
       }))}
     />
     <Note>Sent in the x-metorial-metadata header. Rules read it as metadata.*.</Note>

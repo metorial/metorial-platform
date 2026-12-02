@@ -1,6 +1,5 @@
 import { useCurrentInstance } from '@metorial/state';
 import { Badge, Flex, Text, theme } from '@metorial/ui';
-import React from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { formatDurationMs, formatUsd } from '../common/format';
@@ -278,12 +277,6 @@ export let RouteTrace = ({ log }: { log: AiGatewayInferenceLog }) => {
           />
         ) : null}
       </Timeline>
-
-      {!log.virtualModel ? (
-        <Text size="1" color="gray600">
-          Called the model directly, so no virtual model rules ran.
-        </Text>
-      ) : null}
     </Flex>
   );
 };

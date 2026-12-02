@@ -4,7 +4,6 @@ import { RiRefreshLine } from '@remixicon/react';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
-import { formatRelativeTime } from '../../../lib/formatDate';
 import { describePricingOverride } from '../catalog/pricing';
 import { useGatewayAccess } from '../common/access';
 import { formatCount } from '../common/format';
@@ -25,7 +24,7 @@ let Mono = styled.span`
 
 let When = ({ date }: { date: Date | null }) =>
   date ? (
-    <span title={date.toLocaleString()}>{formatRelativeTime(date)}</span>
+    <RenderDate date={date} />
   ) : (
     <Text as="span" size="2" color="gray600">
       Never
@@ -66,7 +65,7 @@ let StatusCallout = ({ connection }: { connection: ConnectionDetail }) => {
 
   if (connection.status == 'pending') {
     return (
-      <Callout color="yellow">
+      <Callout color="orange">
         <strong>Checking credentials.</strong> The connection receives traffic once the check
         passes.
       </Callout>
