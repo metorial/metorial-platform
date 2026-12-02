@@ -79,8 +79,9 @@ let pillBase = css`
     color 0.15s ease;
 `;
 
-let Pill = styled('button')<{ $active: boolean; $hasCount: boolean }>`
+let Pill = styled('button')<{ $active: boolean; $hasCount: boolean; $hasIcon: boolean }>`
   ${pillBase};
+  padding-left: ${p => (p.$hasIcon ? '5px' : '12px')};
   padding-right: ${p => (p.$hasCount ? '4px' : '12px')};
   background: ${p => (p.$active ? theme.colors.gray900 : theme.colors.gray300)};
   color: ${p => (p.$active ? theme.colors.background : theme.colors.gray800)};
@@ -93,6 +94,11 @@ let Pill = styled('button')<{ $active: boolean; $hasCount: boolean }>`
     outline: 2px solid ${theme.colors.blue800};
     outline-offset: 1px;
   }
+`;
+
+let PillIcon = styled('span')`
+  display: inline-flex;
+  flex-shrink: 0;
 `;
 
 let PillCount = styled('span')<{ $active: boolean }>`
@@ -162,7 +168,7 @@ let HighlightPill = ({
   active,
   onClick
 }: {
-  item: Pick<OptionListItem, 'label' | 'count'>;
+  item: Pick<OptionListItem, 'label' | 'count' | 'icon'>;
   active: boolean;
   onClick?: () => void;
 }) => (
@@ -170,10 +176,12 @@ let HighlightPill = ({
     type="button"
     $active={active}
     $hasCount={typeof item.count == 'number'}
+    $hasIcon={!!item.icon}
     aria-pressed={active}
     onClick={onClick}
     tabIndex={onClick ? undefined : -1}
   >
+    {item.icon && <PillIcon>{item.icon}</PillIcon>}
     {item.label}
     {typeof item.count == 'number' && (
       <PillCount $active={active}>{item.count.toLocaleString()}</PillCount>
