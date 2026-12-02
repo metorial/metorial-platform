@@ -7,6 +7,7 @@ import { GatewayContentLayout } from '../../scenes/aiGateway/common/layout';
 import { useGatewayLinks } from '../../scenes/aiGateway/common/links';
 import { showCreateVirtualModelDialog } from '../../scenes/aiGateway/virtualModels/createDialog';
 import { VirtualModelList } from '../../scenes/aiGateway/virtualModels/list';
+import type { VirtualModelSetupState } from '../../scenes/aiGateway/virtualModels/shared';
 
 export let AiGatewayVirtualModelsPage = () => {
   let access = useGatewayAccess();
@@ -16,12 +17,21 @@ export let AiGatewayVirtualModelsPage = () => {
 
   let openCreate =
     access.canWrite === true && instanceId
-      ? (template?: string) =>
+      ? () =>
           showCreateVirtualModelDialog({
             instanceId,
-            template,
-            onCreated: virtualModel =>
-              navigate(links.virtualModelHref(virtualModel.id, 'definition'))
+            onCreated: virtualModel => {
+              let state: VirtualModelSetupState | undefined = virtualModel.currentVersion
+                ? {
+                    virtualModelSetup: {
+                      modelId: virtualModel.id,
+                      versionId: virtualModel.currentVersion.id
+                    }
+                  }
+                : undefined;
+
+              navigate(links.virtualModelHref(virtualModel.id), { state });
+            }
           })
       : undefined;
 

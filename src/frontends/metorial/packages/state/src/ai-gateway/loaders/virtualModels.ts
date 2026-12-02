@@ -1,4 +1,5 @@
 import {
+  DashboardInstanceAiGatewayVirtualModelsApplyTemplateBody,
   DashboardInstanceAiGatewayVirtualModelsCreateBody,
   DashboardInstanceAiGatewayVirtualModelsCreateFromTemplateBody,
   DashboardInstanceAiGatewayVirtualModelsInsightsGetQuery,
@@ -73,10 +74,26 @@ export let aiGatewayVirtualModelLoader = createLoader({
   fetch: (i: { instanceId: string; virtualModelId: string }) =>
     withAuth(sdk => sdk.aiGateway.virtualModels.get(i.instanceId, i.virtualModelId)),
   mutators: {
-    update: (
+    update: async (
       body: DashboardInstanceAiGatewayVirtualModelsUpdateBody,
-      { input: { instanceId, virtualModelId } }
-    ) => withAuth(sdk => sdk.aiGateway.virtualModels.update(instanceId, virtualModelId, body)),
+      { input: { instanceId, virtualModelId }, setOutput }
+    ) => {
+      let virtualModel = await withAuth(sdk =>
+        sdk.aiGateway.virtualModels.update(instanceId, virtualModelId, body)
+      );
+      if (body.definition) setOutput(virtualModel);
+      return virtualModel;
+    },
+    applyTemplate: async (
+      body: DashboardInstanceAiGatewayVirtualModelsApplyTemplateBody,
+      { input: { instanceId, virtualModelId }, setOutput }
+    ) => {
+      let virtualModel = await withAuth(sdk =>
+        sdk.aiGateway.virtualModels.applyTemplate(instanceId, virtualModelId, body)
+      );
+      setOutput(virtualModel);
+      return virtualModel;
+    },
     delete: (_: {}, { input: { instanceId, virtualModelId } }) =>
       withAuth(sdk => sdk.aiGateway.virtualModels.delete(instanceId, virtualModelId)),
     rollback: (
@@ -98,6 +115,7 @@ export let useAiGatewayVirtualModel = (
   return {
     ...data,
     useUpdateMutator: data.useMutator('update'),
+    useApplyTemplateMutator: data.useMutator('applyTemplate'),
     useDeleteMutator: data.useMutator('delete'),
     useRollbackMutator: data.useMutator('rollback')
   };

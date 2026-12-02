@@ -1,12 +1,11 @@
 import type { DashboardInstanceAiGatewayModelsListQuery } from '@metorial/dashboard-sdk';
-import { col, createDataList, f } from '@metorial/data-list';
+import { col, createDataList, defineFilter, f, getListFilterValue } from '@metorial/data-list';
 import { useAiGatewayLabs, useAiGatewayModels, useAiGatewayProviders } from '@metorial/state';
-import { Button, Combobox, OptionToggle, Select, Text, theme } from '@metorial/ui';
-import React, { useCallback, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Text, theme } from '@metorial/ui';
+import React, { useMemo } from 'react';
 import styled from 'styled-components';
 import { useInstanceContext } from '../../../lib/dataList';
-import { formatContext } from '../common/format';
+import { formatContext, formatPricePerMillion } from '../common/format';
 import { modelHref } from '../common/links';
 import { LabLogo } from '../common/logos';
 import {
@@ -23,18 +22,12 @@ type CatalogModel = GatewayModel;
 
 export type CatalogSort = 'name' | 'price' | 'context' | 'newest';
 
+type CatalogLab = { slug: string; name: string; logoUrl: string | null };
+
 type CatalogProps = {
-  lab?: string;
-  kind?: string;
-  sort: CatalogSort;
+  labFilter: { items: CatalogLab[] };
   providerFilter: { options: { id: string; label: string }[] };
 };
-
-let catalogParams = { lab: 'lab', kind: 'kind', sort: 'sort' };
-
-let defaultKind = 'chat';
-
-let allKinds = 'all';
 
 let sortQueries: Record<
   CatalogSort,
@@ -45,6 +38,9 @@ let sortQueries: Record<
   context: { orderBy: 'context', order: 'desc' },
   newest: { orderBy: 'released', order: 'desc' }
 };
+
+let toSortQuery = (sort: string | undefined) =>
+  sort && sort in sortQueries ? sortQueries[sort as CatalogSort] : sortQueries.name;
 
 let sortItems: { id: CatalogSort; label: string }[] = [
   { id: 'name', label: 'Name' },
@@ -63,9 +59,27 @@ let kindItems = [
   { id: 'transcription', label: 'Transcription' },
   { id: 'realtime', label: 'Realtime' },
   { id: 'audio', label: 'Audio' },
-  { id: 'other', label: 'Other' },
-  { id: allKinds, label: 'All Kinds' }
+  { id: 'other', label: 'Other' }
+] as const;
+
+let featuredLabSlugs = [
+  'openai',
+  'anthropic',
+  'google',
+  'meta',
+  'mistral',
+  'xai',
+  'deepseek',
+  'qwen',
+  'cohere',
+  'amazon',
+  'microsoft'
 ];
+
+let rank = (slug: string) => {
+  let index = featuredLabSlugs.indexOf(slug);
+  return index == -1 ? featuredLabSlugs.length : index;
+};
 
 let capabilityOptions = [
   { id: 'tools', label: 'Tool Calling' },
@@ -124,41 +138,69 @@ let CardFooter = styled.div`
 
 let CardStats = styled.div`
   display: flex;
-  gap: 12px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   font-size: 12px;
   color: ${theme.colors.gray600};
+  white-space: nowrap;
 `;
 
 let ModelServedBy = ({ model }: { model: CatalogModel }) => (
   <ServedByStack providers={getModelAvailability(model)?.providers ?? []} />
 );
 
-let ModelCardFooter = ({ model }: { model: CatalogModel }) => (
-  <CardFooter>
-    <CardStats>
-      <span>{formatContext(model.contextWindow)} context</span>
-      <span>
-        <ModelPriceText model={model} direction="input" /> in
-      </span>
-    </CardStats>
-    <AvailabilityBadge model={model} />
-  </CardFooter>
-);
+let ModelCardFooter = ({ model }: { model: CatalogModel }) => {
+  let inputPrice = model.pricing?.input;
+
+  return (
+    <CardFooter>
+      <CardStats>
+        <span>{formatContext(model.contextWindow)} context</span>
+        {typeof inputPrice == 'number' && (
+          <>
+            <span aria-hidden>·</span>
+            <span>{formatPricePerMillion(inputPrice, { withUnit: true })} in</span>
+          </>
+        )}
+      </CardStats>
+      <AvailabilityBadge model={model} />
+    </CardFooter>
+  );
+};
 
 let ModelCatalogDataList = createDataList<CatalogProps>('ai-gateway-models')
   .context(useInstanceContext)
   .filters(props => ({
+    lab: defineFilter<string[] | undefined>(
+      {
+        id: 'lab',
+        fields: ['lab'],
+        label: 'Lab',
+        description: 'Filter by lab',
+        type: 'select',
+        options: props.labFilter.items.map(lab => ({
+          id: lab.slug,
+          label: lab.name,
+          icon: <LabLogo lab={lab} size={20} />
+        })),
+        highlight: { label: 'Labs' }
+      },
+      getListFilterValue
+    ),
+    kind: f.select('kind', 'Kind', kindItems, { defaultValue: ['chat'] }),
     capability: f.select('capability', 'Capability', capabilityOptions),
     inputModality: f.select('input', 'Input', inputOptions),
     provider: f.select('provider', 'Provider', props.providerFilter.options),
     available: f.select('available', 'Availability', availabilityOptions)
   }))
   .search('Search models…')
-  .paginated(({ props, ctx, filters, search, limit }) =>
+  .sort(sortItems, { default: 'name' })
+  .paginated(({ ctx, filters, search, sort, limit }) =>
     useAiGatewayModels(ctx.instanceId, {
-      ...sortQueries[props.sort],
-      lab: props.lab,
-      kind: props.kind,
+      ...toSortQuery(sort),
+      lab: filters.lab,
+      kind: filters.kind,
       search,
       capability: filters.capability,
       inputModality: filters.inputModality,
@@ -229,79 +271,10 @@ let ModelCatalogDataList = createDataList<CatalogProps>('ai-gateway-models')
   .layouts(['table', 'grid'], { default: 'table', gridWidth: '300px' })
   .build();
 
-let LabChips = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 16px;
-`;
-
-let MoreLabs = styled.div`
-  width: 200px;
-`;
-
-let featuredLabSlugs = [
-  'openai',
-  'anthropic',
-  'google',
-  'meta',
-  'mistral',
-  'xai',
-  'deepseek',
-  'qwen',
-  'cohere',
-  'amazon',
-  'microsoft'
-];
-
-let Toolbar = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-`;
-
-let KindSelect = styled.div`
-  width: 160px;
-`;
-
-export let useCatalogParams = () => {
-  let [params, setParams] = useSearchParams();
-
-  let lab = params.get(catalogParams.lab) ?? undefined;
-  let kind = params.get(catalogParams.kind) ?? defaultKind;
-  let sortParam = params.get(catalogParams.sort) as CatalogSort | null;
-  let sort: CatalogSort = sortParam && sortParam in sortQueries ? sortParam : 'name';
-
-  let set = useCallback(
-    (key: keyof typeof catalogParams, value: string | null) =>
-      setParams(
-        current => {
-          let next = new URLSearchParams(current);
-          if (value === null) next.delete(catalogParams[key]);
-          else next.set(catalogParams[key], value);
-          next.delete('before');
-          next.delete('after');
-          return next;
-        },
-        { replace: true }
-      ),
-    [setParams]
-  );
-
-  return { lab, kind, sort, set };
-};
-
-let rank = (slug: string) => {
-  let index = featuredLabSlugs.indexOf(slug);
-  return index == -1 ? featuredLabSlugs.length : index;
-};
-
 export let ModelCatalog = () => {
   let { instanceId } = useInstanceContext();
   let labs = useAiGatewayLabs(instanceId);
   let providers = useAiGatewayProviders(instanceId);
-  let { lab, kind, sort, set } = useCatalogParams();
 
   let providerFilter = useMemo(
     () => ({
@@ -312,91 +285,25 @@ export let ModelCatalog = () => {
     [providers.data]
   );
 
-  let activeLabs = (labs.data?.items ?? []).filter(item => item.status != 'retired');
-  let chipLabs = activeLabs
-    .filter(item => featuredLabSlugs.includes(item.slug) || item.slug == lab)
-    .sort((a, b) => rank(a.slug) - rank(b.slug));
-  let labItems = useMemo(
-    () => activeLabs.map(item => ({ id: item.slug, label: item.name, keywords: [item.slug] })),
+  let labFilter = useMemo(
+    () => ({
+      items: (labs.data?.items ?? [])
+        .filter(lab => lab.status != 'retired')
+        .sort((a, b) => rank(a.slug) - rank(b.slug) || a.name.localeCompare(b.name))
+        .map(lab => ({ slug: lab.slug, name: lab.name, logoUrl: lab.logoUrl ?? null }))
+    }),
     [labs.data]
   );
 
   return (
-    <>
-      {activeLabs.length > 0 && (
-        <LabChips role="group" aria-label="Lab">
-          <Button
-            size="1"
-            variant={lab ? 'outline' : 'soft'}
-            aria-pressed={!lab}
-            onClick={() => set('lab', null)}
-          >
-            All Labs
-          </Button>
-
-          {chipLabs.map(item => (
-            <Button
-              key={item.id}
-              size="1"
-              variant={lab == item.slug ? 'soft' : 'outline'}
-              aria-pressed={lab == item.slug}
-              iconLeft={<LabLogo lab={item} size={20} />}
-              onClick={() => set('lab', lab == item.slug ? null : item.slug)}
-            >
-              {item.name}
-            </Button>
-          ))}
-
-          {activeLabs.length > chipLabs.length && (
-            <MoreLabs>
-              <Combobox
-                size="1"
-                label="Lab"
-                hideLabel
-                placeholder={`All ${activeLabs.length} Labs…`}
-                items={labItems}
-                value={null}
-                onChange={value => value && set('lab', value)}
-              />
-            </MoreLabs>
-          )}
-        </LabChips>
-      )}
-
-      <ModelCatalogDataList
-        lab={lab}
-        kind={kind == allKinds ? undefined : kind}
-        sort={sort}
-        providerFilter={providerFilter}
-        toolbarEnd={
-          <Toolbar>
-            <KindSelect>
-              <Select
-                size="2"
-                label="Kind"
-                hideLabel
-                items={kindItems}
-                value={kind}
-                onChange={value => set('kind', value == defaultKind ? null : value)}
-              />
-            </KindSelect>
-
-            <OptionToggle
-              size="2"
-              ariaLabel="Sort"
-              itemMinWidth={0}
-              items={sortItems}
-              value={sort}
-              onChange={value => set('sort', value == 'name' ? null : value)}
-            />
-          </Toolbar>
-        }
-        emptyState={{
-          initial: 'No models of this kind in the catalog yet.',
-          filtered: 'No models match these filters.',
-          search: 'No models match your search.'
-        }}
-      />
-    </>
+    <ModelCatalogDataList
+      labFilter={labFilter}
+      providerFilter={providerFilter}
+      emptyState={{
+        initial: 'No models in the catalog yet.',
+        filtered: 'No models match these filters.',
+        search: 'No models match your search.'
+      }}
+    />
   );
 };

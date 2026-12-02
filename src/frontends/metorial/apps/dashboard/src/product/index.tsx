@@ -605,14 +605,9 @@ let AiGatewayModelUsagePage = dynamicPage(() =>
 let AiGatewayVirtualModelLayout = dynamicPage(() =>
   import('./pages/(ai-gateway)/virtual-model/_layout').then(c => c.AiGatewayVirtualModelLayout)
 );
-let AiGatewayVirtualModelInsightsPage = dynamicPage(() =>
-  import('./pages/(ai-gateway)/virtual-model/index').then(
-    c => c.AiGatewayVirtualModelInsightsPage
-  )
-);
-let AiGatewayVirtualModelDefinitionPage = dynamicPage(() =>
-  import('./pages/(ai-gateway)/virtual-model/definition').then(
-    c => c.AiGatewayVirtualModelDefinitionPage
+let AiGatewayVirtualModelInsightsRedirect = dynamicPage(() =>
+  import('./pages/(ai-gateway)/virtual-model/redirects').then(
+    c => c.AiGatewayVirtualModelInsightsRedirect
   )
 );
 let AiGatewayVirtualModelTestPage = dynamicPage(() =>
@@ -623,14 +618,19 @@ let AiGatewayVirtualModelReplayPage = dynamicPage(() =>
     c => c.AiGatewayVirtualModelReplayPage
   )
 );
-let AiGatewayVirtualModelVersionsPage = dynamicPage(() =>
-  import('./pages/(ai-gateway)/virtual-model/versions').then(
-    c => c.AiGatewayVirtualModelVersionsPage
+let AiGatewayVirtualModelDefinitionRedirect = dynamicPage(() =>
+  import('./pages/(ai-gateway)/virtual-model/redirects').then(
+    c => c.AiGatewayVirtualModelDefinitionRedirect
   )
 );
-let AiGatewayVirtualModelSettingsPage = dynamicPage(() =>
-  import('./pages/(ai-gateway)/virtual-model/settings').then(
-    c => c.AiGatewayVirtualModelSettingsPage
+let AiGatewayVirtualModelVersionsRedirect = dynamicPage(() =>
+  import('./pages/(ai-gateway)/virtual-model/redirects').then(
+    c => c.AiGatewayVirtualModelVersionsRedirect
+  )
+);
+let AiGatewayVirtualModelSettingsRedirect = dynamicPage(() =>
+  import('./pages/(ai-gateway)/virtual-model/redirects').then(
+    c => c.AiGatewayVirtualModelSettingsRedirect
   )
 );
 let AiGatewayConnectionLayout = dynamicPage(() =>
@@ -830,12 +830,13 @@ export let productAiGatewaySlice = createSlice([
                 path: 'virtual-model/:virtualModelId',
                 element: <AiGatewayVirtualModelLayout />,
                 children: [
-                  { path: '', element: <AiGatewayVirtualModelInsightsPage /> },
-                  { path: 'definition', element: <AiGatewayVirtualModelDefinitionPage /> },
+                  { path: '', element: null },
+                  { path: 'insights', element: <AiGatewayVirtualModelInsightsRedirect /> },
                   { path: 'test', element: <AiGatewayVirtualModelTestPage /> },
                   { path: 'replay', element: <AiGatewayVirtualModelReplayPage /> },
-                  { path: 'versions', element: <AiGatewayVirtualModelVersionsPage /> },
-                  { path: 'settings', element: <AiGatewayVirtualModelSettingsPage /> }
+                  { path: 'definition', element: <AiGatewayVirtualModelDefinitionRedirect /> },
+                  { path: 'versions', element: <AiGatewayVirtualModelVersionsRedirect /> },
+                  { path: 'settings', element: <AiGatewayVirtualModelSettingsRedirect /> }
                 ]
               },
               { path: 'connections', element: <AiGatewayConnectionsPage /> },

@@ -1,48 +1,11 @@
 import { resolveImageUrl } from '@metorial/frontend-config';
 import { useAiGatewayLabs, useAiGatewayProviders, useCurrentInstance } from '@metorial/state';
-import { Logo, theme, type ColorType } from '@metorial/ui';
-import {
-  RiAmazonFill,
-  RiGitMergeLine,
-  RiGoogleFill,
-  RiMetaFill,
-  RiMicrosoftFill,
-  RiOpenaiFill,
-  RiPerplexityFill
-} from '@remixicon/react';
+import { Logo, theme } from '@metorial/ui';
+import { RiGitMergeLine } from '@remixicon/react';
 import React, { useState } from 'react';
 import styled from 'styled-components';
 
-type Icon = React.ComponentType<{ size?: number | string }>;
-
-type Mark = { icon?: Icon; mono?: string; color?: ColorType };
-
-let marks: Record<string, Mark> = {
-  openai: { icon: RiOpenaiFill },
-  anthropic: { mono: 'A\\', color: 'orange' },
-  google: { icon: RiGoogleFill, color: 'blue' },
-  'google-ai-studio': { icon: RiGoogleFill, color: 'blue' },
-  'google-vertex': { icon: RiGoogleFill, color: 'blue' },
-  meta: { icon: RiMetaFill, color: 'indigo' },
-  microsoft: { icon: RiMicrosoftFill, color: 'blue' },
-  azure: { icon: RiMicrosoftFill, color: 'blue' },
-  amazon: { icon: RiAmazonFill, color: 'orange' },
-  bedrock: { icon: RiAmazonFill, color: 'orange' },
-  perplexity: { icon: RiPerplexityFill, color: 'cyan' },
-  mistral: { mono: 'M', color: 'orange' },
-  deepseek: { mono: 'DS', color: 'indigo' },
-  xai: { mono: 'x' },
-  qwen: { mono: 'Q', color: 'purple' },
-  alibaba: { mono: 'Q', color: 'purple' },
-  groq: { mono: 'g', color: 'orange' },
-  together: { mono: 'T', color: 'indigo' },
-  fireworks: { mono: 'F', color: 'purple' },
-  cerebras: { mono: 'C', color: 'orange' },
-  deepinfra: { mono: 'DI', color: 'indigo' },
-  cohere: { mono: 'co', color: 'green' }
-};
-
-let Tile = styled.span<{ $size: number; $color?: ColorType; $dark?: boolean }>`
+let Tile = styled.span<{ $size: number; $dark?: boolean }>`
   width: ${p => p.$size}px;
   height: ${p => p.$size}px;
   border-radius: ${p => Math.round(p.$size * 0.28)}px;
@@ -52,13 +15,8 @@ let Tile = styled.span<{ $size: number; $color?: ColorType; $dark?: boolean }>`
   flex-shrink: 0;
   overflow: hidden;
   border: 1px solid ${p => (p.$dark ? theme.colors.gray900 : theme.colors.gray400)};
-  background: ${p =>
-    p.$dark
-      ? theme.colors.gray900
-      : p.$color
-        ? theme.colors[`${p.$color}300`]
-        : theme.colors.background};
-  color: ${p => (p.$color ? theme.colors[`${p.$color}900`] : theme.colors.gray800)};
+  background: ${p => (p.$dark ? theme.colors.gray900 : theme.colors.background)};
+  color: ${theme.colors.gray800};
   font-size: ${p => Math.round(p.$size * 0.42)}px;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -82,44 +40,40 @@ let monogram = (name: string) => {
 };
 
 let EntityLogo = ({
-  slug,
   name,
-  logo,
+  logoUrl,
   size
 }: {
-  slug: string;
   name: string;
-  logo: string | null | undefined;
+  logoUrl: string | null | undefined;
   size: number;
 }) => {
-  let [failedLogo, setFailedLogo] = useState<string | null>(null);
+  let [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
-  if (logo && failedLogo != logo) {
+  if (logoUrl && failedLogoUrl != logoUrl) {
     return (
       <Tile $size={size} title={name}>
         <Img
           $size={size}
-          src={resolveImageUrl(logo)}
+          src={resolveImageUrl(logoUrl)}
           alt={name}
-          onError={() => setFailedLogo(logo)}
+          onError={() => setFailedLogoUrl(logoUrl)}
         />
       </Tile>
     );
   }
 
-  let mark = marks[slug];
-  let Icon = mark?.icon;
-
   return (
-    <Tile $size={size} $color={mark?.color} title={name} aria-label={name} role="img">
-      {Icon ? <Icon size={Math.round(size * 0.55)} /> : (mark?.mono ?? monogram(name))}
+    <Tile $size={size} title={name} aria-label={name} role="img">
+      {monogram(name)}
     </Tile>
   );
 };
 
 export type GatewayLogoSize = 20 | 24 | 28 | 48;
 
-export type GatewayLogoEntity = string | { slug: string; name?: string; logo?: string | null };
+export type GatewayLogoEntity =
+  string | { slug: string; name?: string; logoUrl?: string | null };
 
 let toEntity = (entity: GatewayLogoEntity) =>
   typeof entity == 'string' ? { slug: entity } : entity;
@@ -137,16 +91,15 @@ export let LabLogo = ({
   lab: GatewayLogoEntity;
   size?: GatewayLogoSize;
 }) => {
-  let { slug, name, logo } = toEntity(lab);
+  let { slug, name, logoUrl } = toEntity(lab);
   let instance = useCurrentInstance();
-  let labs = useAiGatewayLabs(logo === undefined ? instance.data?.id : null);
+  let labs = useAiGatewayLabs(logoUrl === undefined ? instance.data?.id : null);
   let found = labs.data?.items.find(item => item.slug == slug);
 
   return (
     <EntityLogo
-      slug={slug}
       name={name ?? found?.name ?? slug}
-      logo={logo === undefined ? found?.logo : logo}
+      logoUrl={logoUrl === undefined ? found?.logoUrl : logoUrl}
       size={size}
     />
   );
@@ -159,11 +112,11 @@ export let ProviderLogo = ({
   provider: GatewayLogoEntity;
   size?: GatewayLogoSize;
 }) => {
-  let { slug, name, logo } = toEntity(provider);
+  let { slug, name, logoUrl } = toEntity(provider);
   let isMetorial = slug == 'metorial';
   let instance = useCurrentInstance();
   let providers = useAiGatewayProviders(
-    logo === undefined && !isMetorial ? instance.data?.id : null
+    logoUrl === undefined && !isMetorial ? instance.data?.id : null
   );
 
   if (isMetorial) return <MetorialLogoTile size={size} />;
@@ -172,9 +125,8 @@ export let ProviderLogo = ({
 
   return (
     <EntityLogo
-      slug={slug}
       name={name ?? found?.name ?? slug}
-      logo={logo === undefined ? found?.logo : logo}
+      logoUrl={logoUrl === undefined ? found?.logoUrl : logoUrl}
       size={size}
     />
   );

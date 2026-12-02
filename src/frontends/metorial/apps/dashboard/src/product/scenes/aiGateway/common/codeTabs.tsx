@@ -130,7 +130,7 @@ completion = client.chat.completions.create(
 let Frame = styled.div`
   border: 1px solid ${theme.colors.gray400};
   border-radius: 10px;
-  background: ${theme.colors.gray100};
+  background: ${theme.colors.background};
   overflow: hidden;
   min-width: 0;
 `;

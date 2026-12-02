@@ -1,14 +1,13 @@
 import { theme } from '@metorial/ui';
-import React from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { useInstanceContext } from '../../../lib/dataList';
 import { modelHref, virtualModelHref } from './links';
 import {
   LabLogo,
+  VirtualModelIcon,
   type GatewayLogoEntity,
-  type GatewayLogoSize,
-  VirtualModelIcon
+  type GatewayLogoSize
 } from './logos';
 
 let Chip = styled.span`

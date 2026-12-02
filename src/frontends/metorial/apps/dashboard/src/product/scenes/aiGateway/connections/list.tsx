@@ -1,14 +1,11 @@
 import { renderWithLoader } from '@metorial/data-hooks';
 import { useAiGatewayProviders } from '@metorial/state';
-import { Badge, Button, confirm, Switch, Text, theme, Tooltip } from '@metorial/ui';
-import { Box, Table } from '@metorial/ui-product';
-import { RiAddLine } from '@remixicon/react';
+import { Badge, Button, confirm, Switch, Text, theme } from '@metorial/ui';
+import { Box } from '@metorial/ui-product';
 import React from 'react';
 import styled from 'styled-components';
-import { formatRelativeTime } from '../../../lib/formatDate';
 import { useGatewayAccess } from '../common/access';
 import { formatCount, formatUsd } from '../common/format';
-import { useGatewayLinks } from '../common/links';
 import { MetorialLogoTile, ProviderLogo } from '../common/logos';
 import {
   isConnectableProvider,
@@ -17,9 +14,8 @@ import {
 } from '../catalog/model';
 import { recentDays } from '../catalog/range';
 import { sortConnectionsByPriority, type GatewayConnection } from '../models/offeringStatus';
-import { useAddConnection } from './createDialog';
 import { useAllProviderConnections, useRecentUsageBy, type UsageRow } from './data';
-import { ConnectionEnabledSwitch } from './enabledSwitch';
+import { showProviderKeyPanel } from './providerKeyPanel';
 import { ConnectionStatusBadge } from './shared';
 
 let recentLabel = `${recentDays}d`;
@@ -55,56 +51,46 @@ let Stat = styled.div`
   gap: 2px;
 `;
 
-let Grid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px;
-`;
-
-let ProviderCard = styled.div`
+let List = styled.div`
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
+  flex-direction: column;
   border: 1px solid ${theme.colors.gray400};
   border-radius: 8px;
   background: ${theme.colors.background};
-  min-width: 0;
+  overflow: hidden;
 `;
 
-let CardText = styled.div`
+let Row = styled.div`
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 22px;
+  cursor: pointer;
+
+  &:not(:last-child) {
+    border-bottom: 1px solid ${theme.colors.gray300};
+  }
+
+  &:hover {
+    background: ${theme.colors.gray100};
+  }
+`;
+
+let RowName = styled.div`
   flex: 1;
   min-width: 0;
 `;
 
-let ConnectionName = styled.div`
+let RowMeta = styled.div`
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  align-items: center;
+  gap: 12px;
 `;
 
 let Mono = styled.span`
   font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, monospace;
   font-size: 12px;
   color: ${theme.colors.gray700};
-`;
-
-let StatusCell = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  max-width: 260px;
-`;
-
-let SectionTitle = styled.h2`
-  margin: 0 0 10px;
-  font-size: 14px;
-  font-weight: 600;
-  color: ${theme.colors.gray900};
 `;
 
 let MetorialCard = ({ stats }: { stats: UsageRow | undefined }) => {
@@ -183,154 +169,54 @@ let MetorialCard = ({ stats }: { stats: UsageRow | undefined }) => {
   );
 };
 
-let ConnectionStatus = ({ connection }: { connection: GatewayConnection }) => (
-  <StatusCell>
-    <ConnectionStatusBadge connection={connection} />
-    {connection.status == 'invalid' && connection.lastCheck?.message && (
-      <Text size="1" color="red700" truncate>
-        {connection.lastCheck.message}
-      </Text>
-    )}
-  </StatusCell>
-);
-
-let ProviderGroup = ({
+let ProviderRow = ({
   provider,
-  connections,
-  stats
+  connections
 }: {
-  provider: Pick<GatewayProvider, 'slug' | 'name' | 'logo'>;
+  provider: Pick<GatewayProvider, 'slug' | 'name' | 'logoUrl'>;
   connections: GatewayConnection[];
-  stats: Map<string, UsageRow>;
 }) => {
   let access = useGatewayAccess();
-  let links = useGatewayLinks();
-  let addConnection = useAddConnection();
   let sorted = sortConnectionsByPriority(connections);
+  let connected = sorted.length > 0;
+
+  let open = () => {
+    if (!access.instanceId) return;
+    showProviderKeyPanel({ instanceId: access.instanceId, provider });
+  };
 
   return (
-    <Box
-      title={
-        <BoxTitle>
-          <ProviderLogo provider={provider} size={28} />
+    <Row onClick={open}>
+      <ProviderLogo provider={provider} size={36} />
+      <RowName>
+        <Text size="3" weight="strong" truncate>
           {provider.name}
-          <Text as="span" size="1" color="gray600">
-            {connections.length} {connections.length == 1 ? 'connection' : 'connections'}
-          </Text>
-        </BoxTitle>
-      }
-      description={
-        connections.length > 1
-          ? 'Keys are tried by priority, then round-robin on ties.'
-          : undefined
-      }
-      rightActions={
-        access.canWrite ? (
-          <Button
-            size="1"
-            variant="outline"
-            iconLeft={<RiAddLine />}
-            onClick={() => addConnection(provider)}
-          >
-            Add Key
-          </Button>
-        ) : undefined
-      }
-      noPadding
-    >
-      <Table
-        headers={[
-          'Connection',
-          'Status',
-          'Key',
-          'Priority',
-          'Models',
-          `Requests · ${recentLabel}`,
-          `Spend · ${recentLabel}`,
-          'Last Checked',
-          'Enabled'
-        ]}
-        data={sorted.map(connection => {
-          let usage = stats.get(connection.id);
+        </Text>
+      </RowName>
 
-          return {
-            href: links.connectionHref(connection.id),
-            data: [
-              <ConnectionName key="name">
-                <Text size="2" weight="strong">
-                  {connection.name}
-                </Text>
-                {connection.features.zdr && (
-                  <span>
-                    <Badge color="green" size="1">
-                      ZDR
-                    </Badge>
-                  </span>
-                )}
-              </ConnectionName>,
-              <ConnectionStatus key="status" connection={connection} />,
-              <Mono key="key">{connection.credentialHint ?? '—'}</Mono>,
-              connection.priority,
-              formatCount(connection.modelCount),
-              formatCount(usage?.requests ?? 0),
-              formatUsd(usage?.costUsd ?? 0),
-              connection.lastCheck ? (
-                <Tooltip
-                  key="checked"
-                  content={connection.lastCheck.checkedAt.toLocaleString()}
-                >
-                  <span>{formatRelativeTime(connection.lastCheck.checkedAt)}</span>
-                </Tooltip>
-              ) : (
-                'Never'
-              ),
-              access.instanceId ? (
-                <ConnectionEnabledSwitch
-                  key="enabled"
-                  instanceId={access.instanceId}
-                  connection={connection}
-                  disabled={!access.canWrite}
-                />
-              ) : null
-            ]
-          };
-        })}
-      />
-    </Box>
-  );
-};
+      {connected && (
+        <RowMeta>
+          {sorted.length > 1 && (
+            <Text size="1" color="gray600">
+              {sorted.length} keys
+            </Text>
+          )}
+          <Mono>{sorted[0]!.credentialHint ?? ''}</Mono>
+          <ConnectionStatusBadge connection={sorted[0]!} />
+        </RowMeta>
+      )}
 
-let UnconnectedProviders = ({ providers }: { providers: GatewayProvider[] }) => {
-  let access = useGatewayAccess();
-  let addConnection = useAddConnection();
-
-  if (!providers.length) return null;
-
-  return (
-    <div>
-      <SectionTitle>Connect a Provider</SectionTitle>
-      <Grid>
-        {providers.map(provider => (
-          <ProviderCard key={provider.id}>
-            <ProviderLogo provider={provider} size={28} />
-            <CardText>
-              <Text size="2" weight="strong" truncate>
-                {provider.name}
-              </Text>
-              <Text size="1" color="gray600">
-                {provider.modelCount} {provider.modelCount == 1 ? 'model' : 'models'}
-                {provider.features.zdr ? ' · ZDR' : ''}
-              </Text>
-            </CardText>
-            {access.canWrite && (
-              <Button size="1" variant="outline" onClick={() => addConnection(provider)}>
-                Connect
-              </Button>
-            )}
-          </ProviderCard>
-        ))}
-      </Grid>
-    </div>
+      <Button
+        size="2"
+        variant="outline"
+        onClick={event => {
+          event.stopPropagation();
+          open();
+        }}
+      >
+        {connected ? (access.canWrite ? 'Edit' : 'View') : 'Add Key'}
+      </Button>
+    </Row>
   );
 };
 
@@ -352,35 +238,36 @@ export let ProviderConnectionsOverview = () => {
       providers.data.items.map(provider => [provider.slug, provider])
     );
 
-    let connected = [...byProvider.entries()]
-      .map(([slug, list]) => ({
-        provider: providerInfo.get(slug) ?? {
+    let rows = new Map<string, Pick<GatewayProvider, 'slug' | 'name' | 'logoUrl'>>();
+    for (let provider of providers.data.items) {
+      if (isConnectableProvider(provider) || byProvider.has(provider.slug)) {
+        rows.set(provider.slug, provider);
+      }
+    }
+    for (let [slug, list] of byProvider) {
+      if (!rows.has(slug)) {
+        rows.set(
           slug,
-          name: list[0]!.provider.name,
-          logo: null
-        },
-        connections: list
-      }))
-      .sort((a, b) => a.provider.name.localeCompare(b.provider.name));
+          providerInfo.get(slug) ?? { slug, name: list[0]!.provider.name, logoUrl: null }
+        );
+      }
+    }
 
-    let unconnected = providers.data.items
-      .filter(provider => isConnectableProvider(provider) && !byProvider.has(provider.slug))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    let sortedRows = [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
 
     return (
       <Stack>
         <MetorialCard stats={usage.rows.get(metorialProviderSlug)} />
 
-        {connected.map(group => (
-          <ProviderGroup
-            key={group.provider.slug}
-            provider={group.provider}
-            connections={group.connections}
-            stats={usage.rows}
-          />
-        ))}
-
-        <UnconnectedProviders providers={unconnected} />
+        <List>
+          {sortedRows.map(provider => (
+            <ProviderRow
+              key={provider.slug}
+              provider={provider}
+              connections={byProvider.get(provider.slug) ?? []}
+            />
+          ))}
+        </List>
       </Stack>
     );
   });

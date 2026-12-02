@@ -109,7 +109,7 @@ let CredentialsStep = ({
   onCreated
 }: {
   instanceId: string;
-  provider: Pick<GatewayProvider, 'slug' | 'name' | 'logo'>;
+  provider: Pick<GatewayProvider, 'slug' | 'name' | 'logoUrl'>;
   onBack?: () => void;
   onCreated: (connection: CreatedConnection) => void;
 }) => {
@@ -175,7 +175,7 @@ let CreateConnectionDialog = ({
   onCreated
 }: {
   instanceId: string;
-  provider?: Pick<GatewayProvider, 'slug' | 'name' | 'logo'>;
+  provider?: Pick<GatewayProvider, 'slug' | 'name' | 'logoUrl'>;
   onCreated: (connection: CreatedConnection) => void;
 }) => {
   let [provider, setProvider] = useState(initialProvider ?? null);
@@ -205,7 +205,7 @@ let CreateConnectionDialog = ({
 
 export let showCreateConnectionDialog = (opts: {
   instanceId: string;
-  provider?: Pick<GatewayProvider, 'slug' | 'name' | 'logo'>;
+  provider?: Pick<GatewayProvider, 'slug' | 'name' | 'logoUrl'>;
   onCreated?: (connection: CreatedConnection) => void;
 }) =>
   showModal(({ dialogProps, close }) => (
@@ -227,7 +227,7 @@ export let useAddConnection = () => {
   let navigate = useNavigate();
 
   return useCallback(
-    (provider?: Pick<GatewayProvider, 'slug' | 'name' | 'logo'>) => {
+    (provider?: Pick<GatewayProvider, 'slug' | 'name' | 'logoUrl'>) => {
       if (!access.instanceId) return;
 
       showCreateConnectionDialog({
