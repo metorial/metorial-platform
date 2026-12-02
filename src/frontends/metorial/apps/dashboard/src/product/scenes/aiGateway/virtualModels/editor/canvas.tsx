@@ -216,6 +216,7 @@ let Canvas = ({
       draft.decision = { model: 'clef-flash' };
     });
     onSelect(graphNodeIds.decision);
+    tidyUp();
   };
 
   let tidyUp = () => {

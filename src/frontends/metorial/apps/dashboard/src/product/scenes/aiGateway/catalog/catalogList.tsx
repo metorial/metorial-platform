@@ -20,7 +20,7 @@ import { getModelAvailability, type GatewayModel } from './model';
 
 type CatalogModel = GatewayModel;
 
-export type CatalogSort = 'name' | 'price' | 'context' | 'newest';
+export type CatalogSort = 'recommended' | 'name' | 'price' | 'context' | 'newest';
 
 type CatalogLab = { slug: string; name: string; logoUrl: string | null };
 
@@ -33,6 +33,7 @@ let sortQueries: Record<
   CatalogSort,
   Pick<DashboardInstanceAiGatewayModelsListQuery, 'orderBy' | 'order'>
 > = {
+  recommended: { orderBy: 'recommended', order: 'desc' },
   name: { orderBy: 'name', order: 'asc' },
   price: { orderBy: 'input_price', order: 'asc' },
   context: { orderBy: 'context', order: 'desc' },
@@ -40,9 +41,10 @@ let sortQueries: Record<
 };
 
 let toSortQuery = (sort: string | undefined) =>
-  sort && sort in sortQueries ? sortQueries[sort as CatalogSort] : sortQueries.name;
+  sort && sort in sortQueries ? sortQueries[sort as CatalogSort] : sortQueries.recommended;
 
 let sortItems: { id: CatalogSort; label: string }[] = [
+  { id: 'recommended', label: 'Recommended' },
   { id: 'name', label: 'Name' },
   { id: 'price', label: 'Price' },
   { id: 'context', label: 'Context' },
@@ -195,7 +197,7 @@ let ModelCatalogDataList = createDataList<CatalogProps>('ai-gateway-models')
     available: f.select('available', 'Availability', availabilityOptions)
   }))
   .search('Search models…')
-  .sort(sortItems, { default: 'name' })
+  .sort(sortItems, { default: 'recommended' })
   .paginated(({ ctx, filters, search, sort, limit }) =>
     useAiGatewayModels(ctx.instanceId, {
       ...toSortQuery(sort),

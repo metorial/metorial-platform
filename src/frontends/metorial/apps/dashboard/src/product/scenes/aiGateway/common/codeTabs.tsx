@@ -152,6 +152,33 @@ let Body = styled.div`
   overflow-x: auto;
 `;
 
+export let GatewayCodeLanguageToggle = ({
+  snippets,
+  languages = gatewayCodeLanguages,
+  value,
+  onChange
+}: {
+  snippets: Record<GatewayCodeLanguage, GatewaySnippet>;
+  languages?: GatewayCodeLanguage[];
+  value: GatewayCodeLanguage;
+  onChange: (value: GatewayCodeLanguage) => void;
+}) => (
+  <OptionToggle
+    size="1"
+    ariaLabel="Code language"
+    itemMinWidth={0}
+    items={languages.map(id => ({ id, label: snippets[id].label }))}
+    value={value}
+    onChange={next => onChange(next as GatewayCodeLanguage)}
+  />
+);
+
+export let GatewayCodeBody = ({ snippet }: { snippet: GatewaySnippet }) => (
+  <Body>
+    <CodeBlock code={snippet.code} language={snippet.language} variant="seamless" />
+  </Body>
+);
+
 export let GatewayCodeTabs = ({
   model,
   token,
@@ -188,24 +215,20 @@ export let GatewayCodeTabs = ({
   return (
     <Frame>
       <Header>
-        <OptionToggle
-          size="1"
-          ariaLabel="Code language"
-          itemMinWidth={0}
-          items={languages.map(id => ({ id, label: snippets[id].label }))}
+        <GatewayCodeLanguageToggle
+          snippets={snippets}
+          languages={languages}
           value={snippet.id}
           onChange={next => {
-            setInternal(next as GatewayCodeLanguage);
-            onChange?.(next as GatewayCodeLanguage);
+            setInternal(next);
+            onChange?.(next);
           }}
         />
 
         <InlineCopy value={snippet.code} tooltip="Copy Code" />
       </Header>
 
-      <Body>
-        <CodeBlock code={snippet.code} language={snippet.language} variant="seamless" />
-      </Body>
+      <GatewayCodeBody snippet={snippet} />
     </Frame>
   );
 };

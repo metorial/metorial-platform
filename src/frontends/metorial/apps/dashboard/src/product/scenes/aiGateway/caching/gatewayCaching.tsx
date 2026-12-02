@@ -16,7 +16,6 @@ import {
   Button,
   Callout,
   confirm,
-  Flex,
   OptionToggle,
   Select,
   Spacer,
@@ -27,7 +26,6 @@ import {
 } from '@metorial/ui';
 import { Box } from '@metorial/ui-product';
 import { RiArrowRightLine } from '@remixicon/react';
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { useGatewayAccess } from '../common/access';
@@ -35,10 +33,9 @@ import { useGatewayRange, useGatewayRangeParams } from '../common/filter/range';
 import { GatewayRangeToolbar } from '../common/filter/rangeToolbar';
 import { formatCount, formatDurationMs, formatPercent, formatUsd } from '../common/format';
 import { useGatewayLinks } from '../common/links';
-import { TokenPicker } from '../common/pickers';
 import { ControlWidth, SettingRow, SettingRows } from '../settings/settingRow';
 import type { GatewayConfig } from '../settings/settingsForm';
-import { UnsavedChangesBar } from '../settings/unsavedChangesBar';
+import { SaveChangesButton } from '../settings/saveChangesButton';
 import {
   type CacheScope,
   getCacheStats,
@@ -57,17 +54,6 @@ let Mono = styled.code`
   font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, monospace;
   font-size: 12px;
   color: ${theme.colors.gray900};
-`;
-
-let PurgeRow = styled.div`
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-
-  & > :first-child {
-    flex: 1;
-    max-width: 360px;
-  }
 `;
 
 let scopeItems: { id: CacheScope; label: string }[] = [
@@ -218,7 +204,7 @@ let ResponseCacheForm = ({
       >
         {zdrRequired ? (
           <>
-            <Callout color="yellow">
+            <Callout color="orange">
               Zero data retention is required for this instance, so responses can't be cached.
               Turn it off in Settings to use the response cache.
             </Callout>
@@ -284,11 +270,10 @@ let ResponseCacheForm = ({
       </Box>
 
       {canWrite ? (
-        <UnsavedChangesBar
+        <SaveChangesButton
           dirty={form.dirty}
           saving={update.isLoading}
           saved={update.isSuccess}
-          onDiscard={() => form.resetForm({ values: initialValues })}
           onSave={() => void form.submitForm()}
           error={<update.RenderError />}
         />
@@ -297,92 +282,39 @@ let ResponseCacheForm = ({
   );
 };
 
-let PurgeBox = ({ instanceId }: { instanceId: string }) => {
+export let PurgeCacheButton = () => {
+  let access = useGatewayAccess();
   let purge = usePurgeAiGatewayCache();
-  let [tokenId, setTokenId] = useState<string | null>(null);
-  let [tokenName, setTokenName] = useState<string | null>(null);
-  let [purging, setPurging] = useState<'instance' | 'token' | null>(null);
 
-  let run = async (target: 'instance' | 'token') => {
-    setPurging(target);
-    let [res] = await purge.mutate({
-      instanceId,
-      ...(target == 'token' && tokenId ? { tokenId } : {})
-    });
-    setPurging(null);
+  if (!access.canWrite || !access.instanceId) return null;
 
-    if (res) {
-      toast.success(
-        `Purged ${formatCount(res.purgedCount)} cached ${res.purgedCount == 1 ? 'response' : 'responses'}`
-      );
-    }
-  };
+  let instanceId = access.instanceId;
 
   return (
-    <Box
-      title="Purge"
-      description="Remove cached responses now. New requests are cached again while caching is on."
-    >
-      <Flex direction="column" gap={20}>
-        <PurgeRow>
-          <TokenPicker
-            instanceId={instanceId}
-            label="Purge a Token's Cache"
-            size="2"
-            value={tokenId}
-            onChange={(value, item) => {
-              setTokenId(value);
-              setTokenName(item?.label ?? null);
-            }}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="2"
-            disabled={!tokenId}
-            loading={purging == 'token'}
-            onClick={() =>
-              confirm({
-                title: 'Purge Token Cache',
-                description: `Remove every cached response stored by ${tokenName ?? 'this token'}?`,
-                confirmText: 'Purge',
-                onConfirm: () => void run('token')
-              })
-            }
-          >
-            Purge Token Cache
-          </Button>
-        </PurgeRow>
+    <Button
+      type="button"
+      size="2"
+      loading={purge.isLoading}
+      onClick={() =>
+        confirm({
+          title: 'Purge Instance Cache',
+          description:
+            'Remove every cached response on this instance? The next matching requests go to the provider again.',
+          confirmText: 'Purge Cache',
+          onConfirm: async () => {
+            let [res] = await purge.mutate({ instanceId });
 
-        <Flex align="center" justify="space-between" gap={16} wrap="wrap">
-          <Flex direction="column" gap={4}>
-            <Text size="2" weight="strong">
-              Purge Instance Cache
-            </Text>
-            <Text size="2" color="gray600">
-              Removes every cached response for every token on this instance.
-            </Text>
-          </Flex>
-          <Button
-            type="button"
-            color="red"
-            size="2"
-            loading={purging == 'instance'}
-            onClick={() =>
-              confirm({
-                title: 'Purge Instance Cache',
-                description:
-                  'Remove every cached response on this instance? The next matching requests go to the provider again.',
-                confirmText: 'Purge Cache',
-                onConfirm: () => void run('instance')
-              })
+            if (res) {
+              toast.success(
+                `Purged ${formatCount(res.purgedCount)} cached ${res.purgedCount == 1 ? 'response' : 'responses'}`
+              );
             }
-          >
-            Purge Instance Cache
-          </Button>
-        </Flex>
-      </Flex>
-    </Box>
+          }
+        })
+      }
+    >
+      Purge Cache
+    </Button>
   );
 };
 
@@ -410,8 +342,6 @@ export let GatewayCaching = () => {
         config={config.data}
         canWrite={access.canWrite}
       />
-
-      {access.canWrite ? <PurgeBox instanceId={access.instanceId!} /> : null}
     </Stack>
   ));
 };

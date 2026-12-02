@@ -17,7 +17,6 @@ export type GatewayQueryParams = Record<string, string | number | boolean | null
 
 export let gatewayPanelParams = {
   request: 'request',
-  token: 'token',
   createToken: 'create'
 } as const;
 
@@ -93,10 +92,11 @@ export let connectionHref = (
   ...subPages: string[]
 ) => Paths.instance.aiGateway.connection(...args(ctx), connectionId, ...subPages);
 
-export let tokenHref = (ctx: GatewayLinkContext, tokenId: string) =>
-  withGatewayQuery(Paths.instance.aiGateway.tokens(...args(ctx)), {
-    [gatewayPanelParams.token]: tokenId
-  });
+export let tokenHref = (
+  ctx: GatewayLinkContext,
+  tokenId: string | null | undefined,
+  ...subPages: string[]
+) => Paths.instance.aiGateway.token(...args(ctx), tokenId, ...subPages);
 
 export let createTokenHref = (ctx: GatewayLinkContext) =>
   withGatewayQuery(Paths.instance.aiGateway.tokens(...args(ctx)), {
@@ -122,7 +122,8 @@ export let useGatewayLinks = () => {
         virtualModelHref(ctx, idOrSlug, ...subPages),
       connectionHref: (connectionId: string | null | undefined, ...subPages: string[]) =>
         connectionHref(ctx, connectionId, ...subPages),
-      tokenHref: (tokenId: string) => tokenHref(ctx, tokenId),
+      tokenHref: (tokenId: string | null | undefined, ...subPages: string[]) =>
+        tokenHref(ctx, tokenId, ...subPages),
       createTokenHref: () => createTokenHref(ctx)
     };
   }, [organization, project, instance]);

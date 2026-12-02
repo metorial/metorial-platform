@@ -1,17 +1,15 @@
 import { renderWithLoader, useForm } from '@metorial/data-hooks';
-import { Paths } from '@metorial/frontend-config';
 import { useAiGatewayConfig } from '@metorial/state';
-import { Button, Callout, Flex, Text } from '@metorial/ui';
+import { Callout } from '@metorial/ui';
+import { PageHeader } from '@metorial/layout';
 import { Box } from '@metorial/ui-product';
-import { RiArrowRightLine } from '@remixicon/react';
 import { isEqual } from 'lodash';
-import { Link } from 'react-router-dom';
+import React from 'react';
 import styled from 'styled-components';
-import { useInstanceContext } from '../../../lib/dataList';
 import { useGatewayAccess } from '../common/access';
-import { UnsavedChangesBar } from '../settings/unsavedChangesBar';
 import type { GatewayConfig } from '../settings/settingsForm';
-import { GuardrailTester } from './guardrailTester';
+import { SaveChangesButton } from '../settings/saveChangesButton';
+import { GuardrailTesterButton } from './guardrailTester';
 import {
   draftToPolicy,
   getPolicyDraftErrors,
@@ -27,25 +25,13 @@ let Stack = styled.div`
   gap: 20px;
 `;
 
-let AppliesToBox = () => {
-  let { organization, project, instance } = useInstanceContext();
-
-  return (
-    <Box title="Applies To" description="Every token uses this policy unless it has its own.">
-      <Flex align="center" justify="space-between" gap={16} wrap="wrap">
-        <Text size="2" color="gray600">
-          To check only some tokens, turn every check off here and give those tokens a custom
-          policy from their token panel.
-        </Text>
-        <Link to={Paths.instance.aiGateway.tokens(organization, project, instance)}>
-          <Button type="button" variant="outline" size="2" iconRight={<RiArrowRightLine />}>
-            View Tokens
-          </Button>
-        </Link>
-      </Flex>
-    </Box>
-  );
-};
+let GuardrailsHeader = ({ actions }: { actions?: React.ReactNode }) => (
+  <PageHeader
+    title="Guardrails"
+    description="Check prompts for personal data, secrets and terms you never want sent to a model. Every gateway token uses this policy unless it has its own."
+    actions={actions}
+  />
+);
 
 let GuardrailsForm = ({
   instanceId,
@@ -74,32 +60,51 @@ let GuardrailsForm = ({
 
   return (
     <>
-      <Box
-        title="Policy"
-        description="Checks run on every prompt before it reaches the model. Responses can be checked too, but are only flagged."
-      >
-        <GuardrailPolicyEditor
-          value={form.values}
-          disabled={!canWrite}
-          onChange={values => form.setValues(values)}
-        />
-      </Box>
-
-      <GuardrailTester
-        instanceId={instanceId}
-        unsavedPolicy={draftPolicy}
-        hasUnsavedChanges={dirty}
-        hasSavedPolicy={!!savedPolicy}
+      <GuardrailsHeader
+        actions={
+          <GuardrailTesterButton
+            instanceId={instanceId}
+            policy={draftPolicy}
+            description={
+              dirty
+                ? 'Matches highlight as you type, using the policy with your unsaved changes. Nothing is sent to a model or logged.'
+                : 'Matches highlight as you type. Nothing is sent to a model or logged.'
+            }
+          />
+        }
       />
 
+      <Stack>
+        {!canWrite ? (
+          <Callout color="gray">
+            You can view the policy, but changing it needs write access to the AI gateway.
+          </Callout>
+        ) : null}
+
+        <RecentGuardrailMatches instanceId={instanceId} />
+
+        <Box
+          title="Policy"
+          description="Applies to every token that doesn't have its own policy."
+          noPadding
+        >
+          <GuardrailPolicyEditor
+            value={form.values}
+            disabled={!canWrite}
+            bordered={false}
+            onChange={values => form.setValues(values)}
+          />
+        </Box>
+      </Stack>
+
       {canWrite ? (
-        <UnsavedChangesBar
+        <SaveChangesButton
           dirty={dirty}
           canSave={!errors.length}
           saving={update.isLoading}
           saved={update.isSuccess}
-          message={errors.length ? errors[0] : undefined}
-          onDiscard={() => form.resetForm({ values: initialValues })}
+          hint={errors[0]}
+          label="Save Policy"
           onSave={() => void form.submitForm()}
           error={<update.RenderError />}
         />
@@ -111,23 +116,20 @@ let GuardrailsForm = ({
 export let GatewayGuardrails = () => {
   let access = useGatewayAccess();
 
-  return renderWithLoader({ config: access.config })(({ config }) => (
-    <Stack>
-      {!access.canWrite ? (
-        <Callout color="gray">
-          You can view the policy, but changing it needs write access to the AI gateway.
-        </Callout>
-      ) : null}
+  if (!access.config.data || !access.instanceId) {
+    return (
+      <>
+        <GuardrailsHeader />
+        {renderWithLoader({ config: access.config })(() => null)}
+      </>
+    );
+  }
 
-      <RecentGuardrailMatches instanceId={access.instanceId!} />
-
-      <GuardrailsForm
-        instanceId={access.instanceId!}
-        config={config.data}
-        canWrite={access.canWrite}
-      />
-
-      <AppliesToBox />
-    </Stack>
-  ));
+  return (
+    <GuardrailsForm
+      instanceId={access.instanceId}
+      config={access.config.data}
+      canWrite={access.canWrite}
+    />
+  );
 };

@@ -1,329 +1,643 @@
 import {
   Badge,
-  Checkbox,
+  Button,
   Error,
-  Flex,
-  Input,
+  getControlSize,
   OptionToggle,
   Switch,
   Text,
   theme
 } from '@metorial/ui';
-import React from 'react';
+import {
+  RiArrowDownSLine,
+  RiArrowRightSLine,
+  RiCheckLine,
+  RiCloseLine
+} from '@remixicon/react';
+import React, { useState } from 'react';
 import styled from 'styled-components';
 import {
   guardrailActionColors,
   guardrailActionDescriptions,
-  guardrailActionLabels
+  guardrailActionLabels,
+  guardrailChecks,
+  secretFormats
 } from './labels';
 import {
-  getBlockedTermsErrors,
-  getBlockedTermsStats,
-  type GuardrailInputAction,
+  addBlockedTerms,
+  checkActions,
+  type GuardrailCheckAction,
+  type GuardrailCheckId,
   type GuardrailPolicyDraft,
+  isCheckDifferent,
   maxBlockedTerms,
+  maxTermLength,
+  minTermLength,
   piiTypes
 } from './policy';
 
-let Cards = styled.div`
+let columns = 'minmax(0, 1fr) auto 140px';
+
+export let actionDotColors: Record<GuardrailCheckAction, string> = {
+  off: theme.colors.gray550,
+  flag: theme.colors.orange900,
+  redact: theme.colors.blue900,
+  block: theme.colors.red900
+};
+
+let Wrapper = styled.div<{ $bordered: boolean }>`
   display: flex;
   flex-direction: column;
-  gap: 12px;
-`;
-
-let Card = styled.div<{ $enabled: boolean }>`
-  border: 1px solid ${theme.colors.gray400};
+  border: ${p => (p.$bordered ? `1px solid ${theme.colors.gray400}` : 'none')};
   border-radius: 10px;
-  background: ${p => (p.$enabled ? theme.colors.background : theme.colors.gray100)};
+  overflow: hidden;
+  container-type: inline-size;
 `;
 
-let CardHeader = styled.div`
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 16px;
+let Dot = styled.span<{ $color: string }>`
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: ${p => p.$color};
 `;
 
-let CardBody = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 14px 16px 16px;
-  border-top: 1px solid ${theme.colors.gray300};
-`;
-
-let Field = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-`;
-
-let TypeGrid = styled.div`
+let Head = styled.div`
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 16px;
+  grid-template-columns: ${columns};
+  gap: 24px;
+  padding: 8px 16px;
+  background: ${theme.colors.gray100};
+  border-bottom: 1px solid ${theme.colors.gray300};
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: ${theme.colors.gray650};
 
-  @media (max-width: 640px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  @container (max-width: 720px) {
+    display: none;
   }
 `;
 
-let Counter = styled.div<{ $over: boolean }>`
-  font-size: 12px;
-  color: ${p => (p.$over ? theme.colors.red900 : theme.colors.gray600)};
+let Row = styled.div`
+  & + & {
+    border-top: 1px solid ${theme.colors.gray300};
+  }
 `;
 
-let allActions: GuardrailInputAction[] = ['block', 'redact', 'flag'];
+let RowMain = styled.div`
+  display: grid;
+  grid-template-columns: ${columns};
+  gap: 24px;
+  align-items: center;
+  padding: 14px 16px;
 
-let ActionBadge = ({ action }: { action: GuardrailInputAction }) => (
-  <Badge color={guardrailActionColors[action]} size="1">
-    {guardrailActionLabels[action]}
-  </Badge>
-);
+  @container (max-width: 720px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+`;
 
-let ActionField = ({
+let CheckInfo = styled.div`
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+`;
+
+let CheckText = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+`;
+
+let ToggleButton = styled.span`
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: ${getControlSize('1').height};
+`;
+
+let TitleLine = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: ${getControlSize('1').height};
+`;
+
+let ToggleSpacer = styled.span`
+  flex-shrink: 0;
+  width: ${getControlSize('1').height};
+`;
+
+let Details = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 16px 16px 50px;
+
+  @container (max-width: 720px) {
+    padding-left: 16px;
+  }
+`;
+
+let DetailHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+`;
+
+let Chips = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+`;
+
+let CheckSlot = styled.span<{ $on: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  width: ${p => (p.$on ? '14px' : '0')};
+  margin-right: ${p => (p.$on ? '6px' : '0')};
+  opacity: ${p => (p.$on ? 1 : 0)};
+  transition:
+    width 0.2s ease,
+    margin-right 0.2s ease,
+    opacity 0.2s ease;
+
+  svg {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+let TypeChip = styled.button<{ $on: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  height: ${getControlSize('1').height};
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid ${p => (p.$on ? theme.colors.gray900 : theme.colors.gray450)};
+  background: ${p => (p.$on ? theme.colors.gray900 : theme.colors.background)};
+  color: ${p => (p.$on ? theme.colors.gray100 : theme.colors.gray700)};
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.blue900};
+    outline-offset: 2px;
+  }
+`;
+
+let StaticChip = styled.span`
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: ${theme.colors.gray200};
+  font-size: 12px;
+  color: ${theme.colors.gray800};
+`;
+
+let TermsLabel = styled.label`
+  font-size: 14px;
+  font-weight: 500;
+  color: ${theme.colors.gray900};
+`;
+
+let TermsField = styled.div<{ $disabled?: boolean }>`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid ${theme.colors.gray450};
+  border-radius: ${getControlSize('3').borderRadius};
+  background: ${p => (p.$disabled ? theme.colors.gray100 : theme.colors.background)};
+
+  &:focus-within {
+    border-color: ${theme.colors.gray700};
+  }
+`;
+
+let TermChip = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 2px 2px 8px;
+  border: 1px solid ${theme.colors.gray400};
+  border-radius: 6px;
+  background: ${theme.colors.gray200};
+  font-size: 13px;
+`;
+
+let TermRemove = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: ${theme.colors.gray700};
+  cursor: pointer;
+
+  &:hover {
+    background: ${theme.colors.gray350};
+  }
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+`;
+
+let TermInput = styled.input`
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 6px 4px;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+`;
+
+let toggleItems = (id: GuardrailCheckId) =>
+  (['off', 'flag', 'redact', 'block'] as GuardrailCheckAction[]).map(action => {
+    let allowed = checkActions[id].includes(action);
+
+    return {
+      id: action,
+      label: guardrailActionLabels[action],
+      iconLeft: <Dot $color={actionDotColors[action]} />,
+      disabled: !allowed,
+      tooltip: allowed
+        ? guardrailActionDescriptions[action]
+        : 'Custom terms can be flagged or blocked, not redacted.'
+    };
+  });
+
+let ActionBadge = ({ action }: { action: GuardrailCheckAction }) =>
+  action == 'off' ? (
+    <Badge color="gray" size="1">
+      Off
+    </Badge>
+  ) : (
+    <Badge color={guardrailActionColors[action]} size="1">
+      {guardrailActionLabels[action]}
+    </Badge>
+  );
+
+let PiiTypes = ({
   value,
-  actions,
   disabled,
   onChange
 }: {
-  value: GuardrailInputAction;
-  actions: GuardrailInputAction[];
+  value: GuardrailPolicyDraft['pii']['types'];
   disabled?: boolean;
-  onChange: (value: GuardrailInputAction) => void;
+  onChange: (types: GuardrailPolicyDraft['pii']['types']) => void;
 }) => (
-  <Field>
-    <Text size="2" weight="strong">
-      On Prompts
+  <>
+    {!value.length && (
+      <Text size="1" color="red900">
+        Pick at least one type
+      </Text>
+    )}
+    <Chips>
+      {piiTypes.map(type => {
+        let on = value.includes(type.id);
+
+        return (
+          <TypeChip
+            key={type.id}
+            type="button"
+            $on={on}
+            aria-pressed={on}
+            disabled={disabled}
+            onClick={() =>
+              onChange(on ? value.filter(item => item != type.id) : [...value, type.id])
+            }
+          >
+            <CheckSlot $on={on}>
+              <RiCheckLine aria-hidden />
+            </CheckSlot>
+            {type.label}
+          </TypeChip>
+        );
+      })}
+    </Chips>
+  </>
+);
+
+let SecretFormats = () => (
+  <>
+    <Text size="2" weight="medium">
+      Recognized Formats
     </Text>
-    <div>
-      <OptionToggle
-        ariaLabel="Action on prompts"
-        size="2"
-        items={actions.map(id => ({ id, label: guardrailActionLabels[id] }))}
-        value={value}
-        disabled={disabled}
-        onChange={next => onChange(next as GuardrailInputAction)}
-      />
-    </div>
-    <Text size="1" color="gray600">
-      {guardrailActionDescriptions[value]}
-    </Text>
-  </Field>
+    <Chips>
+      {secretFormats.map(format => (
+        <StaticChip key={format}>{format}</StaticChip>
+      ))}
+    </Chips>
+  </>
 );
 
-let OutputField = ({
-  checked,
-  disabled,
-  onChange
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-}) => (
-  <Checkbox
-    label="Flag Responses"
-    description="Also check model responses and record matches on the log. Responses are never changed."
-    checked={checked}
-    disabled={disabled}
-    onCheckedChange={onChange}
-  />
-);
-
-let CheckCard = ({
-  title,
-  description,
-  enabled,
-  action,
-  disabled,
-  onEnabledChange,
-  children
-}: {
-  title: string;
-  description: string;
-  enabled: boolean;
-  action: GuardrailInputAction;
-  disabled?: boolean;
-  onEnabledChange: (enabled: boolean) => void;
-  children: React.ReactNode;
-}) => (
-  <Card $enabled={enabled}>
-    <CardHeader>
-      <Switch
-        label={title}
-        description={description}
-        checked={enabled}
-        disabled={disabled}
-        onCheckedChange={onEnabledChange}
-      />
-      {enabled ? <ActionBadge action={action} /> : null}
-    </CardHeader>
-
-    {enabled ? <CardBody>{children}</CardBody> : null}
-  </Card>
-);
-
-let BlockedTermsField = ({
+let CustomTerms = ({
   value,
   disabled,
   onChange
 }: {
-  value: string;
+  value: string[];
   disabled?: boolean;
-  onChange: (value: string) => void;
+  onChange: (terms: string[]) => void;
 }) => {
-  let stats = getBlockedTermsStats(value);
-  let errors = getBlockedTermsErrors(value);
+  let [draft, setDraft] = useState('');
+  let [rejected, setRejected] = useState<string[]>([]);
+
+  let add = (input: string) => {
+    let result = addBlockedTerms(value, input);
+    setRejected(result.rejected);
+    if (result.terms.length != value.length) onChange(result.terms);
+    setDraft('');
+  };
 
   return (
-    <Field>
-      <Input
-        as="textarea"
-        label="Terms"
-        description="One per line, matched case-insensitively as whole words. 2–100 characters each."
-        minRows={5}
-        maxRows={14}
-        value={value}
-        disabled={disabled}
-        error={errors.length > 0 && stats.count > 0}
-        onChange={event => onChange(event.target.value)}
-      />
+    <>
+      <DetailHeader>
+        <TermsLabel htmlFor="guardrail-term-input">Terms</TermsLabel>
+        <Text size="1" color={value.length > maxBlockedTerms ? 'red900' : 'gray600'}>
+          {value.length} of {maxBlockedTerms} · whole words, any case
+        </Text>
+      </DetailHeader>
 
-      <Flex justify="space-between" gap={12}>
-        <div>
-          {errors.map(error => (
-            <Error key={error} size={12}>
-              {error}
-            </Error>
-          ))}
-        </div>
-        <Counter $over={stats.count > maxBlockedTerms}>
-          {stats.count} / {maxBlockedTerms} terms · {(stats.bytes / 1024).toFixed(1)} KB
-        </Counter>
-      </Flex>
-    </Field>
+      <TermsField $disabled={disabled}>
+        {value.map(term => (
+          <TermChip key={term}>
+            {term}
+            {!disabled && (
+              <TermRemove
+                type="button"
+                aria-label={`Remove ${term}`}
+                title={`Remove ${term}`}
+                onClick={() => onChange(value.filter(item => item != term))}
+              >
+                <RiCloseLine aria-hidden />
+              </TermRemove>
+            )}
+          </TermChip>
+        ))}
+        {!disabled && (
+          <TermInput
+            id="guardrail-term-input"
+            value={draft}
+            placeholder={
+              value.length ? 'Add another term' : 'Add a term and press Enter, or paste a list'
+            }
+            onChange={event => {
+              let next = event.target.value;
+              if (next.includes(',')) add(next);
+              else setDraft(next);
+            }}
+            onPaste={event => {
+              let text = event.clipboardData.getData('text');
+              if (!/[\n,]/.test(text)) return;
+
+              event.preventDefault();
+              add(draft + text);
+            }}
+            onKeyDown={event => {
+              if (event.key == 'Enter') {
+                event.preventDefault();
+                add(draft);
+              }
+              if (event.key == 'Backspace' && !draft && value.length) {
+                onChange(value.slice(0, -1));
+              }
+            }}
+            onBlur={() => draft.trim() && add(draft)}
+          />
+        )}
+      </TermsField>
+
+      {rejected.length > 0 && (
+        <Error size={12}>
+          Terms need {minTermLength}–{maxTermLength} characters. Not added:{' '}
+          {rejected.slice(0, 5).join(', ')}
+          {rejected.length > 5 ? ` and ${rejected.length - 5} more` : ''}.
+        </Error>
+      )}
+    </>
+  );
+};
+
+let CheckRow = ({
+  id,
+  draft,
+  compareTo,
+  disabled,
+  readOnly,
+  open,
+  onToggleOpen,
+  onChange,
+  details
+}: {
+  id: GuardrailCheckId;
+  draft: GuardrailPolicyDraft;
+  compareTo?: GuardrailPolicyDraft;
+  disabled?: boolean;
+  readOnly?: boolean;
+  open: boolean;
+  onToggleOpen: () => void;
+  onChange: (patch: { action?: GuardrailCheckAction; flagOutput?: boolean }) => void;
+  details: React.ReactNode;
+}) => {
+  let check = draft[id];
+  let off = check.action == 'off';
+  let info = guardrailChecks[id];
+  let changed = compareTo ? isCheckDifferent(draft, compareTo, id) : false;
+
+  let hint = compareTo
+    ? `Instance: ${guardrailActionLabels[compareTo[id].action]}${
+        compareTo[id].action != 'off' && compareTo[id].flagOutput ? ', responses flagged' : ''
+      }`
+    : info.description;
+
+  return (
+    <Row>
+      <RowMain>
+        <CheckInfo>
+          {details ? (
+            <ToggleButton>
+              <Button
+                type="button"
+                variant="ghost"
+                size="1"
+                icon={open ? <RiArrowDownSLine /> : <RiArrowRightSLine />}
+                aria-label={`${open ? 'Hide' : 'Show'} ${info.title} details`}
+                title={`${open ? 'Hide' : 'Show'} details`}
+                aria-expanded={open}
+                onClick={onToggleOpen}
+              />
+            </ToggleButton>
+          ) : (
+            <ToggleSpacer />
+          )}
+          <CheckText>
+            <TitleLine>
+              <Text size="2" weight="strong">
+                {info.title}
+              </Text>
+              {changed && (
+                <Badge color="purple" size="1">
+                  Differs
+                </Badge>
+              )}
+            </TitleLine>
+            <Text size="1" color="gray600">
+              {hint}
+            </Text>
+          </CheckText>
+        </CheckInfo>
+
+        {readOnly ? (
+          <div>
+            <ActionBadge action={check.action} />
+          </div>
+        ) : (
+          <OptionToggle
+            ariaLabel={`${info.title} on prompts`}
+            size="2"
+            items={toggleItems(id)}
+            value={check.action}
+            disabled={disabled}
+            onChange={action => onChange({ action: action as GuardrailCheckAction })}
+          />
+        )}
+
+        {readOnly ? (
+          <Text size="2" color="gray600">
+            {off ? '—' : check.flagOutput ? 'Flagged' : 'Not checked'}
+          </Text>
+        ) : (
+          <Switch
+            label="Flag responses"
+            checked={!off && check.flagOutput}
+            disabled={disabled || off}
+            onCheckedChange={flagOutput => onChange({ flagOutput })}
+          />
+        )}
+      </RowMain>
+
+      {details && open && <Details>{details}</Details>}
+    </Row>
   );
 };
 
 export let GuardrailPolicyEditor = ({
   value,
   onChange,
-  disabled
+  disabled,
+  readOnly,
+  compareTo,
+  bordered = true
 }: {
   value: GuardrailPolicyDraft;
-  onChange: (value: GuardrailPolicyDraft) => void;
+  onChange?: (value: GuardrailPolicyDraft) => void;
   disabled?: boolean;
+  readOnly?: boolean;
+  compareTo?: GuardrailPolicyDraft;
+  bordered?: boolean;
 }) => {
-  let update = <K extends keyof GuardrailPolicyDraft>(
-    key: K,
-    patch: Partial<GuardrailPolicyDraft[K]>
-  ) => onChange({ ...value, [key]: { ...value[key], ...patch } });
+  let [open, setOpen] = useState<Record<GuardrailCheckId, boolean>>({
+    pii: false,
+    secrets: false,
+    blockedTerms: value.blockedTerms.action != 'off'
+  });
 
-  let togglePiiType = (type: (typeof piiTypes)[number]['id'], checked: boolean) =>
-    update('pii', {
-      types: checked
-        ? [...new Set([...value.pii.types, type])]
-        : value.pii.types.filter(item => item != type)
-    });
+  let update =
+    <K extends GuardrailCheckId>(key: K) =>
+    (patch: Partial<GuardrailPolicyDraft[K]>) => {
+      if (
+        patch.action &&
+        patch.action != 'off' &&
+        value[key].action == 'off' &&
+        key != 'secrets'
+      ) {
+        setOpen(current => ({ ...current, [key]: true }));
+      }
+      onChange?.({ ...value, [key]: { ...value[key], ...patch } });
+    };
+
+  let editable = !disabled && !readOnly;
+
+  let rowProps = (id: GuardrailCheckId) => ({
+    id,
+    draft: value,
+    compareTo,
+    disabled,
+    readOnly,
+    open: open[id],
+    onToggleOpen: () => setOpen(current => ({ ...current, [id]: !current[id] }))
+  });
 
   return (
-    <Cards>
-      <CheckCard
-        title="Personal Data"
-        description="Email addresses, phone numbers, credit cards, IBANs, US social security numbers and IP addresses."
-        enabled={value.pii.enabled}
-        action={value.pii.input}
-        disabled={disabled}
-        onEnabledChange={enabled => update('pii', { enabled })}
-      >
-        <ActionField
-          value={value.pii.input}
-          actions={allActions}
-          disabled={disabled}
-          onChange={input => update('pii', { input })}
-        />
+    <Wrapper $bordered={bordered}>
+      <Head>
+        <span>Check</span>
+        <span>On Prompts</span>
+        <span>On Responses</span>
+      </Head>
 
-        <Field>
-          <Text size="2" weight="strong">
-            Types
-          </Text>
-          <Text size="1" color="gray600">
-            {value.pii.types.length
-              ? `${value.pii.types.length} of ${piiTypes.length} types are checked.`
-              : 'None selected, so every type is checked.'}
-          </Text>
-          <TypeGrid>
-            {piiTypes.map(type => (
-              <Checkbox
-                key={type.id}
-                label={type.label}
-                checked={value.pii.types.includes(type.id)}
-                disabled={disabled}
-                onCheckedChange={checked => togglePiiType(type.id, checked)}
-              />
-            ))}
-          </TypeGrid>
-        </Field>
+      <CheckRow
+        {...rowProps('pii')}
+        onChange={update('pii')}
+        details={
+          <PiiTypes
+            value={value.pii.types}
+            disabled={!editable}
+            onChange={types => update('pii')({ types })}
+          />
+        }
+      />
 
-        <OutputField
-          checked={value.pii.flagOutput}
-          disabled={disabled}
-          onChange={flagOutput => update('pii', { flagOutput })}
-        />
-      </CheckCard>
+      <CheckRow
+        {...rowProps('secrets')}
+        onChange={update('secrets')}
+        details={<SecretFormats />}
+      />
 
-      <CheckCard
-        title="Secrets"
-        description="API keys in known formats (AWS, GitHub, OpenAI, Anthropic, Stripe, Slack, Google, Metorial), private keys and JWTs."
-        enabled={value.secrets.enabled}
-        action={value.secrets.input}
-        disabled={disabled}
-        onEnabledChange={enabled => update('secrets', { enabled })}
-      >
-        <ActionField
-          value={value.secrets.input}
-          actions={allActions}
-          disabled={disabled}
-          onChange={input => update('secrets', { input })}
-        />
-
-        <OutputField
-          checked={value.secrets.flagOutput}
-          disabled={disabled}
-          onChange={flagOutput => update('secrets', { flagOutput })}
-        />
-      </CheckCard>
-
-      <CheckCard
-        title="Blocked Terms"
-        description="Words or phrases you never want sent to a model."
-        enabled={value.blockedTerms.enabled}
-        action={value.blockedTerms.input}
-        disabled={disabled}
-        onEnabledChange={enabled => update('blockedTerms', { enabled })}
-      >
-        <ActionField
-          value={value.blockedTerms.input}
-          actions={['block', 'flag']}
-          disabled={disabled}
-          onChange={input =>
-            update('blockedTerms', { input: input == 'redact' ? 'block' : input })
-          }
-        />
-
-        <BlockedTermsField
-          value={value.blockedTerms.terms}
-          disabled={disabled}
-          onChange={terms => update('blockedTerms', { terms })}
-        />
-
-        <OutputField
-          checked={value.blockedTerms.flagOutput}
-          disabled={disabled}
-          onChange={flagOutput => update('blockedTerms', { flagOutput })}
-        />
-      </CheckCard>
-    </Cards>
+      <CheckRow
+        {...rowProps('blockedTerms')}
+        onChange={patch =>
+          update('blockedTerms')(patch as Partial<GuardrailPolicyDraft['blockedTerms']>)
+        }
+        details={
+          <CustomTerms
+            value={value.blockedTerms.terms}
+            disabled={!editable}
+            onChange={terms => update('blockedTerms')({ terms })}
+          />
+        }
+      />
+    </Wrapper>
   );
 };

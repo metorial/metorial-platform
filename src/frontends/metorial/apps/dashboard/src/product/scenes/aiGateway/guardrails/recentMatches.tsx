@@ -1,46 +1,95 @@
+import { type ChartColor, formatNumber } from '@metorial/chart';
 import {
   autoMetricsInterval,
   MetricTile,
   MetricTileGrid,
   type MetricsQuery
 } from '@metorial/metrics-page';
-import { useAiGatewayUsageBreakdown } from '@metorial/state';
-import { Box } from '@metorial/ui-product';
+import { useAiGatewayUsageBreakdown, useAiGatewayUsageTimeline } from '@metorial/state';
 import { formatCount } from '../common/format';
 import { useGatewayRange } from '../common/filter/range';
 import type { GatewayGuardrailAction } from '../common/filter/types';
 import { useGatewayLinks } from '../common/links';
-import { guardrailActionDescriptions, guardrailActionLabels } from './labels';
 
 let lastWeek: MetricsQuery = {
   range: { type: 'preset', preset: '7d' },
   interval: autoMetricsInterval
 };
 
+let actionStats: {
+  action: GatewayGuardrailAction;
+  title: string;
+  context: string;
+  color: ChartColor;
+}[] = [
+  {
+    action: 'block',
+    title: 'Blocked',
+    context: 'Last 7 days · rejected before the model',
+    color: 'red'
+  },
+  {
+    action: 'redact',
+    title: 'Redacted',
+    context: 'Last 7 days · sent with placeholders',
+    color: 'blue'
+  },
+  {
+    action: 'flag',
+    title: 'Flagged',
+    context: 'Last 7 days · sent unchanged',
+    color: 'orange'
+  }
+];
+
 let ActionTile = ({
   instanceId,
-  action,
+  stat,
   range
 }: {
   instanceId: string;
-  action: GatewayGuardrailAction;
-  range: { from: Date; to: Date };
+  stat: (typeof actionStats)[number];
+  range: ReturnType<typeof useGatewayRange>;
 }) => {
   let links = useGatewayLinks();
   let breakdown = useAiGatewayUsageBreakdown(instanceId, {
     from: range.from,
     to: range.to,
-    guardrailAction: action
+    guardrailAction: stat.action
+  });
+  let timeline = useAiGatewayUsageTimeline(instanceId, {
+    from: range.from,
+    to: range.to,
+    interval: range.interval,
+    guardrailAction: stat.action
   });
 
   return (
     <MetricTile
-      title={guardrailActionLabels[action]}
+      title={stat.title}
       value={breakdown.data ? formatCount(breakdown.data.total.requests) : undefined}
-      context={guardrailActionDescriptions[action]}
-      loading={!breakdown.data && !breakdown.error}
-      error={breakdown.error ? 'Could not load' : undefined}
-      href={links.requestsFor({ guardrailAction: action }, lastWeek)}
+      context={stat.context}
+      href={links.requestsFor({ guardrailAction: stat.action }, lastWeek)}
+      loading={breakdown.isLoading || timeline.isLoading}
+      error={breakdown.error || timeline.error ? 'Could not load activity' : undefined}
+      sparkline={{
+        series: [
+          {
+            id: stat.action,
+            name: stat.title,
+            color: stat.color,
+            entries: (timeline.data?.buckets ?? []).map(bucket => ({
+              key: bucket.start,
+              value: bucket.total.requests
+            }))
+          }
+        ],
+        valueFormatter: n => formatNumber(n),
+        yMin: 0,
+        xAxis: 'time',
+        domain: { from: range.from, to: range.to },
+        tooltip: true
+      }}
     />
   );
 };
@@ -49,15 +98,10 @@ export let RecentGuardrailMatches = ({ instanceId }: { instanceId: string }) => 
   let range = useGatewayRange(lastWeek);
 
   return (
-    <Box
-      title="Last 7 Days"
-      description="Requests where a guardrail matched. Open a tile to see the requests."
-    >
-      <MetricTileGrid>
-        {(['block', 'redact', 'flag'] as const).map(action => (
-          <ActionTile key={action} instanceId={instanceId} action={action} range={range} />
-        ))}
-      </MetricTileGrid>
-    </Box>
+    <MetricTileGrid>
+      {actionStats.map(stat => (
+        <ActionTile key={stat.action} instanceId={instanceId} stat={stat} range={range} />
+      ))}
+    </MetricTileGrid>
   );
 };

@@ -1,6 +1,6 @@
 import { FilterToolbar, type TableFilter, type TableFilterState } from '@metorial/ui-product';
 import { useCurrentInstance } from '@metorial/state';
-import React, { type SetStateAction, useMemo } from 'react';
+import React, { type SetStateAction, useEffect, useMemo, useRef, useState } from 'react';
 import { defineEntityFilter, type EntityListQuery } from '../../../entityFilters';
 import {
   filterGatewayOptions,
@@ -272,6 +272,9 @@ export let fromGatewayFilterState = (
   ) as GatewayUsageFilter;
 };
 
+let filterKey = (filter: GatewayUsageFilter) =>
+  JSON.stringify(Object.entries(filter).sort(([a], [b]) => a.localeCompare(b)));
+
 export let GatewayFilterBar = ({
   value,
   onChange,
@@ -306,17 +309,40 @@ export let GatewayFilterBar = ({
     [fieldsKey, providers]
   );
 
-  let state = useMemo(() => toGatewayFilterState(value, filters), [value, filters]);
+  let valueKey = filterKey(value);
+  let [pending, setPending] = useState<{ filter: GatewayUsageFilter; baseKey: string } | null>(
+    null
+  );
+
+  let displayed = pending?.filter ?? value;
+  let state = useMemo(() => toGatewayFilterState(displayed, filters), [displayed, filters]);
+
+  let latest = useRef({ state, value, fields });
+  latest.current = { state, value, fields };
+
+  useEffect(() => {
+    if (!pending) return;
+    if (valueKey == filterKey(pending.filter) || valueKey != pending.baseKey) setPending(null);
+  }, [valueKey, pending]);
 
   let setState = (action: SetStateAction<TableFilterState[]>) => {
-    let nextState = typeof action == 'function' ? action(state) : action;
+    let current = latest.current;
+    let nextState = typeof action == 'function' ? action(current.state) : action;
     let hidden = Object.fromEntries(
-      Object.entries(value).filter(
-        ([field]) => !fields.includes(field as GatewayUsageFilterField)
+      Object.entries(current.value).filter(
+        ([field]) => !current.fields.includes(field as GatewayUsageFilterField)
       )
     );
 
-    onChange(fromGatewayFilterState(nextState, hidden));
+    let nextFilter = fromGatewayFilterState(nextState, hidden);
+    let nextDisplayed = toGatewayFilterState(nextFilter, filters);
+    latest.current = { ...current, state: nextDisplayed };
+
+    setPending(prev => ({
+      filter: nextFilter,
+      baseKey: prev?.baseKey ?? filterKey(current.value)
+    }));
+    onChange(nextFilter);
   };
 
   return (

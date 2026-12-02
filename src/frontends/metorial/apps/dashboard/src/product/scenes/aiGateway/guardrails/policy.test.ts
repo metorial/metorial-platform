@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { getHighlightSegments } from './highlight';
 import {
+  addBlockedTerms,
   countPolicyChecks,
   draftToPolicy,
   getBlockedTermsErrors,
-  getBlockedTermsStats,
-  parseBlockedTerms,
+  getPolicyDraftErrors,
+  isCheckDifferent,
+  piiTypes,
   policyToDraft
 } from './policy';
 
@@ -29,30 +31,51 @@ describe('guardrail policy', () => {
     expect(countPolicyChecks(stored)).toBe(3);
   });
 
-  it('omits pii types when none are selected', () => {
-    let draft = policyToDraft(null);
-    draft.pii.enabled = true;
+  it('selects every pii type when the stored policy names none', () => {
+    let draft = policyToDraft({ pii: { input: 'redact' } });
 
+    expect(draft.pii.types).toHaveLength(piiTypes.length);
     expect(draftToPolicy(draft)).toEqual({ pii: { input: 'redact' } });
   });
 
-  it('parses blocked terms one per line, trimmed and deduplicated', () => {
-    expect(parseBlockedTerms(' foo \n\nFoo\nbar baz\n')).toEqual(['foo', 'bar baz']);
-    expect(getBlockedTermsStats('ab\ncd')).toEqual({
-      terms: ['ab', 'cd'],
-      count: 2,
-      bytes: 4
+  it('requires at least one pii type while the check is on', () => {
+    let draft = policyToDraft({ pii: { input: 'redact' } });
+    draft.pii.types = [];
+
+    expect(getPolicyDraftErrors(draft)).toEqual(['Pick at least one personal data type.']);
+    draft.pii.action = 'off';
+    expect(getPolicyDraftErrors(draft)).toEqual([]);
+  });
+
+  it('adds terms from pasted lists, deduplicated and length checked', () => {
+    expect(addBlockedTerms(['Foo'], ' foo, bar baz\na\n' + 'x'.repeat(101))).toEqual({
+      terms: ['Foo', 'bar baz'],
+      rejected: ['a', 'x'.repeat(101)]
     });
   });
 
   it('validates blocked terms', () => {
-    expect(getBlockedTermsErrors('')).toEqual(['Add at least one term.']);
-    expect(getBlockedTermsErrors('a\nok')[0]).toContain('at least 2 characters');
-    expect(getBlockedTermsErrors('x'.repeat(101))[0]).toContain('longer than 100');
-    expect(
-      getBlockedTermsErrors(Array.from({ length: 501 }, (_, i) => `term${i}`).join('\n'))
-    ).toEqual(['Use at most 500 terms; this list has 501.']);
-    expect(getBlockedTermsErrors('fine\nterms')).toEqual([]);
+    expect(getBlockedTermsErrors([])).toEqual(['Add at least one custom term.']);
+    expect(getBlockedTermsErrors(Array.from({ length: 501 }, (_, i) => `term${i}`))).toEqual([
+      'Use at most 500 terms; this list has 501.'
+    ]);
+    expect(getBlockedTermsErrors(['fine', 'terms'])).toEqual([]);
+  });
+
+  it('compares a single check between drafts', () => {
+    let a = policyToDraft({ pii: { input: 'redact' }, secrets: { input: 'block' } });
+    let b = policyToDraft({
+      pii: { input: 'redact', output: 'flag' },
+      secrets: { input: 'block' }
+    });
+
+    expect(isCheckDifferent(a, b, 'pii')).toBe(true);
+    expect(isCheckDifferent(a, b, 'secrets')).toBe(false);
+
+    b.secrets.flagOutput = true;
+    b.secrets.action = 'off';
+    a.secrets.action = 'off';
+    expect(isCheckDifferent(a, b, 'secrets')).toBe(false);
   });
 });
 

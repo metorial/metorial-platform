@@ -131,6 +131,7 @@ export let CustomProviderRemoteCreateForm = (p: {
   return (
     <Form>
       <Stepper
+        variant="bars"
         currentStep={currentStep}
         setCurrentStep={setCurrentStep}
         steps={[

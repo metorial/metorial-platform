@@ -2,8 +2,8 @@ import { MetricsSummary, type MetricsSummaryItem } from '@metorial/metrics-page'
 import { useAiGatewayUsageBreakdown, useAiGatewayUsageTimeline } from '@metorial/state';
 import { Text } from '@metorial/ui';
 import React from 'react';
-import type { GatewayInterval } from '../common/filter/range';
 import { toUsageQuery } from '../common/filter/params';
+import type { GatewayInterval } from '../common/filter/range';
 import type { GatewayUsageFilter } from '../common/filter/types';
 import {
   formatCount,
@@ -73,12 +73,14 @@ export let useGatewayTotals = (opts: {
 export let GatewayKpiTiles = ({
   instanceId,
   filter,
-  range
+  range,
+  frameless
 }: {
   instanceId: string;
   filter: GatewayUsageFilter;
   range: { from: Date; to: Date };
   interval?: GatewayInterval;
+  frameless?: boolean;
 }) => {
   let breakdown = useGatewayTotals({ instanceId, filter, range });
 
@@ -91,6 +93,7 @@ export let GatewayKpiTiles = ({
     return (
       <MetricsSummary
         columns={5}
+        frameless={frameless}
         loading={loading}
         items={['Spend', 'Requests', 'Tokens', 'Error Rate', 'Avg Duration'].map(label => ({
           id: label,
@@ -115,9 +118,7 @@ export let GatewayKpiTiles = ({
         noRequests
       ) : (
         <Context delta={getDelta(total.costUsd, previous?.costUsd)}>
-          {total.metorialCostUsd > 0
-            ? `${formatUsd(total.metorialCostUsd)} billed by Metorial`
-            : null}
+          {total.metorialCostUsd > 0 ? `${formatUsd(total.metorialCostUsd)}` : null}
         </Context>
       )
     },
@@ -174,5 +175,5 @@ export let GatewayKpiTiles = ({
     }
   ];
 
-  return <MetricsSummary columns={5} items={items} />;
+  return <MetricsSummary columns={5} frameless={frameless} items={items} />;
 };

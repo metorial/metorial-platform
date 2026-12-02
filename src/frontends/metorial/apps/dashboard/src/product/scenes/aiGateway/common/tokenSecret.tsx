@@ -1,6 +1,5 @@
-import { Button, Dialog, showModal, theme, useCopy } from '@metorial/ui';
+import { Button, Dialog, showModal, Spacer, theme, useCopy } from '@metorial/ui';
 import { RiCheckLine, RiFileCopyLine } from '@remixicon/react';
-import React from 'react';
 import styled from 'styled-components';
 import { GatewayCodeTabs } from './codeTabs';
 
@@ -52,7 +51,7 @@ export let showTokenSecret = (opts: {
       <Dialog.Wrapper {...dialogProps} width={620}>
         <Dialog.Title>{opts.title ?? 'Token Created'}</Dialog.Title>
         <Dialog.Description>
-          {opts.tokenName ? `${opts.tokenName} is ready. ` : ''}Copy it now — you won’t be able
+          {opts.tokenName ? `${opts.tokenName} is ready. ` : ''}Copy it now, you won't be able
           to see it again.
         </Dialog.Description>
 
@@ -63,6 +62,8 @@ export let showTokenSecret = (opts: {
           inferenceUrl={opts.inferenceUrl}
           model={opts.model}
         />
+
+        <Spacer height={20} />
 
         <Dialog.Actions>
           <Button type="button" onClick={close}>

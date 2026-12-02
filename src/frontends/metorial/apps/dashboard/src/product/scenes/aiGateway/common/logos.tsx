@@ -1,8 +1,8 @@
 import { resolveImageUrl } from '@metorial/frontend-config';
 import { useAiGatewayLabs, useAiGatewayProviders, useCurrentInstance } from '@metorial/state';
 import { Logo, theme } from '@metorial/ui';
-import { RiGitMergeLine } from '@remixicon/react';
-import React, { useState } from 'react';
+import { RiAsterisk, RiGitMergeLine } from '@remixicon/react';
+import { useState } from 'react';
 import styled from 'styled-components';
 
 let Tile = styled.span<{ $size: number; $dark?: boolean }>`
@@ -70,7 +70,7 @@ let EntityLogo = ({
   );
 };
 
-export type GatewayLogoSize = 20 | 24 | 28 | 48;
+export type GatewayLogoSize = 16 | 20 | 24 | 28 | 48;
 
 export type GatewayLogoEntity =
   string | { slug: string; name?: string; logoUrl?: string | null };
@@ -131,6 +131,12 @@ export let ProviderLogo = ({
     />
   );
 };
+
+export let ModelPatternIcon = ({ size = 20 }: { size?: GatewayLogoSize }) => (
+  <Tile $size={size} title="Model pattern" aria-label="Model pattern" role="img">
+    <RiAsterisk size={Math.round(size * 0.6)} color={theme.colors.gray800} />
+  </Tile>
+);
 
 export let VirtualModelIcon = ({ size = 20 }: { size?: GatewayLogoSize }) => (
   <Tile $size={size} $dark title="Virtual model" aria-label="Virtual model" role="img">

@@ -5,6 +5,7 @@ import { useInstanceContext } from '../../../lib/dataList';
 import { modelHref, virtualModelHref } from './links';
 import {
   LabLogo,
+  ModelPatternIcon,
   VirtualModelIcon,
   type GatewayLogoEntity,
   type GatewayLogoSize
@@ -29,6 +30,12 @@ let ChipLink = styled(Link)`
   color: inherit;
   text-decoration: none;
 
+  &&&,
+  &&&:hover,
+  &&&:focus {
+    border-bottom: none;
+  }
+
   &:hover [data-label] {
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -52,6 +59,7 @@ export let ModelChip = ({
   lab,
   virtualModel,
   virtualModelId,
+  pattern,
   link = true,
   logoSize = 20
 }: {
@@ -60,11 +68,21 @@ export let ModelChip = ({
   lab?: GatewayLogoEntity | null;
   virtualModel?: boolean;
   virtualModelId?: string | null;
+  pattern?: boolean;
   link?: boolean;
   logoSize?: GatewayLogoSize;
 }) => {
   let { organization, project, instance } = useInstanceContext();
   let isVirtual = virtualModel || !!virtualModelId;
+
+  if (pattern) {
+    return (
+      <Chip>
+        <ModelPatternIcon size={logoSize} />
+        <Label $mono>{slug}</Label>
+      </Chip>
+    );
+  }
 
   let content = isVirtual ? (
     <Chip>

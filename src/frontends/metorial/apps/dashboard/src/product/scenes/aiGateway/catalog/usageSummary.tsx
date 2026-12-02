@@ -39,9 +39,13 @@ let Actions = styled.div`
 
 export let GatewayScopedUsage = ({
   filter,
+  hideInterval,
+  hideTokens,
   children
 }: {
   filter: GatewayUsageFilter;
+  hideInterval?: boolean;
+  hideTokens?: boolean;
   children?: (range: { from: Date; to: Date }) => React.ReactNode;
 }) => {
   let access = useGatewayAccess();
@@ -111,6 +115,7 @@ export let GatewayScopedUsage = ({
         value={query}
         onChange={setQuery}
         justify="between"
+        hideInterval={hideInterval}
         end={
           <Actions>
             {access.canReadLogs && (
@@ -142,16 +147,18 @@ export let GatewayScopedUsage = ({
           value={formatUsd(total?.costUsd)}
           loading={breakdown.isLoading}
         />
-        <MetricTile
-          title="Tokens"
-          value={formatTokens(total ? total.inputTokens + total.outputTokens : null)}
-          context={
-            total
-              ? `${formatTokens(total.inputTokens)} in · ${formatTokens(total.outputTokens)} out`
-              : undefined
-          }
-          loading={breakdown.isLoading}
-        />
+        {!hideTokens && (
+          <MetricTile
+            title="Tokens"
+            value={formatTokens(total ? total.inputTokens + total.outputTokens : null)}
+            context={
+              total
+                ? `${formatTokens(total.inputTokens)} in · ${formatTokens(total.outputTokens)} out`
+                : undefined
+            }
+            loading={breakdown.isLoading}
+          />
+        )}
         <MetricTile
           title="Error Rate"
           value={formatPercent(total?.requests ? failed! / total.requests : null)}

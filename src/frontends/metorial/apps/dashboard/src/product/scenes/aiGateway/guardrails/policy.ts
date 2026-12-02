@@ -20,6 +20,8 @@ export type GuardrailCheckId = 'pii' | 'secrets' | 'blockedTerms';
 
 export type GuardrailInputAction = 'block' | 'redact' | 'flag';
 
+export type GuardrailCheckAction = 'off' | GuardrailInputAction;
+
 export type PiiType = NonNullable<NonNullable<GuardrailPolicy['pii']>['types']>[number];
 
 export let piiTypes: { id: PiiType; label: string }[] = [
@@ -27,27 +29,31 @@ export let piiTypes: { id: PiiType; label: string }[] = [
   { id: 'phone', label: 'Phone' },
   { id: 'credit_card', label: 'Credit Card' },
   { id: 'iban', label: 'IBAN' },
-  { id: 'ssn', label: 'SSN' },
+  { id: 'ssn', label: 'US SSN' },
   { id: 'ip_address', label: 'IP Address' }
 ];
 
+let allPiiTypes = piiTypes.map(type => type.id);
+
+export let guardrailCheckIds: GuardrailCheckId[] = ['pii', 'secrets', 'blockedTerms'];
+
+export let checkActions: Record<GuardrailCheckId, GuardrailCheckAction[]> = {
+  pii: ['off', 'flag', 'redact', 'block'],
+  secrets: ['off', 'flag', 'redact', 'block'],
+  blockedTerms: ['off', 'flag', 'block']
+};
+
 export type GuardrailPolicyDraft = {
-  pii: {
-    enabled: boolean;
-    input: GuardrailInputAction;
-    flagOutput: boolean;
-    types: PiiType[];
-  };
-  secrets: { enabled: boolean; input: GuardrailInputAction; flagOutput: boolean };
+  pii: { action: GuardrailCheckAction; flagOutput: boolean; types: PiiType[] };
+  secrets: { action: GuardrailCheckAction; flagOutput: boolean };
   blockedTerms: {
-    enabled: boolean;
-    input: Exclude<GuardrailInputAction, 'redact'>;
+    action: Exclude<GuardrailCheckAction, 'redact'>;
     flagOutput: boolean;
-    terms: string;
+    terms: string[];
   };
 };
 
-type StoredPolicy = {
+export type StoredPolicy = {
   pii?: {
     input: GuardrailInputAction;
     output?: 'flag' | null;
@@ -59,86 +65,78 @@ type StoredPolicy = {
     output?: 'flag' | null;
     terms: string[];
   } | null;
-};
+} | null;
 
-export let policyToDraft = (
-  policy: StoredPolicy | null | undefined
-): GuardrailPolicyDraft => ({
+export let policyToDraft = (policy: StoredPolicy | undefined): GuardrailPolicyDraft => ({
   pii: {
-    enabled: !!policy?.pii,
-    input: policy?.pii?.input ?? 'redact',
+    action: policy?.pii?.input ?? 'off',
     flagOutput: policy?.pii?.output == 'flag',
-    types: policy?.pii?.types ?? []
+    types: policy?.pii?.types?.length ? policy.pii.types : [...allPiiTypes]
   },
   secrets: {
-    enabled: !!policy?.secrets,
-    input: policy?.secrets?.input ?? 'block',
+    action: policy?.secrets?.input ?? 'off',
     flagOutput: policy?.secrets?.output == 'flag'
   },
   blockedTerms: {
-    enabled: !!policy?.blockedTerms,
-    input: policy?.blockedTerms?.input ?? 'block',
+    action: policy?.blockedTerms?.input ?? 'off',
     flagOutput: policy?.blockedTerms?.output == 'flag',
-    terms: (policy?.blockedTerms?.terms ?? []).join('\n')
+    terms: policy?.blockedTerms?.terms ?? []
   }
 });
 
-export let parseBlockedTerms = (text: string) => {
-  let seen = new Set<string>();
-  let terms: string[] = [];
+let byteLength = (value: string) => new TextEncoder().encode(value).length;
 
-  for (let line of text.split('\n')) {
-    let term = line.trim();
+export let splitTermInput = (text: string) =>
+  text
+    .split(/[\n,]/)
+    .map(term => term.trim())
+    .filter(Boolean);
+
+export let addBlockedTerms = (existing: string[], input: string) => {
+  let terms = [...existing];
+  let seen = new Set(existing.map(term => term.toLowerCase()));
+  let rejected: string[] = [];
+
+  for (let term of splitTermInput(input)) {
+    if (term.length < minTermLength || term.length > maxTermLength) {
+      rejected.push(term);
+      continue;
+    }
+
     let key = term.toLowerCase();
-    if (!term || seen.has(key)) continue;
+    if (seen.has(key)) continue;
 
     seen.add(key);
     terms.push(term);
   }
 
-  return terms;
+  return { terms, rejected };
 };
 
-let byteLength = (value: string) => new TextEncoder().encode(value).length;
-
-export let getBlockedTermsStats = (text: string) => {
-  let terms = parseBlockedTerms(text);
+export let getBlockedTermsErrors = (terms: string[]) => {
+  let errors: string[] = [];
   let bytes = terms.reduce((sum, term) => sum + byteLength(term), 0);
 
-  return { terms, count: terms.length, bytes };
-};
-
-export let getBlockedTermsErrors = (text: string) => {
-  let { terms, count, bytes } = getBlockedTermsStats(text);
-  let errors: string[] = [];
-
-  let tooShort = terms.filter(term => term.length < minTermLength);
-  let tooLong = terms.filter(term => term.length > maxTermLength);
-
-  if (!count) errors.push('Add at least one term.');
-  if (tooShort.length) {
-    errors.push(
-      `Terms need at least ${minTermLength} characters: ${tooShort.slice(0, 5).join(', ')}.`
-    );
-  }
-  if (tooLong.length) {
-    errors.push(
-      `${tooLong.length == 1 ? '1 term is' : `${tooLong.length} terms are`} longer than ${maxTermLength} characters.`
-    );
-  }
-  if (count > maxBlockedTerms) {
-    errors.push(`Use at most ${maxBlockedTerms} terms; this list has ${count}.`);
+  if (!terms.length) errors.push('Add at least one custom term.');
+  if (terms.length > maxBlockedTerms) {
+    errors.push(`Use at most ${maxBlockedTerms} terms; this list has ${terms.length}.`);
   }
   if (bytes > maxBlockedTermsBytes) errors.push('The terms add up to more than 50 KB.');
 
   return errors;
 };
 
-export let getPolicyDraftErrors = (draft: GuardrailPolicyDraft) =>
-  draft.blockedTerms.enabled ? getBlockedTermsErrors(draft.blockedTerms.terms) : [];
+export let getPolicyDraftErrors = (draft: GuardrailPolicyDraft) => [
+  ...(draft.pii.action != 'off' && !draft.pii.types.length
+    ? ['Pick at least one personal data type.']
+    : []),
+  ...(draft.blockedTerms.action != 'off'
+    ? getBlockedTermsErrors(draft.blockedTerms.terms)
+    : [])
+];
 
 export let isPolicyDraftEmpty = (draft: GuardrailPolicyDraft) =>
-  !draft.pii.enabled && !draft.secrets.enabled && !draft.blockedTerms.enabled;
+  guardrailCheckIds.every(id => draft[id].action == 'off');
 
 let output = (flagOutput: boolean) => (flagOutput ? { output: 'flag' as const } : {});
 
@@ -147,28 +145,45 @@ export let draftToPolicy = (draft: GuardrailPolicyDraft): GuardrailPolicyBody | 
 
   let policy: GuardrailPolicyBody = {};
 
-  if (draft.pii.enabled) {
+  if (draft.pii.action != 'off') {
+    let allTypes = allPiiTypes.every(type => draft.pii.types.includes(type));
     policy.pii = {
-      input: draft.pii.input,
+      input: draft.pii.action,
       ...output(draft.pii.flagOutput),
-      ...(draft.pii.types.length ? { types: draft.pii.types } : {})
+      ...(allTypes
+        ? {}
+        : { types: allPiiTypes.filter(type => draft.pii.types.includes(type)) })
     };
   }
 
-  if (draft.secrets.enabled) {
-    policy.secrets = { input: draft.secrets.input, ...output(draft.secrets.flagOutput) };
+  if (draft.secrets.action != 'off') {
+    policy.secrets = { input: draft.secrets.action, ...output(draft.secrets.flagOutput) };
   }
 
-  if (draft.blockedTerms.enabled) {
+  if (draft.blockedTerms.action != 'off') {
     policy.blockedTerms = {
-      input: draft.blockedTerms.input,
+      input: draft.blockedTerms.action,
       ...output(draft.blockedTerms.flagOutput),
-      terms: parseBlockedTerms(draft.blockedTerms.terms)
+      terms: draft.blockedTerms.terms
     };
   }
 
   return policy;
 };
 
-export let countPolicyChecks = (policy: StoredPolicy | null | undefined) =>
+export let countPolicyChecks = (policy: StoredPolicy | undefined) =>
   [policy?.pii, policy?.secrets, policy?.blockedTerms].filter(Boolean).length;
+
+export let isCheckDifferent = (
+  a: GuardrailPolicyDraft,
+  b: GuardrailPolicyDraft,
+  id: GuardrailCheckId
+) => {
+  let left = draftToPolicy({ ...policyToDraft(null), [id]: a[id] } as GuardrailPolicyDraft);
+  let right = draftToPolicy({ ...policyToDraft(null), [id]: b[id] } as GuardrailPolicyDraft);
+
+  return JSON.stringify(left?.[id] ?? null) != JSON.stringify(right?.[id] ?? null);
+};
+
+export let countChangedChecks = (a: GuardrailPolicyDraft, b: GuardrailPolicyDraft) =>
+  guardrailCheckIds.filter(id => isCheckDifferent(a, b, id)).length;

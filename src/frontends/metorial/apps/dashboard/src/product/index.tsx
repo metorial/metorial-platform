@@ -569,11 +569,23 @@ let AiGatewayConnectionsPage = dynamicPage(() =>
 let AiGatewayTokensPage = dynamicPage(() =>
   import('./pages/(ai-gateway)/tokens').then(c => c.AiGatewayTokensPage)
 );
+let AiGatewayTokenLayout = dynamicPage(() =>
+  import('./pages/(ai-gateway)/token/_layout').then(c => c.AiGatewayTokenLayout)
+);
+let AiGatewayTokenOverviewPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/token/index').then(c => c.AiGatewayTokenOverviewPage)
+);
+let AiGatewayTokenLimitsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/token/limits').then(c => c.AiGatewayTokenLimitsPage)
+);
+let AiGatewayTokenGuardrailsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/token/guardrails').then(c => c.AiGatewayTokenGuardrailsPage)
+);
+let AiGatewayTokenSettingsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/token/settings').then(c => c.AiGatewayTokenSettingsPage)
+);
 let AiGatewayLimitsPage = dynamicPage(() =>
   import('./pages/(ai-gateway)/limits').then(c => c.AiGatewayLimitsPage)
-);
-let AiGatewayAlertsPage = dynamicPage(() =>
-  import('./pages/(ai-gateway)/alerts').then(c => c.AiGatewayAlertsPage)
 );
 let AiGatewayGuardrailsPage = dynamicPage(() =>
   import('./pages/(ai-gateway)/guardrails').then(c => c.AiGatewayGuardrailsPage)
@@ -593,14 +605,8 @@ let AiGatewayModelLayout = dynamicPage(() =>
 let AiGatewayModelOverviewPage = dynamicPage(() =>
   import('./pages/(ai-gateway)/model/index').then(c => c.AiGatewayModelOverviewPage)
 );
-let AiGatewayModelProvidersPage = dynamicPage(() =>
-  import('./pages/(ai-gateway)/model/providers').then(c => c.AiGatewayModelProvidersPage)
-);
-let AiGatewayModelRoutingPage = dynamicPage(() =>
-  import('./pages/(ai-gateway)/model/routing').then(c => c.AiGatewayModelRoutingPage)
-);
-let AiGatewayModelUsagePage = dynamicPage(() =>
-  import('./pages/(ai-gateway)/model/usage').then(c => c.AiGatewayModelUsagePage)
+let AiGatewayModelSubPageRedirect = dynamicPage(() =>
+  import('./pages/(ai-gateway)/model/redirects').then(c => c.AiGatewayModelSubPageRedirect)
 );
 let AiGatewayVirtualModelLayout = dynamicPage(() =>
   import('./pages/(ai-gateway)/virtual-model/_layout').then(c => c.AiGatewayVirtualModelLayout)
@@ -820,9 +826,9 @@ export let productAiGatewaySlice = createSlice([
                 element: <AiGatewayModelLayout />,
                 children: [
                   { path: '', element: <AiGatewayModelOverviewPage /> },
-                  { path: 'providers', element: <AiGatewayModelProvidersPage /> },
-                  { path: 'routing', element: <AiGatewayModelRoutingPage /> },
-                  { path: 'usage', element: <AiGatewayModelUsagePage /> }
+                  { path: 'providers', element: <AiGatewayModelSubPageRedirect /> },
+                  { path: 'routing', element: <AiGatewayModelSubPageRedirect /> },
+                  { path: 'usage', element: <AiGatewayModelSubPageRedirect /> }
                 ]
               },
               { path: 'virtual-models', element: <AiGatewayVirtualModelsPage /> },
@@ -852,8 +858,21 @@ export let productAiGatewaySlice = createSlice([
                 ]
               },
               { path: 'tokens', element: <AiGatewayTokensPage /> },
+              {
+                path: 'token/:tokenId',
+                element: <AiGatewayTokenLayout />,
+                children: [
+                  { path: '', element: <AiGatewayTokenOverviewPage /> },
+                  { path: 'limits', element: <AiGatewayTokenLimitsPage /> },
+                  {
+                    element: <AiGatewayGuardrailsGate />,
+                    children: [{ path: 'guardrails', element: <AiGatewayTokenGuardrailsPage /> }]
+                  },
+                  { path: 'settings', element: <AiGatewayTokenSettingsPage /> }
+                ]
+              },
               { path: 'limits', element: <AiGatewayLimitsPage /> },
-              { path: 'alerts', element: <AiGatewayAlertsPage /> },
+              { path: 'alerts', element: <Navigate to="../limits" replace /> },
               {
                 element: <AiGatewayGuardrailsGate />,
                 children: [{ path: 'guardrails', element: <AiGatewayGuardrailsPage /> }]
