@@ -18,19 +18,26 @@ export let tokenExpiryPresets: { id: TokenExpiryPreset; label: string; days?: nu
   { id: 'custom', label: 'Custom Date' }
 ];
 
-export type TokenStatusFilter = 'active' | 'expired' | 'revoked' | 'all';
-
-export let tokenStatusFilters: { id: TokenStatusFilter; label: string }[] = [
+export let tokenStatusOptions = [
   { id: 'active', label: 'Active' },
   { id: 'expired', label: 'Expired' },
-  { id: 'revoked', label: 'Revoked' },
-  { id: 'all', label: 'All' }
-];
+  { id: 'revoked', label: 'Revoked' }
+] as const;
 
-export let parseTokenStatusFilter = (value: string | null | undefined): TokenStatusFilter =>
-  tokenStatusFilters.some(filter => filter.id == value)
-    ? (value as TokenStatusFilter)
-    : 'active';
+export let defaultTokenStatuses: ('active' | 'expired' | 'revoked')[] = ['active'];
+
+export type TokenType = 'standalone' | 'consumer';
+
+export let tokenTypeOptions = [
+  { id: 'standalone', label: 'Standalone', description: 'Tokens without a consumer' },
+  { id: 'consumer', label: 'Consumer', description: 'Tokens created for a consumer' }
+] as const;
+
+// Without an explicit type filter, only standalone tokens are listed.
+export let toTokenTypeQuery = (types: TokenType[] | undefined) => {
+  if (!types?.length) return false;
+  return types.length == 1 ? types[0] == 'consumer' : undefined;
+};
 
 export let resolveTokenExpiry = (
   preset: TokenExpiryPreset,

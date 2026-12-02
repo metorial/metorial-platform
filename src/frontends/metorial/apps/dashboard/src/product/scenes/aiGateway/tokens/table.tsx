@@ -1,17 +1,22 @@
 import { col, createDataList, type DataListEnrichResult, f } from '@metorial/data-list';
 import { useAiGatewayTokens } from '@metorial/state';
-import { OptionToggle, RenderDate, Text, Tooltip } from '@metorial/ui';
+import { RenderDate, Text } from '@metorial/ui';
 import React, { useMemo } from 'react';
 import { useInstanceContext } from '../../../lib/dataList';
-import { formatRelativeTime } from '../../../lib/formatDate';
 import { entityFilters } from '../../entityFilters';
 import { formatUsd } from '../common/format';
 import { GatewayStatusBadge, getTokenStatus } from '../common/statusBadge';
-import { type TokenStatusFilter, tokenStatusFilters } from './lib';
+import {
+  defaultTokenStatuses,
+  tokenStatusOptions,
+  tokenTypeOptions,
+  toTokenTypeQuery
+} from './lib';
 import {
   AllowedModels,
   type GatewayToken,
   TokenConsumer,
+  TokenSecretPreview,
   useTokenUsage,
   useVirtualModelSlugs
 } from './shared';
@@ -21,7 +26,11 @@ type TokenRow = GatewayToken & {
   virtualModelSlugs: Set<string>;
 };
 
-type TokensListProps = { status: TokenStatusFilter };
+let Muted = ({ children }: { children: React.ReactNode }) => (
+  <Text size="2" color="gray600">
+    {children}
+  </Text>
+);
 
 let useTokenRows = (
   items: GatewayToken[],
@@ -48,38 +57,41 @@ let useTokenRows = (
   return { items: rows };
 };
 
-let TokensList = createDataList<TokensListProps>('ai-gateway-tokens')
+let TokensList = createDataList('ai-gateway-tokens')
   .context(useInstanceContext)
   .filters((_props, ctx) => ({
+    status: f.select('status', 'Status', tokenStatusOptions),
+    type: f.select('type', 'Type', tokenTypeOptions),
     consumerId: f.entityOne(entityFilters.consumer(ctx.instanceId))
   }))
-  .search('Search by name, prefix or consumer')
-  .paginated<GatewayToken, TokensListProps>(({ ctx, filters, search, props }) => {
-    return useAiGatewayTokens(ctx.instanceId, {
+  .search('Search by name or consumer')
+  .paginated<GatewayToken>(({ ctx, filters, search }) =>
+    useAiGatewayTokens(ctx.instanceId, {
       order: 'desc',
       consumerId: filters.consumerId,
-      status: props.status == 'all' ? undefined : props.status,
+      hasConsumer: filters.consumerId ? undefined : toTokenTypeQuery(filters.type),
+      status: filters.status ?? defaultTokenStatuses,
       search: search || undefined
-    });
-  })
+    })
+  )
   .enrich<TokenRow>(useTokenRows)
   .columns([
-    col.twoLine<TokenRow>({
-      id: 'token',
-      header: 'Token',
-      primary: token => token.name,
-      secondary: token => (
-        <span style={{ fontFamily: 'JetBrains Mono, monospace' }}>{token.prefix}…</span>
-      )
+    col.name<TokenRow>({ header: 'Token', description: false }),
+    col.custom<TokenRow>({
+      id: 'secret',
+      header: 'Secret',
+      render: token => <TokenSecretPreview token={token} />
     }),
     col.custom<TokenRow>({
       id: 'consumer',
       header: 'Consumer',
+      isDefault: false,
       render: token => <TokenConsumer consumer={token.consumer} />
     }),
     col.custom<TokenRow>({
       id: 'models',
       header: 'Models',
+      isDefault: false,
       render: token => (
         <AllowedModels
           models={token.allowedModels}
@@ -90,38 +102,18 @@ let TokensList = createDataList<TokensListProps>('ai-gateway-tokens')
     col.custom<TokenRow>({
       id: 'spend',
       header: 'Spend · 30d',
-      render: token => (
-        <Text size="2" color={token.spendUsd === undefined ? 'gray600' : undefined}>
-          {token.spendUsd === undefined ? '…' : formatUsd(token.spendUsd)}
-        </Text>
-      )
+      render: token =>
+        token.spendUsd === undefined ? (
+          <Muted>…</Muted>
+        ) : (
+          <Text size="2">{formatUsd(token.spendUsd)}</Text>
+        )
     }),
     col.custom<TokenRow>({
       id: 'lastUsed',
       header: 'Last Used',
-      render: token => {
-        if (!token.lastUsedAt) {
-          return (
-            <Text size="2" color="gray600">
-              Never
-            </Text>
-          );
-        }
-
-        let label = (
-          <Text as="span" size="2">
-            {formatRelativeTime(token.lastUsedAt)}
-          </Text>
-        );
-
-        return token.lastUsedUserAgent ? (
-          <Tooltip content={token.lastUsedUserAgent}>
-            <span>{label}</span>
-          </Tooltip>
-        ) : (
-          label
-        );
-      }
+      render: token =>
+        token.lastUsedAt ? <RenderDate date={token.lastUsedAt} /> : <Muted>Never</Muted>
     }),
     col.custom<TokenRow>({
       id: 'expires',
@@ -130,14 +122,13 @@ let TokensList = createDataList<TokensListProps>('ai-gateway-tokens')
         token.expiresAt ? (
           <RenderDate date={token.expiresAt} format="date" />
         ) : (
-          <Text size="2" color="gray600">
-            Never
-          </Text>
+          <Muted>Never</Muted>
         )
     }),
     col.custom<TokenRow>({
       id: 'status',
       header: 'Status',
+      isDefault: false,
       render: token => <GatewayStatusBadge status={getTokenStatus(token)} />
     }),
     col.createdAt<TokenRow>({ isDefault: false }),
@@ -145,35 +136,13 @@ let TokensList = createDataList<TokensListProps>('ai-gateway-tokens')
   ])
   .build();
 
-export let TokensTable = ({
-  status,
-  onStatusChange,
-  selectedTokenId,
-  onOpen
-}: {
-  status: TokenStatusFilter;
-  onStatusChange: (status: TokenStatusFilter) => void;
-  selectedTokenId: string | null;
-  onOpen: (tokenId: string) => void;
-}) => (
+export let TokensTable = ({ onOpen }: { onOpen: (tokenId: string) => void }) => (
   <TokensList
-    status={status}
-    selectedItemId={selectedTokenId ?? undefined}
     onItemClick={token => onOpen(token.id)}
     emptyState={{
-      initial: status == 'all' ? 'No tokens yet.' : `No ${status} tokens.`,
+      initial: 'No tokens yet.',
       filtered: 'No tokens match these filters.',
       search: 'No tokens match this search.'
     }}
-    toolbarEnd={
-      <OptionToggle
-        ariaLabel="Token status"
-        size="2"
-        itemMinWidth={72}
-        items={tokenStatusFilters}
-        value={status}
-        onChange={value => onStatusChange(value as TokenStatusFilter)}
-      />
-    }
   />
 );

@@ -3,22 +3,25 @@ import {
   getMetadataError,
   isModelPattern,
   normalizeAllowedModels,
-  parseTokenStatusFilter,
   rankLimitsByUsage,
-  resolveTokenExpiry
+  resolveTokenExpiry,
+  toTokenTypeQuery
 } from './lib';
 
 let now = new Date('2026-11-24T12:00:00.000Z');
 
-describe('parseTokenStatusFilter', () => {
-  it('defaults to active', () => {
-    expect(parseTokenStatusFilter(null)).toBe('active');
-    expect(parseTokenStatusFilter('unknown')).toBe('active');
+describe('toTokenTypeQuery', () => {
+  it('filters by consumer when exactly one type is selected', () => {
+    expect(toTokenTypeQuery(['standalone'])).toBe(false);
+    expect(toTokenTypeQuery(['consumer'])).toBe(true);
   });
 
-  it('accepts known filters', () => {
-    expect(parseTokenStatusFilter('revoked')).toBe('revoked');
-    expect(parseTokenStatusFilter('all')).toBe('all');
+  it('lists standalone tokens when no type is selected', () => {
+    expect(toTokenTypeQuery(undefined)).toBe(false);
+  });
+
+  it('does not filter when both types are selected', () => {
+    expect(toTokenTypeQuery(['standalone', 'consumer'])).toBeUndefined();
   });
 });
 
