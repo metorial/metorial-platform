@@ -6,7 +6,6 @@ import {
   RiPushpinLine,
   RiSparkling2Line
 } from '@remixicon/react';
-import React from 'react';
 import { Handle, type NodeProps, Position } from 'reactflow';
 import { formatPricePerMillion } from '../../common/format';
 import { LabLogo } from '../../common/logos';
@@ -49,7 +48,12 @@ export let describeSignal = (signal: SignalInput) => {
 };
 
 let RequestNode = ({ data }: NodeProps<DataOf<'request'>>) => (
-  <NodeCard $kind="request" $selected={data.selected} $invalid={data.issues > 0}>
+  <NodeCard
+    $kind="request"
+    $selected={data.selected}
+    $invalid={data.issues > 0}
+    $highlight={data.highlight}
+  >
     <Handle type="source" position={Position.Right} />
     <Issues count={data.issues} />
     <NodeEyebrow>
@@ -74,7 +78,12 @@ let DecisionNode = ({ data }: NodeProps<DataOf<'decision'>>) => {
   let signals = Object.entries(data.signals);
 
   return (
-    <NodeCard $kind="decision" $selected={data.selected} $invalid={data.issues > 0}>
+    <NodeCard
+      $kind="decision"
+      $selected={data.selected}
+      $invalid={data.issues > 0}
+      $highlight={data.highlight}
+    >
       <Handle type="target" position={Position.Left} />
       <Handle type="source" position={Position.Right} />
       <Issues count={data.issues} />
@@ -104,7 +113,12 @@ let RuleNode = ({ data }: NodeProps<DataOf<'rule'>>) => {
   let overrides = data.rule.overrides;
 
   return (
-    <NodeCard $kind="rule" $selected={data.selected} $invalid={data.issues > 0}>
+    <NodeCard
+      $kind="rule"
+      $selected={data.selected}
+      $invalid={data.issues > 0}
+      $highlight={data.highlight}
+    >
       <Handle type="target" id={graphHandles.in} position={Position.Left} />
       <Handle type="target" id={graphHandles.chain} position={Position.Top} />
       <Handle type="source" id={graphHandles.match} position={Position.Right} />
@@ -133,7 +147,12 @@ let RuleNode = ({ data }: NodeProps<DataOf<'rule'>>) => {
 };
 
 let FallbackNode = ({ data }: NodeProps<DataOf<'fallback'>>) => (
-  <NodeCard $kind="fallback" $selected={data.selected} $invalid={data.issues > 0}>
+  <NodeCard
+    $kind="fallback"
+    $selected={data.selected}
+    $invalid={data.issues > 0}
+    $highlight={data.highlight}
+  >
     <Handle type="target" id={graphHandles.in} position={Position.Left} />
     <Handle type="target" id={graphHandles.chain} position={Position.Top} />
     <Handle type="source" id={graphHandles.match} position={Position.Right} />
@@ -156,7 +175,12 @@ let ModelNode = ({ data }: NodeProps<DataOf<'model'>>) => {
   let catalog = model.data;
 
   return (
-    <NodeCard $kind="model" $selected={data.selected} $invalid={data.issues > 0}>
+    <NodeCard
+      $kind="model"
+      $selected={data.selected}
+      $invalid={data.issues > 0}
+      $highlight={data.highlight}
+    >
       <Handle type="target" position={Position.Left} />
       <LabLogo
         lab={
@@ -171,7 +195,7 @@ let ModelNode = ({ data }: NodeProps<DataOf<'model'>>) => {
         <NodeMeta>{catalog?.pricing ? formatModelPrice(catalog.pricing) : data.slug}</NodeMeta>
         {catalog && !isModelAvailable(catalog) && (
           <Chips>
-            <Chip $tone="orange">Not available on this instance</Chip>
+            <Chip $tone="orange">No provider connection configured</Chip>
           </Chips>
         )}
       </ModelText>

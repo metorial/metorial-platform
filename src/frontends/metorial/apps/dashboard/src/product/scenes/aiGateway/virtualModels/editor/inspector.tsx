@@ -5,6 +5,7 @@ import {
   Callout,
   confirm,
   Input,
+  NavIconButton,
   NumberInput,
   Select,
   Switch,
@@ -13,12 +14,17 @@ import {
 import {
   RiAddLine,
   RiArrowDownLine,
+  RiArrowRightCircleLine,
   RiArrowRightSLine,
   RiArrowUpLine,
   RiCloseLine,
-  RiDeleteBinLine
+  RiCornerDownRightLine,
+  RiCpuLine,
+  RiDeleteBinLine,
+  RiFilter3Line,
+  RiSparkling2Line
 } from '@remixicon/react';
-import React, { useEffect, useState } from 'react';
+import React, { type Ref, useEffect, useState } from 'react';
 import { formatContext, formatPricePerMillion } from '../../common/format';
 import { LabLogo } from '../../common/logos';
 import { labSlugFromModel } from '../../common/modelChip';
@@ -46,21 +52,15 @@ import {
   type TargetInput,
   targetShare,
   toDefinitionInput,
-  toRuleId,
   toSignalName
 } from '../definition';
 import type { DraftUpdater } from '../draft';
 import { rulesUsingModel } from '../graph';
+import { CanvasPanel } from '../workspace/canvasPanel';
 import { isModelAvailable } from './nodes';
 import {
   FieldHint,
   FieldLabel,
-  Inspector,
-  InspectorActions,
-  InspectorBody,
-  InspectorEyebrow,
-  InspectorHead,
-  InspectorTitle,
   KeyValues,
   Mono,
   Note,
@@ -170,17 +170,7 @@ let IconButton = ({
   icon: React.ReactNode;
   onClick: () => void;
   disabled?: boolean;
-}) => (
-  <Button
-    variant="ghost"
-    size="2"
-    icon={icon}
-    aria-label={label}
-    title={label}
-    onClick={onClick}
-    disabled={disabled}
-  />
-);
+}) => <NavIconButton icon={icon} label={label} onClick={onClick} disabled={disabled} />;
 
 let IssueList = ({
   definition,
@@ -854,17 +844,6 @@ let RuleSection = ({
         readOnly={readOnly}
         onChange={overrides => setRule({ overrides })}
       />
-      <SectionTitle>Advanced</SectionTitle>
-      <Input
-        label="Rule ID"
-        size="2"
-        description="Shown on requests and usage as the matched rule."
-        value={rule.id}
-        onChange={event => setRule({ id: toRuleId(event.target.value) })}
-        onBlur={() => setRule({ id: rule.id.replace(/-+$/, '') })}
-        disabled={readOnly}
-        style={{ fontFamily: 'monospace' }}
-      />
     </>
   );
 };
@@ -981,13 +960,24 @@ let ModelDetails = ({
 };
 
 let headFor = (definition: DraftDefinition, selection: string, slug: string) => {
-  if (selection == graphNodeIds.request)
-    return { eyebrow: 'Request', title: slug, mono: true };
+  if (selection == graphNodeIds.request) {
+    return { icon: <RiArrowRightCircleLine />, eyebrow: 'Request', title: slug, mono: true };
+  }
   if (selection == graphNodeIds.decision) {
-    return { eyebrow: 'Decision Model', title: definition.decision?.model ?? '', mono: false };
+    return {
+      icon: <RiSparkling2Line />,
+      eyebrow: 'Decision Model',
+      title: definition.decision?.model ?? '',
+      mono: false
+    };
   }
   if (selection == graphNodeIds.fallback) {
-    return { eyebrow: 'Otherwise', title: 'Default Models', mono: false };
+    return {
+      icon: <RiCornerDownRightLine />,
+      eyebrow: 'Otherwise',
+      title: 'Default Models',
+      mono: false
+    };
   }
 
   let ruleIndex = definition.rules.findIndex(
@@ -996,16 +986,25 @@ let headFor = (definition: DraftDefinition, selection: string, slug: string) => 
   if (ruleIndex >= 0) {
     let rule = definition.rules[ruleIndex];
     return {
+      icon: <RiFilter3Line />,
       eyebrow: `Rule ${ruleIndex + 1}`,
       title: rule.description || rule.id,
       mono: !rule.description
     };
   }
 
-  return { eyebrow: 'Model', title: selection.replace(/^model-/, ''), mono: true };
+  return {
+    icon: <RiCpuLine />,
+    eyebrow: 'Model',
+    title: selection.replace(/^model-/, ''),
+    mono: true
+  };
 };
 
-export let VirtualModelInspector = (props: InspectorProps) => {
+export let VirtualModelInspector = ({
+  panelRef,
+  ...props
+}: InspectorProps & { panelRef: Ref<HTMLElement> }) => {
   let { definition, update, selection, onSelect, readOnly, slug, issues } = props;
   let head = headFor(definition, selection, slug);
 
@@ -1040,41 +1039,38 @@ export let VirtualModelInspector = (props: InspectorProps) => {
   })();
 
   return (
-    <Inspector aria-label="Inspector">
-      <InspectorHead>
-        <div style={{ minWidth: 0 }}>
-          <InspectorEyebrow>{head.eyebrow}</InspectorEyebrow>
-          <InspectorTitle $mono={head.mono}>{head.title}</InspectorTitle>
-        </div>
-        <InspectorActions>
-          {rule && !readOnly && (
-            <>
-              <IconButton
-                label="Move Up"
-                icon={<RiArrowUpLine />}
-                onClick={() => moveRule(-1)}
-                disabled={ruleIndex == 0}
-              />
-              <IconButton
-                label="Move Down"
-                icon={<RiArrowDownLine />}
-                onClick={() => moveRule(1)}
-                disabled={ruleIndex == definition.rules.length - 1}
-              />
-              <IconButton
-                label="Delete Rule"
-                icon={<RiDeleteBinLine />}
-                onClick={deleteRule}
-              />
-            </>
-          )}
-          <IconButton label="Close" icon={<RiCloseLine />} onClick={() => onSelect(null)} />
-        </InspectorActions>
-      </InspectorHead>
-      <InspectorBody>
-        <IssueList definition={definition} issues={issues} nodeId={selection} />
-        {section}
-      </InspectorBody>
-    </Inspector>
+    <CanvasPanel
+      inspector
+      panelRef={panelRef}
+      label="Step settings"
+      icon={head.icon}
+      eyebrow={head.eyebrow}
+      title={head.title}
+      mono={head.mono}
+      onClose={() => onSelect(null)}
+      actions={
+        rule &&
+        !readOnly && (
+          <>
+            <IconButton
+              label="Move Up"
+              icon={<RiArrowUpLine />}
+              onClick={() => moveRule(-1)}
+              disabled={ruleIndex == 0}
+            />
+            <IconButton
+              label="Move Down"
+              icon={<RiArrowDownLine />}
+              onClick={() => moveRule(1)}
+              disabled={ruleIndex == definition.rules.length - 1}
+            />
+            <IconButton label="Delete Rule" icon={<RiDeleteBinLine />} onClick={deleteRule} />
+          </>
+        )
+      }
+    >
+      <IssueList definition={definition} issues={issues} nodeId={selection} />
+      {section}
+    </CanvasPanel>
   );
 };

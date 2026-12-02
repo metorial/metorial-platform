@@ -1,20 +1,28 @@
-import { theme } from '@metorial/ui';
+import { floatingSurface, theme } from '@metorial/ui';
 import styled, { css } from 'styled-components';
 
 export let monoFont = "'JetBrains Mono', 'SFMono-Regular', Menlo, monospace";
 
-export let CanvasFrame = styled.section`
-  position: relative;
+export let CanvasFrame = styled.section<{ $showGraph: boolean }>`
+  position: absolute;
+  inset: 0;
   display: flex;
-  width: 100%;
-  height: 640px;
   overflow: hidden;
-  border: 1px solid ${theme.colors.gray400};
-  border-radius: 12px;
   background: ${theme.colors.gray100};
 
   .react-flow {
     font-family: inherit;
+  }
+
+  .react-flow__viewport,
+  .react-flow__controls,
+  .react-flow__panel.bottom.center {
+    opacity: ${p => (p.$showGraph ? 1 : 0)};
+    transition: opacity 240ms ease;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
   }
 
   .react-flow__node {
@@ -31,16 +39,23 @@ export let CanvasFrame = styled.section`
   }
 
   .react-flow__controls {
-    box-shadow: none;
-    border: 1px solid ${theme.colors.gray400};
-    border-radius: 8px;
+    ${floatingSurface};
+    margin: 14px;
+    padding: 3px;
+    border-radius: 10px;
     overflow: hidden;
   }
 
   .react-flow__controls-button {
-    width: 28px;
-    height: 28px;
-    border-bottom: 1px solid ${theme.colors.gray350};
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+
+    &:hover {
+      background: ${theme.colors.gray250};
+    }
   }
 
   .react-flow__edge-text {
@@ -90,7 +105,19 @@ let nodeWidths: Record<NodeKind, number> = {
   model: 250
 };
 
-export let NodeCard = styled.div<{ $kind: NodeKind; $selected: boolean; $invalid: boolean }>`
+export type NodeHighlight = 'added' | 'changed';
+
+let highlightColors: Record<NodeHighlight, { border: string; ring: string }> = {
+  added: { border: theme.colors.green700, ring: theme.colors.green300 },
+  changed: { border: theme.colors.orange700, ring: theme.colors.orange300 }
+};
+
+export let NodeCard = styled.div<{
+  $kind: NodeKind;
+  $selected: boolean;
+  $invalid: boolean;
+  $highlight?: NodeHighlight;
+}>`
   position: relative;
   box-sizing: border-box;
   width: ${p => nodeWidths[p.$kind]}px;
@@ -142,6 +169,13 @@ export let NodeCard = styled.div<{ $kind: NodeKind; $selected: boolean; $invalid
     `}
 
   ${p =>
+    p.$highlight &&
+    css`
+      border-color: ${highlightColors[p.$highlight].border};
+      box-shadow: 0 0 0 3px ${highlightColors[p.$highlight].ring};
+    `}
+
+  ${p =>
     p.$selected &&
     css`
       border-color: ${p.$invalid ? theme.colors.red900 : theme.colors.blue900};
@@ -162,7 +196,6 @@ export let NodeEyebrow = styled.div<{ $tone?: 'purple' }>`
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
 
   svg {
     width: 13px;
@@ -260,89 +293,6 @@ export let ModelText = styled.div`
   min-width: 0;
 `;
 
-export let Toolbar = styled.div`
-  display: flex;
-  gap: 6px;
-`;
-
-export let Pill = styled.span<{ $tone?: 'orange' }>`
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border: 1px solid
-    ${p => (p.$tone == 'orange' ? theme.colors.orange400 : theme.colors.gray400)};
-  border-radius: 999px;
-  background: ${p => (p.$tone == 'orange' ? theme.colors.orange200 : theme.colors.background)};
-  color: ${p => (p.$tone == 'orange' ? theme.colors.orange900 : theme.colors.gray700)};
-  font-size: 12px;
-  font-weight: 500;
-
-  svg {
-    width: 14px;
-    height: 14px;
-    color: ${p => (p.$tone == 'orange' ? theme.colors.orange900 : theme.colors.gray550)};
-  }
-`;
-
-export let Inspector = styled.aside`
-  position: absolute;
-  z-index: 10;
-  top: 12px;
-  right: 12px;
-  bottom: 12px;
-  width: 380px;
-  overflow-y: auto;
-  border: 1px solid ${theme.colors.gray400};
-  border-radius: 12px;
-  background: ${theme.colors.background};
-  box-shadow: ${theme.shadows.large};
-`;
-
-export let InspectorHead = styled.div`
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 14px 14px 12px 18px;
-  border-bottom: 1px solid ${theme.colors.gray350};
-  background: ${theme.colors.background};
-`;
-
-export let InspectorEyebrow = styled.div`
-  color: ${theme.colors.gray650};
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-`;
-
-export let InspectorTitle = styled.div<{ $mono?: boolean }>`
-  margin-top: 2px;
-  overflow: hidden;
-  font-family: ${p => (p.$mono ? monoFont : 'inherit')};
-  font-size: ${p => (p.$mono ? '13px' : '15px')};
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-`;
-
-export let InspectorActions = styled.div`
-  display: flex;
-  flex-shrink: 0;
-  gap: 2px;
-`;
-
-export let InspectorBody = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 16px 18px 20px;
-`;
-
 export let Note = styled.div`
   color: ${theme.colors.gray650};
   font-size: 12px;
@@ -360,7 +310,6 @@ export let SectionTitle = styled.div`
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
 `;
 
 export let FieldLabel = styled.div`

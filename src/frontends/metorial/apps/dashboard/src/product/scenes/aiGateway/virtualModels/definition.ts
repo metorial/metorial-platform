@@ -691,14 +691,6 @@ export let countIssuesByNode = (draft: DraftDefinition, issues: DefinitionIssue[
   return counts;
 };
 
-export let toRuleId = (input: string) =>
-  input
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/-{2,}/g, '-')
-    .replace(/^-+/, '')
-    .slice(0, definitionLimits.ruleIdLength);
-
 export let toSignalName = (input: string) =>
   input
     .trim()

@@ -82,7 +82,8 @@ export type DraftUpdater = (draft: DraftDefinition) => void | DraftDefinition;
 
 export let useVirtualModelDraft = (
   instanceId: string | null | undefined,
-  virtualModel: VirtualModel | null | undefined
+  virtualModel: VirtualModel | null | undefined,
+  saving = false
 ) => {
   let key = instanceId && virtualModel ? draftStorageKey(instanceId, virtualModel.id) : null;
   let liveVersion = virtualModel?.currentVersion ?? null;
@@ -146,7 +147,7 @@ export let useVirtualModelDraft = (
       let matchesLive = definitionsEqual(toDefinitionInput(next), liveInput);
 
       write({
-        definition: matchesLive ? null : next,
+        definition: matchesLive && !saving ? null : next,
         ...(currentIsDirty
           ? {}
           : {
@@ -155,7 +156,7 @@ export let useVirtualModelDraft = (
             })
       });
     },
-    [key, write, liveInput, liveVersion?.id, liveVersion?.number]
+    [key, write, liveInput, liveVersion?.id, liveVersion?.number, saving]
   );
 
   let latest = useCallback(
@@ -194,19 +195,34 @@ export let useVirtualModelDraft = (
     [write, liveVersion?.id, liveVersion?.number]
   );
 
-  let afterSave = useCallback(() => {
-    if (!key) return;
+  let afterSave = useCallback(
+    (saved: DefinitionInput, version: { id: string; number: number } | null) => {
+      if (!key) return;
 
-    let current = readEntry(key);
-    writeEntry(key, {
-      baseVersionId: null,
-      baseVersionNumber: null,
-      definition: null,
-      positions: current?.definition
-        ? remapPositionsToLive(current.definition, current.positions)
-        : (current?.positions ?? {})
-    });
-  }, [key]);
+      let current = readEntry(key);
+      if (!current) return;
+
+      let definition = current.definition;
+      if (definition && !definitionsEqual(toDefinitionInput(definition), saved)) {
+        writeEntry(key, {
+          ...current,
+          baseVersionId: version?.id ?? null,
+          baseVersionNumber: version?.number ?? null
+        });
+        return;
+      }
+
+      writeEntry(key, {
+        baseVersionId: null,
+        baseVersionNumber: null,
+        definition: null,
+        positions: definition
+          ? remapPositionsToLive(definition, current.positions)
+          : current.positions
+      });
+    },
+    [key]
+  );
 
   let setPositions = useCallback(
     (next: GraphPositions | ((current: GraphPositions) => GraphPositions)) => {

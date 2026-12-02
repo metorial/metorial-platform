@@ -18,7 +18,6 @@ import {
   toDefinitionInput,
   toDefinitionJson,
   toDraft,
-  toRuleId,
   uniqueRuleId
 } from './definition';
 
@@ -246,12 +245,6 @@ describe('issues', () => {
 });
 
 describe('editing helpers', () => {
-  it('formats rule ids as kebab-case while typing', () => {
-    expect(toRuleId('Long Context!')).toBe('long-context-');
-    expect(toRuleId('--a__b')).toBe('a-b');
-    expect(toRuleId('UPPER')).toBe('upper');
-  });
-
   it('picks unique rule ids', () => {
     expect(uniqueRuleId({ rules: [{ id: 'rule-1' }] })).toBe('rule-2');
     expect(uniqueRuleId({ rules: [{ id: 'rule-2' }, { id: 'x' }] })).toBe('rule-3');

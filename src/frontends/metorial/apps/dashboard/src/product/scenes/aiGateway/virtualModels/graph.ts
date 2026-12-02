@@ -22,7 +22,11 @@ export type GraphPosition = { x: number; y: number };
 
 export type GraphPositions = Record<string, GraphPosition>;
 
-export type GraphNodeBase = { selected: boolean; issues: number };
+export type GraphNodeBase = {
+  selected: boolean;
+  issues: number;
+  highlight?: 'added' | 'changed';
+};
 
 export type GraphNodeData =
   | (GraphNodeBase & {

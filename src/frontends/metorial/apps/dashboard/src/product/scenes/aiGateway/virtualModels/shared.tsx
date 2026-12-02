@@ -5,6 +5,10 @@ import { useBlocker, useParams } from 'react-router-dom';
 import { useGatewayAccess } from '../common/access';
 import { useGatewayLinks } from '../common/links';
 
+export type VirtualModelSetupState = {
+  virtualModelSetup: { modelId: string; versionId: string };
+};
+
 export let useCurrentVirtualModel = () => {
   let access = useGatewayAccess();
   let { virtualModelId } = useParams();
