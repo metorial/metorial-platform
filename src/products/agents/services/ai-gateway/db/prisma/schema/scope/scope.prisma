@@ -63,9 +63,6 @@ model Instance {
   /// [GatewayInstanceSettings]
   settings Json @default("{}")
 
-  /// [GatewayLimits]
-  limits Json @default("[]")
-
   archivedAt DateTime?
   erasingAt  DateTime?
   createdAt  DateTime  @default(now())
@@ -81,7 +78,9 @@ model Instance {
   providerConnections  ProviderConnection[]
   virtualModels        VirtualModel[]
   consumers            Consumer[]
-  spendAlerts          SpendAlert[]
+  limits               Limit[]
+  limitAlerts          LimitAlert[]
+  alertRecipients      InstanceAlertRecipient[]
   responseCacheEntries ResponseCacheEntry[]
   logDrains            LogDrain[]
   gatewayEvents        GatewayEventOutbox[]

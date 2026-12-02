@@ -1,13 +1,13 @@
 import './listeners/consumer';
 import './listeners/scope';
-import './listeners/spendAlertMembers';
+import './listeners/limitAlertMembers';
 import { registerFileContentDelegate } from '@metorial/module-file';
 import { combineQueueProcessors } from '@metorial/queue';
 import { aiGatewayExportDelegatorKey } from './lib/exportRef';
+import { limitAlertDeliveryQueueProcessor } from './queues/limitAlertDelivery';
+import { limitAlertMemberRemovalQueueProcessor } from './queues/limitAlertMemberRemoval';
 import { reconcileQueueProcessor } from './queues/reconcile';
 import { consumerSyncQueueProcessor } from './queues/syncConsumer';
-import { spendAlertDeliveryQueueProcessor } from './queues/spendAlertDelivery';
-import { spendAlertMemberRemovalQueueProcessor } from './queues/spendAlertMemberRemoval';
 import { syncScopeQueueProcessor } from './queues/syncScope';
 import { aiGatewayExportService } from './services/aiGatewayExport';
 
@@ -17,19 +17,22 @@ export {
   type AiGateway,
   type AiGatewayCatalogProvider,
   type AiGatewayInferenceLog,
-  type AiGatewayConsumerLimits,
   type AiGatewayExport,
   type AiGatewayGuardrailPolicy,
   type AiGatewayGuardrailTest,
   type AiGatewayInstance,
   type AiGatewayLab,
+  type AiGatewayInstanceAlertRecipient,
+  type AiGatewayLimit,
+  type AiGatewayLimitAlert,
+  type AiGatewayLimitAlertRecipient,
+  type AiGatewayLimitAlertTrigger,
   type AiGatewayLimitUsage,
   type AiGatewayLogDrain,
   type AiGatewayModel,
   type AiGatewayModelOffering,
   type AiGatewayProject,
   type AiGatewayProviderConnection,
-  type AiGatewaySpendAlert,
   type AiGatewayToken,
   type AiGatewayVirtualModel,
   type AiGatewayVirtualModelTemplate,
@@ -48,10 +51,7 @@ export {
   type AiGatewayExportKind
 } from './lib/exportRef';
 export type { ScopedInstance } from './lib/scope';
-export type {
-  AiGatewayAlertMember,
-  AiGatewayAlertMemberLookup
-} from './lib/spendAlertMembers';
+export type { AiGatewayAlertMember, AiGatewayAlertMemberLookup } from './lib/alertMembers';
 export * from './services';
 
 void registerFileContentDelegate({
@@ -66,6 +66,6 @@ export let aiGatewayQueueProcessor = combineQueueProcessors([
   syncScopeQueueProcessor,
   reconcileQueueProcessor,
   consumerSyncQueueProcessor,
-  spendAlertDeliveryQueueProcessor,
-  spendAlertMemberRemovalQueueProcessor
+  limitAlertDeliveryQueueProcessor,
+  limitAlertMemberRemovalQueueProcessor
 ]);

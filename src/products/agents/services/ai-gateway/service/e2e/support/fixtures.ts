@@ -16,7 +16,7 @@ type CreateInstance = Parameters<typeof gateway.instance.upsert>[0];
 export type Tenant = Awaited<ReturnType<typeof createTenant>>;
 
 export let createTenant = async (
-  instance: Partial<Pick<CreateInstance, 'settings' | 'limits' | 'logRetentionDays'>> = {}
+  instance: Partial<Pick<CreateInstance, 'settings' | 'logRetentionDays'>> = {}
 ) => {
   let organization = await gateway.organization.upsert({
     ref: uniqueId('org'),
@@ -69,6 +69,30 @@ export let createToken = async (tenant: Tenant, input: TokenInput = {}) => {
     ...input
   });
 };
+
+type LimitInput = Partial<Parameters<typeof gateway.limit.create>[0]['input']> & {
+  owner?: Parameters<typeof gateway.limit.create>[0]['owner'];
+};
+
+export let createLimit = (tenant: Tenant, input: LimitInput = {}) => {
+  let { owner, ...limit } = input;
+
+  return gateway.limit.create({
+    ...tenant.scope,
+    owner: owner ?? { scope: 'instance' },
+    input: { metric: 'requests', amount: 100, interval: '1d', ...limit }
+  });
+};
+
+export let createLimitAlert = (
+  tenant: Tenant,
+  input: Partial<Parameters<typeof gateway.limitAlert.create>[0]> & { limitId: string }
+) =>
+  gateway.limitAlert.create({
+    ...tenant.scope,
+    thresholds: [80, 100],
+    ...input
+  });
 
 type ConnectionInput = Partial<Parameters<typeof gateway.providerConnection.create>[0]>;
 

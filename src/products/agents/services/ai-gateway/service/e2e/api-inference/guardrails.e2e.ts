@@ -47,9 +47,7 @@ describe('ai-gateway inference guardrails', () => {
     it('rejects an OpenAI request without calling the model or storing content', async () => {
       let tenant = await tenantWith({ pii: { input: 'block' } });
       let token = await createToken(tenant, {
-        limits: [
-          { id: 'daily', metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }
-        ]
+        limits: [{ metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }]
       });
 
       let blocked = await chat(token.secret, catalogModels.haiku, {

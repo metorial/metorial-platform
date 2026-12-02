@@ -31,34 +31,43 @@ describe('readLimitUsage', () => {
       store,
       now: noon,
       project: project(principal.project.platformLimits),
-      instance: { id: 'agin_1', limits: principal.instance.limits },
-      tokens: [{ id: 'agtk_1', limits: principal.token.limits }],
-      consumers: [{ ref: 'csm_1', limits: principal.consumer!.limits }]
+      limits: [
+        ...principal.token.limits.map(limit => ({
+          ...limit,
+          scope: 'token' as const,
+          scopeId: 'agtk_1'
+        })),
+        ...principal.consumer!.limits.map(limit => ({
+          ...limit,
+          scope: 'consumer' as const,
+          scopeId: 'agin_1:csm_1'
+        })),
+        ...principal.instance.limits.map(limit => ({
+          ...limit,
+          scope: 'instance' as const,
+          scopeId: 'agin_1'
+        }))
+      ]
     });
 
     expect(read).toHaveBeenCalledTimes(1);
-    expect(usage.tokens.agtk_1).toEqual([
-      {
-        limitId: 'tok_spend',
-        metric: 'spend_usd',
-        amount: 10,
-        interval: '1mo',
-        mode: 'enforce',
-        used: 1.25,
-        windowStart: new Date(Date.UTC(2026, 10, 1)),
-        resetsAt: new Date(Date.UTC(2026, 11, 1))
-      }
-    ]);
-    expect(usage.consumers.csm_1).toMatchObject([{ limitId: 'csm_req', used: 1 }]);
-    expect(usage.instance).toMatchObject([
-      {
-        limitId: 'ins_tokens',
-        mode: 'monitor',
-        used: 50,
-        windowStart: new Date(noon),
-        resetsAt: new Date(noon + 3_600_000)
-      }
-    ]);
+    expect(usage.limits.get('tok_spend')).toEqual({
+      limitId: 'tok_spend',
+      metric: 'spend_usd',
+      amount: 10,
+      interval: '1mo',
+      mode: 'enforce',
+      used: 1.25,
+      windowStart: new Date(Date.UTC(2026, 10, 1)),
+      resetsAt: new Date(Date.UTC(2026, 11, 1))
+    });
+    expect(usage.limits.get('csm_req')).toMatchObject({ used: 1 });
+    expect(usage.limits.get('ins_tokens')).toMatchObject({
+      mode: 'monitor',
+      used: 50,
+      windowStart: new Date(noon),
+      resetsAt: new Date(noon + 3_600_000)
+    });
     expect(usage.project).toEqual([
       {
         limitId: null,
@@ -91,12 +100,16 @@ describe('readLimitUsage', () => {
       store,
       now: noon,
       project: project([]),
-      instance: { id: 'agin_1', limits },
-      tokens: [],
-      consumers: []
+      limits: limits.map(limit => ({
+        ...limit,
+        scope: 'instance' as const,
+        scopeId: 'agin_1'
+      }))
     });
 
-    expect(usage.instance.map(entry => [entry.limitId, entry.amount, entry.used])).toEqual([
+    expect(
+      [...usage.limits.values()].map(entry => [entry.limitId, entry.amount, entry.used])
+    ).toEqual([
       ['budget', 5, 7.5],
       ['cap', 20, 7.5]
     ]);
@@ -107,18 +120,14 @@ describe('readLimitUsage', () => {
       store: createMemoryLimitStore(),
       now: noon,
       project: project([]),
-      instance: { id: 'agin_1', limits: [] },
-      tokens: [
-        { id: 'agtk_1', limits: withIds([{ metric: 'tokens', amount: 5, interval: '1d' }]) },
-        { id: 'agtk_2', limits: [] }
-      ],
-      consumers: []
+      limits: withIds([{ metric: 'tokens', amount: 5, interval: '1d' }]).map(limit => ({
+        ...limit,
+        scope: 'token' as const,
+        scopeId: 'agtk_1'
+      }))
     });
 
-    expect(usage.tokens).toEqual({
-      agtk_1: [expect.objectContaining({ used: 0 })],
-      agtk_2: []
-    });
+    expect([...usage.limits.values()]).toEqual([expect.objectContaining({ used: 0 })]);
   });
 
   it('reports unknown usage instead of failing when the store is down', async () => {
@@ -134,17 +143,14 @@ describe('readLimitUsage', () => {
       store,
       now: noon,
       project: project([{ metric: 'tokens', amount: 1, intervalSeconds: 60 }]),
-      instance: {
-        id: 'agin_1',
-        limits: withIds([{ metric: 'requests', amount: 5, interval: '1m' }])
-      },
-      tokens: [],
-      consumers: []
+      limits: withIds([{ id: 'lim', metric: 'requests', amount: 5, interval: '1m' }]).map(
+        limit => ({ ...limit, scope: 'instance' as const, scopeId: 'agin_1' })
+      )
     });
 
-    expect(usage.instance[0]!.used).toBeNull();
+    expect(usage.limits.get('lim')!.used).toBeNull();
     expect(usage.project[0]!.used).toBeNull();
-    expect(usage.instance[0]!.resetsAt).toEqual(new Date(noon + 60_000));
+    expect(usage.limits.get('lim')!.resetsAt).toEqual(new Date(noon + 60_000));
 
     error.mockRestore();
   });

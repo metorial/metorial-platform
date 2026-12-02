@@ -4,7 +4,6 @@ import type { AuditScope } from '@metorial/audit-scope';
 import { Fabric } from '@metorial/fabric';
 import { toAuditToken } from '../lib/audit';
 import type { AiGateway, AiGatewayInput, AiGatewayToken } from '../lib/client';
-import { withOptionalLimitIds, type AiGatewayLimitInput } from '../lib/limits';
 import { createGatewayPaginator } from '../lib/paginator';
 import type { ScopedInstance } from '../lib/scope';
 import { aiGatewayConsumerService } from './aiGatewayConsumer';
@@ -74,12 +73,8 @@ class AiGatewayTokenServiceImpl {
   async create(d: {
     instance: ScopedInstance;
     auditScope: AuditScope;
-    input: Omit<
-      AiGatewayInput<AiGateway['gatewayToken']['create']>,
-      'limits' | 'consumerRef'
-    > & {
+    input: Omit<AiGatewayInput<AiGateway['gatewayToken']['create']>, 'consumerRef'> & {
       consumerId?: string;
-      limits?: AiGatewayLimitInput[];
     };
   }) {
     await aiGatewayGuardrailService.assertAvailableFor({
@@ -97,8 +92,7 @@ class AiGatewayTokenServiceImpl {
     let gatewayToken = await gateway.gatewayToken.create({
       ...input,
       ...scope,
-      consumerRef: consumer?.id,
-      limits: withOptionalLimitIds(input.limits)
+      consumerRef: consumer?.id
     });
 
     await Fabric.fire('ai_gateway.token.created:after', {
@@ -114,10 +108,7 @@ class AiGatewayTokenServiceImpl {
     instance: ScopedInstance;
     gatewayToken: AiGatewayToken;
     auditScope: AuditScope;
-    input: Omit<
-      AiGatewayInput<AiGateway['gatewayToken']['update']>,
-      'gatewayTokenId' | 'limits'
-    > & { limits?: AiGatewayLimitInput[] };
+    input: Omit<AiGatewayInput<AiGateway['gatewayToken']['update']>, 'gatewayTokenId'>;
   }) {
     await aiGatewayGuardrailService.assertAvailableFor({
       instance: d.instance,
@@ -129,8 +120,7 @@ class AiGatewayTokenServiceImpl {
     let gatewayToken = await gateway.gatewayToken.update({
       ...d.input,
       organizationId: scope.organizationId,
-      gatewayTokenId: d.gatewayToken.id,
-      limits: withOptionalLimitIds(d.input.limits)
+      gatewayTokenId: d.gatewayToken.id
     });
 
     await Fabric.fire('ai_gateway.token.updated:after', {

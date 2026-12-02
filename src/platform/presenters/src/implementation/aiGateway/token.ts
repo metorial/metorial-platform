@@ -1,16 +1,11 @@
 import { v } from '@lowerdeck/validation';
 import { Presenter } from '@metorial/presenter';
 import { aiGatewayTokenType } from '../../types';
-import {
-  aiGatewayConsumerSchema,
-  aiGatewayLimitsSchema,
-  presentAiGatewayConsumer,
-  presentAiGatewayLimit
-} from './_shared';
+import { aiGatewayConsumerSchema, presentAiGatewayConsumer } from './_shared';
 import { aiGatewayGuardrailPolicySchema, presentAiGatewayGuardrailPolicy } from './guardrail';
 
 export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
-  .presenter(async ({ gatewayToken, consumer, limitUsage, secret }) => ({
+  .presenter(async ({ gatewayToken, consumer, secret }) => ({
     object: 'ai_gateway.token' as const,
 
     id: gatewayToken.id,
@@ -20,7 +15,6 @@ export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
     consumer: presentAiGatewayConsumer(consumer),
 
     allowed_models: gatewayToken.allowedModels,
-    limits: gatewayToken.limits.map(limit => presentAiGatewayLimit(limit, limitUsage)),
     metadata: gatewayToken.metadata,
     guardrails: presentAiGatewayGuardrailPolicy(gatewayToken.guardrails),
 
@@ -55,7 +49,6 @@ export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
         description:
           'Models and virtual models the token can call. An empty list allows every model.'
       }),
-      limits: aiGatewayLimitsSchema,
       metadata: v.record(v.string(), {
         description:
           'User-defined metadata. Virtual model rules can read it as token.metadata.'

@@ -134,9 +134,7 @@ describe('ai-gateway /v1/messages', () => {
 
   it('answers rate limit headers in the Anthropic format', async () => {
     let token = await createToken(tenant, {
-      limits: [
-        { id: 'daily', metric: 'requests', amount: 50, interval: '1d', mode: 'enforce' }
-      ]
+      limits: [{ metric: 'requests', amount: 50, interval: '1d', mode: 'enforce' }]
     });
 
     let response = await inferenceRest(token.secret).post('/v1/messages', {

@@ -69,23 +69,19 @@ export let assertAlertMembers = async (d: {
   }
 };
 
-// Admins are read at send time, so a promotion or demotion after the alert was created counts.
-export let resolveAlertRecipientIds = async (d: {
+// Role is deliberately not read: any active member can be a recipient.
+export let resolveRecipientIds = async (d: {
   organization: Pick<Organization, 'oid'>;
-  notifyAdmins: boolean;
   memberIds: string[];
 }) => {
-  let audiences = [
-    ...(d.notifyAdmins ? [{ role: 'admin' as const }] : []),
-    ...(d.memberIds.length ? [{ id: { in: [...new Set(d.memberIds)] } }] : [])
-  ];
-  if (!audiences.length) return [];
+  let ids = [...new Set(d.memberIds)];
+  if (!ids.length) return [];
 
   let members = await db.organizationMember.findMany({
-    where: { ...activeMembers(d.organization), OR: audiences },
+    where: { ...activeMembers(d.organization), id: { in: ids } },
     select: { id: true },
     orderBy: { id: 'asc' }
   });
 
-  return [...new Set(members.map(member => member.id))];
+  return members.map(member => member.id);
 };

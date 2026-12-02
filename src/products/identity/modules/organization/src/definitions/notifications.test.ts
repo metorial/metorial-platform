@@ -47,8 +47,8 @@ it('upserts the explicit notification type catalog at startup', async () => {
       sendEmail: true
     },
     {
-      identifier: 'ai_gateway_spend_alert',
-      name: 'AI Gateway Spend Alert',
+      identifier: 'ai_gateway_limit_alert',
+      name: 'AI Gateway Limit Alert',
       severity: 'alert',
       sendEmail: true
     }

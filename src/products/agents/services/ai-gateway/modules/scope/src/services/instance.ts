@@ -4,7 +4,6 @@ import { Service } from '@lowerdeck/service';
 import {
   db,
   snowflake,
-  withTransaction,
   type Instance,
   type Organization,
   type Project
@@ -12,11 +11,7 @@ import {
 import { Events } from '@mtsrc/ai-gateway-events';
 import { reconcileCacheSettings } from '@mtsrc/ai-gateway-module-cache';
 import { guardrailService } from '@mtsrc/ai-gateway-module-guardrails';
-import {
-  mergeSettings,
-  type GatewayLimit,
-  type InstanceSettings
-} from '@mtsrc/ai-gateway-spec';
+import { mergeSettings, type InstanceSettings } from '@mtsrc/ai-gateway-spec';
 import { scopeErasingError } from '../lib/errors';
 import { retryOnUniqueViolation } from '../lib/retryOnUniqueViolation';
 
@@ -31,7 +26,6 @@ class InstanceServiceImpl {
       name?: string | null;
       logRetentionDays?: number;
       settings?: InstanceSettings;
-      limits?: GatewayLimit[];
     };
   }) {
     return await retryOnUniqueViolation(() => this.upsertInstanceOnce(d));
@@ -45,7 +39,6 @@ class InstanceServiceImpl {
       name?: string | null;
       logRetentionDays?: number;
       settings?: InstanceSettings;
-      limits?: GatewayLimit[];
     };
   }) {
     let existing = await db.instance.findUnique({ where: { ref: d.input.ref } });
@@ -59,39 +52,25 @@ class InstanceServiceImpl {
       changes: d.input.settings
     });
 
-    let instance = await withTransaction(async db => {
-      let instance = await db.instance.upsert({
-        where: { ref: d.input.ref },
-        create: {
-          oid: snowflake.nextId(),
-          id: d.input.ref,
-          ref: d.input.ref,
-          name: d.input.name,
-          logRetentionDays: d.input.logRetentionDays,
-          settings,
-          limits: d.input.limits,
-          organizationOid: d.organization.oid,
-          projectOid: d.project.oid
-        },
-        update: {
-          name: d.input.name,
-          logRetentionDays: d.input.logRetentionDays,
-          settings,
-          limits: d.input.limits,
-          archivedAt: null
-        },
-        include: instanceInclude
-      });
-
-      if (d.input.limits) {
-        await Events.fire('limits.list.changed:after', {
-          owner: { scope: 'instance', instanceOid: instance.oid },
-          previousLimits: existing?.limits ?? [],
-          limits: instance.limits
-        });
-      }
-
-      return instance;
+    let instance = await db.instance.upsert({
+      where: { ref: d.input.ref },
+      create: {
+        oid: snowflake.nextId(),
+        id: d.input.ref,
+        ref: d.input.ref,
+        name: d.input.name,
+        logRetentionDays: d.input.logRetentionDays,
+        settings,
+        organizationOid: d.organization.oid,
+        projectOid: d.project.oid
+      },
+      update: {
+        name: d.input.name,
+        logRetentionDays: d.input.logRetentionDays,
+        settings,
+        archivedAt: null
+      },
+      include: instanceInclude
     });
 
     await Events.fire('scope.instance.changed:after', {

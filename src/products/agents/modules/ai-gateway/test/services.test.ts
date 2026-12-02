@@ -233,7 +233,7 @@ describe('ai gateway services', () => {
   });
 
   it('updates config through an instance upsert that keeps the core name', async () => {
-    let gatewayInstance = { logRetentionDays: 30, settings: {}, limits: [] };
+    let gatewayInstance = { logRetentionDays: 30, settings: {} };
     mocks.gateway.instance.get.mockResolvedValue(gatewayInstance);
     mocks.gateway.instance.upsert.mockResolvedValue({
       ...gatewayInstance,
@@ -252,8 +252,7 @@ describe('ai gateway services', () => {
       ref: 'inst_1',
       name: 'Default',
       logRetentionDays: 7,
-      settings: undefined,
-      limits: undefined
+      settings: undefined
     });
     expect(mocks.fire).toHaveBeenCalledWith(
       'ai_gateway.config.updated:after',
@@ -261,29 +260,6 @@ describe('ai gateway services', () => {
         config: expect.objectContaining({ logRetentionDays: 7 }),
         previousConfig: expect.objectContaining({ logRetentionDays: 30 })
       })
-    );
-  });
-
-  it('keeps given limit ids and generates the missing ones', async () => {
-    mocks.gateway.instance.get.mockResolvedValue({ settings: {}, limits: [] });
-    mocks.gateway.instance.upsert.mockResolvedValue({ settings: {}, limits: [] });
-
-    await aiGatewayConfigService.update({
-      instance,
-      auditScope,
-      input: {
-        limits: [
-          { id: 'budget', metric: 'spend_usd', amount: 50, interval: '1mo', mode: 'monitor' },
-          { metric: 'requests', amount: 100, interval: '1m', mode: 'enforce' }
-        ]
-      }
-    });
-
-    let { limits } = mocks.gateway.instance.upsert.mock.calls[0]![0];
-    expect(limits[0]).toMatchObject({ id: 'budget', mode: 'monitor' });
-    expect(limits[1].id).toMatch(/^lim_[a-z0-9]{8}$/);
-    expect(mocks.gateway.limits.usage).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org_1', instanceId: 'inst_1' })
     );
   });
 

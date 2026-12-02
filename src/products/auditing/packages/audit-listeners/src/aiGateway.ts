@@ -147,66 +147,115 @@ export let recordAiGatewayExportCreated = async (
   });
 };
 
-export let recordAiGatewayConsumerLimitsUpdated = async (
-  event: FabricEvents['ai_gateway.consumer_limits.updated:after']
+export let recordAiGatewayLimitCreated = async (
+  event: FabricEvents['ai_gateway.limit.created:after']
 ) => {
   await recordAuditEventAfterCommit(async recordedAt => {
-    await auditTrackerService.recordEvent(
-      event.auditScope,
-      'ai_gateway_consumer_limits',
-      'update',
-      {
-        payload: event.consumerLimits,
-        previousPayload: event.previousConsumerLimits,
-        recordedAt
-      }
-    );
+    await auditTrackerService.recordEvent(event.auditScope, 'ai_gateway_limit', 'create', {
+      payload: event.limit,
+      recordedAt
+    });
   });
 };
 
-export let recordAiGatewaySpendAlertCreated = async (
-  event: FabricEvents['ai_gateway.spend_alert.created:after']
+export let recordAiGatewayLimitUpdated = async (
+  event: FabricEvents['ai_gateway.limit.updated:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(event.auditScope, 'ai_gateway_limit', 'update', {
+      payload: event.limit,
+      previousPayload: event.previousLimit,
+      recordedAt
+    });
+  });
+};
+
+export let recordAiGatewayLimitDeleted = async (
+  event: FabricEvents['ai_gateway.limit.deleted:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(event.auditScope, 'ai_gateway_limit', 'delete', {
+      payload: event.limit,
+      recordedAt
+    });
+  });
+};
+
+export let recordAiGatewayLimitAlertCreated = async (
+  event: FabricEvents['ai_gateway.limit_alert.created:after']
 ) => {
   await recordAuditEventAfterCommit(async recordedAt => {
     await auditTrackerService.recordEvent(
       event.auditScope,
-      'ai_gateway_spend_alert',
+      'ai_gateway_limit_alert',
       'create',
       {
-        payload: event.spendAlert,
+        payload: event.limitAlert,
         recordedAt
       }
     );
   });
 };
 
-export let recordAiGatewaySpendAlertUpdated = async (
-  event: FabricEvents['ai_gateway.spend_alert.updated:after']
+export let recordAiGatewayLimitAlertUpdated = async (
+  event: FabricEvents['ai_gateway.limit_alert.updated:after']
 ) => {
   await recordAuditEventAfterCommit(async recordedAt => {
     await auditTrackerService.recordEvent(
       event.auditScope,
-      'ai_gateway_spend_alert',
+      'ai_gateway_limit_alert',
       'update',
       {
-        payload: event.spendAlert,
-        previousPayload: event.previousSpendAlert,
+        payload: event.limitAlert,
+        previousPayload: event.previousLimitAlert,
         recordedAt
       }
     );
   });
 };
 
-export let recordAiGatewaySpendAlertDeleted = async (
-  event: FabricEvents['ai_gateway.spend_alert.deleted:after']
+export let recordAiGatewayLimitAlertDeleted = async (
+  event: FabricEvents['ai_gateway.limit_alert.deleted:after']
 ) => {
   await recordAuditEventAfterCommit(async recordedAt => {
     await auditTrackerService.recordEvent(
       event.auditScope,
-      'ai_gateway_spend_alert',
+      'ai_gateway_limit_alert',
       'delete',
       {
-        payload: event.spendAlert,
+        payload: event.limitAlert,
+        recordedAt
+      }
+    );
+  });
+};
+
+export let recordAiGatewayAlertRecipientCreated = async (
+  event: FabricEvents['ai_gateway.alert_recipient.created:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(
+      event.auditScope,
+      'ai_gateway_alert_recipient',
+      'create',
+      {
+        payload: event.alertRecipient,
+        recordedAt
+      }
+    );
+  });
+};
+
+export let recordAiGatewayAlertRecipientDeleted = async (
+  event: FabricEvents['ai_gateway.alert_recipient.deleted:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(
+      event.auditScope,
+      'ai_gateway_alert_recipient',
+      'delete',
+      {
+        payload: event.alertRecipient,
         recordedAt
       }
     );
@@ -294,13 +343,20 @@ Fabric.listen('ai_gateway.virtual_model.created:after', recordAiGatewayVirtualMo
 Fabric.listen('ai_gateway.virtual_model.updated:after', recordAiGatewayVirtualModelUpdated);
 Fabric.listen('ai_gateway.virtual_model.archived:after', recordAiGatewayVirtualModelArchived);
 Fabric.listen('ai_gateway.export.created:after', recordAiGatewayExportCreated);
+Fabric.listen('ai_gateway.limit.created:after', recordAiGatewayLimitCreated);
+Fabric.listen('ai_gateway.limit.updated:after', recordAiGatewayLimitUpdated);
+Fabric.listen('ai_gateway.limit.deleted:after', recordAiGatewayLimitDeleted);
+Fabric.listen('ai_gateway.limit_alert.created:after', recordAiGatewayLimitAlertCreated);
+Fabric.listen('ai_gateway.limit_alert.updated:after', recordAiGatewayLimitAlertUpdated);
+Fabric.listen('ai_gateway.limit_alert.deleted:after', recordAiGatewayLimitAlertDeleted);
 Fabric.listen(
-  'ai_gateway.consumer_limits.updated:after',
-  recordAiGatewayConsumerLimitsUpdated
+  'ai_gateway.alert_recipient.created:after',
+  recordAiGatewayAlertRecipientCreated
 );
-Fabric.listen('ai_gateway.spend_alert.created:after', recordAiGatewaySpendAlertCreated);
-Fabric.listen('ai_gateway.spend_alert.updated:after', recordAiGatewaySpendAlertUpdated);
-Fabric.listen('ai_gateway.spend_alert.deleted:after', recordAiGatewaySpendAlertDeleted);
+Fabric.listen(
+  'ai_gateway.alert_recipient.deleted:after',
+  recordAiGatewayAlertRecipientDeleted
+);
 Fabric.listen('ai_gateway.log_drain.created:after', recordAiGatewayLogDrainCreated);
 Fabric.listen('ai_gateway.log_drain.updated:after', recordAiGatewayLogDrainUpdated);
 Fabric.listen(

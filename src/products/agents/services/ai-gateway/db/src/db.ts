@@ -21,7 +21,6 @@ export let { db, withTransaction, addAfterTransactionHook } = createDatabase({
 declare global {
   namespace PrismaJson {
     type GatewayInstanceSettings = Spec.InstanceSettings;
-    type GatewayLimits = Spec.GatewayLimit[];
     type PlatformLimits = Spec.PlatformLimit[];
     type GatewayTokenMetadata = Spec.GatewayTokenMetadata;
     type PlaygroundSession = Spec.PlaygroundSession;

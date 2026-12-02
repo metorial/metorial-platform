@@ -2,9 +2,11 @@ import { createCron } from '@lowerdeck/cron';
 import { combineQueueProcessors, createQueue } from '@lowerdeck/queue';
 import { db } from '@mtsrc/ai-gateway-db';
 import { env } from '../env';
-import { evaluateInstanceAlerts } from '../internal/evaluate';
+import { evaluateLimitAlerts } from '../internal/evaluate';
 
 let pageSize = 500;
+let leaseMs = 60_000;
+let pageDelayMs = 1_000;
 
 export let evaluateCron = createCron(
   {
@@ -13,57 +15,71 @@ export let evaluateCron = createCron(
     redisUrl: env.service.REDIS_URL
   },
   async () => {
-    await evaluateManyQueue.add({ minute: Math.floor(Date.now() / 60_000) });
+    let startedAt = Date.now();
+
+    await evaluateManyQueue.add(
+      { startedAt },
+      { id: `evaluate:${Math.floor(startedAt / 60_000)}` }
+    );
   }
 );
 
-export let evaluateManyQueue = createQueue<{ minute: number; cursor?: string }>({
+export let evaluateManyQueue = createQueue<{ startedAt: number }>({
   name: 'aig/alerts/evaluate/many',
   redisUrl: env.service.REDIS_URL,
   workerOpts: { concurrency: 1 }
 });
 
+// Alerts are claimed by pushing nextEvaluateAt past the lease, so a page that fails or a
+// following run never evaluates the same alert twice; the chunk then sets the real next time.
 export let evaluateManyProcessor = evaluateManyQueue.process(async data => {
-  let instances = await db.instance.findMany({
-    where: {
-      archivedAt: null,
-      spendAlerts: { some: { enabled: true } },
-      oid: data.cursor ? { gt: BigInt(data.cursor) } : undefined
-    },
+  let startedAt = new Date(data.startedAt);
+  let due = { enabled: true, instance: { archivedAt: null } };
+
+  let never = await db.limitAlert.findMany({
+    where: { ...due, nextEvaluateAt: null },
     orderBy: { oid: 'asc' },
     take: pageSize,
-    select: { oid: true, id: true }
+    select: { oid: true }
   });
 
-  if (!instances.length) return;
+  let scheduled =
+    never.length < pageSize
+      ? await db.limitAlert.findMany({
+          where: { ...due, nextEvaluateAt: { lte: startedAt } },
+          orderBy: { oid: 'asc' },
+          take: pageSize - never.length,
+          select: { oid: true }
+        })
+      : [];
 
-  await evaluateInstanceQueue.addManyWithOps(
-    instances.map(instance => ({
-      data: { instanceId: instance.id },
-      opts: { id: `${instance.id}:${data.minute}` }
-    }))
-  );
+  let oids = [...never, ...scheduled].map(alert => alert.oid);
+  if (!oids.length) return;
 
-  if (instances.length == pageSize) {
-    await evaluateManyQueue.add({
-      minute: data.minute,
-      cursor: instances[instances.length - 1]!.oid.toString()
-    });
+  await db.limitAlert.updateMany({
+    where: { oid: { in: oids } },
+    data: { nextEvaluateAt: new Date(Date.now() + leaseMs) }
+  });
+
+  await evaluateChunkQueue.add({ alertOids: oids.map(oid => oid.toString()) });
+
+  if (oids.length == pageSize) {
+    await evaluateManyQueue.add({ startedAt: data.startedAt }, { delay: pageDelayMs });
   }
 });
 
-export let evaluateInstanceQueue = createQueue<{ instanceId: string }>({
-  name: 'aig/alerts/evaluate-instance',
+export let evaluateChunkQueue = createQueue<{ alertOids: string[] }>({
+  name: 'aig/alerts/evaluate/chunk',
   redisUrl: env.service.REDIS_URL,
   workerOpts: { concurrency: 5, limiter: { max: 20, duration: 1000 } }
 });
 
-export let evaluateInstanceProcessor = evaluateInstanceQueue.process(async data => {
-  await evaluateInstanceAlerts({ instanceId: data.instanceId });
+export let evaluateChunkProcessor = evaluateChunkQueue.process(async data => {
+  await evaluateLimitAlerts({ alertOids: data.alertOids.map(oid => BigInt(oid)) });
 });
 
 export let evaluateProcessor = combineQueueProcessors([
   evaluateCron,
   evaluateManyProcessor,
-  evaluateInstanceProcessor
+  evaluateChunkProcessor
 ]);

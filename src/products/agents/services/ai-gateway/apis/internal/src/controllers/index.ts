@@ -8,14 +8,19 @@ import { exportController } from './export';
 import { gatewayTokenController } from './gatewayToken';
 import { guardrailController } from './guardrail';
 import { inferenceLogController } from './inferenceLog';
-import { consumerLimitsController, limitsController } from './limits';
+import {
+  instanceAlertRecipientController,
+  limitAlertController,
+  limitAlertRecipientController,
+  limitAlertTriggerController
+} from './limitAlert';
+import { limitController, limitsController } from './limits';
 import { logDrainController } from './logDrain';
 import { platformLimitController } from './platformLimit';
 import { providerConnectionController } from './providerConnection';
 import { responseCacheController } from './responseCache';
 import { routingController } from './routing';
 import { instanceController, organizationController, projectController } from './scope';
-import { spendAlertController } from './spendAlert';
 import { virtualModelController } from './virtualModel';
 
 export let rootController = app.controller({
@@ -31,8 +36,11 @@ export let rootController = app.controller({
   inferenceLog: inferenceLogController,
   platformLimit: platformLimitController,
   limits: limitsController,
-  consumerLimits: consumerLimitsController,
-  spendAlert: spendAlertController,
+  limit: limitController,
+  limitAlert: limitAlertController,
+  limitAlertRecipient: limitAlertRecipientController,
+  instanceAlertRecipient: instanceAlertRecipientController,
+  limitAlertTrigger: limitAlertTriggerController,
   billing: billingController,
   logDrain: logDrainController,
   export: exportController,

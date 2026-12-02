@@ -3,7 +3,9 @@ import { combineQueueProcessors, createQueue, deleteInChunks } from '@lowerdeck/
 import { db } from '@mtsrc/ai-gateway-db';
 import { env } from '../env';
 
-let triggerRetentionMs = 7 * 24 * 60 * 60 * 1000;
+let triggerRetentionMs = 90 * 24 * 60 * 60 * 1000;
+let chunkSize = 1000;
+let chunkDelayMs = 1_000;
 
 export let triggerCleanupCron = createCron(
   {
@@ -22,25 +24,26 @@ export let triggerCleanupQueue = createQueue<{}>({
   workerOpts: { concurrency: 1 }
 });
 
+// Retention counts from the end of the window the trigger belongs to.
 export let triggerCleanupProcessor = triggerCleanupQueue.process(async () => {
   let cutoff = new Date(Date.now() - triggerRetentionMs);
 
   let result = await deleteInChunks({
-    chunkSize: 1000,
+    chunkSize,
     selectKeys: async take =>
       (
-        await db.spendAlertTrigger.findMany({
-          where: { createdAt: { lt: cutoff } },
+        await db.limitAlertTrigger.findMany({
+          where: { windowEnd: { lt: cutoff } },
           select: { oid: true },
-          orderBy: { createdAt: 'asc' },
+          orderBy: { windowEnd: 'asc' },
           take
         })
       ).map(trigger => trigger.oid),
     deleteKeys: async oids =>
-      await db.spendAlertTrigger.deleteMany({ where: { oid: { in: oids } } })
+      await db.limitAlertTrigger.deleteMany({ where: { oid: { in: oids } } })
   });
 
-  if (result.hasMore) await triggerCleanupQueue.add({}, { delay: 1_000 });
+  if (result.hasMore) await triggerCleanupQueue.add({}, { delay: chunkDelayMs });
 });
 
 export let cleanupProcessor = combineQueueProcessors([

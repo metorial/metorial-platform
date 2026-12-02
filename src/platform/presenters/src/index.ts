@@ -374,8 +374,10 @@ import {
   v1AiGatewayResponseCachePurgePresenter,
   v1AiGatewayGuardrailTestPresenter,
   v1AiGatewayRoutePreviewPresenter,
-  v1AiGatewayConsumerLimitsPresenter,
-  v1AiGatewaySpendAlertPresenter,
+  v1AiGatewayAlertRecipientPresenter,
+  v1AiGatewayLimitAlertPresenter,
+  v1AiGatewayLimitAlertTriggerPresenter,
+  v1AiGatewayLimitPresenter,
   v1AiGatewayPlaygroundSessionPresenter,
   v1AiGatewayTokenPresenter,
   v1AiGatewayUsageBreakdownPresenter,
@@ -402,8 +404,10 @@ import {
   aiGatewayProviderConnectionType,
   aiGatewayProviderType,
   aiGatewayRoutePreviewType,
-  aiGatewayConsumerLimitsType,
-  aiGatewaySpendAlertType,
+  aiGatewayAlertRecipientType,
+  aiGatewayLimitAlertTriggerType,
+  aiGatewayLimitAlertType,
+  aiGatewayLimitType,
   aiGatewayPlaygroundSessionType,
   aiGatewayTokenType,
   aiGatewayUsageBreakdownType,
@@ -2526,14 +2530,27 @@ export let aiGatewayTokenPresenter = declarePresenter(aiGatewayTokenType, {
   mt_2026_01_01_magnetar: v1AiGatewayTokenPresenter
 });
 
-export let aiGatewayConsumerLimitsPresenter = declarePresenter(aiGatewayConsumerLimitsType, {
-  mt_2025_01_01_dashboard: v1AiGatewayConsumerLimitsPresenter,
-  mt_2026_01_01_magnetar: v1AiGatewayConsumerLimitsPresenter
+export let aiGatewayLimitPresenter = declarePresenter(aiGatewayLimitType, {
+  mt_2025_01_01_dashboard: v1AiGatewayLimitPresenter,
+  mt_2026_01_01_magnetar: v1AiGatewayLimitPresenter
 });
 
-export let aiGatewaySpendAlertPresenter = declarePresenter(aiGatewaySpendAlertType, {
-  mt_2025_01_01_dashboard: v1AiGatewaySpendAlertPresenter,
-  mt_2026_01_01_magnetar: v1AiGatewaySpendAlertPresenter
+export let aiGatewayLimitAlertPresenter = declarePresenter(aiGatewayLimitAlertType, {
+  mt_2025_01_01_dashboard: v1AiGatewayLimitAlertPresenter,
+  mt_2026_01_01_magnetar: v1AiGatewayLimitAlertPresenter
+});
+
+export let aiGatewayLimitAlertTriggerPresenter = declarePresenter(
+  aiGatewayLimitAlertTriggerType,
+  {
+    mt_2025_01_01_dashboard: v1AiGatewayLimitAlertTriggerPresenter,
+    mt_2026_01_01_magnetar: v1AiGatewayLimitAlertTriggerPresenter
+  }
+);
+
+export let aiGatewayAlertRecipientPresenter = declarePresenter(aiGatewayAlertRecipientType, {
+  mt_2025_01_01_dashboard: v1AiGatewayAlertRecipientPresenter,
+  mt_2026_01_01_magnetar: v1AiGatewayAlertRecipientPresenter
 });
 
 export let aiGatewayProviderConnectionPresenter = declarePresenter(

@@ -15,9 +15,9 @@ export let OrganizationNotificationTypes = {
     sendEmail: true
   })),
 
-  ai_gateway_spend_alert: ensureOrganizationNotificationType(() => ({
-    identifier: 'ai_gateway_spend_alert',
-    name: 'AI Gateway Spend Alert',
+  ai_gateway_limit_alert: ensureOrganizationNotificationType(() => ({
+    identifier: 'ai_gateway_limit_alert',
+    name: 'AI Gateway Limit Alert',
     severity: 'alert',
     sendEmail: true
   }))

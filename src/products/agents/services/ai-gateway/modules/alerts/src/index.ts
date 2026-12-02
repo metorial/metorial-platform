@@ -4,10 +4,13 @@ import { evaluateProcessor } from './queues/evaluate';
 
 import './listeners';
 
-export { evaluateInstanceAlerts } from './internal/evaluate';
-export { defaultAlertThresholds } from './listeners';
-export { evaluateCron as spendAlertEvaluateCron } from './queues/evaluate';
-export * from './services/spendAlert';
+export { evaluateLimitAlerts } from './internal/evaluate';
+export { evaluateCron } from './queues/evaluate';
+export * from './lib/thresholds';
+export * from './services/instanceAlertRecipient';
+export * from './services/limitAlert';
+export * from './services/limitAlertRecipient';
+export * from './services/limitAlertTrigger';
 
 export let alertsQueueProcessor = combineQueueProcessors([
   evaluateProcessor,

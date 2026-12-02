@@ -12,9 +12,7 @@ describe('ai-gateway token api', () => {
       name: 'Backend',
       consumerRef: 'user_1',
       allowedModels: ['anthropic/*'],
-      limits: [
-        { id: 'daily', metric: 'tokens', amount: 1000, interval: '1d', mode: 'enforce' }
-      ],
+      limits: [{ metric: 'tokens', amount: 1000, interval: '1d', mode: 'enforce' }],
       metadata: { team: 'search' }
     });
 
@@ -23,9 +21,6 @@ describe('ai-gateway token api', () => {
       name: 'Backend',
       consumerRef: 'user_1',
       allowedModels: ['anthropic/*'],
-      limits: [
-        { id: 'daily', metric: 'tokens', amount: 1000, interval: '1d', mode: 'enforce' }
-      ],
       metadata: { team: 'search' },
       instance: { id: tenant.instance.id, projectId: tenant.project.id },
       revokedAt: null,
@@ -33,6 +28,19 @@ describe('ai-gateway token api', () => {
       lastUsedAt: null
     });
     expect(token.secret).toContain(token.prefix);
+    expect(token).not.toHaveProperty('limits');
+
+    let limits = await gateway.limit.list({ ...tenant.scope, tokenId: token.id });
+    expect(limits.items).toMatchObject([
+      {
+        scope: 'token',
+        token: { id: token.id },
+        metric: 'tokens',
+        amount: 1000,
+        interval: '1d',
+        mode: 'enforce'
+      }
+    ]);
 
     let fetched = await gateway.gatewayToken.get({
       organizationId: tenant.organization.id,
@@ -109,7 +117,7 @@ describe('ai-gateway token api', () => {
     expect(second.items).toHaveLength(1);
   });
 
-  it('updates the name, restrictions and expiry', async () => {
+  it('updates the name, allowed models and expiry', async () => {
     let token = await createToken(tenant);
     let expiresAt = new Date(Date.now() + 3_600_000);
 
@@ -118,15 +126,11 @@ describe('ai-gateway token api', () => {
       gatewayTokenId: token.id,
       name: 'Renamed',
       allowedModels: ['openai/gpt-6'],
-      limits: [
-        { id: 'burst', metric: 'requests', amount: 5, interval: '1m', mode: 'monitor' }
-      ],
       expiresAt
     });
     expect(updated).toMatchObject({
       name: 'Renamed',
-      allowedModels: ['openai/gpt-6'],
-      limits: [{ id: 'burst', metric: 'requests', amount: 5, interval: '1m', mode: 'monitor' }]
+      allowedModels: ['openai/gpt-6']
     });
     expect(new Date(updated.expiresAt!).getTime()).toBe(expiresAt.getTime());
 
@@ -228,9 +232,7 @@ describe('ai-gateway token api', () => {
     await expect(createToken(tenant, { name: '' })).rejects.toThrow();
     await expect(
       createToken(tenant, {
-        limits: [
-          { id: 'neg', metric: 'requests', amount: -1, interval: '1h', mode: 'enforce' }
-        ]
+        limits: [{ metric: 'requests', amount: -1, interval: '1h', mode: 'enforce' }]
       })
     ).rejects.toThrow();
   });

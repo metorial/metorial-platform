@@ -2,16 +2,32 @@ import type {
   Consumer,
   GatewayToken,
   Instance,
+  Limit,
   Organization,
   Project
 } from '@mtsrc/ai-gateway-db';
 import { resolveGuardrailPolicy } from '@mtsrc/ai-gateway-module-guardrails';
-import { resolveInstanceSettings, type GatewayPrincipal } from '@mtsrc/ai-gateway-spec';
+import {
+  resolveInstanceSettings,
+  toGatewayLimit,
+  type GatewayPrincipal
+} from '@mtsrc/ai-gateway-spec';
+
+let limitsInclude = (scope: Limit['scope']) =>
+  ({ where: { scope }, orderBy: { oid: 'asc' } }) as const;
+
+export let principalInclude = {
+  organization: true,
+  limits: limitsInclude('token'),
+  instance: { include: { project: true, limits: limitsInclude('instance') } },
+  consumer: { include: { limits: limitsInclude('consumer') } }
+} as const;
 
 export type GatewayTokenForPrincipal = GatewayToken & {
   organization: Organization;
-  instance: Instance & { project: Project };
-  consumer: Consumer | null;
+  limits: Limit[];
+  instance: Instance & { project: Project; limits: Limit[] };
+  consumer: (Consumer & { limits: Limit[] }) | null;
 };
 
 export let isTokenScopeArchived = (d: GatewayTokenForPrincipal) =>
@@ -35,7 +51,7 @@ export let tokenPrincipal = (gatewayToken: GatewayTokenForPrincipal): GatewayPri
     kind: gatewayToken.kind,
     consumerRef: gatewayToken.consumer?.ref ?? null,
     allowedModels: gatewayToken.allowedModels,
-    limits: gatewayToken.limits,
+    limits: gatewayToken.limits.map(toGatewayLimit),
     metadata: gatewayToken.metadata,
     playground:
       gatewayToken.kind == 'playground'
@@ -43,7 +59,10 @@ export let tokenPrincipal = (gatewayToken: GatewayTokenForPrincipal): GatewayPri
         : null
   },
   consumer: gatewayToken.consumer
-    ? { ref: gatewayToken.consumer.ref, limits: gatewayToken.consumer.limits }
+    ? {
+        ref: gatewayToken.consumer.ref,
+        limits: gatewayToken.consumer.limits.map(toGatewayLimit)
+      }
     : null,
 
   organization: { id: gatewayToken.organization.id, ref: gatewayToken.organization.ref },
@@ -58,7 +77,7 @@ export let tokenPrincipal = (gatewayToken: GatewayTokenForPrincipal): GatewayPri
     ref: gatewayToken.instance.ref,
     logRetentionDays: gatewayToken.instance.logRetentionDays,
     settings: resolveInstanceSettings(gatewayToken.instance.settings),
-    limits: gatewayToken.instance.limits
+    limits: gatewayToken.instance.limits.map(toGatewayLimit)
   },
 
   guardrails: resolveGuardrailPolicy({

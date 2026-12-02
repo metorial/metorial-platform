@@ -1,32 +1,39 @@
 import { v, type ValidationTypeValue } from '@lowerdeck/validation';
 
-export let limitsValidator = v.array(
+export let limitNameValidator = v.string({
+  description: 'Display name. Unique names are not required.',
+  modifiers: [v.minLength(1), v.maxLength(200)]
+});
+
+export let limitMetricValidator = v.enumOf(['requests', 'tokens', 'spend_usd'], {
+  description: 'What the limit counts. `spend_usd` counts what Metorial bills for requests.'
+});
+
+export let limitAmountValidator = v.number({
+  description: 'The most that can be used per interval.',
+  modifiers: [v.positive()]
+});
+
+export let limitIntervalValidator = v.enumOf(['1m', '1h', '1d', '1mo'], {
+  description: 'The window the amount applies to.'
+});
+
+export let limitModeValidator = v.enumOf(['enforce', 'monitor'], {
+  description:
+    '`enforce` rejects requests once the amount is reached. `monitor` only counts usage, for example as a budget for alerts, and never rejects. Defaults to `enforce`.'
+});
+
+export let tokenLimitsValidator = v.array(
   v.object({
-    id: v.optional(
-      v.string({
-        description:
-          'Identifies the limit within the list: up to 32 lowercase letters, digits, `_` or `-`. Send the existing id to keep a limit, its usage and its spend alerts; omit it to create a new limit.',
-        modifiers: [v.regex(/^[a-z0-9_-]{1,32}$/)]
-      })
-    ),
-    metric: v.enumOf(['requests', 'tokens', 'spend_usd'], {
-      description: 'What the limit counts. spend_usd counts what Metorial bills for requests.'
-    }),
-    amount: v.number({
-      description: 'The most that can be used per interval',
-      modifiers: [v.positive()]
-    }),
-    interval: v.enumOf(['1m', '1h', '1d', '1mo'], {
-      description: 'The window the amount applies to'
-    }),
-    mode: v.enumOf(['enforce', 'monitor'], {
-      description:
-        '`enforce` rejects requests once the amount is reached. `monitor` only counts usage, e.g. as a budget for spend alerts, and never rejects.'
-    })
+    name: v.optional(limitNameValidator),
+    metric: limitMetricValidator,
+    amount: limitAmountValidator,
+    interval: limitIntervalValidator,
+    mode: v.optional(limitModeValidator)
   }),
   {
     description:
-      'Limits on usage per window. Replaces the existing limits when updated, and removing a limit deletes its spend alerts.',
+      'Limits that count only this token, created together with it. Manage them afterwards with the limits endpoints, filtered by `token_id`.',
     modifiers: [v.maxLength(12)]
   }
 );

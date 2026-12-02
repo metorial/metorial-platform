@@ -196,9 +196,7 @@ describe('ai-gateway inference log api', () => {
   it('records requests the gateway rejected', async () => {
     let tenant = await createTenant();
     let token = await createToken(tenant, {
-      limits: [
-        { id: 'requests', metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }
-      ]
+      limits: [{ metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }]
     });
 
     await chat(token.secret, catalogModels.haiku);

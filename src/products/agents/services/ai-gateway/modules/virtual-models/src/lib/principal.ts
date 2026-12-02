@@ -1,6 +1,10 @@
 import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { db, type Instance, type Organization } from '@mtsrc/ai-gateway-db';
-import { resolveInstanceSettings, type GatewayPrincipal } from '@mtsrc/ai-gateway-spec';
+import {
+  resolveInstanceSettings,
+  toGatewayLimit,
+  type GatewayPrincipal
+} from '@mtsrc/ai-gateway-spec';
 
 // A principal for checks that run on behalf of the instance rather than a request: tests, replays
 // and template suggestions. With a token id it carries that token's restrictions.
@@ -10,13 +14,16 @@ export let instancePrincipal = async (d: {
 }): Promise<GatewayPrincipal> => {
   let instance = await db.instance.findUniqueOrThrow({
     where: { oid: d.scope.instance.oid },
-    include: { project: true }
+    include: {
+      project: true,
+      limits: { where: { scope: 'instance' }, orderBy: { oid: 'asc' } }
+    }
   });
 
   let token = d.tokenId
     ? await db.gatewayToken.findFirst({
         where: { id: d.tokenId, instanceOid: instance.oid, kind: 'standard' },
-        include: { consumer: true }
+        include: { consumer: true, limits: { orderBy: { oid: 'asc' } } }
       })
     : null;
   if (d.tokenId && !token) throw new ServiceError(notFoundError('gateway_token'));
@@ -28,7 +35,7 @@ export let instancePrincipal = async (d: {
           kind: token.kind,
           consumerRef: token.consumer?.ref ?? null,
           allowedModels: token.allowedModels,
-          limits: token.limits,
+          limits: token.limits.map(toGatewayLimit),
           metadata: token.metadata,
           playground: null
         }
@@ -57,7 +64,7 @@ export let instancePrincipal = async (d: {
       ref: instance.ref,
       logRetentionDays: instance.logRetentionDays,
       settings: resolveInstanceSettings(instance.settings),
-      limits: instance.limits
+      limits: instance.limits.map(toGatewayLimit)
     }
   };
 };

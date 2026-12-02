@@ -9,7 +9,7 @@ import {
   aiGatewayReadScopes,
   aiGatewayWriteScopes
 } from './_middleware';
-import { guardrailPolicyValidator, limitsValidator, toGuardrailPolicy } from './_validators';
+import { guardrailPolicyValidator, toGuardrailPolicy } from './_validators';
 
 let settingsValidator = v.object(
   {
@@ -120,14 +120,14 @@ export let aiGatewayConfigController = Controller.create(
   {
     name: 'AI gateway configuration',
     description:
-      'Settings, limits and log retention for every request made through the AI gateway in this instance.'
+      'Settings and log retention for every request made through the AI gateway in this instance.'
   },
   {
     get: aiGatewayInstanceGroup
       .get(instancePath('ai-gateway/config', 'aiGateway.config.get'), {
         name: 'Get AI gateway configuration',
         description:
-          "Retrieves the instance's AI gateway settings and limits, along with the limits and restrictions of your plan."
+          "Retrieves the instance's AI gateway settings, along with the limits and restrictions of your plan."
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .output(aiGatewayConfigPresenter)
@@ -141,7 +141,7 @@ export let aiGatewayConfigController = Controller.create(
       .patch(instancePath('ai-gateway/config', 'aiGateway.config.update'), {
         name: 'Update AI gateway configuration',
         description:
-          'Updates the log retention, settings or limits. Fields you omit keep their current value.'
+          'Updates the log retention or settings. Fields you omit keep their current value.'
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayWriteScopes] }))
       .body(
@@ -154,8 +154,7 @@ export let aiGatewayConfigController = Controller.create(
               modifiers: [v.integer(), v.minValue(1), v.maxValue(400)]
             })
           ),
-          settings: v.optional(settingsValidator),
-          limits: v.optional(limitsValidator)
+          settings: v.optional(settingsValidator)
         })
       )
       .output(aiGatewayConfigPresenter)
@@ -189,8 +188,7 @@ export let aiGatewayConfigController = Controller.create(
                 affinity: settings.prompt_caching.affinity
               },
               guardrails: settings.guardrails && toGuardrailPolicy(settings.guardrails)
-            },
-            limits: ctx.body.limits
+            }
           }
         });
 

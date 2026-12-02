@@ -53,7 +53,8 @@ describe('api-core ai-gateway: config', () => {
       caching: { enabled: false, ttl_seconds: 3600, scope: 'token' },
       guardrails: null
     });
-    expect(config.limits).toEqual([]);
+    expect(config.limit_count).toBeUndefined();
+    expect(config.limits).toBeUndefined();
     expect(config.log_retention_days).toEqual(expect.any(Number));
     expect(config.disabled).toBeNull();
     expect(config.billing_restriction).toBeNull();
@@ -86,60 +87,14 @@ describe('api-core ai-gateway: config', () => {
     expect(fetched.settings).toEqual(again.settings);
   });
 
-  it('updates the log retention and the limits, and replaces the limits as a whole', async () => {
-    let first = expectOk(
-      await api().patch('/ai-gateway/config', {
-        log_retention_days: 45,
-        limits: [
-          { id: 'hourly', metric: 'requests', amount: 1000, interval: '1h', mode: 'enforce' },
-          { metric: 'spend_usd', amount: 50, interval: '1d', mode: 'monitor' }
-        ]
-      })
+  it('updates the log retention', async () => {
+    let updated = expectOk(
+      await api().patch('/ai-gateway/config', { log_retention_days: 45 })
     );
-    expect(first.log_retention_days).toBe(45);
-    expect(first.limits).toEqual([
-      {
-        id: 'hourly',
-        metric: 'requests',
-        amount: 1000,
-        interval: '1h',
-        mode: 'enforce',
-        used: 0,
-        window_start: expect.any(String),
-        resets_at: expect.any(String)
-      },
-      {
-        id: expect.stringMatching(/^lim_[a-z0-9]{8}$/),
-        metric: 'spend_usd',
-        amount: 50,
-        interval: '1d',
-        mode: 'monitor',
-        used: 0,
-        window_start: expect.any(String),
-        resets_at: expect.any(String)
-      }
-    ]);
-    let [hourly] = first.limits;
-    expect(
-      new Date(hourly.resets_at).getTime() - new Date(hourly.window_start).getTime()
-    ).toBe(3_600_000);
+    expect(updated.log_retention_days).toBe(45);
 
-    let second = expectOk(
-      await api().patch('/ai-gateway/config', {
-        limits: [
-          { id: 'hourly', metric: 'requests', amount: 500, interval: '1h', mode: 'enforce' },
-          { metric: 'tokens', amount: 1_000_000, interval: '1mo', mode: 'enforce' }
-        ]
-      })
-    );
-    expect(second.log_retention_days).toBe(45);
-    expect(second.limits).toMatchObject([
-      { id: 'hourly', amount: 500 },
-      { metric: 'tokens', amount: 1_000_000, interval: '1mo', mode: 'enforce' }
-    ]);
-
-    let cleared = expectOk(await api().patch('/ai-gateway/config', { limits: [] }));
-    expect(cleared.limits).toEqual([]);
+    let fetched = expectOk(await api().get('/ai-gateway/config'));
+    expect(fetched.log_retention_days).toBe(45);
   });
 
   it('leaves everything alone for an empty update', async () => {
@@ -147,7 +102,6 @@ describe('api-core ai-gateway: config', () => {
     let after = expectOk(await api().patch('/ai-gateway/config', {}));
 
     expect(after.settings).toEqual(before.settings);
-    expect(after.limits).toEqual(before.limits);
     expect(after.log_retention_days).toBe(before.log_retention_days);
   });
 
@@ -170,24 +124,7 @@ describe('api-core ai-gateway: config', () => {
       { settings: { content_logging: { retention_days: 0 } } },
       { settings: { content_logging: { retention_days: 91 } } },
       { settings: { content_logging: { enabled: 'yes' } } },
-      { settings: { fallbacks: { enabled: 1 } } },
-      { limits: [{ metric: 'requests', amount: 0, interval: '1h', mode: 'enforce' }] },
-      { limits: [{ metric: 'requests', amount: 10, interval: '1w', mode: 'enforce' }] },
-      { limits: [{ metric: 'requests', amount: 10, interval: '1h' }] },
-      { limits: [{ metric: 'requests', amount: 10, interval: '1h', mode: 'block' }] },
-      {
-        limits: [
-          { id: 'Not Valid', metric: 'requests', amount: 10, interval: '1h', mode: 'enforce' }
-        ]
-      },
-      {
-        limits: Array.from({ length: 13 }, () => ({
-          metric: 'requests',
-          amount: 1,
-          interval: '1h',
-          mode: 'enforce'
-        }))
-      }
+      { settings: { fallbacks: { enabled: 1 } } }
     ];
 
     for (let body of invalid) {

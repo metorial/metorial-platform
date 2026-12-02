@@ -1,7 +1,2 @@
 export { Events } from './bus';
-export type {
-  AiGatewayEvents,
-  ConnectionChange,
-  LimitListOwner,
-  ScopeChange
-} from './catalog';
+export type { AiGatewayEvents, ConnectionChange, ScopeChange } from './catalog';

@@ -5,10 +5,11 @@ import { instanceService } from '@mtsrc/ai-gateway-module-scope';
 import { playgroundSessionService } from '@mtsrc/ai-gateway-module-virtual-models';
 import {
   forcedSignalsSchema,
-  gatewayTokenLimitsSchema,
   gatewayTokenMetadataSchema,
   gatewayTokenStatuses,
   guardrailPolicySchema,
+  limitInputSchema,
+  maxLimitsPerOwner,
   requestMetadataSchema,
   virtualModelDefinitionSchema
 } from '@mtsrc/ai-gateway-spec';
@@ -34,9 +35,12 @@ export let gatewayTokenController = app.controller({
         consumerRef: v.optional(v.string()),
 
         allowedModels: v.optional(allowedModelsSchema),
-        limits: v.optional(gatewayTokenLimitsSchema),
+        limits: v.optional(
+          v.array(limitInputSchema, { modifiers: [v.maxLength(maxLimitsPerOwner)] })
+        ),
         metadata: v.optional(gatewayTokenMetadataSchema),
         guardrails: v.optional(v.nullable(guardrailPolicySchema)),
+        createdByRef: v.optional(v.string()),
 
         expiresAt: v.optional(v.date())
       })
@@ -52,6 +56,7 @@ export let gatewayTokenController = app.controller({
           limits: ctx.input.limits,
           metadata: ctx.input.metadata,
           guardrails: ctx.input.guardrails,
+          createdByRef: ctx.input.createdByRef,
           expiresAt: ctx.input.expiresAt
         }
       });
@@ -169,7 +174,6 @@ export let gatewayTokenController = app.controller({
 
         name: v.optional(v.string({ modifiers: [v.minLength(1)] })),
         allowedModels: v.optional(allowedModelsSchema),
-        limits: v.optional(gatewayTokenLimitsSchema),
         metadata: v.optional(gatewayTokenMetadataSchema),
         guardrails: v.optional(v.nullable(guardrailPolicySchema)),
 
@@ -187,7 +191,6 @@ export let gatewayTokenController = app.controller({
         input: {
           name: ctx.input.name,
           allowedModels: ctx.input.allowedModels,
-          limits: ctx.input.limits,
           metadata: ctx.input.metadata,
           guardrails: ctx.input.guardrails,
           expiresAt: ctx.input.expiresAt

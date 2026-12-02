@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { gateway } from '../support/client';
 import {
   chat,
+  createLimit,
+  createLimitAlert,
   createTenant,
   createToken,
   ensureConsumer,
@@ -79,7 +81,7 @@ describe('ai-gateway consumer api', () => {
     );
   });
 
-  it('revokes tokens and disables spend alerts of deleted consumers', async () => {
+  it('revokes tokens and disables limit alerts of deleted consumers', async () => {
     let tenant = await createTenant();
     let ref = uniqueId('csm');
     let parentRef = uniqueId('parent');
@@ -88,20 +90,14 @@ describe('ai-gateway consumer api', () => {
     let token = await createToken(tenant, { consumerRef: ref });
     expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);
 
-    await gateway.consumerLimits.set({
-      ...tenant.scope,
-      consumerRef: ref,
-      limits: [
-        { id: 'budget', metric: 'spend_usd', amount: 5, interval: '1mo', mode: 'monitor' }
-      ]
+    let limit = await createLimit(tenant, {
+      owner: { scope: 'consumer', consumerRef: ref },
+      metric: 'spend_usd',
+      amount: 5,
+      interval: '1mo',
+      mode: 'monitor'
     });
-    let alert = await gateway.spendAlert.create({
-      ...tenant.scope,
-      scope: 'consumer',
-      consumerRef: ref,
-      limitId: 'budget',
-      thresholds: [80]
-    });
+    let alert = await createLimitAlert(tenant, { limitId: limit.id, thresholds: [80] });
 
     expect(await gateway.consumer.delete({ ...tenant.scope, ref })).toMatchObject({
       deleted: 1
@@ -112,7 +108,7 @@ describe('ai-gateway consumer api', () => {
 
     expect((await chat(token.secret, catalogModels.haiku)).status).toBe(401);
     expect(
-      (await gateway.spendAlert.get({ ...tenant.scope, spendAlertId: alert.id })).enabled
+      (await gateway.limitAlert.get({ ...tenant.scope, limitAlertId: alert.id })).enabled
     ).toBe(false);
 
     let deleted = await db.consumer.findFirstOrThrow({ where: { ref } });

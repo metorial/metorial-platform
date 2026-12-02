@@ -1,50 +1,81 @@
-import { v, type ValidationModifier, type ValidationTypeValue } from '@lowerdeck/validation';
+import { v, type ValidationTypeValue } from '@lowerdeck/validation';
 
 export let gatewayLimitMetrics = ['requests', 'tokens', 'spend_usd'] as const;
 export let gatewayLimitIntervals = ['1m', '1h', '1d', '1mo'] as const;
 export let gatewayLimitModes = ['enforce', 'monitor'] as const;
 
-export let maxGatewayLimits = 12;
+export let gatewayLimitScopes = ['instance', 'token', 'consumer'] as const;
 
-export let gatewayLimitIdPattern = /^[a-z0-9_-]{1,32}$/;
+export let maxLimitsPerOwner = 24;
+export let maxLimitAlertsPerInstance = 1000;
+export let maxLimitNameLength = 100;
 
 export type GatewayLimitMetric = (typeof gatewayLimitMetrics)[number];
 export type GatewayLimitInterval = (typeof gatewayLimitIntervals)[number];
 export type GatewayLimitMode = (typeof gatewayLimitModes)[number];
+export type GatewayLimitScope = (typeof gatewayLimitScopes)[number];
 
-let uniqueLimitIds: ValidationModifier<{ id: string }[]> = limits => {
-  let seen = new Set<string>();
-
-  for (let limit of limits) {
-    if (seen.has(limit.id)) {
-      return [
-        {
-          code: 'duplicate_limit_id',
-          message: `The limit id ${limit.id} is used more than once.`,
-          received: limit.id
-        }
-      ];
-    }
-
-    seen.add(limit.id);
-  }
-
-  return [];
-};
-
-export let gatewayLimitSchema = v.object({
-  id: v.string({ modifiers: [v.regex(gatewayLimitIdPattern)] }),
-  metric: v.enumOf(gatewayLimitMetrics),
-  amount: v.number({ modifiers: [v.positive()] }),
-  interval: v.enumOf(gatewayLimitIntervals),
-  mode: v.enumOf(gatewayLimitModes)
+export let limitNameSchema = v.string({
+  modifiers: [v.minLength(1), v.maxLength(maxLimitNameLength)]
 });
 
-export let gatewayLimitsSchema = v.array(gatewayLimitSchema, {
-  modifiers: [v.maxLength(maxGatewayLimits), uniqueLimitIds]
+export let limitMetricSchema = v.enumOf(gatewayLimitMetrics);
+
+export let limitAmountSchema = v.number({ modifiers: [v.positive()] });
+
+export let limitIntervalSchema = v.enumOf(gatewayLimitIntervals);
+
+export let limitModeSchema = v.enumOf(gatewayLimitModes);
+
+export let limitInputSchema = v.object({
+  name: v.optional(v.nullable(limitNameSchema)),
+  metric: limitMetricSchema,
+  amount: limitAmountSchema,
+  interval: limitIntervalSchema,
+  mode: v.optional(limitModeSchema)
+});
+
+export type GatewayLimitInput = ValidationTypeValue<typeof limitInputSchema>;
+
+export let gatewayLimitSchema = v.object({
+  id: v.string(),
+  metric: limitMetricSchema,
+  amount: limitAmountSchema,
+  interval: limitIntervalSchema,
+  mode: limitModeSchema
 });
 
 export type GatewayLimit = ValidationTypeValue<typeof gatewayLimitSchema>;
+
+export let limitIntervalFromDb = {
+  minute: '1m',
+  hour: '1h',
+  day: '1d',
+  month: '1mo'
+} as const satisfies Record<string, GatewayLimitInterval>;
+
+export type LimitIntervalDb = keyof typeof limitIntervalFromDb;
+
+export let limitIntervalToDb: Record<GatewayLimitInterval, LimitIntervalDb> = {
+  '1m': 'minute',
+  '1h': 'hour',
+  '1d': 'day',
+  '1mo': 'month'
+};
+
+export let toGatewayLimit = (limit: {
+  id: string;
+  metric: GatewayLimitMetric;
+  amount: number;
+  interval: LimitIntervalDb;
+  mode: GatewayLimitMode;
+}): GatewayLimit => ({
+  id: limit.id,
+  metric: limit.metric,
+  amount: limit.amount,
+  interval: limitIntervalFromDb[limit.interval],
+  mode: limit.mode
+});
 
 // Platform limits come from Metorial's plans (e.g. free projects get N tokens a day). Requests
 // and tokens count all of a project's traffic; spend only counts what Metorial bills, because

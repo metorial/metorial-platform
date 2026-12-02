@@ -5,7 +5,6 @@ import type {
   AiGatewayLimitUsage,
   AiGatewayModelOffering,
   aiGatewayRoutingService,
-  AiGatewayToken,
   AiGatewayTokenPreview
 } from '@metorial/module-ai-gateway';
 
@@ -17,8 +16,6 @@ type ModelRequest = Awaited<
 type RouteCandidate = Awaited<
   ReturnType<typeof aiGatewayRoutingService.preview>
 >['candidates'][number];
-
-export type AiGatewayLimit = AiGatewayToken['limits'][number];
 
 let modalities = ['text', 'image', 'audio', 'video'] as const;
 
@@ -157,41 +154,34 @@ export let aiGatewayLimitUsageFields = {
   )
 };
 
-export let presentAiGatewayLimit = (
-  limit: AiGatewayLimit,
-  usage?: AiGatewayLimitUsage[] | null
-) => ({
-  id: limit.id,
-  metric: limit.metric,
-  amount: limit.amount,
-  interval: limit.interval,
-  mode: limit.mode,
-  ...presentAiGatewayLimitUsage(usage?.find(entry => entry.limitId == limit.id))
-});
-
-export let aiGatewayLimitSchema = v.object({
-  id: v.string({
-    description:
-      'Identifies the limit within its list. Spend alerts refer to a limit by this id.'
-  }),
-  metric: v.enumOf(['requests', 'tokens', 'spend_usd'], {
-    description: 'What the limit counts. spend_usd counts what Metorial bills for requests.'
-  }),
-  amount: v.number({ description: 'The most that can be used per interval' }),
-  interval: v.enumOf(['1m', '1h', '1d', '1mo'], {
-    description: 'The window the amount applies to'
-  }),
-  mode: v.enumOf(['enforce', 'monitor'], {
-    description:
-      '`enforce` rejects requests once the amount is reached. `monitor` only counts usage, e.g. as a budget for spend alerts, and never rejects.'
-  }),
-  ...aiGatewayLimitUsageFields
-});
-
-export let aiGatewayLimitsSchema = v.array(aiGatewayLimitSchema, {
+export let aiGatewayLimitScopeSchema = v.enumOf(['instance', 'token', 'consumer'], {
   description:
-    'Limits on usage per window. Every limit is counted independently, and the lowest enforced limit for a metric and window applies.'
+    'Whose usage the limit counts: everyone in the instance, one token, or one consumer.'
 });
+
+export let aiGatewayLimitMetricSchema = v.enumOf(['requests', 'tokens', 'spend_usd'], {
+  description: 'What the limit counts. `spend_usd` counts what Metorial bills for requests.'
+});
+
+export let aiGatewayLimitIntervalSchema = v.enumOf(['1m', '1h', '1d', '1mo'], {
+  description: 'The window the amount applies to.'
+});
+
+export let aiGatewayLimitModeSchema = v.enumOf(['enforce', 'monitor'], {
+  description:
+    '`enforce` rejects requests once the amount is reached. `monitor` only counts usage, for example as a budget for alerts, and never rejects.'
+});
+
+export let aiGatewayLimitTokenSchema = (description: string) =>
+  v.nullable(
+    v.object(
+      {
+        id: v.string({ description: 'Unique ID.', examples: ['agtk_0mabc123'] }),
+        name: v.string({ description: 'Display name.' })
+      },
+      { description }
+    )
+  );
 
 export let presentAiGatewayModelRequest = (request: ModelRequest) =>
   request.kind == 'pinned'

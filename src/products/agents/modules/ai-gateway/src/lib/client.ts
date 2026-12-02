@@ -43,14 +43,22 @@ export type AiGatewayModelOffering = PageItem<AiGateway['catalog']['listOffering
 
 export type AiGatewayLimitUsageRead = Output<AiGateway['limits']['usage']>;
 
-export type AiGatewayLimitUsage = AiGatewayLimitUsageRead['instance'][number];
+export type AiGatewayLimit = Output<AiGateway['limit']['get']>;
 
-export type AiGatewayConsumerLimits = Output<AiGateway['consumerLimits']['get']>;
+export type AiGatewayLimitUsage = NonNullable<AiGatewayLimit['usage']>;
 
-export type AiGatewaySpendAlert = Output<AiGateway['spendAlert']['get']>;
+export type AiGatewayLimitAlert = Output<AiGateway['limitAlert']['get']>;
 
-export type AiGatewaySpendAlertTrigger = Output<
-  AiGateway['spendAlert']['pendingTriggers']
+export type AiGatewayLimitAlertRecipient = Output<AiGateway['limitAlertRecipient']['get']>;
+
+export type AiGatewayInstanceAlertRecipient = Output<
+  AiGateway['instanceAlertRecipient']['get']
+>;
+
+export type AiGatewayLimitAlertTrigger = PageItem<AiGateway['limitAlertTrigger']['list']>;
+
+export type AiGatewayPendingLimitAlertTrigger = Output<
+  AiGateway['limitAlertTrigger']['pending']
 >[number];
 
 export type AiGatewayLogDrain = Output<AiGateway['logDrain']['get']>;

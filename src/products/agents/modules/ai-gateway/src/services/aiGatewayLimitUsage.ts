@@ -6,41 +6,25 @@ import { aiGatewayTenantService } from './aiGatewayTenant';
 export class AiGatewayLimitUsageLookup {
   constructor(private readonly read: AiGatewayLimitUsageRead) {}
 
-  get instance(): AiGatewayLimitUsage[] {
-    return this.read.instance;
-  }
-
   get project(): AiGatewayLimitUsage[] {
     return this.read.project;
   }
 
-  token(id: string): AiGatewayLimitUsage[] {
-    return this.read.tokens[id] ?? [];
-  }
-
-  consumer(ref: string): AiGatewayLimitUsage[] {
-    return this.read.consumers[ref] ?? [];
+  limit(id: string): AiGatewayLimitUsage | null {
+    return this.read.limits[id] ?? null;
   }
 }
 
 class AiGatewayLimitUsageServiceImpl {
-  async read(d: { instance: ScopedInstance; tokenIds?: string[]; consumerRefs?: string[] }) {
+  async read(d: { instance: ScopedInstance; limitIds?: string[] }) {
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
     let read = await gateway.limits.usage({
       ...scope,
-      tokenIds: d.tokenIds && [...new Set(d.tokenIds)],
-      consumerRefs: d.consumerRefs && [...new Set(d.consumerRefs)]
+      limitIds: d.limitIds && [...new Set(d.limitIds)]
     });
 
     return new AiGatewayLimitUsageLookup(read);
-  }
-
-  async forTokens(d: { instance: ScopedInstance; gatewayTokens: { id: string }[] }) {
-    return await this.read({
-      instance: d.instance,
-      tokenIds: d.gatewayTokens.map(token => token.id)
-    });
   }
 }
 

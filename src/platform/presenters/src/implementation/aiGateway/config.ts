@@ -1,12 +1,7 @@
 import { v } from '@lowerdeck/validation';
 import { Presenter } from '@metorial/presenter';
 import { aiGatewayConfigType } from '../../types';
-import {
-  aiGatewayLimitsSchema,
-  aiGatewayLimitUsageFields,
-  presentAiGatewayLimit,
-  presentAiGatewayLimitUsage
-} from './_shared';
+import { aiGatewayLimitUsageFields, presentAiGatewayLimitUsage } from './_shared';
 import { aiGatewayGuardrailPolicySchema, presentAiGatewayGuardrailPolicy } from './guardrail';
 
 let restrictionSchema = (description: string) =>
@@ -44,7 +39,6 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
       },
       guardrails: presentAiGatewayGuardrailPolicy(instance.settings.guardrails)
     },
-    limits: instance.limits.map(limit => presentAiGatewayLimit(limit, limitUsage.instance)),
 
     plan_limits: project.platformLimits.map((limit, index) => ({
       metric: limit.metric,
@@ -151,7 +145,6 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
         },
         { description: 'Settings for every request made through the AI gateway' }
       ),
-      limits: aiGatewayLimitsSchema,
 
       plan_limits: v.array(
         v.object({

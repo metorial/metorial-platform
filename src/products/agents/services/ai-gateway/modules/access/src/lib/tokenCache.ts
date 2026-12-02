@@ -2,7 +2,7 @@ import { createCachedFunction } from '@lowerdeck/cache';
 import { db } from '@mtsrc/ai-gateway-db';
 import type { GatewayPrincipal, GatewayTokenKind } from '@mtsrc/ai-gateway-spec';
 import { env } from '../env';
-import { isTokenScopeArchived, tokenPrincipal } from './buildPrincipal';
+import { isTokenScopeArchived, principalInclude, tokenPrincipal } from './buildPrincipal';
 
 let cacheTtlSeconds = 300;
 let negativeCacheTtlSeconds = 30;
@@ -52,11 +52,7 @@ export let getCachedGatewayToken = createCachedFunction<
   provider: async (i, { setTTL }) => {
     let gatewayToken = await db.gatewayToken.findUnique({
       where: { prefix: i.prefix },
-      include: {
-        organization: true,
-        instance: { include: { project: true } },
-        consumer: true
-      }
+      include: principalInclude
     });
     if (!gatewayToken || isTokenScopeArchived(gatewayToken)) {
       setTTL(negativeCacheTtlSeconds);

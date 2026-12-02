@@ -10,6 +10,12 @@ export {
 export { createGatewayLimiter } from './lib/limiter';
 export { createRedisLimitStore, type RedisCommander } from './lib/redisStore';
 export { createMemoryLimitStore, type LimitStore } from './lib/store';
-export { readLimitUsage, type LimitUsage, type LimitUsageRead } from './lib/usage';
+export { consumerScopeId } from './lib/rules';
+export {
+  readLimitUsage,
+  type LimitUsage,
+  type LimitUsageRead,
+  type LimitUsageSubject
+} from './lib/usage';
 export * from './services/limits';
 export * from './services/limitUsage';

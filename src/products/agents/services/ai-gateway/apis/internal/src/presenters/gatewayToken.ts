@@ -20,7 +20,6 @@ export let gatewayTokenPresenter = (
   },
 
   allowedModels: gatewayToken.allowedModels,
-  limits: gatewayToken.limits,
   metadata: gatewayToken.metadata,
   guardrails: gatewayToken.guardrails,
 

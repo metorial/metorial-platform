@@ -229,23 +229,25 @@ import type {
 } from '@metorial/module-agent-tracking-sync';
 import type {
   AiGatewayAlertMember,
+  AiGatewayAlertRecipient,
   AiGatewayCatalogProvider,
   aiGatewayCatalogService,
   aiGatewayConfigService,
   AiGatewayConsumer,
-  aiGatewayConsumerLimitsService,
   AiGatewayExportWithFile,
   AiGatewayGuardrailTest,
   AiGatewayInferenceLog,
   AiGatewayLab,
-  AiGatewayLimitUsage,
+  AiGatewayLimit,
+  AiGatewayLimitAlert,
+  AiGatewayLimitAlertStatus,
+  AiGatewayLimitAlertTrigger,
   AiGatewayLogDrain,
   AiGatewayModel,
   AiGatewayModelOffering,
   aiGatewayPlaygroundService,
   AiGatewayProviderConnection,
   aiGatewayRoutingService,
-  AiGatewaySpendAlert,
   AiGatewayToken,
   AiGatewayTokenPreview,
   aiGatewayUsageService,
@@ -3608,19 +3610,29 @@ export let aiGatewayConfigType = PresentableType.create<{
 export let aiGatewayTokenType = PresentableType.create<{
   gatewayToken: AiGatewayToken;
   consumer: AiGatewayConsumer | null;
-  limitUsage: AiGatewayLimitUsage[];
   secret?: string;
 }>()('ai_gateway.token');
 
-export let aiGatewayConsumerLimitsType = PresentableType.create<{
-  consumerLimits: AiGatewayResolved<typeof aiGatewayConsumerLimitsService.get>;
-}>()('ai_gateway.consumer_limits');
+export let aiGatewayLimitType = PresentableType.create<{
+  limit: AiGatewayLimit;
+  consumer: AiGatewayConsumer | null;
+}>()('ai_gateway.limit');
 
-export let aiGatewaySpendAlertType = PresentableType.create<{
-  spendAlert: AiGatewaySpendAlert;
+export let aiGatewayLimitAlertType = PresentableType.create<{
+  limitAlert: AiGatewayLimitAlert;
   consumer: AiGatewayConsumer | null;
   members: AiGatewayAlertMember[];
-}>()('ai_gateway.spend_alert');
+  status: AiGatewayLimitAlertStatus;
+}>()('ai_gateway.limit_alert');
+
+export let aiGatewayLimitAlertTriggerType = PresentableType.create<{
+  trigger: AiGatewayLimitAlertTrigger;
+}>()('ai_gateway.limit_alert_trigger');
+
+export let aiGatewayAlertRecipientType = PresentableType.create<{
+  recipient: AiGatewayAlertRecipient;
+  member: AiGatewayAlertMember | null;
+}>()('ai_gateway.alert_recipient');
 
 export let aiGatewayProviderConnectionType = PresentableType.create<{
   connection: AiGatewayProviderConnection;

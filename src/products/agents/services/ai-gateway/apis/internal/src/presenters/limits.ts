@@ -1,5 +1,6 @@
+import type { Consumer, GatewayToken, Limit } from '@mtsrc/ai-gateway-db';
 import type { LimitUsage, LimitUsageRead } from '@mtsrc/ai-gateway-module-limits';
-import type { GatewayLimit } from '@mtsrc/ai-gateway-spec';
+import { limitIntervalFromDb } from '@mtsrc/ai-gateway-spec';
 
 export let limitUsagePresenter = (usage: LimitUsage) => ({
   object: 'ai_gateway#limit_usage',
@@ -14,28 +15,40 @@ export let limitUsagePresenter = (usage: LimitUsage) => ({
   resetsAt: usage.resetsAt
 });
 
-let presentRecord = (record: Record<string, LimitUsage[]>) =>
-  Object.fromEntries(
-    Object.entries(record).map(([key, usage]) => [key, usage.map(limitUsagePresenter)])
-  );
-
 export let limitUsageReadPresenter = (read: LimitUsageRead) => ({
   object: 'ai_gateway#limit_usage_read',
 
-  instance: read.instance.map(limitUsagePresenter),
   project: read.project.map(limitUsagePresenter),
-  tokens: presentRecord(read.tokens),
-  consumers: presentRecord(read.consumers)
+  limits: Object.fromEntries(
+    [...read.limits].map(([limitId, usage]) => [limitId, limitUsagePresenter(usage)])
+  )
 });
 
-export let consumerLimitsPresenter = (consumerLimits: {
-  consumerRef: string;
-  limits: GatewayLimit[];
-  updatedAt: Date | null;
-}) => ({
-  object: 'ai_gateway#consumer_limits',
+export let limitPresenter = (
+  limit: Limit & {
+    token: GatewayToken | null;
+    consumer: Consumer | null;
+    _count?: { alerts: number };
+  },
+  usage: LimitUsage | null
+) => ({
+  object: 'ai_gateway#limit',
 
-  consumerRef: consumerLimits.consumerRef,
-  limits: consumerLimits.limits,
-  updatedAt: consumerLimits.updatedAt
+  id: limit.id,
+  name: limit.name,
+  scope: limit.scope,
+  token: limit.token ? { id: limit.token.id, name: limit.token.name } : null,
+  consumerRef: limit.consumer?.ref ?? null,
+
+  metric: limit.metric,
+  amount: limit.amount,
+  interval: limitIntervalFromDb[limit.interval],
+  mode: limit.mode,
+
+  alertCount: limit._count?.alerts ?? 0,
+  usage: usage && limitUsagePresenter(usage),
+
+  createdByRef: limit.createdByRef,
+  createdAt: limit.createdAt,
+  updatedAt: limit.updatedAt
 });

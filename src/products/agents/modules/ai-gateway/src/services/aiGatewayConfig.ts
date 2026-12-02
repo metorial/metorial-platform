@@ -6,7 +6,6 @@ import { flagService } from '@metorial/module-flags';
 import { aiGatewaySettings } from '../env';
 import { toAuditConfig } from '../lib/audit';
 import type { AiGateway, AiGatewayInput } from '../lib/client';
-import { withOptionalLimitIds, type AiGatewayLimitInput } from '../lib/limits';
 import type { ScopedInstance } from '../lib/scope';
 import { aiGatewayGuardrailService } from './aiGatewayGuardrail';
 import { aiGatewayLimitUsageService } from './aiGatewayLimitUsage';
@@ -46,7 +45,7 @@ class AiGatewayConfigServiceImpl {
     input: Pick<
       AiGatewayInput<AiGateway['instance']['upsert']>,
       'logRetentionDays' | 'settings'
-    > & { limits?: AiGatewayLimitInput[] };
+    >;
   }) {
     if (d.input.settings?.caching?.enabled) {
       let cachingEnabled = await flagService.isFlagEnabledForScope({
@@ -77,8 +76,7 @@ class AiGatewayConfigServiceImpl {
       ref: d.instance.id,
       name: d.instance.name,
       logRetentionDays: d.input.logRetentionDays,
-      settings: d.input.settings,
-      limits: withOptionalLimitIds(d.input.limits)
+      settings: d.input.settings
     });
 
     await Fabric.fire('ai_gateway.config.updated:after', {

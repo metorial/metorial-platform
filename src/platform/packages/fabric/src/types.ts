@@ -860,7 +860,6 @@ export type AuditSandboxImageBuild = {
 export type AuditAiGatewayConfig = {
   logRetentionDays: number;
   settings: Record<string, unknown>;
-  limits: unknown[];
 };
 
 export type AuditAiGatewayToken = {
@@ -889,21 +888,31 @@ export type AuditAiGatewayVirtualModel = {
   versionNumber: number | null;
 };
 
-export type AuditAiGatewayConsumerLimits = {
-  consumerId: string;
-  limits: unknown[];
-};
-
-export type AuditAiGatewaySpendAlert = {
+export type AuditAiGatewayLimit = {
   id: string;
+  name: string | null;
   scope: 'instance' | 'token' | 'consumer';
-  limitId: string;
   tokenId: string | null;
   consumerId: string | null;
+  metric: string;
+  amount: number;
+  interval: string;
+  mode: string;
+};
+
+export type AuditAiGatewayLimitAlert = {
+  id: string;
+  name: string | null;
+  limitId: string;
+  scope: 'instance' | 'token' | 'consumer';
   thresholds: number[];
-  notifyAdmins: boolean;
-  memberIds: string[];
   enabled: boolean;
+};
+
+export type AuditAiGatewayAlertRecipient = {
+  id: string;
+  limitAlertId: string | null;
+  memberId: string;
 };
 
 export type AuditAiGatewayExport = {
@@ -1108,10 +1117,14 @@ export interface FabricEvents {
   'ai_gateway.token.created:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken };
   'ai_gateway.token.updated:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken; previousToken: AuditAiGatewayToken };
   'ai_gateway.token.revoked:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken };
-  'ai_gateway.consumer_limits.updated:after': { auditScope: AuditScope; instance: Instance; consumerLimits: AuditAiGatewayConsumerLimits; previousConsumerLimits: AuditAiGatewayConsumerLimits };
-  'ai_gateway.spend_alert.created:after': { auditScope: AuditScope; instance: Instance; spendAlert: AuditAiGatewaySpendAlert };
-  'ai_gateway.spend_alert.updated:after': { auditScope: AuditScope; instance: Instance; spendAlert: AuditAiGatewaySpendAlert; previousSpendAlert: AuditAiGatewaySpendAlert };
-  'ai_gateway.spend_alert.deleted:after': { auditScope: AuditScope; instance: Instance; spendAlert: AuditAiGatewaySpendAlert };
+  'ai_gateway.limit.created:after': { auditScope: AuditScope; instance: Instance; limit: AuditAiGatewayLimit };
+  'ai_gateway.limit.updated:after': { auditScope: AuditScope; instance: Instance; limit: AuditAiGatewayLimit; previousLimit: AuditAiGatewayLimit };
+  'ai_gateway.limit.deleted:after': { auditScope: AuditScope; instance: Instance; limit: AuditAiGatewayLimit };
+  'ai_gateway.limit_alert.created:after': { auditScope: AuditScope; instance: Instance; limitAlert: AuditAiGatewayLimitAlert };
+  'ai_gateway.limit_alert.updated:after': { auditScope: AuditScope; instance: Instance; limitAlert: AuditAiGatewayLimitAlert; previousLimitAlert: AuditAiGatewayLimitAlert };
+  'ai_gateway.limit_alert.deleted:after': { auditScope: AuditScope; instance: Instance; limitAlert: AuditAiGatewayLimitAlert };
+  'ai_gateway.alert_recipient.created:after': { auditScope: AuditScope; instance: Instance; alertRecipient: AuditAiGatewayAlertRecipient };
+  'ai_gateway.alert_recipient.deleted:after': { auditScope: AuditScope; instance: Instance; alertRecipient: AuditAiGatewayAlertRecipient };
   'ai_gateway.provider_connection.created:after': { auditScope: AuditScope; instance: Instance; connection: AuditAiGatewayProviderConnection };
   'ai_gateway.provider_connection.updated:after': { auditScope: AuditScope; instance: Instance; connection: AuditAiGatewayProviderConnection; previousConnection: AuditAiGatewayProviderConnection };
   'ai_gateway.provider_connection.archived:after': { auditScope: AuditScope; instance: Instance; connection: AuditAiGatewayProviderConnection };

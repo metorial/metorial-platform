@@ -65,7 +65,7 @@ describe('api-core ai-gateway: tokens', () => {
       name: 'Support bot',
       allowed_models: ['anthropic/claude-haiku-5'],
       limits: [
-        { id: 'hourly', metric: 'requests', amount: 100, interval: '1h', mode: 'enforce' }
+        { name: 'Hourly', metric: 'requests', amount: 100, interval: '1h', mode: 'enforce' }
       ],
       metadata: { team: 'support', tier: 'free' }
     });
@@ -74,25 +74,37 @@ describe('api-core ai-gateway: tokens', () => {
     expect(created).toMatchObject({
       name: 'Support bot',
       allowed_models: ['anthropic/claude-haiku-5'],
-      limits: [
-        {
-          id: 'hourly',
-          metric: 'requests',
-          amount: 100,
-          interval: '1h',
-          mode: 'enforce',
-          used: 0,
-          resets_at: expect.any(String)
-        }
-      ],
       metadata: { team: 'support', tier: 'free' },
       consumer: null,
       expires_at: null,
       revoked_at: null,
       last_used_at: null
     });
+    expect(created.limits).toBeUndefined();
+    expect(created.limit_count).toBeUndefined();
     expect(created.secret).toEqual(expect.any(String));
     expect(created.secret).toContain(`_${created.prefix}_`);
+
+    let tokenLimits = await listAll(api(), '/ai-gateway/limits', {
+      query: { token_id: created.id }
+    });
+    expect(tokenLimits).toHaveLength(1);
+    expectPresented(tokenLimits[0], 'ai_gateway.limit');
+    expect(tokenLimits[0]).toMatchObject({
+      name: 'Hourly',
+      scope: 'token',
+      token: { id: created.id, name: 'Support bot' },
+      consumer: null,
+      metric: 'requests',
+      amount: 100,
+      interval: '1h',
+      mode: 'enforce',
+      used: 0,
+      resets_at: expect.any(String)
+    });
+
+    let instanceLimits = await listAll(api(), '/ai-gateway/limits');
+    expect(instanceLimits.find(item => item.id == tokenLimits[0].id)).toBeUndefined();
 
     let fetched = expectOk(await api().get(`/ai-gateway/tokens/${created.id}`));
     expect(fetched).toMatchObject({ id: created.id, name: 'Support bot', secret: null });
@@ -107,7 +119,6 @@ describe('api-core ai-gateway: tokens', () => {
 
     expect(created).toMatchObject({
       allowed_models: [],
-      limits: [],
       metadata: {},
       consumer: null
     });
@@ -130,13 +141,11 @@ describe('api-core ai-gateway: tokens', () => {
       limits: [{ metric: 'tokens', amount: 5000, interval: '1d', mode: 'enforce' }],
       metadata: { team: 'support' }
     });
-    expect(created.limits[0].id).toMatch(/^lim_[a-z0-9]{8}$/);
 
     let updated = expectOk(
       await api().patch(`/ai-gateway/tokens/${created.id}`, {
         name: 'Renamed',
         allowed_models: [],
-        limits: [{ metric: 'spend_usd', amount: 20, interval: '1mo', mode: 'monitor' }],
         metadata: { team: 'billing' }
       })
     );
@@ -144,7 +153,6 @@ describe('api-core ai-gateway: tokens', () => {
       id: created.id,
       name: 'Renamed',
       allowed_models: [],
-      limits: [{ metric: 'spend_usd', amount: 20, interval: '1mo' }],
       metadata: { team: 'billing' },
       secret: null
     });
@@ -152,11 +160,12 @@ describe('api-core ai-gateway: tokens', () => {
     let untouched = expectOk(
       await api().patch(`/ai-gateway/tokens/${created.id}`, { name: 'Only the name' })
     );
-    expect(untouched).toMatchObject({
-      name: 'Only the name',
-      limits: [{ metric: 'spend_usd', amount: 20, interval: '1mo' }],
-      metadata: { team: 'billing' }
+    expect(untouched).toMatchObject({ name: 'Only the name', metadata: { team: 'billing' } });
+
+    let tokenLimits = await listAll(api(), '/ai-gateway/limits', {
+      query: { token_id: created.id }
     });
+    expect(tokenLimits).toMatchObject([{ metric: 'tokens', amount: 5000, scope: 'token' }]);
   });
 
   it('revokes a token and keeps listing it', async () => {
@@ -293,7 +302,6 @@ describe('api-core ai-gateway: tokens', () => {
 
       for (let body of [
         { name: '' },
-        { limits: [{ metric: 'requests', amount: -1, interval: '1h', mode: 'enforce' }] },
         { limits: [{ metric: 'requests', amount: 1, interval: '1h' }] },
         { metadata: { team: ['support'] } }
       ]) {

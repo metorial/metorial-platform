@@ -124,7 +124,6 @@ describe('ai-gateway scope api', () => {
         object: 'ai_gateway#instance',
         organizationId: tenant.organization.id,
         project: { id: tenant.project.id, ref: tenant.project.ref },
-        limits: [],
         settings: {
           contentLogging: { enabled: false, retentionDays: 7 },
           metorialModelsEnabled: true,
@@ -153,20 +152,11 @@ describe('ai-gateway scope api', () => {
       });
     });
 
-    it('stores limits and log retention', async () => {
-      let limits = [
-        {
-          id: 'hourly',
-          metric: 'requests' as const,
-          amount: 100,
-          interval: '1h' as const,
-          mode: 'enforce' as const
-        }
-      ];
-      let tenant = await createTenant({ limits, logRetentionDays: 14 });
+    it('stores log retention', async () => {
+      let tenant = await createTenant({ logRetentionDays: 14 });
 
-      expect(tenant.instance.limits).toEqual(limits);
       expect(tenant.instance.logRetentionDays).toBe(14);
+      expect(tenant.instance).not.toHaveProperty('limits');
     });
 
     it('rejects settings that fail validation', async () => {

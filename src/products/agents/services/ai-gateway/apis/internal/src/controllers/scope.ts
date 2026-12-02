@@ -6,7 +6,7 @@ import {
   projectService
 } from '@mtsrc/ai-gateway-module-scope';
 import { scopeErasureService } from '@mtsrc/ai-gateway-module-erasure';
-import { gatewayLimitsSchema, instanceSettingsSchema } from '@mtsrc/ai-gateway-spec';
+import { instanceSettingsSchema } from '@mtsrc/ai-gateway-spec';
 import {
   instancePresenter,
   organizationPresenter,
@@ -120,8 +120,7 @@ export let instanceController = app.controller({
         logRetentionDays: v.optional(
           v.number({ modifiers: [v.integer(), v.minValue(1), v.maxValue(400)] })
         ),
-        settings: v.optional(instanceSettingsSchema),
-        limits: v.optional(gatewayLimitsSchema)
+        settings: v.optional(instanceSettingsSchema)
       })
     )
     .do(async ctx => {
@@ -137,8 +136,7 @@ export let instanceController = app.controller({
           ref: ctx.input.ref,
           name: ctx.input.name,
           logRetentionDays: ctx.input.logRetentionDays,
-          settings: ctx.input.settings,
-          limits: ctx.input.limits
+          settings: ctx.input.settings
         }
       });
 

@@ -17,9 +17,6 @@ model GatewayToken {
 
   allowedModels String[]
 
-  /// [GatewayLimits]
-  limits Json @default("[]")
-
   /// [GatewayTokenMetadata]
   metadata Json @default("{}")
 
@@ -46,7 +43,7 @@ model GatewayToken {
   consumerOid BigInt?
   consumer    Consumer? @relation(fields: [consumerOid], references: [oid])
 
-  spendAlerts SpendAlert[]
+  limits Limit[]
 
   @@index([organizationOid])
   @@index([instanceOid, kind])
@@ -66,9 +63,6 @@ model Consumer {
   name  String
   email String
 
-  /// [GatewayLimits]
-  limits Json @default("[]")
-
   deletedAt DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -77,7 +71,7 @@ model Consumer {
   instance    Instance @relation(fields: [instanceOid], references: [oid])
 
   gatewayTokens GatewayToken[]
-  spendAlerts   SpendAlert[]
+  limits        Limit[]
 
   @@unique([instanceOid, ref])
   @@index([parentRef])

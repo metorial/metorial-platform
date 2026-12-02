@@ -1,19 +1,16 @@
 import { v } from '@lowerdeck/validation';
 import { resource } from '../../_lib/resource';
 
-export let aiGatewaySpendAlertAuditResource = resource({
-  name: 'ai_gateway_spend_alert',
+export let aiGatewayLimitAlertAuditResource = resource({
+  name: 'ai_gateway_limit_alert',
   payload: v.typedAny<{
     id: string;
-    scope: 'instance' | 'token' | 'consumer';
+    name: string | null;
     limitId: string;
-    tokenId: string | null;
-    consumerId: string | null;
+    scope: 'instance' | 'token' | 'consumer';
     thresholds: number[];
-    notifyAdmins: boolean;
-    memberIds: string[];
     enabled: boolean;
-  }>('ai_gateway_spend_alert'),
+  }>('ai_gateway_limit_alert'),
   presenter: undefined,
   actions: {
     create: true,

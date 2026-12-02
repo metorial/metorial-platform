@@ -48,7 +48,7 @@ export let routingController = app.controller({
           ref: ctx.instance.ref,
           logRetentionDays: ctx.instance.logRetentionDays,
           settings: resolveInstanceSettings(ctx.instance.settings),
-          limits: ctx.instance.limits
+          limits: []
         }
       };
 

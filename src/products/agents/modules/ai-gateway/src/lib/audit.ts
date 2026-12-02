@@ -1,41 +1,52 @@
 import type {
+  AuditAiGatewayAlertRecipient,
   AuditAiGatewayConfig,
-  AuditAiGatewayConsumerLimits,
+  AuditAiGatewayLimit,
+  AuditAiGatewayLimitAlert,
   AuditAiGatewayLogDrain,
   AuditAiGatewayProviderConnection,
-  AuditAiGatewaySpendAlert,
   AuditAiGatewayToken,
   AuditAiGatewayVirtualModel
 } from '@metorial/fabric';
 import type {
-  AiGatewayConsumerLimits,
   AiGatewayInstance,
+  AiGatewayLimit,
+  AiGatewayLimitAlert,
   AiGatewayLogDrain,
   AiGatewayProviderConnection,
-  AiGatewaySpendAlert,
   AiGatewayToken,
   AiGatewayVirtualModel
 } from './client';
 
-export let toAuditConsumerLimits = (
-  consumerLimits: AiGatewayConsumerLimits
-): AuditAiGatewayConsumerLimits => ({
-  consumerId: consumerLimits.consumerRef,
-  limits: consumerLimits.limits
+export let toAuditLimit = (limit: AiGatewayLimit): AuditAiGatewayLimit => ({
+  id: limit.id,
+  name: limit.name,
+  scope: limit.scope,
+  tokenId: limit.token?.id ?? null,
+  consumerId: limit.consumerRef,
+  metric: limit.metric,
+  amount: limit.amount,
+  interval: limit.interval,
+  mode: limit.mode
 });
 
-export let toAuditSpendAlert = (
-  spendAlert: AiGatewaySpendAlert
-): AuditAiGatewaySpendAlert => ({
-  id: spendAlert.id,
-  scope: spendAlert.scope,
-  limitId: spendAlert.limitId,
-  tokenId: spendAlert.token?.id ?? null,
-  consumerId: spendAlert.consumerRef,
-  thresholds: spendAlert.thresholds,
-  notifyAdmins: spendAlert.notifyAdmins,
-  memberIds: spendAlert.memberRefs,
-  enabled: spendAlert.enabled
+export let toAuditLimitAlert = (alert: AiGatewayLimitAlert): AuditAiGatewayLimitAlert => ({
+  id: alert.id,
+  name: alert.name,
+  limitId: alert.limitId,
+  scope: alert.scope,
+  thresholds: alert.thresholds,
+  enabled: alert.enabled
+});
+
+export let toAuditAlertRecipient = (recipient: {
+  id: string;
+  limitAlertId: string | null;
+  memberRef: string;
+}): AuditAiGatewayAlertRecipient => ({
+  id: recipient.id,
+  limitAlertId: recipient.limitAlertId,
+  memberId: recipient.memberRef
 });
 
 // The secret never reaches the audit log; config holds no secret values by construction.
@@ -52,8 +63,7 @@ export let toAuditLogDrain = (logDrain: AiGatewayLogDrain): AuditAiGatewayLogDra
 
 export let toAuditConfig = (instance: AiGatewayInstance): AuditAiGatewayConfig => ({
   logRetentionDays: instance.logRetentionDays,
-  settings: instance.settings,
-  limits: instance.limits
+  settings: instance.settings
 });
 
 export let toAuditToken = (token: AiGatewayToken): AuditAiGatewayToken => ({

@@ -55,7 +55,6 @@ export let instancePresenter = (
 
   logRetentionDays: instance.logRetentionDays,
   settings: resolveInstanceSettings(instance.settings),
-  limits: instance.limits,
 
   archivedAt: instance.archivedAt,
   createdAt: instance.createdAt,

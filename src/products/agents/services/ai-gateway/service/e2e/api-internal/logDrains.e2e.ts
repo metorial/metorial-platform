@@ -305,7 +305,7 @@ describe('ai-gateway event outbox', () => {
   it('records a limit trip once per rule and window', async () => {
     let tenant = await createTenant();
     let token = await createToken(tenant, {
-      limits: [{ id: 'daily', metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }]
+      limits: [{ metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }]
     });
 
     expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);

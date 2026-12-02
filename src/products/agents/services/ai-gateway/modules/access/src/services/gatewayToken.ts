@@ -15,13 +15,11 @@ import {
   type Instance,
   type Organization
 } from '@mtsrc/ai-gateway-db';
-import { Events } from '@mtsrc/ai-gateway-events';
 import { guardrailService } from '@mtsrc/ai-gateway-module-guardrails';
 import {
-  defaultGatewayTokenLimits,
   maxTokenMetadataEntries,
   playgroundSessionTtlMinutes,
-  type GatewayTokenLimits,
+  type GatewayLimitInput,
   type GatewayTokenMetadata,
   type GatewayTokenStatus,
   type GuardrailPolicy,
@@ -30,6 +28,7 @@ import {
 import { getCachedGatewayToken } from '../lib/tokenCache';
 import { generateGatewayToken, hashGatewayTokenSecret } from '../lib/tokenSecret';
 import { consumerService } from './consumer';
+import { limitService } from './limit';
 
 let maxCreateAttempts = 5;
 let playgroundTokenRetentionMs = 60 * 60 * 1000;
@@ -59,10 +58,11 @@ class GatewayTokenServiceImpl {
       name: string;
       consumerRef?: string;
       allowedModels?: string[];
-      limits?: GatewayTokenLimits;
+      limits?: GatewayLimitInput[];
       metadata?: GatewayTokenMetadata;
       guardrails?: GuardrailPolicy | null;
       expiresAt?: Date;
+      createdByRef?: string;
     };
   }) {
     this.assertExpiryInFuture(d.input.expiresAt);
@@ -78,27 +78,45 @@ class GatewayTokenServiceImpl {
       let { prefix, secret, token } = generateGatewayToken();
 
       try {
-        let gatewayToken = await db.gatewayToken.create({
-          data: {
-            ...getId('gatewayToken'),
+        let secretHash = await hashGatewayTokenSecret(secret);
 
-            prefix,
-            secretHash: await hashGatewayTokenSecret(secret),
+        let gatewayToken = await withTransaction(async db => {
+          let gatewayToken = await db.gatewayToken.create({
+            data: {
+              ...getId('gatewayToken'),
 
-            name: d.input.name,
-            consumerOid: consumer?.oid,
+              prefix,
+              secretHash,
 
-            allowedModels: normalizeModelList(d.input.allowedModels),
-            limits: d.input.limits ?? defaultGatewayTokenLimits,
-            metadata: d.input.metadata ?? {},
-            guardrails: d.input.guardrails ?? undefined,
+              name: d.input.name,
+              consumerOid: consumer?.oid,
+              createdByRef: d.input.createdByRef,
 
-            expiresAt: d.input.expiresAt,
+              allowedModels: normalizeModelList(d.input.allowedModels),
+              metadata: d.input.metadata ?? {},
+              guardrails: d.input.guardrails ?? undefined,
 
-            organizationOid: d.organization.oid,
-            instanceOid: d.instance.oid
-          },
-          include: gatewayTokenInclude
+              expiresAt: d.input.expiresAt,
+
+              organizationOid: d.organization.oid,
+              instanceOid: d.instance.oid
+            },
+            include: gatewayTokenInclude
+          });
+
+          if (d.input.limits?.length) {
+            await limitService.createLimitRows({
+              owner: {
+                scope: 'token',
+                instanceOid: d.instance.oid,
+                tokenOid: gatewayToken.oid
+              },
+              inputs: d.input.limits,
+              createdByRef: d.input.createdByRef
+            });
+          }
+
+          return gatewayToken;
         });
 
         return { gatewayToken, secret: token };
@@ -130,7 +148,6 @@ class GatewayTokenServiceImpl {
             name: 'Playground',
             playground: d.session,
 
-            limits: defaultGatewayTokenLimits,
             expiresAt: new Date(Date.now() + playgroundSessionTtlMinutes * 60 * 1000),
 
             organizationOid: d.organization.oid,
@@ -230,7 +247,6 @@ class GatewayTokenServiceImpl {
     input: {
       name?: string;
       allowedModels?: string[];
-      limits?: GatewayTokenLimits;
       metadata?: GatewayTokenMetadata;
       guardrails?: GuardrailPolicy | null;
       expiresAt?: Date | null;
@@ -246,33 +262,16 @@ class GatewayTokenServiceImpl {
     this.assertMetadataSize(d.input.metadata);
     guardrailService.assertValidPolicy(d.input.guardrails);
 
-    let gatewayToken = await withTransaction(async db => {
-      let gatewayToken = await db.gatewayToken.update({
-        where: { oid: d.gatewayToken.oid },
-        data: {
-          name: d.input.name,
-          allowedModels: d.input.allowedModels && normalizeModelList(d.input.allowedModels),
-          limits: d.input.limits,
-          metadata: d.input.metadata,
-          guardrails: d.input.guardrails === null ? Prisma.DbNull : d.input.guardrails,
-          expiresAt: d.input.expiresAt
-        },
-        include: gatewayTokenInclude
-      });
-
-      if (d.input.limits) {
-        await Events.fire('limits.list.changed:after', {
-          owner: {
-            scope: 'token',
-            instanceOid: gatewayToken.instanceOid,
-            tokenOid: gatewayToken.oid
-          },
-          previousLimits: d.gatewayToken.limits,
-          limits: gatewayToken.limits
-        });
-      }
-
-      return gatewayToken;
+    let gatewayToken = await db.gatewayToken.update({
+      where: { oid: d.gatewayToken.oid },
+      data: {
+        name: d.input.name,
+        allowedModels: d.input.allowedModels && normalizeModelList(d.input.allowedModels),
+        metadata: d.input.metadata,
+        guardrails: d.input.guardrails === null ? Prisma.DbNull : d.input.guardrails,
+        expiresAt: d.input.expiresAt
+      },
+      include: gatewayTokenInclude
     });
 
     await getCachedGatewayToken.clearAndWait({ prefix: gatewayToken.prefix });

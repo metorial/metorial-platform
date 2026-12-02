@@ -1,20 +1,18 @@
 import { badRequestError, ServiceError } from '@lowerdeck/error';
 
 export let maxThresholds = 5;
-export let maxAlertMembers = 50;
 
-export let isThresholdCrossed = (d: {
-  threshold: number;
-  usedUsd: number;
-  limitUsd: number;
-}) => d.usedUsd * 100 >= d.limitUsd * d.threshold;
+let minute = 60_000;
+
+export let isThresholdCrossed = (d: { threshold: number; used: number; amount: number }) =>
+  d.used * 100 >= d.amount * d.threshold;
 
 // Only the highest newly crossed threshold notifies; lower ones are recorded as fired with it.
 // A threshold added below one that already fired this window is recorded silently too.
 export let pendingThresholds = (d: {
   thresholds: number[];
-  usedUsd: number;
-  limitUsd: number;
+  used: number;
+  amount: number;
   fired: number[];
 }) => {
   let crossed = d.thresholds
@@ -32,13 +30,35 @@ export let pendingThresholds = (d: {
   }));
 };
 
+// An alert far from its next threshold is looked at less often. Crossing needs at least the
+// remaining distance in usage, so the delay never skips past a threshold by more than a few
+// minutes of traffic.
+export let nextEvaluationAt = (d: {
+  now: number;
+  windowEnd: number;
+  thresholds: number[];
+  fired: number[];
+  used: number;
+  amount: number;
+}) => {
+  let next = d.thresholds
+    .filter(threshold => !d.fired.includes(threshold))
+    .sort((a, b) => a - b)[0];
+  if (next === undefined) return new Date(d.windowEnd);
+
+  let distance = (d.amount * next - d.used * 100) / (d.amount * 100);
+  let delay = distance > 0.25 ? 5 * minute : distance > 0.1 ? 2 * minute : minute;
+
+  return new Date(Math.min(d.now + delay, d.windowEnd));
+};
+
 export let normalizeThresholds = (thresholds: number[]) => {
   let unique = [...new Set(thresholds)].sort((a, b) => a - b);
 
   if (!unique.length || unique.length > maxThresholds) {
     throw new ServiceError(
       badRequestError({
-        message: `A spend alert needs between 1 and ${maxThresholds} thresholds.`
+        message: `A limit alert needs between 1 and ${maxThresholds} thresholds.`
       })
     );
   }
@@ -55,26 +75,4 @@ export let normalizeThresholds = (thresholds: number[]) => {
   }
 
   return unique;
-};
-
-export let normalizeRecipients = (d: { notifyAdmins: boolean; memberRefs: string[] }) => {
-  let memberRefs = [...new Set(d.memberRefs.map(ref => ref.trim()).filter(Boolean))];
-
-  if (memberRefs.length > maxAlertMembers) {
-    throw new ServiceError(
-      badRequestError({
-        message: `A spend alert can notify at most ${maxAlertMembers} members.`
-      })
-    );
-  }
-
-  if (!d.notifyAdmins && !memberRefs.length) {
-    throw new ServiceError(
-      badRequestError({
-        message: 'A spend alert needs a recipient: notify admins, choose members, or both.'
-      })
-    );
-  }
-
-  return { notifyAdmins: d.notifyAdmins, memberRefs };
 };
