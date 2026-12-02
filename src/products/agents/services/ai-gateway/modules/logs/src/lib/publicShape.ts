@@ -6,7 +6,7 @@ import {
 import type {
   ConnectionRef,
   InferenceAttempt,
-  InferenceContentDocument,
+  InferenceContent,
   InferenceError,
   InferenceLogDocument,
   InferenceVirtualModelLog
@@ -131,7 +131,7 @@ let presentBilledCost = (cost: NonNullable<InferenceLogDocument['billedCost']>) 
 // again as it is (the playground's "Open in playground").
 let replayBodyOf = (
   log: InferenceLogDocument,
-  content: InferenceContentDocument
+  content: InferenceContent
 ): Record<string, unknown> | null =>
   log.operation != 'count_tokens' && isObject(content.request)
     ? { ...content.request, model: log.requestedModel }
@@ -139,7 +139,7 @@ let replayBodyOf = (
 
 export let toPublicInferenceLog = (
   log: InferenceLogDocument,
-  d: { content?: InferenceContentDocument | null } = {}
+  d: { content?: InferenceContent | null } = {}
 ) => ({
   object: 'ai_gateway.inference_log' as const,
 

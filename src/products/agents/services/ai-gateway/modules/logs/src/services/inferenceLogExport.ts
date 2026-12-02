@@ -5,6 +5,8 @@ import type { UsageFilter } from '@mtsrc/ai-gateway-spec';
 import {
   getStore,
   isStoreConfigured,
+  loadInferenceContents,
+  type InferenceContent,
   type InferenceContentDocument,
   type InferenceLogDocument
 } from '@mtsrc/ai-gateway-store';
@@ -142,13 +144,13 @@ class InferenceLogExportServiceImpl {
     logs: InferenceLogDocument[];
   }) {
     let ids = d.logs.filter(log => log.hasContent).map(log => log._id);
-    if (!d.includeContent || !ids.length) return new Map<string, InferenceContentDocument>();
+    if (!d.includeContent || !ids.length) return new Map<string, InferenceContent>();
 
-    let contents = await getStore()
+    let documents = await getStore()
       .inferenceContents.find({ _id: { $in: ids }, organizationId: d.organizationId })
       .lean<InferenceContentDocument[]>();
 
-    return new Map(contents.map(content => [content._id, content]));
+    return await loadInferenceContents(documents);
   }
 }
 

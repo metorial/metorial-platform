@@ -11,7 +11,11 @@ import {
   deleteOrganizationNebulaTenant,
   disableConnectionSecret
 } from '@mtsrc/ai-gateway-module-credentials';
-import { getStore, isStoreConfigured } from '@mtsrc/ai-gateway-store';
+import {
+  deleteInferenceContentObjects,
+  getStore,
+  isStoreConfigured
+} from '@mtsrc/ai-gateway-store';
 import { env } from '../env';
 
 let secretBatchSize = 50;
@@ -59,24 +63,45 @@ let clearTokenCache = async (subject: ErasureSubject) => {
   return { hasMore: false };
 };
 
-let deleteDocuments =
-  (collection: 'inferenceLogs' | 'inferenceContents') => async (subject: ErasureSubject) => {
-    if (!isStoreConfigured()) return { hasMore: false };
+let deleteInferenceLogs = async (subject: ErasureSubject) => {
+  if (!isStoreConfigured()) return { hasMore: false };
 
-    let store = getStore();
-    await store.ready();
-    let model = store[collection] as typeof store.inferenceContents;
+  let store = getStore();
+  await store.ready();
 
-    return await retentionPhaseBatch({
-      findMany: async () =>
-        await model
-          .find(documentScopeFilter(subject), { _id: 1 })
-          .limit(RETENTION_BATCH_SIZE)
-          .lean(),
-      deleteMany: documents =>
-        model.deleteMany({ _id: { $in: documents.map(document => document._id) } })
-    });
-  };
+  return await retentionPhaseBatch({
+    findMany: async () =>
+      await store.inferenceLogs
+        .find(documentScopeFilter(subject), { _id: 1 })
+        .limit(RETENTION_BATCH_SIZE)
+        .lean<{ _id: string }[]>(),
+    deleteMany: documents =>
+      store.inferenceLogs.deleteMany({ _id: { $in: documents.map(document => document._id) } })
+  });
+};
+
+// Objects go before their documents, so a failed delete leaves the document to retry from. Payloads
+// whose document was never written are not reachable here and expire with their day prefix.
+let deleteInferenceContents = async (subject: ErasureSubject) => {
+  if (!isStoreConfigured()) return { hasMore: false };
+
+  let store = getStore();
+  await store.ready();
+
+  return await retentionPhaseBatch({
+    findMany: async () =>
+      await store.inferenceContents
+        .find(documentScopeFilter(subject), { _id: 1, objectKey: 1 })
+        .limit(RETENTION_BATCH_SIZE)
+        .lean<{ _id: string; objectKey?: string }[]>(),
+    deleteMany: async documents => {
+      await deleteInferenceContentObjects(documents);
+      await store.inferenceContents.deleteMany({
+        _id: { $in: documents.map(document => document._id) }
+      });
+    }
+  });
+};
 
 let deleteConnectionChecks = async (subject: ErasureSubject, cursor?: string) => {
   if (!isStoreConfigured()) return { hasMore: false };
@@ -235,8 +260,8 @@ let deleteScopeRows = async (subject: ErasureSubject) => {
 
 export let eraseScopePhases: PhasedJobPhase<ErasureSubject>[] = [
   { name: 'tokenCache', run: clearTokenCache },
-  { name: 'inferenceLogs', run: deleteDocuments('inferenceLogs') },
-  { name: 'inferenceContents', run: deleteDocuments('inferenceContents') },
+  { name: 'inferenceLogs', run: deleteInferenceLogs },
+  { name: 'inferenceContents', run: deleteInferenceContents },
   { name: 'connectionChecks', run: deleteConnectionChecks },
   { name: 'connectionSecrets', run: disableConnectionSecrets },
   { name: 'providerConnections', run: deleteProviderConnections },

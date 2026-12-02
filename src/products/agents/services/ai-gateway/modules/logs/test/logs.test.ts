@@ -1,4 +1,4 @@
-import type { InferenceContentDocument, InferenceLogDocument } from '@mtsrc/ai-gateway-store';
+import type { InferenceContent, InferenceLogDocument } from '@mtsrc/ai-gateway-store';
 import { describe, expect, it } from 'vitest';
 import { splitLogCost } from '../src/lib/cost';
 import { decodeLogCursor, encodeLogCursor, olderThanCursor } from '../src/lib/cursor';
@@ -264,13 +264,10 @@ describe('toPublicInferenceLog', () => {
   });
 
   it('builds a replay body aimed at the requested model', () => {
-    let content = {
-      _id: 'aglg_1',
-      instanceId: 'agin_1',
+    let content: InferenceContent = {
       request: { model: 'openai/gpt-6', messages: [{ role: 'user', content: 'Hi' }] },
-      response: { id: 'x' },
-      expiresAt: to
-    } as InferenceContentDocument;
+      response: { id: 'x' }
+    };
 
     expect(toPublicInferenceLog(log(), { content }).replay_body).toEqual({
       model: 'smart',

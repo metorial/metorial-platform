@@ -1,3 +1,7 @@
+import { combineQueueProcessors } from '@lowerdeck/queue';
+import { contentExpiryQueueProcessor } from './queues/contentExpiry';
+import { modelUsageQueueProcessor } from './queues/modelUsage';
+
 export { splitLogCost } from './lib/cost';
 export {
   decodeLogCursor,
@@ -16,4 +20,9 @@ export {
 } from './lib/usage';
 export * from './services/inferenceLog';
 export * from './services/inferenceLogExport';
-export { logsQueueProcessor } from './queues/modelUsage';
+export { contentExpiryCron } from './queues/contentExpiry';
+
+export let logsQueueProcessor = combineQueueProcessors([
+  modelUsageQueueProcessor,
+  contentExpiryQueueProcessor
+]);

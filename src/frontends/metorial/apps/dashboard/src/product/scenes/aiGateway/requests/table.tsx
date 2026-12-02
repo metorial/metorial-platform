@@ -1,5 +1,5 @@
 import { aiGatewayProviderConnectionsLoader } from '@metorial/state';
-import { Badge, Flex, RenderDate, Text } from '@metorial/ui';
+import { Flex, RenderDate, Text } from '@metorial/ui';
 import { Table } from '@metorial/ui-product';
 import { RiArrowRightSLine } from '@remixicon/react';
 import React, { useMemo } from 'react';
@@ -9,12 +9,7 @@ import { formatDurationMs, formatTokens, formatUsd } from '../common/format';
 import { ProviderLogo } from '../common/logos';
 import { ModelChip } from '../common/modelChip';
 import { GatewayStatusBadge } from '../common/statusBadge';
-import {
-  guardrailActionLabels,
-  guardrailBadges,
-  servedModelSlug,
-  type AiGatewayInferenceLogItem
-} from './summary';
+import { guardrailBadges, servedModelSlug, type AiGatewayInferenceLogItem } from './summary';
 
 export type GatewayConnectionNames = Map<string, string>;
 
@@ -116,25 +111,6 @@ export let ModelCell = ({ log }: { log: AiGatewayInferenceLogItem }) => {
   return (
     <Stack>
       <RequestModel log={log} />
-      {hasBadges ? (
-        <Badges>
-          {log.attempts.length > 1 ? (
-            <Badge size="1" color="orange">
-              {log.attempts.length} attempts
-            </Badge>
-          ) : null}
-          {log.cache?.hit ? (
-            <Badge size="1" color="blue">
-              Cached
-            </Badge>
-          ) : null}
-          {guardrails.map(action => (
-            <Badge key={action} size="1" color={guardrailColors[action]}>
-              {guardrailActionLabels[action]}
-            </Badge>
-          ))}
-        </Badges>
-      ) : null}
     </Stack>
   );
 };

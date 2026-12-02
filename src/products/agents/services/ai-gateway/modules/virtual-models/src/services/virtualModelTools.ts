@@ -16,6 +16,7 @@ import {
 import {
   getStore,
   isStoreConfigured,
+  loadInferenceContents,
   type InferenceContentDocument,
   type InferenceLogDocument
 } from '@mtsrc/ai-gateway-store';
@@ -163,12 +164,10 @@ class VirtualModelToolsServiceImpl {
       .limit(limit)
       .lean<InferenceLogDocument[]>();
 
-    let contents = new Map(
-      (
-        await store.inferenceContents
-          .find({ _id: { $in: logs.map(log => log._id) }, instanceId: d.scope.instance.id })
-          .lean<InferenceContentDocument[]>()
-      ).map(content => [content._id, content])
+    let contents = await loadInferenceContents(
+      await store.inferenceContents
+        .find({ _id: { $in: logs.map(log => log._id) }, instanceId: d.scope.instance.id })
+        .lean<InferenceContentDocument[]>()
     );
 
     let versionSignatures = new Map(

@@ -158,13 +158,22 @@ export type InferenceLogDocument = {
   expiresAt: Date;
 };
 
+export type InferenceContent = {
+  request: unknown;
+  response?: unknown;
+};
+
+// Small payloads are stored inline. Larger ones live in object storage under `objectKey`, and the
+// document only records where to find them.
 export type InferenceContentDocument = {
   _id: string;
   organizationId: string;
   instanceId: string;
 
-  request: unknown;
+  request?: unknown;
   response?: unknown;
+  objectKey?: string;
+  bytes: number;
 
   createdAt: Date;
   expiresAt: Date;
@@ -255,6 +264,8 @@ export let InferenceContentSchema = new mongoose.Schema<InferenceContentDocument
 
     request: Mixed,
     response: Mixed,
+    objectKey: String,
+    bytes: Number,
 
     createdAt: Date,
     expiresAt: Date

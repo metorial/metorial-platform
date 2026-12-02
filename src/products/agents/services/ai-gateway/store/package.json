@@ -13,8 +13,10 @@
   "dependencies": {
     "@lowerdeck/validation": "workspace:2.0.0",
     "@metorial/settings": "workspace:*",
+    "@metorial/shared-settings": "workspace:*",
     "@mtsrc/ai-gateway-spec": "workspace:*",
-    "mongoose": "^9.11.4"
+    "mongoose": "^9.11.4",
+    "object-storage-client": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "latest",

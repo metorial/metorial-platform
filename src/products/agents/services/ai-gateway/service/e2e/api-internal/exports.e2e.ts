@@ -51,6 +51,7 @@ let seedLogs = async (d: {
         instanceId: log.instanceId,
         request: { messages: [{ role: 'user', content: `hi ${log._id}` }] },
         response: { text: 'hello' },
+        bytes: 64,
         createdAt: log.timing.receivedAt,
         expiresAt: log.expiresAt
       }))

@@ -5,17 +5,11 @@ import { PageHeader } from '@metorial/layout';
 import { EventsChartCard, type EventsChartBucket } from '@metorial/metrics-page';
 import { Button, Callout, Flex, Text } from '@metorial/ui';
 import { useDebounced } from '@metorial/use-debounced';
-import {
-  RiCodeSSlashLine,
-  RiDownload2Line,
-  RiFileList3Line,
-  RiKey2Line
-} from '@remixicon/react';
+import { RiDownload2Line, RiFileList3Line } from '@remixicon/react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useInstanceContext } from '../../../lib/dataList';
 import { aiGatewayLogReadScope, useGatewayAccess, type GatewayAccess } from '../common/access';
-import { showGatewayQuickstart } from '../common/codeTabs';
 import { GatewayEmptyState } from '../common/emptyState';
 import { GatewayFilterBar } from '../common/filter/filterBar';
 import {
@@ -32,7 +26,7 @@ import {
 import { GatewayRangeToolbar } from '../common/filter/rangeToolbar';
 import type { GatewayUsageFilter, GatewayUsageFilterField } from '../common/filter/types';
 import { GatewayContentLayout } from '../common/layout';
-import { createTokenHref, useRequestPanelParam } from '../common/links';
+import { useRequestPanelParam } from '../common/links';
 import { showCreateExportDialog } from '../exports/createExportDialog';
 import { useGatewayTraffic } from '../overview/traffic';
 import { GatewayStack } from '../usage/card';
@@ -87,36 +81,24 @@ let ContentLoggingCallout = ({ access }: { access: GatewayAccess }) => {
   );
   let contentLogging = config.settings.contentLogging;
 
-  return contentLogging.enabled ? (
-    <Callout
-      color="blue"
-      action={
-        <Link to={settingsHref}>
-          <Button as="span" size="1" variant="outline">
-            Change in Settings
-          </Button>
-        </Link>
-      }
-    >
-      Prompts and responses are stored for {contentLogging.retentionDays} days, metadata for{' '}
-      {config.logRetentionDays} days.
-    </Callout>
-  ) : (
-    <Callout
-      color="gray"
-      action={
-        access.canWrite ? (
-          <Link to={settingsHref}>
-            <Button as="span" size="1" variant="outline">
-              Turn It On
-            </Button>
-          </Link>
-        ) : undefined
-      }
-    >
-      Content logging is off, so only metadata is stored. Turn it on to inspect prompts and
-      replay requests against virtual models.
-    </Callout>
+  return (
+    !contentLogging.enabled && (
+      <Callout
+        color="gray"
+        action={
+          access.canWrite ? (
+            <Link to={settingsHref}>
+              <Button as="span" size="1" variant="outline">
+                Turn It On
+              </Button>
+            </Link>
+          ) : undefined
+        }
+      >
+        Content logging is off, so only metadata is stored. Turn it on to inspect prompts and
+        replay requests against virtual models.
+      </Callout>
+    )
   );
 };
 
@@ -279,28 +261,6 @@ let RequestsContent = ({ access }: { access: GatewayAccess }) => {
           icon={<RiFileList3Line />}
           title="No requests yet"
           description="Requests show up here a few seconds after your app sends them through the gateway."
-          actions={
-            <>
-              <Button
-                size="2"
-                variant="outline"
-                iconLeft={<RiCodeSSlashLine />}
-                onClick={() =>
-                  showGatewayQuickstart({ inferenceUrl: access.config.data?.inferenceUrl })
-                }
-              >
-                View Code
-              </Button>
-
-              {access.canWrite ? (
-                <Link to={createTokenHref(ctx)}>
-                  <Button as="span" size="2" iconLeft={<RiKey2Line />}>
-                    Create Token
-                  </Button>
-                </Link>
-              ) : null}
-            </>
-          }
         />
       ) : (
         <GatewayStack $gap={16}>

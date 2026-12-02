@@ -9,10 +9,14 @@ import type {
   UsageTimelineGroupBy
 } from '@mtsrc/ai-gateway-spec';
 import {
+  deleteInferenceContentObjects,
   getStore,
   isStoreConfigured,
+  loadInferenceContents,
+  storeInferenceContents,
   type InferenceContentDocument,
-  type InferenceLogDocument
+  type InferenceLogDocument,
+  type PendingInferenceContent
 } from '@mtsrc/ai-gateway-store';
 import { createBufferedWriter } from '../lib/bufferedWriter';
 import { markModelUsageDirty } from '../lib/modelUsageDirty';
@@ -49,7 +53,7 @@ let dayMs = 24 * 60 * 60 * 1000;
 let maxListLimit = 100;
 let defaultBreakdownLimit = 10;
 
-type PendingLog = { log: InferenceLogDocument; content?: InferenceContentDocument };
+type PendingLog = { log: InferenceLogDocument; content?: PendingInferenceContent };
 
 type LogInstance = Pick<Instance, 'oid' | 'id' | 'logRetentionDays'>;
 
@@ -61,13 +65,19 @@ let writer = createBufferedWriter<PendingLog>({
     let store = getStore();
     await store.ready();
 
-    let contents = entries.flatMap(entry => (entry.content ? [entry.content] : []));
+    let contents = await storeInferenceContents(
+      entries.flatMap(entry => (entry.content ? [entry.content] : []))
+    );
+    let stored = new Set(contents.map(content => content._id));
+
+    let logs = entries.map(entry =>
+      entry.log.hasContent && !stored.has(entry.log._id)
+        ? { ...entry.log, hasContent: false }
+        : entry.log
+    );
 
     await Promise.all([
-      store.inferenceLogs.insertMany(
-        entries.map(entry => entry.log),
-        { ordered: false }
-      ),
+      store.inferenceLogs.insertMany(logs, { ordered: false }),
       contents.length
         ? store.inferenceContents.insertMany(contents, { ordered: false })
         : undefined
@@ -102,13 +112,14 @@ class InferenceLogServiceImpl {
     markModelUsageDirty(d.log.instanceId);
 
     let now = d.log.timing.completedAt;
+    let expiresAt = new Date(now.getTime() + d.retentionDays * dayMs);
 
     writer.push({
       log: {
         ...d.log,
         cost: splitLogCost(d.log),
         hasContent: !!d.content,
-        expiresAt: new Date(now.getTime() + d.retentionDays * dayMs)
+        expiresAt
       },
       content: d.content && {
         _id: d.log._id,
@@ -117,7 +128,9 @@ class InferenceLogServiceImpl {
         request: d.content.request,
         response: d.content.response,
         createdAt: now,
-        expiresAt: new Date(now.getTime() + d.content.retentionDays * dayMs)
+        expiresAt: new Date(
+          Math.min(now.getTime() + d.content.retentionDays * dayMs, expiresAt.getTime())
+        )
       }
     });
   }
@@ -207,12 +220,16 @@ class InferenceLogServiceImpl {
       .lean<InferenceLogDocument>();
     if (!log) throw new ServiceError(notFoundError('inference_log'));
 
-    let content =
+    let document =
       d.includeContent && log.hasContent
         ? await store.inferenceContents
             .findOne({ _id: d.logId, organizationId: d.organizationId })
             .lean<InferenceContentDocument>()
         : null;
+
+    let content = document
+      ? ((await loadInferenceContents([document])).get(document._id) ?? null)
+      : null;
 
     return { log, content };
   }
@@ -230,10 +247,10 @@ class InferenceLogServiceImpl {
       .lean<InferenceLogDocument>();
     if (!log) throw new ServiceError(notFoundError('inference_log'));
 
-    await store.inferenceContents.deleteOne({
-      _id: d.logId,
-      organizationId: d.organizationId
-    });
+    let content = await store.inferenceContents
+      .findOneAndDelete({ _id: d.logId, organizationId: d.organizationId })
+      .lean<InferenceContentDocument>();
+    if (content) await deleteInferenceContentObjects([content]);
 
     return log;
   }

@@ -145,7 +145,7 @@ let singleProcessor = singleQueue.process(async ({ oid }) => {
   }
 });
 
-export let logsQueueProcessor = combineQueueProcessors([
+export let modelUsageQueueProcessor = combineQueueProcessors([
   manyProcessor,
   singleProcessor,
   modelUsageCron

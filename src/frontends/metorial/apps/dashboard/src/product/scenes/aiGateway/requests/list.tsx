@@ -4,7 +4,6 @@ import type {
 } from '@metorial/dashboard-sdk';
 import { col, createDataList, deleteAction } from '@metorial/data-list';
 import { useAiGatewayInferenceLogs, useDeleteAiGatewayInferenceLog } from '@metorial/state';
-import React from 'react';
 import { formatTokens } from '../common/format';
 import { dialectLabels, operationLabels, sourceLabels } from './summary';
 import {

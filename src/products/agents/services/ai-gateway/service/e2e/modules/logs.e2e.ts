@@ -1,5 +1,11 @@
-import { eventually } from '@metorial/e2e';
-import { getStore } from '@mtsrc/ai-gateway-store';
+import { eventually, eventuallyWithCron, uniqueId } from '@metorial/e2e';
+import { contentExpiryCron } from '@mtsrc/ai-gateway-module-logs';
+import {
+  contentDayPrefix,
+  getContentStorage,
+  getStore,
+  inlineContentMaxBytes
+} from '@mtsrc/ai-gateway-store';
 import { catalogModels } from '@mtsrc/ai-gateway-testing';
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,6 +16,9 @@ import {
   useCatalog,
   useUpstream
 } from '../support/fixtures';
+import { gateway } from '../support/client';
+
+let dayMs = 24 * 60 * 60 * 1000;
 
 describe('ai-gateway logs module', () => {
   useCatalog();
@@ -103,6 +112,73 @@ describe('ai-gateway logs module', () => {
     expect(days(document.expiresAt)).toBeGreaterThan(9.9);
     expect(days(content!.expiresAt)).toBeGreaterThan(1.9);
     expect(days(content!.expiresAt)).toBeLessThan(2.1);
+  });
+
+  it('offloads content larger than the inline limit to object storage', async () => {
+    let tenant = await createTenant({ settings: { contentLogging: { enabled: true } } });
+    let token = await createToken(tenant);
+    let prompt = `Large prompt ${'x'.repeat(inlineContentMaxBytes)}`;
+
+    await chat(token.secret, catalogModels.haiku, {
+      messages: [{ role: 'user', content: prompt }]
+    });
+    let document = await documentOf(tenant.instance.id);
+    let content = await getStore().inferenceContents.findOne({ _id: document._id }).lean();
+
+    expect(document.hasContent).toBe(true);
+    expect(content!.request).toBeUndefined();
+    expect(content!.bytes).toBeGreaterThan(inlineContentMaxBytes);
+    expect(content!.objectKey).toBe(
+      `${contentDayPrefix(content!.expiresAt)}${tenant.organization.id}/${tenant.instance.id}/${document._id}.json.gz`
+    );
+    expect(await getContentStorage().get(content!.objectKey!)).not.toBeNull();
+
+    let log = await gateway.inferenceLog.get({
+      organizationId: tenant.organization.id,
+      inferenceLogId: document._id,
+      includeContent: true
+    });
+    expect(JSON.stringify(log.content!.request)).toContain(prompt);
+
+    await gateway.inferenceLog.delete({ ...tenant.scope, inferenceLogId: document._id });
+
+    expect(await getContentStorage().get(content!.objectKey!)).toBeNull();
+    expect(
+      await getStore().inferenceContents.findOne({ _id: document._id }).lean()
+    ).toBeNull();
+  });
+
+  it('keeps small content inline', async () => {
+    let tenant = await createTenant({ settings: { contentLogging: { enabled: true } } });
+    let token = await createToken(tenant);
+
+    await chat(token.secret, catalogModels.haiku);
+    let document = await documentOf(tenant.instance.id);
+    let content = await getStore().inferenceContents.findOne({ _id: document._id }).lean();
+
+    expect(content!.objectKey).toBeUndefined();
+    expect(content!.bytes).toBeGreaterThan(0);
+    expect(content!.request).toBeTruthy();
+  });
+
+  it('sweeps content objects once their expiry day has passed', async () => {
+    let storage = getContentStorage();
+    let expired = `${contentDayPrefix(new Date(Date.now() - 2 * dayMs))}${uniqueId('org')}/x.json.gz`;
+    let current = `${contentDayPrefix(new Date(Date.now() + dayMs))}${uniqueId('org')}/x.json.gz`;
+
+    await storage.put(expired, Buffer.from('expired'));
+    await storage.put(current, Buffer.from('current'));
+
+    await eventuallyWithCron(
+      contentExpiryCron,
+      async () => {
+        expect(await storage.get(expired)).toBeNull();
+      },
+      { timeoutMs: 60_000 }
+    );
+    expect(await storage.get(current)).not.toBeNull();
+
+    await storage.delete([current]);
   });
 
   it('writes no content when content logging is off', async () => {
