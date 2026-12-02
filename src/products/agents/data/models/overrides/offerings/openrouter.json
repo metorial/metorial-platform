@@ -661,6 +661,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "recursive/flint-v1.1:free": {
+    "decision": "defer",
+    "until": "2026-12-30",
+    "reason": "Flint 1.1 is an updated checkpoint released 2026-12-02 (HF: RecursiveSI/flint-v1.1), a new revision distinct from Flint v1.0; the index only has recursive/flint, so defer until the 1.1 checkpoint is added.",
+    "by": "agent",
+    "at": "2026-12-02"
+  },
   "ricursiveai/ripple-65b-preview": {
     "decision": "defer",
     "until": "2026-12-12",
