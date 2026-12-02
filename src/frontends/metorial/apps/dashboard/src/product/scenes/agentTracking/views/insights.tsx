@@ -5,7 +5,7 @@ import {
   useAgentTrackingMemberInsights,
   useAgentTrackingSpendBreakdown
 } from '@metorial/state';
-import { Callout, Flex, Text, theme } from '@metorial/ui';
+import { Badge, Callout, Flex, Text, theme } from '@metorial/ui';
 import { Table } from '@metorial/ui-product';
 import { useNow } from '@metorial/use-now';
 import React, { useRef } from 'react';
@@ -33,11 +33,14 @@ import {
   describeInsightsSummary,
   describeMaxEffort,
   describeModelListSummary,
+  describeSeatEvidence,
   formatInsightShare,
   modelCatalogNotice,
   notReportedLabel,
   outdatedModelStatusLabel,
   partOfCost,
+  seatConfidenceLabels,
+  seatRecommendationLabels,
   seatUsageNotice,
   truncatedNotice,
   type MemberInsight,
@@ -49,6 +52,12 @@ let columnHints: Partial<Record<TeamViewColumn, string>> = {
   outdated: modelCatalogNotice,
   seatUsage: seatUsageNotice
 };
+
+let confidenceColors = {
+  high: 'green',
+  medium: 'yellow',
+  low: 'gray'
+} as const;
 
 let VisuallyHidden = styled.span`
   position: absolute;
@@ -145,6 +154,23 @@ let SeatUsage = ({ seat }: { seat: NonNullable<MemberInsight['seat']> }) => {
   );
 };
 
+let SeatRecommendation = ({ seat }: { seat: NonNullable<MemberInsight['seat']> }) => {
+  if (!seat.recommendation) return <Dash label="No Recommendation" />;
+
+  let { action, confidence } = seat.recommendation;
+
+  return (
+    <WithInfo info={describeSeatEvidence(seat)}>
+      <Flex align="center" gap={6} style={{ whiteSpace: 'nowrap' }}>
+        <span>{seatRecommendationLabels[action]}</span>
+        <Badge size="1" color={confidenceColors[confidence]}>
+          {seatConfidenceLabels[confidence]}
+        </Badge>
+      </Flex>
+    </WithInfo>
+  );
+};
+
 let InsightCell = ({ column, item }: { column: TeamViewColumn; item: MemberInsight }) => {
   let practices = item.practices;
 
@@ -195,6 +221,8 @@ let InsightCell = ({ column, item }: { column: TeamViewColumn; item: MemberInsig
       return item.seat?.plan ? <span>{item.seat.plan}</span> : <NotReported />;
     case 'seatUsage':
       return item.seat ? <SeatUsage seat={item.seat} /> : <NotReported />;
+    case 'seatRecommendation':
+      return item.seat ? <SeatRecommendation seat={item.seat} /> : <NotReported />;
   }
 };
 

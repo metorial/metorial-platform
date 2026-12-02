@@ -3,6 +3,7 @@ import {
   describeInsightsSummary,
   describeMaxEffort,
   describeModelListSummary,
+  describeSeatEvidence,
   formatInsightShare,
   outdatedModelStatusLabel,
   partOfCost,
@@ -112,6 +113,18 @@ describe('insight formatting', () => {
     expect(partOfCost(0, estimated)).toEqual({ totalMicros: 0, isEstimate: false });
     expect(partOfCost(null, estimated)).toEqual({ totalMicros: null, isEstimate: false });
     expect(partOfCost(undefined, estimated)).toEqual({ totalMicros: null, isEstimate: false });
+  });
+});
+
+describe('seat recommendation', () => {
+  it('describes the days of usage behind a recommendation', () => {
+    expect(describeSeatEvidence({ usageDays: 6, reportingDays: 24 })).toBe(
+      'Used on 6 of 24 days since the first use in this range'
+    );
+    expect(describeSeatEvidence({ usageDays: 1, reportingDays: 1 })).toBe(
+      'Used on 1 of 1 day since the first use in this range'
+    );
+    expect(describeSeatEvidence({ usageDays: null, reportingDays: null })).toBeNull();
   });
 });
 

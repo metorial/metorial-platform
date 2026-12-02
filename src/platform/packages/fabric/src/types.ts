@@ -1513,6 +1513,8 @@ export interface FabricEvents {
   'agent_tracking.ingest_source.created:before': { organization: Organization; instance: Instance; input: { name: string; clientFamily: string }; auditScope: AuditScope };
   'agent_tracking.ingest_source.created:after': { ingestSource: AuditAgentTrackingIngestSource; auditScope: AuditScope };
   'agent_tracking.ingest_source.revoked:after': { ingestSource: AuditAgentTrackingIngestSource; previousIngestSource: AuditAgentTrackingIngestSource; auditScope: AuditScope };
+  'agent_tracking.ingest_source.rotated:before': { ingestSource: AuditAgentTrackingIngestSource; auditScope: AuditScope };
+  'agent_tracking.ingest_source.rotated:after': { ingestSource: AuditAgentTrackingIngestSource; previousIngestSource: AuditAgentTrackingIngestSource; auditScope: AuditScope };
 
   'agent_tracking.view.created:before': { organization: Organization; instance: Instance; input: AgentTrackingViewInput & { page: string }; auditScope: AuditScope };
   'agent_tracking.view.created:after': { view: AuditAgentTrackingView; auditScope: AuditScope };
