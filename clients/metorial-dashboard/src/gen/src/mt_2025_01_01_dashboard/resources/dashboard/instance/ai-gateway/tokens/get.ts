@@ -5,6 +5,7 @@ export type DashboardInstanceAiGatewayTokensGetOutput = {
   id: string;
   name: string;
   prefix: string;
+  secretRedacted: string;
   secret: string | null;
   consumer: {
     object: 'consumer#preview';
@@ -42,6 +43,7 @@ export type DashboardInstanceAiGatewayTokensGetOutput = {
 export let mapDashboardInstanceAiGatewayTokensGetOutput =
   /* @__PURE__ */ mapObject<DashboardInstanceAiGatewayTokensGetOutput>(
     [
+      'secret_redacted',
       'allowed_models',
       ['guardrails', 0, [1, ['blocked_terms']]],
       'last_used_at',

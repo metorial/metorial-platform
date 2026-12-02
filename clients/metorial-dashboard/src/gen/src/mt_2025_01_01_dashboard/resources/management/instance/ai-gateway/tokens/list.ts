@@ -7,6 +7,7 @@ export type ManagementInstanceAiGatewayTokensListOutput = {
     id: string;
     name: string;
     prefix: string;
+    secretRedacted: string;
     secret: string | null;
     consumer: {
       object: 'consumer#preview';
@@ -57,6 +58,7 @@ export let mapManagementInstanceAiGatewayTokensListOutput =
       [
         1,
         [
+          'secret_redacted',
           'allowed_models',
           ['guardrails', 0, [1, ['blocked_terms']]],
           'last_used_at',
@@ -79,6 +81,7 @@ export type ManagementInstanceAiGatewayTokensListQuery = {
 } & {
   id?: string | string[] | undefined;
   consumerId?: string | string[] | undefined;
+  hasConsumer?: boolean | undefined;
   status?:
     | 'active'
     | 'expired'
@@ -91,5 +94,5 @@ export type ManagementInstanceAiGatewayTokensListQuery = {
 export let mapManagementInstanceAiGatewayTokensListQuery =
   /* @__PURE__ */ createMapper<ManagementInstanceAiGatewayTokensListQuery>([
     3,
-    [[0, [1, ['consumer_id']]]]
+    [[0, [1, ['consumer_id', 'has_consumer']]]]
   ]);

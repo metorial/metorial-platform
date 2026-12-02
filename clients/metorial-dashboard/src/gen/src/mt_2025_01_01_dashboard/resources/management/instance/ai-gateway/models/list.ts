@@ -106,6 +106,7 @@ export type ManagementInstanceAiGatewayModelsListQuery = {
   provider?: string | string[] | undefined;
   available?: boolean | undefined;
   orderBy?:
+    | 'recommended'
     | 'name'
     | 'context'
     | 'released'

@@ -5,6 +5,7 @@ export type AiGatewayTokensUpdateOutput = {
   id: string;
   name: string;
   prefix: string;
+  secretRedacted: string;
   secret: string | null;
   consumer: {
     object: 'consumer#preview';
@@ -42,6 +43,7 @@ export type AiGatewayTokensUpdateOutput = {
 export let mapAiGatewayTokensUpdateOutput =
   /* @__PURE__ */ mapObject<AiGatewayTokensUpdateOutput>(
     [
+      'secret_redacted',
       'allowed_models',
       ['guardrails', 0, [1, ['blocked_terms']]],
       'last_used_at',

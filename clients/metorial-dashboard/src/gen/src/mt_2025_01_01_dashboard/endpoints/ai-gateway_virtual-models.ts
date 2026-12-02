@@ -347,7 +347,7 @@ export class MetorialAiGatewayVirtualModelsEndpoint {
 
   /**
    * @name Roll back AI gateway virtual model
-   * @description Makes an earlier version's definition current again, as a new version. The version history is kept.
+   * @description Makes an earlier version current again without creating a new version. Later versions stay in the history.
    *
    * @param `virtualModelId` - string
    * @param `body` - DashboardInstanceAiGatewayVirtualModelsRollbackBody
