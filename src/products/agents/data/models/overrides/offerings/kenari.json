@@ -1,4 +1,11 @@
 {
+  "deepseek-v4-1-flash": {
+    "decision": "link",
+    "model": "deepseek/deepseek-v4.1-flash",
+    "reason": "Offering name, image input and 1M context match DeepSeek V4.1 Flash exactly (native vision, GA Sept 2026). The low price is vendor-side: DeepSeek itself publishes peak/off-peak rates at half of peak, and this vendor simply discounts.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "muse-spark-1-2-contributor": {
     "decision": "link",
     "model": "meta/muse-spark-1.2",

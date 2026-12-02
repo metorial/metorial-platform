@@ -90,6 +90,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "amazon/ergo-1.0": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "Vercel AI Gateway lists Amazon Ergo 1.0, the new open-weight agentic reasoning model Amazon announced at re:Invent on 2026-12-01. The model index has no ergo entry yet.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "amazon/titan-embed-text-v2": {
     "decision": "defer",
     "until": "2026-12-12",
