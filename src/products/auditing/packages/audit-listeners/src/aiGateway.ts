@@ -147,6 +147,62 @@ export let recordAiGatewayExportCreated = async (
   });
 };
 
+export let recordAiGatewayRulesetCreated = async (
+  event: FabricEvents['ai_gateway.ruleset.created:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(event.auditScope, 'ai_gateway_ruleset', 'create', {
+      payload: event.ruleset,
+      recordedAt
+    });
+  });
+};
+
+export let recordAiGatewayRulesetUpdated = async (
+  event: FabricEvents['ai_gateway.ruleset.updated:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(event.auditScope, 'ai_gateway_ruleset', 'update', {
+      payload: event.ruleset,
+      previousPayload: event.previousRuleset,
+      recordedAt
+    });
+  });
+};
+
+export let recordAiGatewayRulesetArchived = async (
+  event: FabricEvents['ai_gateway.ruleset.archived:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(event.auditScope, 'ai_gateway_ruleset', 'archive', {
+      payload: event.ruleset,
+      recordedAt
+    });
+  });
+};
+
+export let recordAiGatewayRulesetAssignmentCreated = async (
+  event: FabricEvents['ai_gateway.ruleset_assignment.created:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(event.auditScope, 'ai_gateway_ruleset_assignment', 'create', {
+      payload: event.assignment,
+      recordedAt
+    });
+  });
+};
+
+export let recordAiGatewayRulesetAssignmentDeleted = async (
+  event: FabricEvents['ai_gateway.ruleset_assignment.deleted:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(event.auditScope, 'ai_gateway_ruleset_assignment', 'delete', {
+      payload: event.assignment,
+      recordedAt
+    });
+  });
+};
+
 export let recordAiGatewayLimitCreated = async (
   event: FabricEvents['ai_gateway.limit.created:after']
 ) => {
@@ -178,6 +234,58 @@ export let recordAiGatewayLimitDeleted = async (
       payload: event.limit,
       recordedAt
     });
+  });
+};
+
+export let recordAiGatewayModelAccessRuleCreated = async (
+  event: FabricEvents['ai_gateway.model_access_rule.created:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(
+      event.auditScope,
+      'ai_gateway_model_access_rule',
+      'create',
+      { payload: event.rule, recordedAt }
+    );
+  });
+};
+
+export let recordAiGatewayModelAccessRuleUpdated = async (
+  event: FabricEvents['ai_gateway.model_access_rule.updated:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(
+      event.auditScope,
+      'ai_gateway_model_access_rule',
+      'update',
+      { payload: event.rule, previousPayload: event.previousRule, recordedAt }
+    );
+  });
+};
+
+export let recordAiGatewayModelAccessRuleDeleted = async (
+  event: FabricEvents['ai_gateway.model_access_rule.deleted:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(
+      event.auditScope,
+      'ai_gateway_model_access_rule',
+      'delete',
+      { payload: event.rule, recordedAt }
+    );
+  });
+};
+
+export let recordAiGatewayModelAccessPolicyUpdated = async (
+  event: FabricEvents['ai_gateway.model_access_policy.updated:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(
+      event.auditScope,
+      'ai_gateway_model_access_policy',
+      'update',
+      { payload: event.policy, previousPayload: event.previousPolicy, recordedAt }
+    );
   });
 };
 
@@ -356,9 +464,36 @@ Fabric.listen('ai_gateway.virtual_model.created:after', recordAiGatewayVirtualMo
 Fabric.listen('ai_gateway.virtual_model.updated:after', recordAiGatewayVirtualModelUpdated);
 Fabric.listen('ai_gateway.virtual_model.archived:after', recordAiGatewayVirtualModelArchived);
 Fabric.listen('ai_gateway.export.created:after', recordAiGatewayExportCreated);
+Fabric.listen('ai_gateway.ruleset.created:after', recordAiGatewayRulesetCreated);
+Fabric.listen('ai_gateway.ruleset.updated:after', recordAiGatewayRulesetUpdated);
+Fabric.listen('ai_gateway.ruleset.archived:after', recordAiGatewayRulesetArchived);
+Fabric.listen(
+  'ai_gateway.ruleset_assignment.created:after',
+  recordAiGatewayRulesetAssignmentCreated
+);
+Fabric.listen(
+  'ai_gateway.ruleset_assignment.deleted:after',
+  recordAiGatewayRulesetAssignmentDeleted
+);
 Fabric.listen('ai_gateway.limit.created:after', recordAiGatewayLimitCreated);
 Fabric.listen('ai_gateway.limit.updated:after', recordAiGatewayLimitUpdated);
 Fabric.listen('ai_gateway.limit.deleted:after', recordAiGatewayLimitDeleted);
+Fabric.listen(
+  'ai_gateway.model_access_rule.created:after',
+  recordAiGatewayModelAccessRuleCreated
+);
+Fabric.listen(
+  'ai_gateway.model_access_rule.updated:after',
+  recordAiGatewayModelAccessRuleUpdated
+);
+Fabric.listen(
+  'ai_gateway.model_access_rule.deleted:after',
+  recordAiGatewayModelAccessRuleDeleted
+);
+Fabric.listen(
+  'ai_gateway.model_access_policy.updated:after',
+  recordAiGatewayModelAccessPolicyUpdated
+);
 Fabric.listen('ai_gateway.limit_alert.created:after', recordAiGatewayLimitAlertCreated);
 Fabric.listen('ai_gateway.limit_alert.updated:after', recordAiGatewayLimitAlertUpdated);
 Fabric.listen('ai_gateway.limit_alert.deleted:after', recordAiGatewayLimitAlertDeleted);
@@ -377,7 +512,4 @@ Fabric.listen(
   recordAiGatewayLogDrainSecretRotated
 );
 Fabric.listen('ai_gateway.log_drain.deleted:after', recordAiGatewayLogDrainDeleted);
-Fabric.listen(
-  'ai_gateway.inference_log.deleted:after',
-  recordAiGatewayInferenceLogDeleted
-);
+Fabric.listen('ai_gateway.inference_log.deleted:after', recordAiGatewayInferenceLogDeleted);

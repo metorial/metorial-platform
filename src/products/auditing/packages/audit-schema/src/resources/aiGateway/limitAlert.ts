@@ -7,7 +7,7 @@ export let aiGatewayLimitAlertAuditResource = resource({
     id: string;
     name: string | null;
     limitId: string;
-    scope: 'instance' | 'token' | 'consumer';
+    scope: 'instance' | 'token' | 'consumer' | 'ruleset';
     thresholds: number[];
     enabled: boolean;
   }>('ai_gateway_limit_alert'),

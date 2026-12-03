@@ -7,7 +7,6 @@ export let aiGatewayTokenAuditResource = resource({
     id: string;
     name: string;
     consumerRef: string | null;
-    allowedModels: string[];
     expiresAt: Date | null;
     revokedAt: Date | null;
   }>('ai_gateway_token'),

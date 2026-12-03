@@ -6,13 +6,17 @@ export let aiGatewayLimitAuditResource = resource({
   payload: v.typedAny<{
     id: string;
     name: string | null;
-    scope: 'instance' | 'token' | 'consumer';
+    scope: 'instance' | 'token' | 'consumer' | 'ruleset';
+    rulesetId: string | null;
+    rulesetName: string | null;
     tokenId: string | null;
     consumerId: string | null;
     metric: string;
     amount: number;
     interval: string;
     mode: string;
+    pool: string;
+    enforced: boolean;
   }>('ai_gateway_limit'),
   presenter: undefined,
   actions: {

@@ -48,7 +48,6 @@ let token = {
   id: 'agtk_1',
   name: 'Production',
   consumerRef: 'user_7',
-  allowedModels: ['anthropic/claude-sonnet-4'],
   expiresAt: null,
   revokedAt: null
 };
