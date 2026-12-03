@@ -1,25 +1,24 @@
-import { formatNumber } from '@metorial/chart';
+import { formatNumber, getChartColor } from '@metorial/chart';
 import type { DashboardInstanceAgentTrackingUsageCoverageGetOutput } from '@metorial/dashboard-sdk';
 import { renderWithLoader } from '@metorial/data-hooks';
 import { useFilterState } from '@metorial/data-list';
 import { Paths } from '@metorial/frontend-config';
-import { MetricsSummary } from '@metorial/metrics-page';
 import { useAgentTrackingCoverage } from '@metorial/state';
 import { Button, Callout, Flex, Text } from '@metorial/ui';
 import { Box, FilterToolbar, Table } from '@metorial/ui-product';
 import { useNow } from '@metorial/use-now';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import styled from 'styled-components';
 import { useInstanceContext } from '../../lib/dataList';
 import { formatDateTime } from './activity';
 import {
   coverageEmptyText,
   coverageSetupClient,
-  coverageUnitText,
-  coveredShare,
+  coverageView,
   formatReportedDay,
-  formatShare,
-  gapsEmptyText,
+  gapsShownText,
+  gapsTitle,
   withheldText
 } from './coverageSummary';
 import { agentTrackingErrorFor, PrivacySettingsButton } from './errorState';
@@ -34,16 +33,43 @@ import {
   withQuery
 } from './range';
 import { Muted } from './sessionParts';
+import { SplitPart, SplitTrack, Swatch } from './spendParts';
 
 type Coverage = DashboardInstanceAgentTrackingUsageCoverageGetOutput;
 
-let detectionNote =
-  'Metorial Desktop reports the AI tools it finds on each device. Usage from members who do not have the tool detected, such as through an ingestion key on a server, is counted under Reporting Without Detection. Claude Code inside Claude Desktop reports as Claude Code, so a member with only Claude Desktop detected shows under Claude Code as Reporting Without Detection.';
+let sendingColor = getChartColor('green');
 
-let notTracked = <Muted>Not tracked by Agent Usage</Muted>;
+let notSendingColor = getChartColor('orange');
 
-let countOrWithheld = (value: number | null) =>
-  value === null ? <Muted>Hidden</Muted> : formatNumber(value);
+let sendingInfo = 'Of the members with this tool on a device, how many sent usage from it.';
+
+let installedInfo = 'Members with this tool on a device that runs Metorial Desktop.';
+
+let withoutDesktopInfo =
+  'Members who send usage from this tool, on a device that does not run Metorial Desktop.';
+
+let ToolTrack = styled(SplitTrack)`
+  width: 72px;
+  height: 6px;
+`;
+
+let hidden = <Muted>Hidden</Muted>;
+
+let none = <Muted>—</Muted>;
+
+let DeviceSettingsButton = () => {
+  let ctx = useInstanceContext();
+
+  return (
+    <Link
+      to={Paths.organization.instance.devices(ctx.organization, ctx.project, ctx.instance)}
+    >
+      <Button size="2" variant="outline" as="span">
+        Open Device Settings
+      </Button>
+    </Link>
+  );
+};
 
 let SetupLink = ({ toolKey }: { toolKey: string }) => {
   let ctx = useInstanceContext();
@@ -62,202 +88,194 @@ let SetupLink = ({ toolKey }: { toolKey: string }) => {
   );
 };
 
-let SummaryBox = ({ coverage }: { coverage: Coverage }) => {
-  let summary = coverage.summary;
-  let withheld = summary.trackedMembers === null;
+let SendingBar = ({ sending, installed }: { sending: number; installed: number }) => (
+  <Flex align="center" gap={10}>
+    <ToolTrack role="img" aria-label={`${sending} of ${installed} sending usage`}>
+      {sending > 0 ? <SplitPart $color={sendingColor} $share={sending / installed} /> : null}
+      {installed > sending ? (
+        <SplitPart $color={notSendingColor} $share={(installed - sending) / installed} />
+      ) : null}
+    </ToolTrack>
+    <Text as="span" size="2">
+      {formatNumber(sending)}
+    </Text>
+  </Flex>
+);
 
-  return (
-    <Box
-      title={<WithInfo info={detectionNote}>Coverage</WithInfo>}
-      description={formatAgentTrackingRange(coverage.range)}
-    >
-      <Flex direction="column" gap={16}>
-        <MetricsSummary
-          columns={4}
-          items={[
-            {
-              id: 'tracked',
-              label: 'Members With Tracked Tools',
-              value: countOrWithheld(summary.trackedMembers)
-            },
-            {
-              id: 'covered',
-              label: 'Covered',
-              value: formatShare(coveredShare(summary)),
-              sub:
-                summary.coveredMembers === null || summary.trackedMembers === null
-                  ? undefined
-                  : `${formatNumber(summary.coveredMembers)} of ${formatNumber(summary.trackedMembers)} members`
-            },
-            {
-              id: 'gaps',
-              label: 'Not Covered',
-              value: countOrWithheld(summary.membersWithGaps)
-            },
-            {
-              id: 'undetected',
-              label: 'Reporting Without Detection',
-              value: countOrWithheld(summary.reportingWithoutDetection)
-            }
-          ]}
-        />
+let LegendItem = ({ color, children }: { color: string; children: ReactNode }) => (
+  <Flex gap={8} align="center">
+    <Swatch $color={color} />
+    <Text as="span" size="2">
+      {children}
+    </Text>
+  </Flex>
+);
 
-        <Text size="2" color="gray600">
-          {coverageUnitText}
-        </Text>
+let SendingHero = ({
+  coverage,
+  installed,
+  sending,
+  notSending
+}: {
+  coverage: Coverage;
+  installed: number;
+  sending: number;
+  notSending: number;
+}) => (
+  <Box
+    title={
+      <WithInfo info={`${formatAgentTrackingRange(coverage.range)}. ${sendingInfo}`}>
+        Members Sending Usage
+      </WithInfo>
+    }
+  >
+    <Flex direction="column" gap={14}>
+      <Text as="span" size="8" weight="bold">
+        {`${formatNumber(sending)} of ${formatNumber(installed)}`}
+      </Text>
 
-        {withheld ? (
-          <Callout color="gray" action={<PrivacySettingsButton />}>
-            {withheldText(coverage.minGroupUsers)}
-          </Callout>
+      <SplitTrack role="img" aria-label="Members sending and not sending usage">
+        {sending > 0 ? <SplitPart $color={sendingColor} $share={sending / installed} /> : null}
+        {notSending > 0 ? (
+          <SplitPart $color={notSendingColor} $share={notSending / installed} />
         ) : null}
+      </SplitTrack>
 
-        {coverage.detectionEnabled ? null : (
-          <Callout color="gray">{coverageEmptyText(coverage)}</Callout>
-        )}
-
-        {coverage.usageCapped ? (
-          <Callout color="gray">
-            More members sent usage from one tool than Coverage reads, so Covered counts are
-            lower bounds and some members listed as not covered may report usage.
-          </Callout>
+      <Flex gap={24} wrap="wrap">
+        <LegendItem
+          color={sendingColor}
+        >{`${formatNumber(sending)} Sending Usage`}</LegendItem>
+        {notSending > 0 ? (
+          <LegendItem color={notSendingColor}>
+            {`${formatNumber(notSending)} Not Sending Usage`}
+          </LegendItem>
         ) : null}
       </Flex>
-    </Box>
-  );
-};
 
-let ToolsBox = ({ coverage }: { coverage: Coverage }) => (
-  <Box
-    title="Tools"
-    description="Each AI tool found on a device or reporting usage, in members."
-  >
-    <Flex direction="column" gap={16}>
-      <Table
-        headers={[
-          'Tool',
-          'Detected For',
-          'Covered',
-          'Not Covered',
-          'Reporting Without Detection',
-          'Last Reported'
-        ]}
-        data={coverage.tools.map(tool => {
-          let tracked = !!tool.clientFamily;
-
-          return {
-            data: [
-              <Text key="name" as="span" size="2" weight="medium">
-                {tool.name}
-              </Text>,
-              countOrWithheld(tool.members),
-              tracked ? countOrWithheld(tool.coveredMembers) : notTracked,
-              tracked ? countOrWithheld(tool.gaps) : <Muted>—</Muted>,
-              tracked ? countOrWithheld(tool.reportingWithoutDetection) : <Muted>—</Muted>,
-              tool.lastReportedOn ? (
-                <Text key="last" as="span" size="2" wrap="nowrap">
-                  {formatReportedDay(tool.lastReportedOn)}
-                </Text>
-              ) : (
-                <Muted key="last">—</Muted>
-              )
-            ]
-          };
-        })}
-      />
-
-      {coverage.individualsHidden && coverage.tools.some(tool => tool.members === null) ? (
-        <Text size="2" color="gray600">
-          {withheldText(coverage.minGroupUsers)}
-        </Text>
+      {coverage.usageCapped ? (
+        <Callout color="gray">
+          Too many members to read in full; Sending Usage is a minimum.
+        </Callout>
       ) : null}
     </Flex>
   </Box>
 );
 
-let GapsBox = ({ coverage, now }: { coverage: Coverage; now: Date }) => {
-  let ctx = useInstanceContext();
+let NotSendingList = ({ gaps, now }: { gaps: NonNullable<Coverage['gaps']>; now: Date }) => (
+  <Box title={gapsTitle(gaps.total)}>
+    <Flex direction="column" gap={14}>
+      <Table
+        headers={['Member', 'Tool', 'Devices', 'Last Detected', '']}
+        data={gaps.items.map(gap => ({
+          data: [
+            <Flex key="member" direction="column">
+              <Text as="span" size="2" weight="medium">
+                {gap.member.name}
+              </Text>
+              <Muted>{gap.member.email}</Muted>
+            </Flex>,
+            gap.toolName,
+            gap.devices.map(device => device.name).join(', '),
+            <Text key="last" as="span" size="2" wrap="nowrap">
+              {formatDateTime(new Date(gap.lastDetectedAt), now)}
+            </Text>,
+            <SetupLink key="setup" toolKey={gap.toolKey} />
+          ]
+        }))}
+      />
 
-  if (!coverage.gaps) {
-    return (
-      <Box title="Not Covered">
-        <Callout color="gray" action={<PrivacySettingsButton />}>
-          This organization hides individual members in Agent Usage, so only the counts per
-          tool are shown above.
-        </Callout>
-      </Box>
-    );
-  }
+      {gaps.truncated ? <Muted>{gapsShownText(gaps.items.length, gaps.total)}</Muted> : null}
+    </Flex>
+  </Box>
+);
 
-  return (
-    <Box
-      title="Not Covered"
-      description="Members with an AI tool installed who sent no usage from it in this range. Their spend is not in Agent Usage until the tool is set up."
-      rightActions={
-        <Link
-          to={Paths.instance.agentTracking.setup(ctx.organization, ctx.project, ctx.instance)}
-        >
-          <Button size="2" variant="outline" as="span">
-            Open Setup
-          </Button>
-        </Link>
-      }
-    >
-      <Flex direction="column" gap={16}>
-        {coverage.gaps.items.length ? (
-          <Table
-            headers={['Member', 'Tool', 'Devices', 'Last Detected', '']}
-            data={coverage.gaps.items.map(gap => ({
-              data: [
-                <Flex key="member" direction="column">
-                  <Text as="span" size="2" weight="medium">
-                    {gap.member.name}
-                  </Text>
-                  <Muted>{gap.member.email}</Muted>
-                </Flex>,
-                gap.toolName,
-                gap.devices.map(device => device.name).join(', '),
-                <Text key="last" as="span" size="2" wrap="nowrap">
-                  {formatDateTime(new Date(gap.lastDetectedAt), now)}
-                </Text>,
-                <SetupLink key="setup" toolKey={gap.toolKey} />
-              ]
-            }))}
-          />
-        ) : (
-          <Text size="2" color="gray600">
-            {gapsEmptyText(coverage.summary)}
-          </Text>
-        )}
-
-        {coverage.gaps.truncated ? (
-          <Callout color="gray">
-            {`${formatNumber(coverage.gaps.total)} member and tool pairs are not covered; the ${formatNumber(coverage.gaps.items.length)} detected most recently are listed.`}
-          </Callout>
-        ) : null}
-      </Flex>
-    </Box>
-  );
-};
+let ByTool = ({ coverage }: { coverage: Coverage }) => (
+  <Box title="By Tool">
+    <Table
+      headers={[
+        'Tool',
+        <WithInfo key="installed" info={installedInfo}>
+          Installed
+        </WithInfo>,
+        <WithInfo key="sending" info={sendingInfo}>
+          Sending Usage
+        </WithInfo>,
+        <WithInfo key="withoutDesktop" info={withoutDesktopInfo}>
+          Without Desktop
+        </WithInfo>,
+        'Last Usage'
+      ]}
+      data={coverage.tools.map(tool => ({
+        data: [
+          <Text key="name" as="span" size="2" weight="medium">
+            {tool.name}
+          </Text>,
+          tool.members === null ? hidden : formatNumber(tool.members),
+          !tool.clientFamily ? (
+            <Muted key="sending">Not Tracked</Muted>
+          ) : tool.coveredMembers === null ? (
+            hidden
+          ) : tool.members ? (
+            <SendingBar key="sending" sending={tool.coveredMembers} installed={tool.members} />
+          ) : (
+            none
+          ),
+          tool.reportingWithoutDetection === null ? (
+            none
+          ) : (
+            <Muted key="withoutDesktop">{formatNumber(tool.reportingWithoutDetection)}</Muted>
+          ),
+          tool.lastReportedOn ? (
+            <Text key="last" as="span" size="2" wrap="nowrap">
+              {formatReportedDay(tool.lastReportedOn)}
+            </Text>
+          ) : (
+            none
+          )
+        ]
+      }))}
+    />
+  </Box>
+);
 
 let CoverageReport = ({ coverage }: { coverage: Coverage }) => {
   let now = useNow();
-
-  if (!coverage.tools.length) {
-    return (
-      <Box title="Coverage" description={formatAgentTrackingRange(coverage.range)}>
-        <Text size="2" color="gray600">
-          {coverageEmptyText(coverage)}
-        </Text>
-      </Box>
-    );
-  }
+  let view = coverageView(coverage);
 
   return (
     <Flex direction="column" gap={20}>
-      <SummaryBox coverage={coverage} />
-      <ToolsBox coverage={coverage} />
-      <GapsBox coverage={coverage} now={now} />
+      {view.kind == 'detection_off' || view.kind == 'no_detections' ? (
+        <Callout color="gray" action={<DeviceSettingsButton />}>
+          {coverageEmptyText(view.kind)}
+        </Callout>
+      ) : null}
+
+      {view.kind == 'withheld' ? (
+        <Callout color="gray" action={<PrivacySettingsButton />}>
+          {withheldText(coverage.minGroupUsers)}
+        </Callout>
+      ) : null}
+
+      {view.kind == 'members' ? (
+        <SendingHero
+          coverage={coverage}
+          installed={view.installed}
+          sending={view.sending}
+          notSending={view.notSending}
+        />
+      ) : null}
+
+      {view.kind == 'members' && view.notSending > 0 ? (
+        coverage.gaps ? (
+          <NotSendingList gaps={coverage.gaps} now={now} />
+        ) : (
+          <Callout color="gray" action={<PrivacySettingsButton />}>
+            Names are hidden by the privacy settings.
+          </Callout>
+        )
+      ) : null}
+
+      {coverage.tools.length ? <ByTool coverage={coverage} /> : null}
     </Flex>
   );
 };
@@ -282,15 +300,7 @@ let CoveragePage = ({
 
   return (
     <Flex direction="column" gap={20}>
-      <Flex direction="column" gap={8}>
-        <FilterToolbar filters={filters} filterState={filterState} placeholder="Filter..." />
-
-        {individualsHidden ? (
-          <Text size="1" color="gray600">
-            While individuals are hidden, Coverage counts whole UTC days up to yesterday.
-          </Text>
-        ) : null}
-      </Flex>
+      <FilterToolbar filters={filters} filterState={filterState} placeholder="Filter..." />
 
       {renderWithLoader(
         { coverage },

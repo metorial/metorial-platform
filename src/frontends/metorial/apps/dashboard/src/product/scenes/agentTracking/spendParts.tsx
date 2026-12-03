@@ -93,7 +93,7 @@ type BreakdownItem = BreakdownRow & {
   cost: SpendCost;
 };
 
-let SplitTrack = styled.div`
+export let SplitTrack = styled.div`
   display: flex;
   width: 100%;
   height: 10px;
@@ -102,7 +102,7 @@ let SplitTrack = styled.div`
   background: ${theme.colors.gray300};
 `;
 
-let SplitPart = styled.span<{ $color: string; $share: number }>`
+export let SplitPart = styled.span<{ $color: string; $share: number }>`
   width: ${({ $share }) => $share * 100}%;
   background: ${({ $color }) => $color};
 
@@ -111,7 +111,7 @@ let SplitPart = styled.span<{ $color: string; $share: number }>`
   }
 `;
 
-let Swatch = styled.span<{ $color: string }>`
+export let Swatch = styled.span<{ $color: string }>`
   flex-shrink: 0;
   width: 10px;
   height: 10px;

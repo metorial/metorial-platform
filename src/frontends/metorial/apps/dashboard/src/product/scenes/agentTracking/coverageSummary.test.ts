@@ -2,14 +2,65 @@ import { describe, expect, it } from 'vitest';
 import {
   coverageEmptyText,
   coverageSetupClient,
-  coveredShare,
+  coverageView,
   formatReportedDay,
-  formatShare,
-  gapsEmptyText,
+  gapsShownText,
+  gapsTitle,
   withheldText
 } from './coverageSummary';
 
+let summary = (trackedMembers: number | null, coveredMembers: number | null) => ({
+  trackedMembers,
+  coveredMembers,
+  membersWithGaps:
+    trackedMembers === null || coveredMembers === null ? null : trackedMembers - coveredMembers
+});
+
 describe('coverage summary', () => {
+  it('splits members with an installed tool into sending and not sending', () => {
+    expect(coverageView({ detectionEnabled: true, summary: summary(20, 16) })).toEqual({
+      kind: 'members',
+      installed: 20,
+      sending: 16,
+      notSending: 4
+    });
+    expect(coverageView({ detectionEnabled: true, summary: summary(20, 20) })).toEqual({
+      kind: 'members',
+      installed: 20,
+      sending: 20,
+      notSending: 0
+    });
+  });
+
+  it('has nothing to compare while no tool is found or detection is off', () => {
+    expect(coverageView({ detectionEnabled: true, summary: summary(0, 0) })).toEqual({
+      kind: 'no_detections'
+    });
+    expect(coverageView({ detectionEnabled: false, summary: summary(0, 0) })).toEqual({
+      kind: 'detection_off'
+    });
+    expect(coverageEmptyText('no_detections')).toBe(
+      'No device runs Metorial Desktop with an AI tool yet.'
+    );
+    expect(coverageEmptyText('detection_off')).toBe('AI tool detection is off.');
+  });
+
+  it('shows no numbers when privacy withholds them', () => {
+    expect(coverageView({ detectionEnabled: true, summary: summary(null, null) })).toEqual({
+      kind: 'withheld'
+    });
+    expect(withheldText(5)).toBe('Counts under 5 members are hidden.');
+    expect(withheldText(null)).toBe('Counts under the minimum members are hidden.');
+  });
+
+  it('counts the list in its title and says when it is cut', () => {
+    expect(gapsTitle(4)).toBe('Not Sending Usage · 4');
+    expect(gapsTitle(1250)).toBe('Not Sending Usage · 1,250');
+    expect(gapsShownText(100, 1250)).toBe(
+      'Showing 100 of 1,250, most recently detected first.'
+    );
+  });
+
   it('sends each tool to the setup tab that covers it', () => {
     expect(coverageSetupClient('claude-code')).toBe('claude-code');
     expect(coverageSetupClient('codex')).toBe('codex');
@@ -17,32 +68,8 @@ describe('coverage summary', () => {
     expect(coverageSetupClient('github-copilot')).toBe('other');
   });
 
-  it('shares the members who are covered', () => {
-    expect(coveredShare({ trackedMembers: 4, coveredMembers: 3 })).toBe(0.75);
-    expect(coveredShare({ trackedMembers: 3, coveredMembers: 0 })).toBe(0);
-    expect(coveredShare({ trackedMembers: 0, coveredMembers: 0 })).toBeNull();
-    expect(coveredShare({ trackedMembers: null, coveredMembers: null })).toBeNull();
-    expect(formatShare(0.756)).toBe('76%');
-    expect(formatShare(null)).toBe('—');
-  });
-
   it('shows the reported day as the calendar day the API returned', () => {
     expect(formatReportedDay('2026-11-30')).toBe('Nov 30, 2026');
     expect(formatReportedDay('2026-01-01')).toBe('Jan 1, 2026');
-  });
-
-  it('says why a count is withheld', () => {
-    expect(withheldText(5)).toContain('under 5 members');
-    expect(withheldText(null)).toContain('under the minimum');
-  });
-
-  it('explains an empty report by whether detection is on', () => {
-    expect(coverageEmptyText({ detectionEnabled: false })).toContain('detection is off');
-    expect(coverageEmptyText({ detectionEnabled: true })).toContain('has not found');
-  });
-
-  it('explains an empty gap list by whether anything trackable was detected', () => {
-    expect(gapsEmptyText({ trackedMembers: 2 })).toContain('sent usage');
-    expect(gapsEmptyText({ trackedMembers: 0 })).toContain('detected on a device');
   });
 });
