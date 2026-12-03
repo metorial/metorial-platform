@@ -4,9 +4,11 @@ import {
   describeMaxEffort,
   describeModelListSummary,
   describeSeatEvidence,
+  describeTeamListSummary,
   formatInsightShare,
   outdatedModelStatusLabel,
   partOfCost,
+  teamListNote,
   teamViewKindLabel,
   type MemberInsight,
   type MemberInsights
@@ -205,6 +207,28 @@ describe('model list summary', () => {
       describeModelListSummary(breakdown(2_573_700_000, ['model', 'unknown', 'other']))
     ).toBe('~$2,573.70 in the range · 2 models');
     expect(describeModelListSummary(breakdown(null, ['model']))).toBe('1 model');
+  });
+});
+
+describe('team list summary', () => {
+  let breakdown = (totalMicros: number | null, kinds: string[]) => ({
+    total: { cost: { totalMicros, isEstimate: false } },
+    items: kinds.map(kind => ({ kind }))
+  });
+
+  it('counts the teams, not No Team or the others row', () => {
+    expect(
+      describeTeamListSummary(breakdown(12_500_000, ['team', 'team', 'unknown', 'other']))
+    ).toBe('$12.50 in the range · 2 teams');
+    expect(describeTeamListSummary(breakdown(null, ['unknown']))).toBe('0 teams');
+  });
+
+  it('warns that teams overlap, or says why there are none', () => {
+    expect(teamListNote([{ kind: 'team' }, { kind: 'unknown' }])).toContain(
+      'can add up to more than the total'
+    );
+    expect(teamListNote([{ kind: 'unknown' }])).toContain('under No Team');
+    expect(teamListNote([])).toContain('under No Team');
   });
 });
 

@@ -3,6 +3,7 @@ import type {
   AgentTrackingCost,
   AgentTrackingMember,
   AgentTrackingProvider,
+  AgentTrackingPullRequest,
   AgentTrackingRepository,
   AgentTrackingSpendCost,
   AgentTrackingTicket,
@@ -294,6 +295,28 @@ export let presentAgentTrackingRepository = (repository: AgentTrackingRepository
   url: repository.url
 });
 
+export let agentTrackingTeamSchema = v.object(
+  {
+    id: v.string({
+      name: 'id',
+      description: 'Unique ID.',
+      examples: ['aten_0mhNnEqM7XQb3vXq8gD2']
+    }),
+    name: v.nullable(
+      v.string({
+        name: 'name',
+        description: 'Display name, from the portal consumer group. `null` when not known.',
+        examples: ['Platform']
+      })
+    )
+  },
+  {
+    name: 'team',
+    description:
+      'A team: a portal consumer group of the organization. Usage is attributed to it when it is recorded, so usage from before a member joined stays where it was.'
+  }
+);
+
 export let agentTrackingProviderSchema = v.object(
   {
     id: v.string({
@@ -344,6 +367,46 @@ export let agentTrackingTicketSchema = v.object(
 export let presentAgentTrackingTicket = (ticket: AgentTrackingTicket) => ({
   key: ticket.key,
   url: ticket.url
+});
+
+export let agentTrackingPullRequestProperties = {
+  key: v.string({
+    name: 'key',
+    description: 'Identifies the pull request. Use it as `pull_request` in filters.',
+    examples: ['github.com/acme/api#7']
+  }),
+  provider: v.string({
+    name: 'provider',
+    description: 'The Git provider or host of the repository, as recorded.',
+    examples: ['github.com']
+  }),
+  host: v.nullable(
+    v.string({
+      name: 'host',
+      description:
+        'The host name of the repository. Show it with the pull request unless it is `github.com`, `gitlab.com` or `bitbucket.org`. `null` when it is not a valid host name.',
+      examples: ['github.com']
+    })
+  ),
+  repository: v.string({
+    name: 'repository',
+    description: 'The owner and name of the repository.',
+    examples: ['acme/api']
+  }),
+  number: v.number({
+    name: 'number',
+    description: 'Number of the pull request in its repository, as in its URL.'
+  })
+};
+
+export let presentAgentTrackingPullRequest = (
+  pullRequest: Omit<AgentTrackingPullRequest, 'kind' | 'url'>
+) => ({
+  key: pullRequest.key,
+  provider: pullRequest.provider,
+  host: pullRequest.host,
+  repository: pullRequest.repository,
+  number: pullRequest.number
 });
 
 export let agentTrackingRangeSchema = v.object(

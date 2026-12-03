@@ -7,6 +7,7 @@ import {
   agentTrackingMemberSchema,
   agentTrackingModelSchema,
   agentTrackingProviderSchema,
+  agentTrackingPullRequestProperties,
   agentTrackingRepositorySchema,
   agentTrackingSpendFiguresProperties,
   agentTrackingTicketSchema,
@@ -15,6 +16,7 @@ import {
   presentAgentTrackingCost,
   presentAgentTrackingMember,
   presentAgentTrackingProvider,
+  presentAgentTrackingPullRequest,
   presentAgentTrackingRepository,
   presentAgentTrackingSpendCost,
   presentAgentTrackingTicket,
@@ -32,11 +34,7 @@ let presentContext = (context: AgentTrackingSessionContext) => ({
   title: context.title,
   tickets: context.tickets.map(presentAgentTrackingTicket),
   pull_requests: context.pullRequests.map(pullRequest => ({
-    key: pullRequest.key,
-    provider: pullRequest.provider,
-    host: pullRequest.host,
-    repository: pullRequest.repository,
-    number: pullRequest.number,
+    ...presentAgentTrackingPullRequest(pullRequest),
     kind: pullRequest.kind,
     url: pullRequest.url
   })),
@@ -109,33 +107,7 @@ let contextSchema = v.object(
     }),
     pull_requests: v.array(
       v.object({
-        key: v.string({
-          name: 'key',
-          description: 'Identifies the pull request. Use it as `pull_request` in filters.',
-          examples: ['github.com/acme/api#7']
-        }),
-        provider: v.string({
-          name: 'provider',
-          description: 'The Git provider or host of the repository, as recorded.',
-          examples: ['github.com']
-        }),
-        host: v.nullable(
-          v.string({
-            name: 'host',
-            description:
-              'The host name of the repository. Show it with the pull request unless it is `github.com`, `gitlab.com` or `bitbucket.org`. `null` when it is not a valid host name.',
-            examples: ['github.com']
-          })
-        ),
-        repository: v.string({
-          name: 'repository',
-          description: 'The owner and name of the repository.',
-          examples: ['acme/api']
-        }),
-        number: v.number({
-          name: 'number',
-          description: 'Number of the pull request in its repository, as in its URL.'
-        }),
+        ...agentTrackingPullRequestProperties,
         kind: v.enumOf(['opened', 'linked'], {
           name: 'kind',
           description:

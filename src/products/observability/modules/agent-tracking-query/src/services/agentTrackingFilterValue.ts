@@ -33,6 +33,7 @@ import {
 import { lookupRepositories } from '../lib/repositories';
 import { cachedRead, type ReadScope } from '../lib/scope';
 import { fromService, queryCallOptions } from '../lib/service';
+import { lookupTeams } from '../lib/teams';
 import type {
   AgentTrackingFilterValue,
   AgentTrackingFilterValues,
@@ -200,21 +201,25 @@ class AgentTrackingFilterValueServiceImpl {
   ): Promise<AgentTrackingFilterValue[]> {
     if (!d.values.length) return [];
 
-    let [members, names, repositories, providers] = await Promise.all([
+    let [members, names, repositories, providers, teams] = await Promise.all([
       d.field == 'member' ? lookupMembers({ scope: d, ids: d.values }) : undefined,
       d.field == 'model' ? lookupModelNames(d.values) : undefined,
       d.field == 'repository' ? lookupRepositories({ scope: d, ids: d.values }) : undefined,
-      d.field == 'provider' ? lookupProviders({ scope: d, ids: d.values }) : undefined
+      d.field == 'provider' ? lookupProviders({ scope: d, ids: d.values }) : undefined,
+      d.field == 'team' ? lookupTeams({ scope: d, ids: d.values }) : undefined
     ]);
 
-    return d.values.map(value =>
-      filterValueItem(d.field, value, {
-        member: members?.get(value),
-        repository: repositories?.get(value),
-        provider: providers?.get(value),
-        name: names?.get(value)
-      })
-    );
+    return d.values
+      .filter(value => !teams || teams.has(value))
+      .map(value =>
+        filterValueItem(d.field, value, {
+          member: members?.get(value),
+          repository: repositories?.get(value),
+          provider: providers?.get(value),
+          team: teams?.get(value),
+          name: names?.get(value)
+        })
+      );
   }
 }
 

@@ -19,6 +19,7 @@ import {
 
 let customized: Record<(typeof teamViewKinds)[number], TeamViewState> = {
   recent: { kind: 'recent', params: { range: 'today' } },
+  by_team: { kind: 'by_team', params: { range: 'last_month' } },
   leaderboard: {
     kind: 'leaderboard',
     params: { range: 'last_7_days', sort: 'requests', order: 'asc', includeInactive: true }
@@ -213,6 +214,11 @@ describe('saved view params', () => {
     expect(canSaveTeamView(defaultTeamView('by_model'))).toBe(false);
     expect(canSaveTeamView(customized.by_model)).toBe(true);
     expect(canSaveTeamView(defaultTeamView('practices'))).toBe(true);
+  });
+
+  it('saves a by team view with its range', () => {
+    expect(canSaveTeamView(customized.by_team)).toBe(true);
+    expect(toSavedViewParams(customized.by_team)).toEqual({ version: 1, range: 'last_month' });
   });
 
   it('never saves member ids or empty lists', () => {

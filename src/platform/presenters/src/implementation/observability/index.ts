@@ -1,3 +1,4 @@
+export * from './agentTrackingCoverage';
 export * from './agentTrackingFilterValues';
 export * from './agentTrackingIngestSource';
 export * from './agentTrackingMember';

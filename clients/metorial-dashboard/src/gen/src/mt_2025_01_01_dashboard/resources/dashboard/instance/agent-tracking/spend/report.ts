@@ -65,7 +65,7 @@ export type DashboardInstanceAgentTrackingSpendReportOutput = {
   breakdowns: {
     model:
       | {
-          kind: 'member' | 'model' | 'client' | 'unknown' | 'other';
+          kind: 'member' | 'model' | 'client' | 'team' | 'unknown' | 'other';
           key: string;
           member: {
             object: 'agent_tracking.member';
@@ -79,6 +79,7 @@ export type DashboardInstanceAgentTrackingSpendReportOutput = {
           } | null;
           model: { id: string; name: string | null } | null;
           client: { family: string; name: string | null } | null;
+          team: { id: string; name: string | null } | null;
           unknownModelNames: string[];
           share: number | null;
           cost: {
@@ -103,7 +104,7 @@ export type DashboardInstanceAgentTrackingSpendReportOutput = {
       | null;
     client:
       | {
-          kind: 'member' | 'model' | 'client' | 'unknown' | 'other';
+          kind: 'member' | 'model' | 'client' | 'team' | 'unknown' | 'other';
           key: string;
           member: {
             object: 'agent_tracking.member';
@@ -117,6 +118,7 @@ export type DashboardInstanceAgentTrackingSpendReportOutput = {
           } | null;
           model: { id: string; name: string | null } | null;
           client: { family: string; name: string | null } | null;
+          team: { id: string; name: string | null } | null;
           unknownModelNames: string[];
           share: number | null;
           cost: {
@@ -141,7 +143,7 @@ export type DashboardInstanceAgentTrackingSpendReportOutput = {
       | null;
     member:
       | {
-          kind: 'member' | 'model' | 'client' | 'unknown' | 'other';
+          kind: 'member' | 'model' | 'client' | 'team' | 'unknown' | 'other';
           key: string;
           member: {
             object: 'agent_tracking.member';
@@ -155,6 +157,46 @@ export type DashboardInstanceAgentTrackingSpendReportOutput = {
           } | null;
           model: { id: string; name: string | null } | null;
           client: { family: string; name: string | null } | null;
+          team: { id: string; name: string | null } | null;
+          unknownModelNames: string[];
+          share: number | null;
+          cost: {
+            currency: 'usd';
+            totalMicros: number | null;
+            billedMicros: number | null;
+            estimatedMicros: number | null;
+            isEstimate: boolean;
+            reportedByClientMicros: number | null;
+            listPriceMicros: number | null;
+          } & { requestsWithoutCost: number; requestsWithoutListPrice: number };
+          requests: number;
+          tokens: {
+            input: number;
+            cacheRead: number;
+            cacheWrite: number;
+            output: number;
+            reasoning: number;
+            total: number;
+          };
+        }[]
+      | null;
+    team:
+      | {
+          kind: 'member' | 'model' | 'client' | 'team' | 'unknown' | 'other';
+          key: string;
+          member: {
+            object: 'agent_tracking.member';
+            id: string;
+            name: string | null;
+            email: string | null;
+            emails: string[];
+            matched: boolean;
+            consumer: { id: string | null; name: string; email: string } | null;
+            needsReview: boolean;
+          } | null;
+          model: { id: string; name: string | null } | null;
+          client: { family: string; name: string | null } | null;
+          team: { id: string; name: string | null } | null;
           unknownModelNames: string[];
           share: number | null;
           cost: {
@@ -391,6 +433,46 @@ export let mapDashboardInstanceAgentTrackingSpendReportOutput =
             ],
             [
               'member',
+              0,
+              [
+                2,
+                [
+                  1,
+                  [
+                    ['member', 0, [1, ['needs_review']]],
+                    'unknown_model_names',
+                    [
+                      'cost',
+                      0,
+                      [
+                        3,
+                        [
+                          [
+                            0,
+                            [
+                              1,
+                              [
+                                'total_micros',
+                                'billed_micros',
+                                'estimated_micros',
+                                'is_estimate',
+                                'reported_by_client_micros',
+                                'list_price_micros',
+                                'requests_without_cost',
+                                'requests_without_list_price'
+                              ]
+                            ]
+                          ]
+                        ]
+                      ]
+                    ],
+                    ['tokens', 0, [1, ['cache_read', 'cache_write']]]
+                  ]
+                ]
+              ]
+            ],
+            [
+              'team',
               0,
               [
                 2,

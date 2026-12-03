@@ -14,14 +14,16 @@ let previousPeriodLabels: Record<string, string> = {
 type SpendCounts = { sessions: number; members: number; capped: boolean } | null;
 
 export type BreakdownGroup =
-  'model' | 'client' | 'member' | 'repository' | 'branch' | 'ticket';
+  'model' | 'client' | 'member' | 'repository' | 'branch' | 'ticket' | 'team' | 'pull_request';
 
 let breakdownOthersLabels: Partial<Record<BreakdownGroup, string>> = {
   model: 'Other Models',
   client: 'Other Clients',
   repository: 'Other Repositories',
   branch: 'Other Branches',
-  ticket: 'Other Tickets'
+  ticket: 'Other Tickets',
+  team: 'Other Teams',
+  pull_request: 'Other Pull Requests'
 };
 
 export let unknownModelLabel = 'Unknown Model';
@@ -29,6 +31,16 @@ export let unknownModelLabel = 'Unknown Model';
 export let unknownClientLabel = 'Unknown Client';
 
 export let unknownRepositoryLabel = 'Unknown Repository';
+
+export let noTeamLabel = 'No Team';
+
+export let teamOverlapNotice =
+  'Usage attributed to several teams counts fully in each, so the teams can add up to more than the total.';
+
+let unnamedTeamLabel = 'Unnamed Team';
+
+export let teamLabel = (team: { id: string; name: string | null } | null | undefined) =>
+  team ? (team.name ?? unnamedTeamLabel) : noTeamLabel;
 
 export let hiddenCountsNotice =
   'Sessions and Active Members are not shown, as distinct counts cannot be limited to the days shown.';

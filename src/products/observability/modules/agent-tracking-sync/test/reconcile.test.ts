@@ -13,6 +13,7 @@ vi.mock('@metorial/db', () => ({
     instance: { findMany: vi.fn(), findFirst: vi.fn() },
     consumer: { findMany: vi.fn() },
     consumerDevice: { findMany: vi.fn() },
+    consumerGroup: { findMany: vi.fn() },
     mcpClientType: { findMany: vi.fn() },
     consumerDeviceDetection: { findMany: vi.fn() }
   }
@@ -311,7 +312,12 @@ describe('agent-tracking/reconcile', () => {
 
     await (reconcileSingleQueueProcessor as any).handler({ organizationId: 'org_1' });
 
-    expect(reconcileEntitiesQueue.addMany).toHaveBeenCalled();
+    expect(reconcileEntitiesQueue.addMany).toHaveBeenCalledWith([
+      { organizationId: 'org_1', kind: 'user' },
+      { organizationId: 'org_1', kind: 'device' },
+      { organizationId: 'org_1', kind: 'agent' },
+      { organizationId: 'org_1', kind: 'team' }
+    ]);
     expect(backfillOrganizationQueue.add).not.toHaveBeenCalled();
   });
 
@@ -351,6 +357,44 @@ describe('agent-tracking/reconcile', () => {
       entityId: 'gen_2'
     });
     expect(reconcileEntitiesQueue.add).not.toHaveBeenCalled();
+  });
+
+  it('archives synced teams whose group is gone, archived or no longer a team', async () => {
+    vi.mocked(db.organization.findUnique).mockResolvedValue(organization as any);
+    mocks.agentTracking.entity.list.mockResolvedValue({
+      items: [
+        { id: 'gen_t1', source: 'metorial.consumer_group', ref: 'cgrp_live' },
+        { id: 'gen_t2', source: 'metorial.consumer_group', ref: 'cgrp_archived' },
+        { id: 'gen_t3', source: 'customer', ref: 'platform-team' }
+      ],
+      pagination: { has_more_after: false }
+    });
+    vi.mocked(db.consumerGroup.findMany).mockResolvedValue([{ id: 'cgrp_live' }] as any);
+
+    await (reconcileEntitiesQueueProcessor as any).handler({
+      organizationId: 'org_1',
+      kind: 'team'
+    });
+
+    expect(mocks.agentTracking.entity.list).toHaveBeenCalledWith(
+      expect.objectContaining({ kinds: ['team'] })
+    );
+    expect(db.consumerGroup.findMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ['cgrp_live', 'cgrp_archived'] },
+        status: 'active',
+        type: 'default',
+        isDefault: false,
+        isDefaultEveryoneGroup: false,
+        surface: { status: 'active', organizationOid: 1n }
+      },
+      select: { id: true }
+    });
+    expect(mocks.agentTracking.entity.archive).toHaveBeenCalledTimes(1);
+    expect(mocks.agentTracking.entity.archive).toHaveBeenCalledWith({
+      organizationId: 'org_1',
+      entityId: 'gen_t2'
+    });
   });
 
   it('treats ended devices as gone and continues on the next page', async () => {

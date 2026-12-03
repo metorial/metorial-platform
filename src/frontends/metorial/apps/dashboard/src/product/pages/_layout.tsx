@@ -30,6 +30,7 @@ import {
   RiFileChartLine,
   RiMoneyDollarCircleLine,
   RiPlug2Line,
+  RiRadarLine,
   RiTerminalBoxLine,
   RiToolsLine,
   RiUploadCloud2Line,
@@ -344,6 +345,14 @@ export let ProjectPageLayout = () => {
                     icon: <RiFileChartLine />,
                     label: 'Report',
                     to: Paths.instance.agentTracking.report(...params),
+                    getProps: (i: { pathname: string; to: string }) => ({
+                      isActive: checkPath(i, { exact: true })
+                    })
+                  },
+                  {
+                    icon: <RiRadarLine />,
+                    label: 'Coverage',
+                    to: Paths.instance.agentTracking.coverage(...params),
                     getProps: (i: { pathname: string; to: string }) => ({
                       isActive: checkPath(i, { exact: true })
                     })

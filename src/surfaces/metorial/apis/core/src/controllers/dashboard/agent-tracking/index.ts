@@ -1,3 +1,4 @@
+export * from './coverage';
 export * from './filterValue';
 export * from './ingestSource';
 export * from './member';

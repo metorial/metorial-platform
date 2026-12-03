@@ -654,6 +654,37 @@ describe('module-consumer-core AI tool detections', () => {
       ).map(detection => detection.toolKey)
     ).toEqual(['warp']);
   });
+  it('groups visible detections by consumer, leaving out gone, stale and later ones', async () => {
+    let current = await createDevice(fixture);
+    let stale = await createDevice(fixture);
+    await report(current.consumerDevice, 1, [finding('cursor'), finding('codex')]);
+    await report(current.consumerDevice, 2, [finding('codex')]);
+    await report(stale.consumerDevice, 1, [finding('codex')]);
+    await db.consumerDevice.update({
+      where: { oid: stale.consumerDevice.oid },
+      data: { detectionReportedAt: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000) }
+    });
+
+    let consumerIdOf = async (device: { consumerProfile: { consumerOid: bigint } }) =>
+      (
+        await db.consumer.findUniqueOrThrow({
+          where: { oid: device.consumerProfile.consumerOid }
+        })
+      ).id;
+    let ids = [await consumerIdOf(current), await consumerIdOf(stale)];
+    let toolsOf = async (before: Date) =>
+      (
+        await consumerDeviceDetectionService.listDetectedToolsByConsumer({
+          instance: fixture.instance,
+          before
+        })
+      )
+        .filter(row => ids.includes(row.consumerId))
+        .map(row => [row.consumerId, row.toolKey]);
+
+    expect(await toolsOf(new Date(Date.now() + 60_000))).toEqual([[ids[0], 'codex']]);
+    expect(await toolsOf(new Date(Date.now() - 24 * 60 * 60 * 1000))).toEqual([]);
+  });
 
   it('deletes what devices reported and hides detections while detection is off', async () => {
     let purgeFixture = await loadOrganizationFixture(purgeOrg.ids);

@@ -75,7 +75,7 @@ describe('module-agent-tracking-query spend report of an instance without usage'
       hiddenDays: 0,
       startsBeforeYear: false
     });
-    expect(report.breakdowns).toEqual({ model: [], client: [], member: [] });
+    expect(report.breakdowns).toEqual({ model: [], client: [], member: [], team: [] });
     expect(report.projection).toEqual({
       status: 'insufficient_data',
       baseline: null,
@@ -197,6 +197,10 @@ describe('module-agent-tracking-query spend report of usage over several days', 
     if (inYearOf(report, requests.at(-1)!.at)) {
       expect(unknownModel?.unknownModelNames).toContain(madeUpModel);
     }
+
+    expect(
+      report.breakdowns.team!.map(item => [item.kind, item.key, item.team, item.requests])
+    ).toEqual([['unknown', 'unknown', null, report.total.requests]]);
   });
 
   it('says from which day the year has usage', async () => {
@@ -293,7 +297,12 @@ describe('module-agent-tracking-query spend report with individuals hidden', () 
         timeZone: 'Asia/Tokyo'
       });
 
-      expect(report.breakdowns).toEqual({ model: null, client: null, member: null });
+      expect(report.breakdowns).toEqual({
+        model: null,
+        client: null,
+        member: null,
+        team: null
+      });
       expect(report.range).toMatchObject({ timeZone: 'UTC', to: new Date(startOfTodayUtc()) });
       expect(report.privacy).toEqual({
         hideIndividuals: true,

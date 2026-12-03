@@ -12,7 +12,8 @@ vi.mock('@metorial/db', () => ({
   db: {
     organization: { findUnique: vi.fn() },
     consumer: { findMany: vi.fn() },
-    consumerDevice: { findMany: vi.fn() }
+    consumerDevice: { findMany: vi.fn() },
+    consumerGroup: { findMany: vi.fn() }
   }
 }));
 
@@ -192,6 +193,44 @@ describe('agent-tracking/backfill', () => {
     expect(backfillEntitiesQueue.add).not.toHaveBeenCalled();
     expect(
       local.checkpoints.get('agent-tracking/backfill/device/org_1')!.commit
+    ).toHaveBeenCalledWith(new Date(startedAt));
+    expect(local.enqueueWatermarkScan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        checkpoint: expect.objectContaining({ queue: 'agent-tracking/backfill/group/org_1' }),
+        id: 'group_org_1',
+        full: true,
+        extra: { organizationId: 'org_1', type: 'group' }
+      })
+    );
+  });
+
+  it('scans the team groups of the organization last and ends the chain there', async () => {
+    vi.mocked(db.consumerGroup.findMany).mockResolvedValue([{ id: 'cgrp_1' }] as any);
+
+    await (backfillEntitiesQueueProcessor as any).handler({
+      organizationId: 'org_1',
+      type: 'group',
+      startedAt
+    });
+
+    expect(db.consumerGroup.findMany).toHaveBeenCalledWith({
+      orderBy: { id: 'asc' },
+      take: 500,
+      select: { id: true },
+      where: {
+        id: undefined,
+        status: 'active',
+        type: 'default',
+        isDefault: false,
+        isDefaultEveryoneGroup: false,
+        surface: { status: 'active', organizationOid: 1n }
+      }
+    });
+    expect(local.syncEntityAddManyWithOps).toHaveBeenCalledWith([
+      { data: { type: 'group', id: 'cgrp_1' }, opts: { id: 'cgrp_1' } }
+    ]);
+    expect(
+      local.checkpoints.get('agent-tracking/backfill/group/org_1')!.commit
     ).toHaveBeenCalledWith(new Date(startedAt));
     expect(local.enqueueWatermarkScan).not.toHaveBeenCalled();
   });
