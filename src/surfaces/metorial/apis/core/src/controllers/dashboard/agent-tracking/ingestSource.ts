@@ -26,11 +26,13 @@ let agentTrackingGroup = instanceGroup
   .use(isDashboardGroup())
   .use(requireAgentTrackingEnabled('agent_tracking.ingest_source'));
 
-let issueGroup = agentTrackingGroup.use(async () => {
+let requireIngestPublicUrl = async () => {
   if (!getAgentTrackingIngestPublicUrl()) {
     throw new ServiceError(notFoundError('agent_tracking.ingest_source'));
   }
-});
+};
+
+let issueGroup = agentTrackingGroup.use(requireIngestPublicUrl);
 
 let ingestSourceGroup = agentTrackingGroup.use(async ctx => {
   let ingestSource = await agentTrackingIngestSourceService.getIngestSourceById({
@@ -45,7 +47,7 @@ export let dashboardAgentTrackingIngestSourceController = Controller.create(
   {
     name: 'Agent Tracking Ingestion Keys',
     description:
-      'Create, list and revoke the keys AI coding agents use to send their usage to agent tracking.',
+      'An ingestion key is the secret an AI coding agent uses to send its usage to agent tracking. Each key belongs to an instance.',
     hideInDocs: true
   },
   {
@@ -141,6 +143,31 @@ export let dashboardAgentTrackingIngestSourceController = Controller.create(
       .do(async ctx => {
         let view = await agentTrackingIngestSourceService.describeIngestSource({
           ingestSource: ctx.ingestSource
+        });
+
+        return agentTrackingIngestSourcePresenter.present(view);
+      }),
+
+    rotate: ingestSourceGroup
+      .use(requireIngestPublicUrl)
+      .post(
+        Path(
+          `${basePath}/:ingestSourceId/rotate`,
+          'dashboard.instance.agentTracking.ingestSources.rotate'
+        ),
+        {
+          name: 'Rotate ingestion key',
+          description:
+            'Replaces the secret of an active ingestion key. The old secret stops working within seconds. The new secret is in the response once and cannot be read again.',
+          hideInDocs: true
+        }
+      )
+      .use(checkAccess({ possibleScopes: [...writeScopes] }))
+      .output(agentTrackingIngestSourcePresenter)
+      .do(async ctx => {
+        let view = await agentTrackingIngestSourceService.rotateIngestSource({
+          ingestSource: ctx.ingestSource,
+          auditScope: ctx.auditScope
         });
 
         return agentTrackingIngestSourcePresenter.present(view);

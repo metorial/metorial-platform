@@ -152,7 +152,13 @@ describe('module-agent-tracking-query member insights', () => {
       cost: { totalMicros: 0 },
       lastActivityAt: null,
       practices: { requestsMeasured: 0, highEffortShare: null, cacheHitRate: null },
-      seat: { seat: null, listPriceMicros: 0 },
+      seat: {
+        seat: null,
+        listPriceMicros: 0,
+        usageDays: null,
+        reportingDays: null,
+        recommendation: null
+      },
       flags: ['low_usage_seat']
     });
     expect(idle!.rank).toBeGreaterThan(byEmail(insights)[emails.light]!.rank);

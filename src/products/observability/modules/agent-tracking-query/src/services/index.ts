@@ -13,7 +13,13 @@ export {
   nameFilterValueValidator,
   ticketFilterValueValidator
 } from '../lib/filterValues';
-export { memberInsightsFlags, memberInsightsGroups } from '../lib/memberInsights';
+export {
+  memberInsightsFlags,
+  memberInsightsGroups,
+  seatRecommendationActions,
+  seatRecommendationConfidenceMinimums,
+  seatRecommendationConfidences
+} from '../lib/memberInsights';
 export { growthRateBounds } from '../lib/projection';
 export { providerCallGroups, providerCallsLimit } from '../lib/providerCalls';
 export * from '../lib/agentActivity';

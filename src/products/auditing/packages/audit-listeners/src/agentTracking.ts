@@ -91,6 +91,23 @@ export let recordAgentTrackingIngestSourceRevoked = async (
   });
 };
 
+export let recordAgentTrackingIngestSourceRotated = async (
+  event: FabricEvents['agent_tracking.ingest_source.rotated:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(
+      event.auditScope,
+      'agent_tracking_ingest_source',
+      'rotate',
+      {
+        payload: ingestSourcePayload(event.ingestSource),
+        previousPayload: ingestSourcePayload(event.previousIngestSource),
+        recordedAt
+      }
+    );
+  });
+};
+
 Fabric.listen(
   'agent_tracking.ingest_source.created:after',
   recordAgentTrackingIngestSourceCreated
@@ -99,6 +116,11 @@ Fabric.listen(
 Fabric.listen(
   'agent_tracking.ingest_source.revoked:after',
   recordAgentTrackingIngestSourceRevoked
+);
+
+Fabric.listen(
+  'agent_tracking.ingest_source.rotated:after',
+  recordAgentTrackingIngestSourceRotated
 );
 
 export let recordAgentTrackingSettingsUpdated = async (

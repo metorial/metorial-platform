@@ -6,7 +6,8 @@ import { renderWithPagination, useForm } from '@metorial/data-hooks';
 import {
   useAgentTrackingIngestSources,
   useCreateAgentTrackingIngestSource,
-  useRevokeAgentTrackingIngestSource
+  useRevokeAgentTrackingIngestSource,
+  useRotateAgentTrackingIngestSource
 } from '@metorial/state';
 import {
   Badge,
@@ -14,6 +15,7 @@ import {
   Callout,
   confirm,
   Dialog,
+  Flex,
   Input,
   RenderDate,
   showModal,
@@ -104,47 +106,86 @@ export let showCreateIngestSourceDialog = (p: {
     );
   });
 
-let RevokeButton = ({
+let IngestSourceActions = ({
   instanceId,
   ingestSource,
   canWrite,
+  onRotated,
   onRevoked
 }: {
   instanceId: string;
   ingestSource: IngestSource;
   canWrite: boolean;
+  onRotated: (ingestSource: CreatedIngestSource) => void;
   onRevoked: (ingestSourceId: string) => void;
 }) => {
+  let rotate = useRotateAgentTrackingIngestSource();
   let revoke = useRevokeAgentTrackingIngestSource();
 
   return (
-    <>
-      <Button
-        size="1"
-        variant="outline"
-        color="red"
-        disabled={!canWrite}
-        loading={revoke.isLoading}
-        success={revoke.isSuccess}
-        onClick={() =>
-          confirm({
-            title: 'Revoke Ingestion Key',
-            description: `Claude Code installations that use "${ingestSource.name}" stop sending usage. Data already received stays. This cannot be undone.`,
-            confirmText: 'Revoke',
-            onConfirm: async () => {
-              let [revoked] = await revoke.mutate({
-                instanceId,
-                ingestSourceId: ingestSource.id
-              });
-              if (revoked) onRevoked(ingestSource.id);
-            }
-          })
-        }
-      >
-        Revoke
-      </Button>
+    <Flex direction="column" gap={4}>
+      <Flex gap={8}>
+        <Button
+          size="1"
+          variant="outline"
+          color="red"
+          disabled={!canWrite || revoke.isLoading}
+          loading={rotate.isLoading}
+          success={rotate.isSuccess}
+          onClick={() =>
+            confirm({
+              title: 'Rotate Ingestion Key',
+              description: `"${ingestSource.name}" gets a new secret and the current one stops working. Every Claude Code installation that uses it stops sending usage until it gets the new key. The new key is shown once, right after you rotate.`,
+              confirmText: 'Rotate',
+              onConfirm: async () => {
+                let [rotated] = await rotate.mutate({
+                  instanceId,
+                  ingestSourceId: ingestSource.id
+                });
+                if (rotated) onRotated(rotated);
+              }
+            })
+          }
+        >
+          Rotate
+        </Button>
+
+        <Button
+          size="1"
+          variant="outline"
+          color="red"
+          disabled={!canWrite || rotate.isLoading}
+          loading={revoke.isLoading}
+          success={revoke.isSuccess}
+          onClick={() =>
+            confirm({
+              title: 'Revoke Ingestion Key',
+              description: `Claude Code installations that use "${ingestSource.name}" stop sending usage. Data already received stays. This cannot be undone.`,
+              confirmText: 'Revoke',
+              onConfirm: async () => {
+                let [revoked] = await revoke.mutate({
+                  instanceId,
+                  ingestSourceId: ingestSource.id
+                });
+                if (revoked) onRevoked(ingestSource.id);
+              }
+            })
+          }
+        >
+          Revoke
+        </Button>
+      </Flex>
+
+      {(rotate.error?.status ?? 0) >= 500 ? (
+        <Callout color="gray">
+          The key may already have been rotated, so its old secret may no longer work; rotate
+          it again to get a working key.
+        </Callout>
+      ) : (
+        <rotate.RenderError />
+      )}
       <revoke.RenderError />
-    </>
+    </Flex>
   );
 };
 
@@ -176,11 +217,13 @@ export let IngestSourcesTable = ({
   instanceId,
   keys,
   canWrite,
+  onRotated,
   onRevoked
 }: {
   instanceId: string;
   keys: ReturnType<typeof useAgentTrackingIngestSources>;
   canWrite: boolean;
+  onRotated: (ingestSource: CreatedIngestSource) => void;
   onRevoked: (ingestSourceId: string) => void;
 }) =>
   renderWithPagination(keys, {
@@ -212,11 +255,12 @@ export let IngestSourcesTable = ({
         <LastUsed key="lastUsed" ingestSource={ingestSource} />,
         <RenderDate key="created" date={ingestSource.createdAt} />,
         ingestSource.status == 'active' ? (
-          <RevokeButton
-            key="revoke"
+          <IngestSourceActions
+            key="actions"
             instanceId={instanceId}
             ingestSource={ingestSource}
             canWrite={canWrite}
+            onRotated={onRotated}
             onRevoked={onRevoked}
           />
         ) : null

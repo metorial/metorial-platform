@@ -43,10 +43,15 @@ describe('api-core dashboard: agent tracking ingestion keys', () => {
     );
   });
 
-  it('lets only admins read and revoke a single key', async () => {
+  it('lets only admins read, rotate and revoke a single key', async () => {
     let created = await createSource();
     let clients = adminOnlyClients(org, member, otherOrg);
 
+    await expectAuthMatrix(
+      clients,
+      client => client.post(sourcesPath(`/${created.id}/rotate`)),
+      refusedToNonAdmins
+    );
     await expectAuthMatrix(
       clients,
       client => client.post(sourcesPath(`/${created.id}/revoke`)),
@@ -133,8 +138,38 @@ describe('api-core dashboard: agent tracking ingestion keys', () => {
     ).toContain(created.id);
   });
 
-  it('audits creation and revocation without the secret', async () => {
+  it('presents the new secret of a rotated key once', async () => {
     let created = await createSource();
+
+    let rotated = expectPresented(
+      expectOk(await org.clients.rest.post(sourcesPath(`/${created.id}/rotate`))),
+      'agent_tracking.ingest_source'
+    );
+    expect(rotated).toMatchObject({ id: created.id, status: 'active', revoked_at: null });
+    expect(rotated.secret.startsWith('metorial_agis_')).toBe(true);
+    expect(rotated.secret).not.toBe(created.secret);
+    expect(rotated.secret_redacted).not.toBe(created.secret_redacted);
+    expect(rotated.ingest_url).toBe(created.ingest_url);
+
+    let fetched = expectOk(await org.clients.rest.get(sourcesPath(`/${created.id}`)));
+    expect(fetched).toMatchObject({ secret: null, secret_redacted: rotated.secret_redacted });
+    expect(JSON.stringify(fetched)).not.toContain(rotated.secret);
+  });
+
+  it('refuses to rotate a revoked key', async () => {
+    let created = await createSource();
+    expectOk(await org.clients.rest.post(sourcesPath(`/${created.id}/revoke`)));
+
+    expectError(
+      await org.clients.rest.post(sourcesPath(`/${created.id}/rotate`)),
+      412,
+      'precondition_failed'
+    );
+  });
+
+  it('audits creation, rotation and revocation without the secrets', async () => {
+    let created = await createSource();
+    let rotated = expectOk(await org.clients.rest.post(sourcesPath(`/${created.id}/rotate`)));
     expectOk(await org.clients.rest.post(sourcesPath(`/${created.id}/revoke`)));
 
     let logs = await eventuallyAudited(async () => {
@@ -144,12 +179,16 @@ describe('api-core dashboard: agent tracking ingestion keys', () => {
       let entries = body.items.filter((item: any) =>
         JSON.stringify(item).includes(created.id)
       );
-      if (entries.length < 2) throw new Error('ingestion key not audited yet');
+      if (entries.length < 3) throw new Error('ingestion key not audited yet');
 
       return entries;
     });
 
+    expect(logs.map((entry: any) => entry.action)).toEqual(
+      expect.arrayContaining(['create', 'rotate', 'revoke'])
+    );
     expect(JSON.stringify(logs)).not.toContain(created.secret);
+    expect(JSON.stringify(logs)).not.toContain(rotated.secret);
   }, 180_000);
 
   it('pages through keys without duplicates', async () => {
@@ -179,6 +218,11 @@ describe('api-core dashboard: agent tracking ingestion keys', () => {
       'not_found'
     );
     expectError(await org.clients.rest.get(sourcesPath(`/${foreign.id}`)), 404, 'not_found');
+    expectError(
+      await org.clients.rest.post(sourcesPath(`/${foreign.id}/rotate`)),
+      404,
+      'not_found'
+    );
     expectError(
       await org.clients.rest.post(sourcesPath(`/${foreign.id}/revoke`)),
       404,

@@ -3,6 +3,7 @@ import {
   fromServiceFamily,
   toServiceFamily
 } from '@metorial/module-agent-tracking-sync';
+import { chunks } from './entities';
 import { unknownMemberKey } from './members';
 import { invalidInputError } from './errors';
 import { dayMs, queryRange, type ResolvedRange } from './range';
@@ -37,6 +38,12 @@ export let maxInsightMembers = 2000;
 export let requestRecordDays = 90;
 
 let engineMaxLimit = 10_000;
+
+let engineMaxGroups = 10_000;
+
+let engineMaxListValues = 1000;
+
+let maxUsageDaysQueries = 3;
 
 export let maxDistinctCount = 10_000;
 
@@ -507,6 +514,27 @@ export let memberInsightsRequestsQuery = (d: {
   totals: true,
   labels: false
 });
+
+// Chunked so each query's member×day groups fit under the engine's group cap; members past the last chunk are not counted.
+export let memberUsageDaysQueries = (range: ResolvedRange, memberIds: string[]) => {
+  let days = Math.ceil((range.to.getTime() - range.from.getTime()) / dayMs) + 1;
+  let perQuery = Math.max(
+    1,
+    Math.min(engineMaxListValues, Math.floor(engineMaxGroups / days))
+  );
+  let counted = memberIds.slice(0, perQuery * maxUsageDaysQueries);
+
+  return chunks(counted, perQuery).map(ids => ({
+    memberIds: ids,
+    query: {
+      ...usageQuery(range, { and: [withUsage, { field: 'user', op: 'in', value: ids }] }),
+      dimensions: ['user', 'time.day'],
+      measures: ['requests'],
+      limit: engineMaxLimit,
+      labels: false
+    }
+  }));
+};
 
 export let outdatedModelsQuery = (range: ResolvedRange) => ({
   ...usageQuery(range, outdatedModelWhere),

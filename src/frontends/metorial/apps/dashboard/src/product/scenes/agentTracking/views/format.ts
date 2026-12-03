@@ -18,6 +18,10 @@ export type MemberInsight = MemberInsights['items'][number];
 
 type OutdatedModel = NonNullable<MemberInsight['practices']>['outdatedModels'][number];
 
+type MemberSeat = NonNullable<MemberInsight['seat']>;
+
+type SeatRecommendation = NonNullable<MemberSeat['recommendation']>;
+
 export let notReportedLabel = 'Not Reported';
 
 export let partOfCost = (
@@ -50,6 +54,21 @@ export let describeMaxEffort = (practices: NonNullable<MemberInsight['practices'
   practices.highEffortShare === null
     ? null
     : `${formatNumber(practices.maxEffortRequests)} at max effort`;
+
+export let seatRecommendationLabels: Record<SeatRecommendation['action'], string> = {
+  move_to_standard: 'Move to Standard'
+};
+
+export let seatConfidenceLabels: Record<SeatRecommendation['confidence'], string> = {
+  high: 'High Confidence',
+  medium: 'Medium Confidence',
+  low: 'Low Confidence'
+};
+
+export let describeSeatEvidence = (seat: Pick<MemberSeat, 'usageDays' | 'reportingDays'>) =>
+  seat.usageDays === null || seat.reportingDays === null
+    ? null
+    : `Used on ${formatNumber(seat.usageDays)} of ${counted(seat.reportingDays, 'day')} since the first use in this range`;
 
 let unknownKindLabel = 'Unknown Kind';
 

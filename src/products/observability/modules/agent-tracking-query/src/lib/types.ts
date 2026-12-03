@@ -46,6 +46,10 @@ export type MemberInsightsFlag =
   | 'low_cache_hit_rate'
   | 'low_usage_seat';
 
+export type SeatRecommendationAction = 'move_to_standard';
+
+export type SeatRecommendationConfidence = 'low' | 'medium' | 'high';
+
 export type MemberInsightsThresholds = {
   modelShareMin?: number;
   highEffortShareMin?: number;
@@ -415,10 +419,21 @@ export type AgentTrackingMemberPractices = AgentTrackingPracticeFigures & {
   outdatedModels: AgentTrackingOutdatedModel[];
 };
 
-export type AgentTrackingMemberSeat = {
+export type AgentTrackingMemberSeatFigures = {
   seat: string | null;
   plan: string | null;
   listPriceMicros: number | null;
+  usageDays: number | null;
+  reportingDays: number | null;
+};
+
+export type AgentTrackingSeatRecommendation = {
+  action: SeatRecommendationAction;
+  confidence: SeatRecommendationConfidence;
+};
+
+export type AgentTrackingMemberSeat = AgentTrackingMemberSeatFigures & {
+  recommendation: AgentTrackingSeatRecommendation | null;
 };
 
 export type AgentTrackingMemberInsightFigures = {
