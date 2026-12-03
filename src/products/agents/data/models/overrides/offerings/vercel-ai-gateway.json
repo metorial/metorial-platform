@@ -685,6 +685,13 @@
     "by": "agent",
     "at": "2026-11-26"
   },
+  "recursive/flint-v1.1": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "Flint 1.1 is a new updated checkpoint from Recursive (released 2026-12-02, per Hugging Face RecursiveSI/flint-v1.1), not a serving of the Flint v1 already in the index (recursive/flint, 2026-10-21). No flint-v1.1 entry exists in the model index yet.",
+    "by": "agent",
+    "at": "2026-12-03"
+  },
   "scaledown/extract-1": {
     "decision": "defer",
     "until": "2026-12-18",
