@@ -139,6 +139,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "bfl/flux-3.1-image": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "Black Forest Labs' FLUX 3.1 Image is a new generation released after FLUX 3 Image (BFL blog and API docs confirm it); the model index has no flux-3.1 image entry yet, so linking to black-forest-labs/flux-3-image would be wrong.",
+    "by": "agent",
+    "at": "2026-12-03"
+  },
   "bfl/flux-pro-1.0-fill": {
     "decision": "exclude",
     "category": "non-chat",
