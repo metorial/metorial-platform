@@ -119,12 +119,19 @@ export let toolCalls = {
   }))
 };
 
-export let detection = { active: true };
+export let detection = {
+  active: true,
+  pairs: [] as { consumerId: string; toolKey: string; lastSeenAt: Date }[]
+};
 
 export let consumerCoreModule = {
   consumerDeviceSettingsService: {
     isAiToolDetectionActive: vi.fn(async (_d: any) => detection.active)
-  }
+  },
+  consumerDeviceDetectionService: {
+    listDetectedToolsByConsumer: vi.fn(async (_d: any) => detection.pairs)
+  },
+  visibleDetectionWhere: () => ({})
 };
 
 export let sessionModule = { toolCallService: toolCalls, maxClientCallIds: 200 };
@@ -201,6 +208,7 @@ export let dbModule = {
     consumer: consumers,
     instanceConsumer: instanceConsumers,
     consumerDeviceSkill: deviceSkills,
+    consumerDeviceDetection: { findMany: vi.fn(async (_query: any): Promise<any[]> => []) },
     skill: skills
   }
 };
@@ -290,7 +298,9 @@ export let resetMocks = () => {
   desktop.sessionTitles = false;
   links.ticketUrlTemplate = null;
   detection.active = true;
+  detection.pairs = [];
   consumerCoreModule.consumerDeviceSettingsService.isAiToolDetectionActive.mockClear();
+  consumerCoreModule.consumerDeviceDetectionService.listDetectedToolsByConsumer.mockClear();
 };
 
 export let callsTo = (path: string) => rpc.calls.filter(call => call.path == path);

@@ -4,6 +4,7 @@ import {
   growthRateBounds,
   maxDistinctCount,
   reportBreakdownLimits,
+  teamBreakdownLimit,
   type AgentTrackingProjectionScenario,
   type AgentTrackingSpendBreakdownItem
 } from '@metorial/module-agent-tracking-query';
@@ -19,12 +20,15 @@ import {
   agentTrackingMicrosSchema,
   agentTrackingModelSchema,
   agentTrackingNullableMicrosSchema,
+  agentTrackingPullRequestProperties,
   agentTrackingRangeSchema,
   agentTrackingRepositorySchema,
   agentTrackingSpendFiguresProperties,
+  agentTrackingTeamSchema,
   agentTrackingTicketSchema,
   agentTrackingUnknownModelNamesSchema,
   presentAgentTrackingMember,
+  presentAgentTrackingPullRequest,
   presentAgentTrackingRange,
   presentAgentTrackingRepository,
   presentAgentTrackingTicket,
@@ -50,6 +54,24 @@ let totalSchema = v.object(agentTrackingSpendFiguresProperties, {
     'The figures for the whole range. When the organization hides individual data, the sum over the shown days only.'
 });
 
+let pullRequestSchema = v.object(
+  {
+    ...agentTrackingPullRequestProperties,
+    url: v.nullable(
+      v.string({
+        name: 'url',
+        description:
+          'A link to the pull request on public GitHub, GitLab or Bitbucket. `null` on any other host.',
+        examples: ['https://github.com/acme/api/pull/7']
+      })
+    )
+  },
+  {
+    name: 'pull_request',
+    description: 'A pull request that sessions opened or linked.'
+  }
+);
+
 let presentBreakdownItem = (
   item: AgentTrackingSpendBreakdownItem,
   d: { report: boolean }
@@ -67,8 +89,15 @@ let presentBreakdownItem = (
     ? {}
     : {
         repository: item.repository ? presentAgentTrackingRepository(item.repository) : null,
-        ticket: item.ticket ? presentAgentTrackingTicket(item.ticket) : null
+        ticket: item.ticket ? presentAgentTrackingTicket(item.ticket) : null,
+        pull_request: item.pullRequest
+          ? {
+              ...presentAgentTrackingPullRequest(item.pullRequest),
+              url: item.pullRequest.url
+            }
+          : null
       }),
+  team: item.team ? { id: item.team.id, name: item.team.name } : null,
   unknown_model_names: item.unknownModelNames,
   share: item.share,
   ...presentFigures(item)
@@ -76,7 +105,16 @@ let presentBreakdownItem = (
 
 let breakdownItemSchema = <
   const Kinds extends readonly (
-    'member' | 'model' | 'client' | 'repository' | 'branch' | 'ticket' | 'unknown' | 'other'
+    | 'member'
+    | 'model'
+    | 'client'
+    | 'repository'
+    | 'branch'
+    | 'ticket'
+    | 'team'
+    | 'pull_request'
+    | 'unknown'
+    | 'other'
   )[]
 >(d: {
   kinds: Kinds;
@@ -101,8 +139,15 @@ let breakdownItemSchema = <
           ticket: v.nullable(agentTrackingTicketSchema, {
             description:
               "The ticket of a `ticket` item, linked with the organization's ticket link template. `null` on every other item."
+          }),
+          pull_request: v.nullable(pullRequestSchema, {
+            description:
+              'The pull request of a `pull_request` item. `null` on every other item.'
           })
         }),
+    team: v.nullable(agentTrackingTeamSchema, {
+      description: 'The team of a `team` item. `null` on every other item.'
+    }),
     unknown_model_names: agentTrackingUnknownModelNamesSchema(d.unknownModelNames),
     share: v.nullable(
       v.number({
@@ -325,18 +370,33 @@ export let v1AgentTrackingSpendBreakdownPresenter = Presenter.create(
 
       items: v.array(
         breakdownItemSchema({
-          kinds: ['member', 'model', 'repository', 'branch', 'ticket', 'unknown', 'other'],
-          kind: 'The value of `group_by` for a group; `unknown` for usage without a member (Unknown Member), repository, branch or ticket, or whose model is not matched to the model catalog (Unknown Model, see `unknown_model_names`); `other` for everything past the top 10, added up.',
-          key: 'The member, model or repository id, the branch name or the ticket key, `unknown`, or `other`. Unique within its kind.',
-          examples: ['aten_0mhNnEqM7XQb3vXq8gD2', 'ENG-123', 'unknown', 'other'],
+          kinds: [
+            'member',
+            'model',
+            'repository',
+            'branch',
+            'ticket',
+            'team',
+            'pull_request',
+            'unknown',
+            'other'
+          ],
+          kind: `The value of \`group_by\` for a group; \`unknown\` for usage without a member (Unknown Member), repository, branch, ticket, team (No Team) or pull request (No Pull Request), or whose model is not matched to the model catalog (Unknown Model, see \`unknown_model_names\`); \`other\` for everything past the top 10 (${teamBreakdownLimit} by team), added up.`,
+          key: 'The member, model, repository or team id, the branch name, the ticket key or the pull request key, `unknown`, or `other`. Unique within its kind.',
+          examples: [
+            'aten_0mhNnEqM7XQb3vXq8gD2',
+            'ENG-123',
+            'github.com/acme/api#7',
+            'unknown',
+            'other'
+          ],
           report: false,
           unknownModelNames:
             'On the `unknown` item of a breakdown by model: the models that make it up, most requests first, at most 10. Empty on every other item and in a breakdown by member.'
         }),
         {
           name: 'items',
-          description:
-            'The top 10 groups by cost, most expensive first (ties ordered by key), then one other item when there are more. Groups without requests, tokens or cost are left out. By repository and by ticket, usage of a session with several counts fully in each, so items and shares can add up to more than the total.'
+          description: `The top 10 groups by cost (${teamBreakdownLimit} by team), most expensive first (ties ordered by key), then one other item when there are more. Groups without requests, tokens or cost are left out. By repository, ticket, team and pull request, usage of a session with several counts fully in each, so items and shares can add up to more than the total.`
         }
       )
     })
@@ -365,20 +425,28 @@ let monthKey = (description: string) =>
     examples: ['2026-11']
   });
 
-let reportItemsSchema = (group: 'model' | 'client' | 'member', description: string) =>
+let unknownReportItems = {
+  model: 'model matched to the model catalog (Unknown Model, see `unknown_model_names`)',
+  client: 'client family',
+  member: 'member (Unknown Member)',
+  team: 'team (No Team)'
+};
+
+let reportItemExamples = {
+  model: 'claude-sonnet-4-5',
+  client: 'claude_code',
+  member: 'aten_0mhNnEqM7XQb3vXq8gD2',
+  team: 'aten_0mhNnEqM7XQb3vXq8gD2'
+};
+
+let reportItemsSchema = (group: 'model' | 'client' | 'member' | 'team', description: string) =>
   v.nullable(
     v.array(
       breakdownItemSchema({
-        kinds: ['member', 'model', 'client', 'unknown', 'other'],
-        kind: `\`${group}\` for a group; \`unknown\` for usage without a ${group == 'model' ? 'model matched to the model catalog (Unknown Model, see `unknown_model_names`)' : group == 'client' ? 'client family' : 'member (Unknown Member)'}; \`other\` for everything past the top ${reportBreakdownLimits[group].toLocaleString('en-US')}, added up.`,
+        kinds: ['member', 'model', 'client', 'team', 'unknown', 'other'],
+        kind: `\`${group}\` for a group; \`unknown\` for usage without a ${unknownReportItems[group]}; \`other\` for everything past the top ${reportBreakdownLimits[group].toLocaleString('en-US')}, added up.`,
         key: `The ${group == 'client' ? 'client family' : `${group} id`}, \`unknown\`, or \`other\`. Unique within the list.`,
-        examples: [
-          group == 'member'
-            ? 'aten_0mhNnEqM7XQb3vXq8gD2'
-            : group == 'model'
-              ? 'claude-sonnet-4-5'
-              : 'claude_code'
-        ],
+        examples: [reportItemExamples[group]],
         report: true,
         unknownModelNames:
           'On the `unknown` item of the model list: the models that make it up, most requests first, at most 10. Empty on every other item.'
@@ -467,7 +535,8 @@ export let v1AgentTrackingSpendReportPresenter = Presenter.create(agentTrackingS
     breakdowns: {
       model: presentReportItems(report.breakdowns.model),
       client: presentReportItems(report.breakdowns.client),
-      member: presentReportItems(report.breakdowns.member)
+      member: presentReportItems(report.breakdowns.member),
+      team: presentReportItems(report.breakdowns.team)
     },
 
     projection: {
@@ -658,12 +727,16 @@ export let v1AgentTrackingSpendReportPresenter = Presenter.create(agentTrackingS
           member: reportItemsSchema(
             'member',
             `The year so far by member: the top ${reportBreakdownLimits.member.toLocaleString('en-US')} by cost, then everything else as one \`other\` item. \`null\` when the organization hides individual data.`
+          ),
+          team: reportItemsSchema(
+            'team',
+            `The year so far by team: the top ${reportBreakdownLimits.team} by cost, then everything else as one \`other\` item. Usage attributed to several teams counts fully in each, so this list can add up to more than \`total\`. \`null\` when the organization hides individual data.`
           )
         },
         {
           name: 'breakdowns',
           description:
-            'The cost of the year so far split three ways, most expensive first (ties ordered by key). Groups without requests, tokens or cost are left out. Each list adds up to `total`.'
+            'The cost of the year so far split four ways, most expensive first (ties ordered by key). Groups without requests, tokens or cost are left out. Each list but `team` adds up to `total`.'
         }
       ),
 

@@ -59,13 +59,14 @@ let scenario = (rate: number) => {
 };
 
 let breakdownItem = (d: {
-  kind: 'model' | 'client' | 'member' | 'unknown' | 'other';
+  kind: 'model' | 'client' | 'member' | 'team' | 'unknown' | 'other';
   key: string;
   costMicros: number;
   share: number | null;
   model?: { id: string; name: string | null };
   client?: { family: string; name: string | null };
   member?: { name: string | null; email: string | null };
+  team?: { id: string; name: string | null };
 }) => ({
   kind: d.kind,
   key: d.key,
@@ -83,6 +84,7 @@ let breakdownItem = (d: {
     : null,
   model: d.model ?? null,
   client: d.client ?? null,
+  team: d.team ?? null,
   unknownModelNames: [],
   share: d.share,
   cost: cost(d.costMicros),
@@ -147,6 +149,16 @@ let makeReport = (overrides: Partial<SpendReport> = {}): SpendReport => ({
         share: 1,
         member: { name: '=HYPERLINK("http://x")', email: 'a@example.com' }
       })
+    ],
+    team: [
+      breakdownItem({
+        kind: 'team',
+        key: 'aten_platform',
+        costMicros: 3_750_334,
+        share: 1,
+        team: { id: 'aten_platform', name: 'Platform' }
+      }),
+      breakdownItem({ kind: 'unknown', key: 'unknown', costMicros: 500_000, share: 0.13 })
     ]
   },
   projection: {
@@ -335,6 +347,17 @@ describe('buildSpendReportCsv', () => {
     );
   });
 
+  it('lists teams with No Team and says that teams can overlap', () => {
+    let csv = buildSpendReportCsv(makeReport(), { generatedAt });
+    let breakdowns = sectionRows(csv, 'Breakdowns')!;
+
+    expect(breakdowns).toContain('Team,Platform,aten_platform,4,3.750334,No,100.00');
+    expect(breakdowns).toContain('Team,No Team,unknown,4,0.500000,No,13.00');
+    expect(sectionRows(csv, 'Coverage and Method')).toContain(
+      'Note,"In Breakdowns, usage attributed to several teams counts fully in each Team row, so the Team rows can add up to more than the total."'
+    );
+  });
+
   it('names the rest of the members and unnamed members as the page does', () => {
     let base = makeReport();
     let report = makeReport({
@@ -364,11 +387,12 @@ describe('buildSpendReportCsv', () => {
     let report = makeReport({
       counts: null,
       privacy: { hideIndividuals: true, minGroupUsers: 5, hiddenGroups: true },
-      breakdowns: { model: null, client: null, member: null }
+      breakdowns: { model: null, client: null, member: null, team: null }
     });
     let csv = buildSpendReportCsv(report, { generatedAt });
 
     expect(sectionRows(csv, 'Breakdowns')).toBeNull();
+    expect(lines(csv).some(line => line.includes('Team rows'))).toBe(false);
     expect(lines(csv)).toContain('Sessions,');
     expect(lines(csv)).toContain('Active Members,');
     expect(lines(csv)).toContain('Individuals Hidden,Yes');

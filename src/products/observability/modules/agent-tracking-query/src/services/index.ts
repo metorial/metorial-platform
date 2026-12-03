@@ -1,4 +1,5 @@
 export * from './agentTrackingAgentActivity';
+export * from './agentTrackingCoverage';
 export * from './agentTrackingFilterValue';
 export * from './agentTrackingMember';
 export * from './agentTrackingMemberInsight';
@@ -23,6 +24,7 @@ export {
 export { growthRateBounds } from '../lib/projection';
 export { providerCallGroups, providerCallsLimit } from '../lib/providerCalls';
 export * from '../lib/agentActivity';
+export { maxCoverageGaps } from '../lib/coverage';
 export {
   agentActiveWindowDays,
   breakdownGroupKeys,
@@ -33,7 +35,8 @@ export {
   memberWindowDays,
   outdatedModelStatuses,
   reportBreakdownLimits,
-  requestRecordDays
+  requestRecordDays,
+  teamBreakdownLimit
 } from '../lib/queries';
 export { maxRangeDays, rangePresets } from '../lib/range';
 export { sessionListOrderBys } from '../lib/sessions';

@@ -3,7 +3,15 @@ import { mapObject } from '@metorial/util-resource-mapper/compact';
 export type DashboardInstanceAgentTrackingFilterValuesListOutput = {
   object: 'agent_tracking.filter_values';
   field:
-    'member' | 'model' | 'client' | 'seat' | 'repository' | 'branch' | 'ticket' | 'provider';
+    | 'member'
+    | 'model'
+    | 'client'
+    | 'seat'
+    | 'repository'
+    | 'branch'
+    | 'ticket'
+    | 'provider'
+    | 'team';
   range: { preset: string | null; from: Date; to: Date; timeZone: string };
   truncated: boolean;
   items: {
@@ -17,6 +25,7 @@ export type DashboardInstanceAgentTrackingFilterValuesListOutput = {
       | 'branch'
       | 'ticket'
       | 'provider'
+      | 'team'
       | 'unknown';
     member: {
       object: 'agent_tracking.member';
@@ -39,6 +48,7 @@ export type DashboardInstanceAgentTrackingFilterValuesListOutput = {
       url: string | null;
     } | null;
     provider: { id: string; name: string | null } | null;
+    team: { id: string; name: string | null } | null;
     requests: number | null;
   }[];
 };
@@ -51,7 +61,15 @@ export let mapDashboardInstanceAgentTrackingFilterValuesListOutput =
 
 export type DashboardInstanceAgentTrackingFilterValuesListQuery = {
   field:
-    'member' | 'model' | 'client' | 'seat' | 'repository' | 'branch' | 'ticket' | 'provider';
+    | 'member'
+    | 'model'
+    | 'client'
+    | 'seat'
+    | 'repository'
+    | 'branch'
+    | 'ticket'
+    | 'provider'
+    | 'team';
   search?: string | undefined;
   value?: string | string[] | undefined;
   range?:

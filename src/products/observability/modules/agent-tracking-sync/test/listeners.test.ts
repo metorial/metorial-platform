@@ -8,8 +8,11 @@ let mocks = vi.hoisted(() => ({
   flagChecks: [] as string[],
   consumerFindUnique: vi.fn(),
   consumerDeviceFindUnique: vi.fn(),
+  consumerGroupFindUnique: vi.fn(),
+  consumerGroupFindMany: vi.fn(),
   syncScopeAdd: vi.fn(),
   syncEntityAdd: vi.fn(),
+  syncEntityAddManyWithOps: vi.fn(),
   agentReconcile: vi.fn(),
   instanceFindUnique: vi.fn()
 }));
@@ -26,6 +29,10 @@ vi.mock('@metorial/db', () => ({
   db: {
     consumer: { findUnique: mocks.consumerFindUnique },
     consumerDevice: { findUnique: mocks.consumerDeviceFindUnique },
+    consumerGroup: {
+      findUnique: mocks.consumerGroupFindUnique,
+      findMany: mocks.consumerGroupFindMany
+    },
     instance: { findUnique: mocks.instanceFindUnique }
   }
 }));
@@ -46,12 +53,30 @@ vi.mock('@metorial/module-flags', () => ({
 
 vi.mock('../src/queues/syncScope', () => ({ syncScopeQueue: { add: mocks.syncScopeAdd } }));
 
-vi.mock('../src/queues/syncEntity', () => ({ syncEntityQueue: { add: mocks.syncEntityAdd } }));
+vi.mock('../src/queues/syncEntity', () => ({
+  syncEntityQueue: { add: mocks.syncEntityAdd, addManyWithOps: mocks.syncEntityAddManyWithOps }
+}));
 
 vi.mock('../src/queues/reconcile', () => ({ enqueueAgentReconcile: mocks.agentReconcile }));
 
 await import('../src/listeners/scope');
 await import('../src/listeners/entity');
+
+let profile = (overrides: Record<string, unknown> = {}) => ({
+  oid: 7n,
+  surfaceOid: 4n,
+  consumerOid: 9n,
+  status: 'active',
+  ssoGroupIds: [] as string[],
+  consumer: { id: 'con_1' },
+  ...overrides
+});
+
+let groupJobs = (...ids: string[]) =>
+  ids.map(id => ({
+    data: { type: 'group', id },
+    opts: { delay: 5_000, deduplication: { id: `group_${id}`, keepLastIfActive: true } }
+  }));
 
 let fire = async (event: string, payload: any) => {
   let handler = mocks.listeners.get(event);
@@ -72,6 +97,10 @@ describe('agent-tracking listeners', () => {
       instance: { organization: { id: 'org_d' } }
     });
     mocks.instanceFindUnique.mockResolvedValue({ organization: { id: 'org_i' } });
+    mocks.consumerGroupFindUnique.mockResolvedValue({
+      surface: { organization: { id: 'org_g' } }
+    });
+    mocks.consumerGroupFindMany.mockResolvedValue([]);
   });
 
   it('enqueue nothing while agent tracking is not configured', async () => {
@@ -79,7 +108,7 @@ describe('agent-tracking listeners', () => {
 
     await fire('organization.updated:after', { organization: { id: 'org_1' } });
     await fire('consumer.profile.updated:after', {
-      consumerProfile: { consumer: { id: 'c' } }
+      consumerProfile: profile({ consumer: { id: 'c' } })
     });
 
     expect(mocks.syncScopeAdd).not.toHaveBeenCalled();
@@ -96,7 +125,8 @@ describe('agent-tracking listeners', () => {
       instance: { id: 'inst_1' }
     });
     await fire('consumer.profile.updated:after', {
-      consumerProfile: { consumer: { id: 'con_1' } }
+      consumerProfile: profile(),
+      previousConsumerProfile: profile()
     });
     await fire('consumer.device.enrolled:after', { consumerDevice: { id: 'codv_1' } });
 
@@ -179,9 +209,12 @@ describe('agent-tracking listeners', () => {
     ['consumer.updated:after', { consumer: { id: 'con_1' } }],
     ['consumer.identity.created:after', { instanceConsumer: { consumer: { id: 'con_1' } } }],
     ['consumer.identity.updated:after', { instanceConsumer: { consumer: { id: 'con_1' } } }],
-    ['consumer.profile.created:after', { consumerProfile: { consumer: { id: 'con_1' } } }],
-    ['consumer.profile.updated:after', { consumerProfile: { consumer: { id: 'con_1' } } }],
-    ['consumer.profile.deleted:after', { consumerProfile: { consumer: { id: 'con_1' } } }]
+    ['consumer.profile.created:after', { consumerProfile: profile() }],
+    [
+      'consumer.profile.updated:after',
+      { consumerProfile: profile(), previousConsumerProfile: profile() }
+    ],
+    ['consumer.profile.deleted:after', { consumerProfile: profile({ status: 'deleted' }) }]
   ])('%s enqueues a consumer sync', async (event, payload) => {
     await fire(event, payload);
 
@@ -190,6 +223,80 @@ describe('agent-tracking listeners', () => {
     );
     expect(mocks.flagChecks).toEqual(['org_c']);
     expect(mocks.syncEntityAdd).toHaveBeenCalledWith({ type: 'consumer', id: 'con_1' });
+  });
+
+  it.each([
+    'consumer.group.created:after',
+    'consumer.group.updated:after',
+    'consumer.group.archived:after',
+    'consumer.profile.group.added:after',
+    'consumer.profile.group.removed:after'
+  ])('%s enqueues one folded sync of the group', async event => {
+    await fire(event, { consumerGroup: { id: 'cgrp_1' } });
+
+    expect(mocks.consumerGroupFindUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'cgrp_1' } })
+    );
+    expect(mocks.flagChecks).toEqual(['org_g']);
+    expect(mocks.syncEntityAddManyWithOps).toHaveBeenCalledWith(groupJobs('cgrp_1'));
+  });
+
+  it('enqueues no group sync while agent tracking is not configured', async () => {
+    mocks.enabled.value = false;
+
+    await fire('consumer.group.created:after', { consumerGroup: { id: 'cgrp_1' } });
+    await fire('consumer.profile.created:after', { consumerProfile: profile() });
+
+    expect(mocks.consumerGroupFindMany).not.toHaveBeenCalled();
+    expect(mocks.syncEntityAddManyWithOps).not.toHaveBeenCalled();
+  });
+
+  it('syncs the assigned and SSO-matched groups of a new profile', async () => {
+    mocks.consumerGroupFindMany.mockResolvedValue([{ id: 'cgrp_1' }, { id: 'cgrp_2' }]);
+
+    await fire('consumer.profile.created:after', {
+      consumerProfile: profile({ ssoGroupIds: ['sso_eng'] })
+    });
+
+    expect(mocks.consumerGroupFindMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        surfaceOid: 4n,
+        isDefault: false,
+        OR: [
+          { profiles: { some: { profileOid: 7n } } },
+          { ssoGroupIds: { hasSome: ['sso_eng'] } }
+        ]
+      }),
+      take: 500,
+      select: { id: true }
+    });
+    expect(mocks.syncEntityAddManyWithOps).toHaveBeenCalledWith(groupJobs('cgrp_1', 'cgrp_2'));
+  });
+
+  it('syncs only the groups of the SSO groups a profile update added or dropped', async () => {
+    mocks.consumerGroupFindMany.mockResolvedValue([{ id: 'cgrp_2' }]);
+
+    await fire('consumer.profile.updated:after', {
+      consumerProfile: profile({ ssoGroupIds: ['sso_eng', 'sso_ops'] }),
+      previousConsumerProfile: profile({ ssoGroupIds: ['sso_eng', 'sso_sales'] })
+    });
+
+    expect(mocks.consumerGroupFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ ssoGroupIds: { hasSome: ['sso_ops', 'sso_sales'] } })
+      })
+    );
+    expect(mocks.syncEntityAddManyWithOps).toHaveBeenCalledWith(groupJobs('cgrp_2'));
+  });
+
+  it('syncs no group for a profile update that leaves its membership alone', async () => {
+    await fire('consumer.profile.updated:after', {
+      consumerProfile: profile({ name: 'Renamed', ssoGroupIds: ['sso_eng'] }),
+      previousConsumerProfile: profile({ ssoGroupIds: ['sso_eng'] })
+    });
+
+    expect(mocks.consumerGroupFindMany).not.toHaveBeenCalled();
+    expect(mocks.syncEntityAddManyWithOps).not.toHaveBeenCalled();
   });
 
   it.each(['consumer.device.enrolled:after', 'consumer.device.updated:after'])(

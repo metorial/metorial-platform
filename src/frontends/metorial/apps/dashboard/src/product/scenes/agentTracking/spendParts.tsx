@@ -15,7 +15,7 @@ import { CostValue } from './cost';
 import { formatAmount, formatCost, toDollars, toMicros } from './costFormat';
 import { WithInfo } from './info';
 import { MemberIdentity } from './memberParts';
-import { repositoryLabel } from './sessionContext';
+import { pullRequestLabel, repositoryLabel } from './sessionContext';
 import { MaybeLink, ModelNameCell } from './sessionParts';
 import {
   breakdownOthersLabel,
@@ -24,6 +24,7 @@ import {
   formatCount,
   formatUnpricedRequests,
   isZero,
+  teamLabel,
   unknownClientLabel,
   type BreakdownGroup
 } from './spendSummary';
@@ -38,13 +39,16 @@ let breakdownNameHeaders: Record<BreakdownGroup, string> = {
   member: 'Member',
   repository: 'Repository',
   branch: 'Branch',
-  ticket: 'Ticket'
+  ticket: 'Ticket',
+  team: 'Team',
+  pull_request: 'Pull Request'
 };
 
 let missingValueLabels: Partial<Record<BreakdownGroup, string>> = {
   repository: 'No Repository',
   branch: 'No Branch',
-  ticket: 'No Ticket'
+  ticket: 'No Ticket',
+  pull_request: 'No Pull Request'
 };
 
 let estimateSeriesIds = ['estimated', 'projected'];
@@ -73,6 +77,13 @@ type BreakdownRow = {
     url: string | null;
   } | null;
   ticket?: { key: string; url: string | null } | null;
+  pullRequest?: {
+    host: string | null;
+    repository: string;
+    number: number;
+    url: string | null;
+  } | null;
+  team?: { id: string; name: string | null } | null;
   unknownModelNames: string[];
 };
 
@@ -222,6 +233,14 @@ let BreakdownName = ({
 
   if (group == 'member') return <MemberIdentity member={item.member} />;
 
+  if (group == 'team') {
+    return (
+      <Text as="span" size="2" weight="medium" color={item.team ? undefined : 'gray600'}>
+        {teamLabel(item.team)}
+      </Text>
+    );
+  }
+
   let missing = missingValueLabels[group];
   if (missing) {
     let target =
@@ -229,7 +248,9 @@ let BreakdownName = ({
         ? null
         : item.repository
           ? { name: repositoryLabel(item.repository), url: item.repository.url }
-          : { name: item.key, url: item.ticket?.url ?? null };
+          : item.pullRequest
+            ? { name: pullRequestLabel(item.pullRequest), url: item.pullRequest.url }
+            : { name: item.key, url: item.ticket?.url ?? null };
 
     return (
       <Text as="span" size="2" weight="medium" color={target ? undefined : 'gray600'}>

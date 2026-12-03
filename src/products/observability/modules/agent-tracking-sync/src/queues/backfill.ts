@@ -8,6 +8,7 @@ import {
 import { db } from '@metorial/db';
 import { combineQueueProcessors, createQueue, pacedDelay } from '@metorial/queue';
 import { isAgentTrackingEnabledForOrganization } from '../lib/flag';
+import { organizationTeamGroupsWhere } from '../lib/mapping';
 import {
   backfillSyncEntityLimiter,
   backfillSyncEntityQueue,
@@ -52,6 +53,7 @@ export let backfillEntitiesQueue = createQueue<
   workerOpts: { concurrency: 1 }
 });
 
+// Membership changes leave a group's updatedAt alone, so groups are always scanned in full.
 let startBackfillScan = async (d: {
   organizationId: string;
   type: EntitySyncTarget['type'];
@@ -60,6 +62,7 @@ let startBackfillScan = async (d: {
     checkpoint: backfillCheckpoint(d),
     queue: backfillEntitiesQueue,
     id: `${d.type}_${d.organizationId}`,
+    full: d.type == 'group' ? true : undefined,
     extra: d
   });
 
@@ -80,14 +83,22 @@ export let backfillEntitiesQueueProcessor = backfillEntitiesQueue.process(async 
           ...query,
           where: { ...where, organizationOid: organization.oid }
         })
-      : await db.consumerDevice.findMany({
-          ...query,
-          where: {
-            ...where,
-            status: 'active',
-            instance: { organizationOid: organization.oid }
-          }
-        });
+      : job.type == 'device'
+        ? await db.consumerDevice.findMany({
+            ...query,
+            where: {
+              ...where,
+              status: 'active',
+              instance: { organizationOid: organization.oid }
+            }
+          })
+        : await db.consumerGroup.findMany({
+            ...query,
+            where: {
+              ...where,
+              ...organizationTeamGroupsWhere(organization)
+            }
+          });
 
   if (rows.length) {
     await backfillSyncEntityQueue.addManyWithOps(
@@ -110,6 +121,8 @@ export let backfillEntitiesQueueProcessor = backfillEntitiesQueue.process(async 
 
   if (job.type == 'consumer') {
     await startBackfillScan({ organizationId: organization.id, type: 'device' });
+  } else if (job.type == 'device') {
+    await startBackfillScan({ organizationId: organization.id, type: 'group' });
   }
 });
 

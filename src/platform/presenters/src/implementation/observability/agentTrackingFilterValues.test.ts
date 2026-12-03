@@ -9,7 +9,8 @@ vi.mock('@metorial/module-agent-tracking-query', () => ({
     'repository',
     'branch',
     'ticket',
-    'provider'
+    'provider',
+    'team'
   ],
   requestRecordDays: 90
 }));
@@ -28,7 +29,7 @@ let range = {
   timeZone: 'UTC'
 };
 
-let none = { member: null, model: null, client: null, repository: null };
+let none = { member: null, model: null, client: null, repository: null, team: null };
 
 describe('agent tracking filter values presenter', () => {
   it('presents provider values with their names, without a name when Metorial cannot show one', async () => {
@@ -92,6 +93,38 @@ describe('agent tracking filter values presenter', () => {
       )
       .run();
 
-    expect(presented.items[0]).toMatchObject({ value: 'main', provider: null });
+    expect(presented.items[0]).toMatchObject({ value: 'main', provider: null, team: null });
+  });
+
+  it('presents team values with their names', async () => {
+    let presented = await v1AgentTrackingFilterValuesPresenter
+      .present(
+        {
+          filterValues: {
+            field: 'team',
+            range,
+            truncated: false,
+            items: [
+              {
+                ...none,
+                value: 'aten_platform',
+                kind: 'team',
+                provider: null,
+                team: { id: 'aten_platform', name: 'Platform' },
+                requests: 3
+              }
+            ]
+          }
+        },
+        context
+      )
+      .run();
+
+    expect(presented.items[0]).toMatchObject({
+      value: 'aten_platform',
+      kind: 'team',
+      team: { id: 'aten_platform', name: 'Platform' },
+      provider: null
+    });
   });
 });

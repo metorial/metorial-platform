@@ -261,6 +261,7 @@ export type UsageSliceDocument = {
   repoIds: string[];
   branch?: string;
   ticketRefs: string[];
+  pullRequestKeys: string[];
   dims: SliceDim[];
   dimIds: string[];
 

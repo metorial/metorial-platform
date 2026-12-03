@@ -1,7 +1,7 @@
 import { formatNumber, formatPercent } from '@metorial/chart';
 import type { DashboardInstanceAgentTrackingMembersInsightsOutput } from '@metorial/dashboard-sdk';
 import { formatCost } from '../costFormat';
-import { counted } from '../spendSummary';
+import { counted, teamOverlapNotice } from '../spendSummary';
 import {
   insightFlagDefinition,
   insightFlagDefinitions,
@@ -149,6 +149,22 @@ export let describeInsightsSummary = (
   summaryParts(kind, summary)
     .filter(part => !!part)
     .join(' · ');
+
+export let describeTeamListSummary = (breakdown: {
+  total: { cost: { totalMicros: number | null; isEstimate: boolean } };
+  items: { kind: string }[];
+}) =>
+  [
+    costText(breakdown.total.cost, 'in the range'),
+    counted(breakdown.items.filter(item => item.kind == 'team').length, 'team')
+  ]
+    .filter(part => !!part)
+    .join(' · ');
+
+export let teamListNote = (items: { kind: string }[]) =>
+  items.some(item => item.kind == 'team')
+    ? teamOverlapNotice
+    : 'No usage in this range is attributed to a team. Teams come from the Access Groups of your portals; usage not attributed to one is under No Team.';
 
 export let describeModelListSummary = (breakdown: {
   total: { cost: { totalMicros: number | null; isEstimate: boolean } };

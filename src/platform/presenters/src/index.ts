@@ -50,6 +50,7 @@ import {
   v1AccessRoleVersionPresenter,
   v1AgentInstancePresenter,
   v1AgentPresenter,
+  v1AgentTrackingCoveragePresenter,
   v1AgentTrackingFilterValuesPresenter,
   v1AgentTrackingIngestSourcePresenter,
   v1AgentTrackingMcpServerUsagePresenter,
@@ -402,6 +403,7 @@ import {
   accessRoleType,
   accessRoleVersionType,
   agentInstanceType,
+  agentTrackingCoverageType,
   agentTrackingFilterValuesType,
   agentTrackingIngestSourceType,
   agentTrackingMcpServerUsageType,
@@ -1729,6 +1731,11 @@ export let agentTrackingInstanceSettingsPresenter = declarePresenter(
 export let agentTrackingSetupStatusPresenter = declarePresenter(agentTrackingSetupStatusType, {
   mt_2025_01_01_dashboard: v1AgentTrackingSetupStatusPresenter,
   mt_2026_01_01_magnetar: v1AgentTrackingSetupStatusPresenter
+});
+
+export let agentTrackingCoveragePresenter = declarePresenter(agentTrackingCoverageType, {
+  mt_2025_01_01_dashboard: v1AgentTrackingCoveragePresenter,
+  mt_2026_01_01_magnetar: v1AgentTrackingCoveragePresenter
 });
 
 export let agentTrackingViewPresenter = declarePresenter(agentTrackingViewType, {

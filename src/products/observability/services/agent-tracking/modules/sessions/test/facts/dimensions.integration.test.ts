@@ -68,6 +68,7 @@ let sliceOf = (
   workspaceIds: [],
   repoIds: [],
   ticketRefs: [],
+  pullRequestKeys: [],
   dims: [],
   dimIds: [],
   client: { family: d.family },

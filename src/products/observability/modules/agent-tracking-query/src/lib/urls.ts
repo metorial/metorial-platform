@@ -39,6 +39,8 @@ let segmentPattern = /^[A-Za-z0-9_.~-]+$/;
 
 let issueRefPattern = /^#([1-9][0-9]{0,8})$/;
 
+let pullRequestKeyPattern = /^([^/#]+)\/([^#]+)#([1-9][0-9]{0,9})$/;
+
 let isSegment = (segment: string) =>
   segment.length <= maxSegmentLength &&
   segmentPattern.test(segment) &&
@@ -110,6 +112,20 @@ export let pullRequestUrl = (
   if (!path) return null;
 
   return `https://${host}/${path}/${pullRequestPaths[shape]}/${pullRequest.number}`;
+};
+
+export let pullRequestOfKey = (key: string) => {
+  let match = pullRequestKeyPattern.exec(key);
+  if (!match) return null;
+
+  let pullRequest = { provider: match[1]!, repository: match[2]!, number: Number(match[3]) };
+
+  return {
+    key,
+    ...pullRequest,
+    host: repositoryHost(pullRequest.provider),
+    url: pullRequestUrl(pullRequest)
+  };
 };
 
 export let ticketUrl = (

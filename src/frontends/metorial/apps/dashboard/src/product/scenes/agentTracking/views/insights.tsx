@@ -1,6 +1,7 @@
 import { canonicalize } from '@lowerdeck/canonicalize';
 import { formatNumber } from '@metorial/chart';
 import { renderWithLoader, renderWithPagination } from '@metorial/data-hooks';
+import { Paths } from '@metorial/frontend-config';
 import {
   useAgentTrackingMemberInsights,
   useAgentTrackingSpendBreakdown
@@ -18,7 +19,7 @@ import { formatAmount } from '../costFormat';
 import { agentTrackingErrorFor, AgentTrackingErrorState } from '../errorState';
 import { WithInfo } from '../info';
 import { MemberIdentity, memberPath } from '../memberParts';
-import { getBrowserTimeZone } from '../range';
+import { getBrowserTimeZone, withQuery } from '../range';
 import { Muted } from '../sessionParts';
 import { SortHeader as SortHeaderButton } from '../sortHeader';
 import { BreakdownCost, BreakdownTable, Share } from '../spendParts';
@@ -34,6 +35,7 @@ import {
   describeMaxEffort,
   describeModelListSummary,
   describeSeatEvidence,
+  describeTeamListSummary,
   formatInsightShare,
   modelCatalogNotice,
   notReportedLabel,
@@ -42,6 +44,7 @@ import {
   seatConfidenceLabels,
   seatRecommendationLabels,
   seatUsageNotice,
+  teamListNote,
   truncatedNotice,
   type MemberInsight,
   type MemberInsights
@@ -374,6 +377,52 @@ let ModelList = ({ instanceId, view }: { instanceId: string; view: TeamViewState
   ));
 };
 
+let ByTeamList = ({ instanceId, view }: { instanceId: string; view: TeamViewState }) => {
+  let ctx = useInstanceContext();
+  let range = view.params.range;
+  let breakdown = useAgentTrackingSpendBreakdown(instanceId, {
+    groupBy: 'team',
+    range,
+    timeZone: getBrowserTimeZone()
+  });
+  let spendPath = Paths.instance.agentTracking.spend(
+    ctx.organization,
+    ctx.project,
+    ctx.instance
+  );
+
+  return renderWithLoader(
+    { breakdown },
+    { error: agentTrackingErrorFor(breakdown) }
+  )(({ breakdown }) => (
+    <Flex direction="column" gap={14} style={{ minWidth: 0 }}>
+      <Text size="2" color="gray800">
+        {describeTeamListSummary(breakdown.data)}
+      </Text>
+
+      {breakdown.data.items.length ? (
+        <BreakdownTable
+          items={breakdown.data.items}
+          group="team"
+          others={null}
+          shareHeader="Share of Total"
+          href={item =>
+            item.kind == 'other'
+              ? undefined
+              : withQuery(spendPath, { range, teamId: item.key })
+          }
+        />
+      ) : (
+        <Muted>Nobody sent usage in this range.</Muted>
+      )}
+
+      {breakdown.data.items.length ? (
+        <Muted>{teamListNote(breakdown.data.items)}</Muted>
+      ) : null}
+    </Flex>
+  ));
+};
+
 export let TeamInsights = ({
   instanceId,
   view,
@@ -383,6 +432,8 @@ export let TeamInsights = ({
   view: TeamViewState;
   onPatch: (patch: TeamViewParams) => void;
 }) => {
+  if (view.kind == 'by_team') return <ByTeamList instanceId={instanceId} view={view} />;
+
   let query = toInsightsQuery(view, getBrowserTimeZone());
 
   if (!query) return <ModelList instanceId={instanceId} view={view} />;
