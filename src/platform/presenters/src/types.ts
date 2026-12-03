@@ -244,6 +244,14 @@ import type {
   AiGatewayLimitAlertTrigger,
   AiGatewayLogDrain,
   AiGatewayModel,
+  AiGatewayModelAccessEvaluation,
+  AiGatewayModelAccessPolicy,
+  AiGatewayModelAccessRule,
+  AiGatewayModelAccessRuleBatch,
+  AiGatewayEffectiveRules,
+  AiGatewayRuleset,
+  AiGatewayRulesetAssignment,
+  AiGatewayModelAccessTarget,
   AiGatewayModelOffering,
   aiGatewayPlaygroundService,
   AiGatewayProviderConnection,
@@ -3617,6 +3625,44 @@ export let aiGatewayLimitType = PresentableType.create<{
   limit: AiGatewayLimit;
   consumer: AiGatewayConsumer | null;
 }>()('ai_gateway.limit');
+
+export let aiGatewayRulesetType = PresentableType.create<{
+  ruleset: AiGatewayRuleset;
+}>()('ai_gateway.ruleset');
+
+export let aiGatewayRulesetAssignmentType = PresentableType.create<{
+  assignment: AiGatewayRulesetAssignment;
+}>()('ai_gateway.ruleset_assignment');
+
+export let aiGatewayEffectiveRulesType = PresentableType.create<{
+  rules: AiGatewayEffectiveRules;
+}>()('ai_gateway.effective_rules');
+
+export let aiGatewayModelAccessRuleType = PresentableType.create<{
+  rule: AiGatewayModelAccessRule;
+  consumer: AiGatewayConsumer | null;
+}>()('ai_gateway.model_access_rule');
+
+export let aiGatewayModelAccessRuleBatchType = PresentableType.create<{
+  batch: AiGatewayModelAccessRuleBatch;
+  consumer: AiGatewayConsumer | null;
+}>()('ai_gateway.model_access_rule_batch');
+
+export let aiGatewayModelAccessPolicyType = PresentableType.create<{
+  policy: AiGatewayModelAccessPolicy;
+}>()('ai_gateway.model_access_policy');
+
+export let aiGatewayModelAccessRuleDeletionType = PresentableType.create<{
+  rules: { rule: AiGatewayModelAccessRule; consumer: AiGatewayConsumer | null }[];
+}>()('ai_gateway.model_access_rule_deletion');
+
+export let aiGatewayModelAccessTargetSearchType = PresentableType.create<{
+  targets: AiGatewayModelAccessTarget[];
+}>()('ai_gateway.model_access_target_search');
+
+export let aiGatewayModelAccessEvaluationType = PresentableType.create<{
+  evaluation: AiGatewayModelAccessEvaluation;
+}>()('ai_gateway.model_access_evaluation');
 
 export let aiGatewayLimitAlertType = PresentableType.create<{
   limitAlert: AiGatewayLimitAlert;

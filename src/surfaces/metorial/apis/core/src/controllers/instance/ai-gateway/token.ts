@@ -12,13 +12,7 @@ import {
   aiGatewayReadScopes,
   aiGatewayWriteScopes
 } from './_middleware';
-import {
-  allowedModelsValidator,
-  guardrailPolicyValidator,
-  tokenLimitsValidator,
-  tokenMetadataValidator,
-  toGuardrailPolicy
-} from './_validators';
+import { tokenMetadataValidator } from './_validators';
 import { idFilter } from './_filters';
 
 export let aiGatewayTokenGroup = aiGatewayInstanceGroup.use(async ctx => {
@@ -41,7 +35,7 @@ export let aiGatewayTokenController = Controller.create(
   {
     name: 'AI gateway tokens',
     description:
-      'API keys for the AI gateway. Each token can be limited to certain models and can have limits of its own.'
+      'API keys for the AI gateway. Rulesets decide which models a token can use, what is guardrailed and cached, and how much it can use. A token has rules of its own and inherits the rules of its consumer and groups.'
   },
   {
     list: aiGatewayInstanceGroup
@@ -146,15 +140,14 @@ export let aiGatewayTokenController = Controller.create(
                 'The consumer the token is for. Requests made with it can be filtered by this consumer in inference logs and usage, and virtual model rules can route on it. Cannot be changed afterwards.'
             })
           ),
-          allowed_models: v.optional(allowedModelsValidator),
-          limits: v.optional(tokenLimitsValidator),
-          metadata: v.optional(tokenMetadataValidator),
-          guardrails: v.optional(
-            v.nullable(guardrailPolicyValidator, {
+          ruleset_ids: v.optional(
+            v.array(v.string(), {
               description:
-                "Guardrails for requests made with this token, replacing the instance's guardrails as a whole. Omit or pass `null` to use the instance's guardrails. Pass an empty object to turn guardrails off for this token."
+                'Shared rulesets to assign to the token, closest to the token first. Manage them afterwards with the ruleset assignment endpoints.',
+              modifiers: [v.maxLength(50)]
             })
           ),
+          metadata: v.optional(tokenMetadataValidator),
           expires_at: v.optional(
             v.date({ description: 'When the token stops working. Omit for no expiry.' })
           )
@@ -168,10 +161,8 @@ export let aiGatewayTokenController = Controller.create(
           input: {
             name: ctx.body.name,
             consumerId: ctx.body.consumer_id,
-            allowedModels: ctx.body.allowed_models,
-            limits: ctx.body.limits,
+            rulesetIds: ctx.body.ruleset_ids,
             metadata: ctx.body.metadata,
-            guardrails: ctx.body.guardrails && toGuardrailPolicy(ctx.body.guardrails),
             expiresAt: ctx.body.expires_at
           }
         });
@@ -192,21 +183,14 @@ export let aiGatewayTokenController = Controller.create(
       .patch(instancePath('ai-gateway/tokens/:tokenId', 'aiGateway.tokens.update'), {
         name: 'Update AI gateway token',
         description:
-          'Updates the name, allowed models, metadata, guardrails or expiry of a token. Limits are managed with the limits endpoints.'
+          'Updates the name, metadata or expiry of a token. Rules are managed with the ruleset, limit and model access endpoints.'
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayWriteScopes] }))
       .body(
         'default',
         v.object({
           name: v.optional(nameValidator),
-          allowed_models: v.optional(allowedModelsValidator),
           metadata: v.optional(tokenMetadataValidator),
-          guardrails: v.optional(
-            v.nullable(guardrailPolicyValidator, {
-              description:
-                "Guardrails for requests made with this token, replacing the instance's guardrails as a whole. Pass `null` to use the instance's guardrails again, or an empty object to turn guardrails off for this token."
-            })
-          ),
           expires_at: v.optional(
             v.nullable(
               v.date({
@@ -224,9 +208,7 @@ export let aiGatewayTokenController = Controller.create(
           auditScope: ctx.auditScope,
           input: {
             name: ctx.body.name,
-            allowedModels: ctx.body.allowed_models,
             metadata: ctx.body.metadata,
-            guardrails: ctx.body.guardrails && toGuardrailPolicy(ctx.body.guardrails),
             expiresAt: ctx.body.expires_at
           }
         });

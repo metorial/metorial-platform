@@ -6,6 +6,8 @@ import {
   aiGatewayLimitIntervalSchema,
   aiGatewayLimitMetricSchema,
   aiGatewayLimitModeSchema,
+  aiGatewayLimitPoolSchema,
+  aiGatewayRulesetSummarySchema,
   aiGatewayLimitScopeSchema,
   aiGatewayLimitTokenSchema,
   aiGatewayLimitUsageFields,
@@ -20,6 +22,7 @@ export let v1AiGatewayLimitPresenter = Presenter.create(aiGatewayLimitType)
     id: limit.id,
     name: limit.name,
     scope: limit.scope,
+    ruleset: { id: limit.ruleset.id, kind: limit.ruleset.kind, name: limit.ruleset.name },
     token: limit.token ? { id: limit.token.id, name: limit.token.name } : null,
     consumer: presentAiGatewayConsumer(consumer),
 
@@ -27,6 +30,8 @@ export let v1AiGatewayLimitPresenter = Presenter.create(aiGatewayLimitType)
     amount: limit.amount,
     interval: limit.interval,
     mode: limit.mode,
+    pool: limit.pool,
+    enforced: limit.enforced,
 
     ...presentAiGatewayLimitUsage(limit.usage),
     alert_count: limit.alertCount,
@@ -45,6 +50,7 @@ export let v1AiGatewayLimitPresenter = Presenter.create(aiGatewayLimitType)
         v.string({ description: 'Display name. `null` when the limit has none.' })
       ),
       scope: aiGatewayLimitScopeSchema,
+      ruleset: aiGatewayRulesetSummarySchema,
       token: aiGatewayLimitTokenSchema(
         'Token the limit counts. `null` unless `scope` is `token`.'
       ),
@@ -56,6 +62,11 @@ export let v1AiGatewayLimitPresenter = Presenter.create(aiGatewayLimitType)
       amount: v.number({ description: 'The most that can be used per interval.' }),
       interval: aiGatewayLimitIntervalSchema,
       mode: aiGatewayLimitModeSchema,
+      pool: aiGatewayLimitPoolSchema,
+      enforced: v.boolean({
+        description:
+          'Whether a ruleset further down the chain can raise or remove the limit. `false` lets a closer ruleset override it.'
+      }),
 
       ...aiGatewayLimitUsageFields,
       alert_count: v.number({ description: 'Number of alerts that watch this limit.' }),

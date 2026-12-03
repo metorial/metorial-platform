@@ -390,6 +390,28 @@ export let v1AiGatewayInferenceLogPresenter = Presenter.create(aiGatewayInferenc
         )
       ),
 
+      rulesets: v.array(
+        v.object({
+          id: v.string({ description: 'Unique ID of the ruleset.' }),
+          kind: v.enumOf(['global', 'shared', 'custom'], {
+            description:
+              'Whether the ruleset is the global one, a shared one, or custom to a token or consumer.'
+          }),
+          name: v.nullable(
+            v.string({
+              description: 'Display name. `null` for the global and custom rulesets.'
+            })
+          ),
+          tier: v.enumOf(['token', 'consumer', 'group', 'global'], {
+            description: 'Which part of the chain the ruleset applied through.'
+          })
+        }),
+        {
+          description:
+            'The rulesets that applied to the request, strongest first. Empty for requests logged before rulesets existed.'
+        }
+      ),
+
       timing: v.object(
         {
           received_at: v.date({ description: 'When the gateway received the request' }),

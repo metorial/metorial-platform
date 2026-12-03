@@ -12,6 +12,8 @@ export * from './playground';
 export * from './providerConnection';
 export * from './responseCache';
 export * from './routing';
+export * from './ruleset';
 export * from './token';
 export * from './usage';
 export * from './virtualModel';
+export * from './modelAccess';

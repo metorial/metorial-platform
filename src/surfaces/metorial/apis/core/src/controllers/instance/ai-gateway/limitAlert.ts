@@ -21,8 +21,6 @@ import {
 import { limitNameValidator } from './_validators';
 import { idFilter } from './_filters';
 
-let limitScopes = ['instance', 'token', 'consumer'] as const;
-
 let thresholdsValidator = v.array(
   v.number({ modifiers: [v.integer(), v.minValue(1), v.maxValue(100)] }),
   {
@@ -81,7 +79,7 @@ export let aiGatewayLimitAlertController = Controller.create(
       .get(instancePath('ai-gateway/limit-alerts', 'aiGateway.limitAlerts.list'), {
         name: 'List AI gateway limit alerts',
         description:
-          'Returns a paginated list of limit alerts. Without `scope`, `token_id`, `consumer_id` or `limit_id`, only alerts on limits that apply to everyone in the instance are returned.'
+          'Returns a paginated list of limit alerts. Filter by `limit_id`, `token_id` or `consumer_id` to narrow the list to the alerts on those limits.'
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .outputList(aiGatewayLimitAlertPresenter)
@@ -90,18 +88,11 @@ export let aiGatewayLimitAlertController = Controller.create(
         Paginator.validate(
           v.object({
             limit_id: idFilter('Only alerts on one of these limits.'),
-            scope: v.optional(
-              v.union([v.enumOf(limitScopes), v.array(v.enumOf(limitScopes))]),
-              {
-                description:
-                  'Only alerts on limits of one of these scopes. Combine scopes to list alerts on several kinds of limit at once.'
-              }
-            ),
             token_id: idFilter(
-              'Only alerts on limits that count one of these tokens. Implies `scope` `token` when `scope` is omitted.'
+              'Only alerts on limits in the custom rules of one of these tokens.'
             ),
             consumer_id: idFilter(
-              'Only alerts on limits that count one of these consumers. Implies `scope` `consumer` when `scope` is omitted.'
+              'Only alerts on limits in the custom rules of one of these consumers.'
             ),
             enabled: v.optional(
               v.boolean({ description: 'Only alerts that are enabled or disabled.' })
@@ -118,7 +109,6 @@ export let aiGatewayLimitAlertController = Controller.create(
       .do(async ctx => {
         let paginator = aiGatewayLimitAlertService.list({
           instance: ctx.instance,
-          scopes: normalizeArrayParam(ctx.query.scope),
           limitIds: normalizeArrayParam(ctx.query.limit_id),
           tokenIds: normalizeArrayParam(ctx.query.token_id),
           consumerIds: normalizeArrayParam(ctx.query.consumer_id),
@@ -148,7 +138,7 @@ export let aiGatewayLimitAlertController = Controller.create(
       .post(instancePath('ai-gateway/limit-alerts', 'aiGateway.limitAlerts.create'), {
         name: 'Create AI gateway limit alert',
         description:
-          'Creates a limit alert on a limit. The scope, token and consumer of the alert come from the limit.'
+          'Creates a limit alert on a limit. The ruleset, token and consumer of the alert come from the limit.'
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayWriteScopes] }))
       .body(

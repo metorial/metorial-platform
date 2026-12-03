@@ -154,10 +154,34 @@ export let aiGatewayLimitUsageFields = {
   )
 };
 
-export let aiGatewayLimitScopeSchema = v.enumOf(['instance', 'token', 'consumer'], {
+export let aiGatewayRulesetOwnerScopeSchema = v.enumOf(
+  ['instance', 'token', 'consumer', 'ruleset'],
+  {
+    description:
+      'Who owns it: the global rules (`instance`), the custom rules of one token or consumer, or a shared ruleset.'
+  }
+);
+
+export let aiGatewayRulesetSummarySchema = v.object(
+  {
+    id: v.string({ description: 'Unique ID.', examples: ['agrs_0mabc123'] }),
+    kind: v.enumOf(['global', 'shared', 'custom'], {
+      description:
+        'The global ruleset, a shared one, or the custom rules of a token or consumer.'
+    }),
+    name: v.nullable(
+      v.string({ description: 'Display name. `null` for the global and custom rulesets.' })
+    )
+  },
+  { description: 'The ruleset this belongs to.' }
+);
+
+export let aiGatewayLimitPoolSchema = v.enumOf(['member', 'shared'], {
   description:
-    'Whose usage the limit counts: everyone in the instance, one token, or one consumer.'
+    '`member` counts every token or consumer the ruleset reaches on its own. `shared` counts them together against one amount.'
 });
+
+export let aiGatewayLimitScopeSchema = aiGatewayRulesetOwnerScopeSchema;
 
 export let aiGatewayLimitMetricSchema = v.enumOf(['requests', 'tokens', 'spend_usd'], {
   description: 'What the limit counts. `spend_usd` counts what Metorial bills for requests.'

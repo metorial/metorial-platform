@@ -374,10 +374,19 @@ import {
   v1AiGatewayResponseCachePurgePresenter,
   v1AiGatewayGuardrailTestPresenter,
   v1AiGatewayRoutePreviewPresenter,
+  v1AiGatewayRulesetAssignmentPresenter,
+  v1AiGatewayRulesetPresenter,
+  v1AiGatewayEffectiveRulesPresenter,
   v1AiGatewayAlertRecipientPresenter,
   v1AiGatewayLimitAlertPresenter,
   v1AiGatewayLimitAlertTriggerPresenter,
   v1AiGatewayLimitPresenter,
+  v1AiGatewayModelAccessEvaluationPresenter,
+  v1AiGatewayModelAccessPolicyPresenter,
+  v1AiGatewayModelAccessRuleBatchPresenter,
+  v1AiGatewayModelAccessRulePresenter,
+  v1AiGatewayModelAccessRuleDeletionPresenter,
+  v1AiGatewayModelAccessTargetSearchPresenter,
   v1AiGatewayPlaygroundSessionPresenter,
   v1AiGatewayTokenPresenter,
   v1AiGatewayUsageBreakdownPresenter,
@@ -408,6 +417,15 @@ import {
   aiGatewayLimitAlertTriggerType,
   aiGatewayLimitAlertType,
   aiGatewayLimitType,
+  aiGatewayRulesetType,
+  aiGatewayRulesetAssignmentType,
+  aiGatewayEffectiveRulesType,
+  aiGatewayModelAccessEvaluationType,
+  aiGatewayModelAccessPolicyType,
+  aiGatewayModelAccessRuleBatchType,
+  aiGatewayModelAccessRuleType,
+  aiGatewayModelAccessRuleDeletionType,
+  aiGatewayModelAccessTargetSearchType,
   aiGatewayPlaygroundSessionType,
   aiGatewayTokenType,
   aiGatewayUsageBreakdownType,
@@ -2530,10 +2548,73 @@ export let aiGatewayTokenPresenter = declarePresenter(aiGatewayTokenType, {
   mt_2026_01_01_magnetar: v1AiGatewayTokenPresenter
 });
 
+export let aiGatewayRulesetPresenter = declarePresenter(aiGatewayRulesetType, {
+  mt_2025_01_01_dashboard: v1AiGatewayRulesetPresenter,
+  mt_2026_01_01_magnetar: v1AiGatewayRulesetPresenter
+});
+
+export let aiGatewayRulesetAssignmentPresenter = declarePresenter(
+  aiGatewayRulesetAssignmentType,
+  {
+    mt_2025_01_01_dashboard: v1AiGatewayRulesetAssignmentPresenter,
+    mt_2026_01_01_magnetar: v1AiGatewayRulesetAssignmentPresenter
+  }
+);
+
+export let aiGatewayEffectiveRulesPresenter = declarePresenter(aiGatewayEffectiveRulesType, {
+  mt_2025_01_01_dashboard: v1AiGatewayEffectiveRulesPresenter,
+  mt_2026_01_01_magnetar: v1AiGatewayEffectiveRulesPresenter
+});
+
 export let aiGatewayLimitPresenter = declarePresenter(aiGatewayLimitType, {
   mt_2025_01_01_dashboard: v1AiGatewayLimitPresenter,
   mt_2026_01_01_magnetar: v1AiGatewayLimitPresenter
 });
+
+export let aiGatewayModelAccessRulePresenter = declarePresenter(aiGatewayModelAccessRuleType, {
+  mt_2025_01_01_dashboard: v1AiGatewayModelAccessRulePresenter,
+  mt_2026_01_01_magnetar: v1AiGatewayModelAccessRulePresenter
+});
+
+export let aiGatewayModelAccessRuleBatchPresenter = declarePresenter(
+  aiGatewayModelAccessRuleBatchType,
+  {
+    mt_2025_01_01_dashboard: v1AiGatewayModelAccessRuleBatchPresenter,
+    mt_2026_01_01_magnetar: v1AiGatewayModelAccessRuleBatchPresenter
+  }
+);
+
+export let aiGatewayModelAccessPolicyPresenter = declarePresenter(
+  aiGatewayModelAccessPolicyType,
+  {
+    mt_2025_01_01_dashboard: v1AiGatewayModelAccessPolicyPresenter,
+    mt_2026_01_01_magnetar: v1AiGatewayModelAccessPolicyPresenter
+  }
+);
+
+export let aiGatewayModelAccessRuleDeletionPresenter = declarePresenter(
+  aiGatewayModelAccessRuleDeletionType,
+  {
+    mt_2025_01_01_dashboard: v1AiGatewayModelAccessRuleDeletionPresenter,
+    mt_2026_01_01_magnetar: v1AiGatewayModelAccessRuleDeletionPresenter
+  }
+);
+
+export let aiGatewayModelAccessTargetSearchPresenter = declarePresenter(
+  aiGatewayModelAccessTargetSearchType,
+  {
+    mt_2025_01_01_dashboard: v1AiGatewayModelAccessTargetSearchPresenter,
+    mt_2026_01_01_magnetar: v1AiGatewayModelAccessTargetSearchPresenter
+  }
+);
+
+export let aiGatewayModelAccessEvaluationPresenter = declarePresenter(
+  aiGatewayModelAccessEvaluationType,
+  {
+    mt_2025_01_01_dashboard: v1AiGatewayModelAccessEvaluationPresenter,
+    mt_2026_01_01_magnetar: v1AiGatewayModelAccessEvaluationPresenter
+  }
+);
 
 export let aiGatewayLimitAlertPresenter = declarePresenter(aiGatewayLimitAlertType, {
   mt_2025_01_01_dashboard: v1AiGatewayLimitAlertPresenter,

@@ -866,8 +866,6 @@ export type AuditAiGatewayToken = {
   id: string;
   name: string;
   consumerRef: string | null;
-  allowedModels: string[];
-  guardrails: Record<string, unknown> | null;
   expiresAt: Date | null;
   revokedAt: Date | null;
 };
@@ -888,23 +886,70 @@ export type AuditAiGatewayVirtualModel = {
   versionNumber: number | null;
 };
 
+export type AuditAiGatewayRuleset = {
+  id: string;
+  kind: 'global' | 'shared' | 'custom';
+  name: string | null;
+  description: string | null;
+  priority: number;
+  config: Record<string, unknown>;
+};
+
+export type AuditAiGatewayRulesetAssignment = {
+  id: string;
+  rulesetId: string;
+  rulesetName: string | null;
+  subjectKind: 'consumer_group' | 'consumer' | 'token';
+  subjectId: string;
+  subjectName: string | null;
+};
+
 export type AuditAiGatewayLimit = {
   id: string;
   name: string | null;
-  scope: 'instance' | 'token' | 'consumer';
+  scope: 'instance' | 'token' | 'consumer' | 'ruleset';
+  rulesetId: string | null;
+  rulesetName: string | null;
   tokenId: string | null;
   consumerId: string | null;
   metric: string;
   amount: number;
   interval: string;
   mode: string;
+  pool: string;
+  enforced: boolean;
+};
+
+export type AuditAiGatewayModelAccessRule = {
+  id: string;
+  scope: 'instance' | 'token' | 'consumer' | 'ruleset';
+  rulesetId: string | null;
+  rulesetName: string | null;
+  tokenId: string | null;
+  consumerId: string | null;
+  targetKind: string;
+  targetSlug: string;
+  effect: string;
+  enforced: boolean;
+  note: string | null;
+};
+
+export type AuditAiGatewayModelAccessPolicy = {
+  id: string | null;
+  scope: 'instance' | 'token' | 'consumer' | 'ruleset';
+  rulesetId: string | null;
+  rulesetName: string | null;
+  tokenId: string | null;
+  consumerId: string | null;
+  modelDefault: string | null;
+  providerDefault: string | null;
 };
 
 export type AuditAiGatewayLimitAlert = {
   id: string;
   name: string | null;
   limitId: string;
-  scope: 'instance' | 'token' | 'consumer';
+  scope: 'instance' | 'token' | 'consumer' | 'ruleset';
   thresholds: number[];
   enabled: boolean;
 };
@@ -1123,9 +1168,18 @@ export interface FabricEvents {
   'ai_gateway.token.created:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken };
   'ai_gateway.token.updated:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken; previousToken: AuditAiGatewayToken };
   'ai_gateway.token.revoked:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken };
+  'ai_gateway.ruleset.created:after': { auditScope: AuditScope; instance: Instance; ruleset: AuditAiGatewayRuleset };
+  'ai_gateway.ruleset.updated:after': { auditScope: AuditScope; instance: Instance; ruleset: AuditAiGatewayRuleset; previousRuleset: AuditAiGatewayRuleset };
+  'ai_gateway.ruleset.archived:after': { auditScope: AuditScope; instance: Instance; ruleset: AuditAiGatewayRuleset };
+  'ai_gateway.ruleset_assignment.created:after': { auditScope: AuditScope; instance: Instance; assignment: AuditAiGatewayRulesetAssignment };
+  'ai_gateway.ruleset_assignment.deleted:after': { auditScope: AuditScope; instance: Instance; assignment: AuditAiGatewayRulesetAssignment };
   'ai_gateway.limit.created:after': { auditScope: AuditScope; instance: Instance; limit: AuditAiGatewayLimit };
   'ai_gateway.limit.updated:after': { auditScope: AuditScope; instance: Instance; limit: AuditAiGatewayLimit; previousLimit: AuditAiGatewayLimit };
   'ai_gateway.limit.deleted:after': { auditScope: AuditScope; instance: Instance; limit: AuditAiGatewayLimit };
+  'ai_gateway.model_access_rule.created:after': { auditScope: AuditScope; instance: Instance; rule: AuditAiGatewayModelAccessRule };
+  'ai_gateway.model_access_rule.updated:after': { auditScope: AuditScope; instance: Instance; rule: AuditAiGatewayModelAccessRule; previousRule: AuditAiGatewayModelAccessRule };
+  'ai_gateway.model_access_rule.deleted:after': { auditScope: AuditScope; instance: Instance; rule: AuditAiGatewayModelAccessRule };
+  'ai_gateway.model_access_policy.updated:after': { auditScope: AuditScope; instance: Instance; policy: AuditAiGatewayModelAccessPolicy; previousPolicy: AuditAiGatewayModelAccessPolicy };
   'ai_gateway.limit_alert.created:after': { auditScope: AuditScope; instance: Instance; limitAlert: AuditAiGatewayLimitAlert };
   'ai_gateway.limit_alert.updated:after': { auditScope: AuditScope; instance: Instance; limitAlert: AuditAiGatewayLimitAlert; previousLimitAlert: AuditAiGatewayLimitAlert };
   'ai_gateway.limit_alert.deleted:after': { auditScope: AuditScope; instance: Instance; limitAlert: AuditAiGatewayLimitAlert };

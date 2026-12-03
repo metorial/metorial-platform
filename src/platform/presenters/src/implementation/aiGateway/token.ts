@@ -2,7 +2,6 @@ import { v } from '@lowerdeck/validation';
 import { Presenter } from '@metorial/presenter';
 import { aiGatewayTokenType } from '../../types';
 import { aiGatewayConsumerSchema, presentAiGatewayConsumer } from './_shared';
-import { aiGatewayGuardrailPolicySchema, presentAiGatewayGuardrailPolicy } from './guardrail';
 
 export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
   .presenter(async ({ gatewayToken, consumer, secret }) => ({
@@ -15,9 +14,7 @@ export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
     secret: secret ?? null,
     consumer: presentAiGatewayConsumer(consumer),
 
-    allowed_models: gatewayToken.allowedModels,
     metadata: gatewayToken.metadata,
-    guardrails: presentAiGatewayGuardrailPolicy(gatewayToken.guardrails),
 
     last_used_at: gatewayToken.lastUsedAt,
     last_used_user_agent: gatewayToken.lastUsedUserAgent,
@@ -51,17 +48,10 @@ export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
         'The consumer the token was created for. Inference logs and usage can be filtered by it. Null if the token has no consumer or the consumer no longer exists.'
       ),
 
-      allowed_models: v.array(v.string(), {
-        description:
-          'Models and virtual models the token can call. An empty list allows every model.'
-      }),
       metadata: v.record(v.string(), {
         description:
           'User-defined metadata. Virtual model rules can read it as token.metadata.'
       }),
-      guardrails: aiGatewayGuardrailPolicySchema(
-        "Guardrails for requests made with this token, used instead of the instance's guardrails. `null` when the token uses the instance's guardrails."
-      ),
 
       last_used_at: v.nullable(v.date({ description: 'When the token last made a request' })),
       last_used_user_agent: v.nullable(

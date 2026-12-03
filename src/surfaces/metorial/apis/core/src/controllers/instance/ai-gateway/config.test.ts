@@ -80,14 +80,8 @@ let config = {
     settings: {
       contentLogging: { enabled: true, retentionDays: 14 },
       metorialModelsEnabled: true,
-      fallbacksEnabled: false,
-      zdrRequired: true,
-      caching: { enabled: false, ttlSeconds: 3600, scope: 'token' as const },
-      promptCaching: { mode: 'off' as const, affinity: 'instance' as const }
+      fallbacksEnabled: false
     },
-    limits: [
-      { id: 'budget', metric: 'spend_usd', amount: 50, interval: '1d', mode: 'monitor' }
-    ],
     archivedAt: null,
     createdAt: new Date('2026-11-01T10:00:00Z'),
     updatedAt: new Date('2026-11-20T10:00:00Z')
@@ -163,26 +157,11 @@ describe('ai gateway config', () => {
       object: 'ai_gateway.config',
       log_retention_days: 30,
       settings: {
-        content_logging: { enabled: true, retention_days: 14 },
+        content_logging: { retention_days: 14 },
         metorial_models: { enabled: true },
-        fallbacks: { enabled: false },
-        zero_data_retention: { required: true },
-        caching: { enabled: false, ttl_seconds: 3600, scope: 'token' },
-        prompt_caching: { mode: 'off', affinity: 'instance' },
-        guardrails: null
+        fallbacks: { enabled: false }
       },
-      limits: [
-        {
-          id: 'budget',
-          metric: 'spend_usd',
-          amount: 50,
-          interval: '1d',
-          mode: 'monitor',
-          used: 12.5,
-          window_start: new Date('2026-11-20T00:00:00Z'),
-          resets_at: new Date('2026-11-21T00:00:00Z')
-        }
-      ],
+      inference_url: undefined,
       plan_limits: [
         {
           metric: 'metorial_spend_usd',
@@ -207,14 +186,7 @@ describe('ai gateway config', () => {
       request({
         body: {
           log_retention_days: 30,
-          settings: {
-            content_logging: { enabled: true, retention_days: 14 },
-            zero_data_retention: { required: true }
-          },
-          limits: [
-            { id: 'budget', metric: 'spend_usd', amount: 50, interval: '1d', mode: 'monitor' },
-            { metric: 'requests', amount: 100, interval: '1m', mode: 'enforce' }
-          ]
+          settings: { content_logging: { retention_days: 14 } }
         }
       }),
       context
@@ -226,72 +198,12 @@ describe('ai gateway config', () => {
       input: {
         logRetentionDays: 30,
         settings: {
-          contentLogging: { enabled: true, retentionDays: 14 },
+          contentLogging: { retentionDays: 14 },
           metorialModels: undefined,
-          fallbacks: undefined,
-          zeroDataRetention: { required: true }
-        },
-        limits: [
-          { id: 'budget', metric: 'spend_usd', amount: 50, interval: '1d', mode: 'monitor' },
-          { id: undefined, metric: 'requests', amount: 100, interval: '1m', mode: 'enforce' }
-        ]
+          fallbacks: undefined
+        }
       }
     });
-  });
-
-  it('maps response caching settings', async () => {
-    await configHandler('update').run(
-      request({
-        body: { settings: { caching: { enabled: true, ttl_seconds: 600, scope: 'instance' } } }
-      }),
-      context
-    );
-
-    expect(mocks.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: expect.objectContaining({
-          settings: expect.objectContaining({
-            caching: { enabled: true, ttlSeconds: 600, scope: 'instance' }
-          })
-        })
-      })
-    );
-  });
-
-  it('maps prompt caching settings and rejects unknown values', async () => {
-    await configHandler('update').run(
-      request({ body: { settings: { prompt_caching: { mode: 'auto', affinity: 'token' } } } }),
-      context
-    );
-
-    expect(mocks.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: expect.objectContaining({
-          settings: expect.objectContaining({
-            promptCaching: { mode: 'auto', affinity: 'token' }
-          })
-        })
-      })
-    );
-
-    await expect(
-      configHandler('update').run(
-        request({ body: { settings: { prompt_caching: { mode: 'always' } } } }),
-        context
-      )
-    ).rejects.toThrow();
-  });
-
-  it('rejects a cache ttl outside 60 seconds to 7 days', async () => {
-    for (let ttl_seconds of [59, 7 * 86_400 + 1]) {
-      await expect(
-        configHandler('update').run(
-          request({ body: { settings: { caching: { ttl_seconds } } } }),
-          context
-        )
-      ).rejects.toThrow();
-    }
-    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it('leaves settings and limits untouched when omitted', async () => {
@@ -300,7 +212,7 @@ describe('ai gateway config', () => {
     expect(mocks.update).toHaveBeenCalledWith({
       instance,
       auditScope,
-      input: { logRetentionDays: 7, settings: undefined, limits: undefined }
+      input: { logRetentionDays: 7, settings: undefined }
     });
   });
 
@@ -314,75 +226,18 @@ describe('ai gateway config', () => {
       expect.objectContaining({
         input: expect.objectContaining({
           settings: {
-            contentLogging: { enabled: undefined, retentionDays: 14 },
+            contentLogging: { retentionDays: 14 },
             metorialModels: undefined,
-            fallbacks: undefined,
-            zeroDataRetention: undefined
+            fallbacks: undefined
           }
         })
       })
     );
   });
 
-  it('maps a snake_case guardrail policy and passes null through to clear it', async () => {
-    await configHandler('update').run(
-      request({
-        body: {
-          settings: {
-            guardrails: {
-              pii: { input: 'redact', types: ['email'] },
-              blocked_terms: { input: 'block', output: 'flag', terms: ['project falcon'] }
-            }
-          }
-        }
-      }),
-      context
-    );
-
-    expect(mocks.update.mock.calls[0]![0].input.settings.guardrails).toEqual({
-      pii: { input: 'redact', types: ['email'] },
-      secrets: undefined,
-      blockedTerms: { input: 'block', output: 'flag', terms: ['project falcon'] }
-    });
-
-    await configHandler('update').run(
-      request({ body: { settings: { guardrails: null } } }),
-      context
-    );
-    expect(mocks.update.mock.calls[1]![0].input.settings.guardrails).toBeNull();
-  });
-
-  it('presents the guardrail policy in snake_case', async () => {
-    mocks.get.mockResolvedValue({
-      ...config,
-      limitUsage: { instance: [], project: [] },
-      instance: {
-        ...config.instance,
-        settings: {
-          ...config.instance.settings,
-          guardrails: {
-            secrets: { input: 'block' },
-            blockedTerms: { input: 'flag', terms: ['falcon'] }
-          }
-        }
-      }
-    });
-
-    let result = await configHandler('get').run(request({}), context);
-
-    expect((await presented(result)).settings.guardrails).toEqual({
-      pii: null,
-      secrets: { input: 'block', output: null },
-      blocked_terms: { input: 'flag', output: null, terms: ['falcon'] }
-    });
-  });
-
   it.each([
     [{ log_retention_days: 401 }],
-    [{ settings: { content_logging: { enabled: true, retention_days: 91 } } }],
-    [{ settings: { guardrails: { pii: { input: 'redact', output: 'block' } } } }],
-    [{ settings: { guardrails: { blocked_terms: { input: 'redact', terms: ['falcon'] } } } }],
-    [{ settings: { guardrails: { blocked_terms: { input: 'block', terms: ['x'] } } } }]
+    [{ settings: { content_logging: { retention_days: 91 } } }]
   ])('rejects an invalid body: %o', async body => {
     await expect(
       configHandler('update').run(request({ body }), context)

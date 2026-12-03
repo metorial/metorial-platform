@@ -2,7 +2,6 @@ import { v } from '@lowerdeck/validation';
 import { Presenter } from '@metorial/presenter';
 import { aiGatewayConfigType } from '../../types';
 import { aiGatewayLimitUsageFields, presentAiGatewayLimitUsage } from './_shared';
-import { aiGatewayGuardrailPolicySchema, presentAiGatewayGuardrailPolicy } from './guardrail';
 
 let restrictionSchema = (description: string) =>
   v.nullable(
@@ -21,23 +20,9 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
 
     log_retention_days: instance.logRetentionDays,
     settings: {
-      content_logging: {
-        enabled: instance.settings.contentLogging.enabled,
-        retention_days: instance.settings.contentLogging.retentionDays
-      },
+      content_logging: { retention_days: instance.settings.contentLogging.retentionDays },
       metorial_models: { enabled: instance.settings.metorialModelsEnabled },
-      fallbacks: { enabled: instance.settings.fallbacksEnabled },
-      zero_data_retention: { required: instance.settings.zdrRequired },
-      caching: {
-        enabled: instance.settings.caching.enabled,
-        ttl_seconds: instance.settings.caching.ttlSeconds,
-        scope: instance.settings.caching.scope
-      },
-      prompt_caching: {
-        mode: instance.settings.promptCaching.mode,
-        affinity: instance.settings.promptCaching.affinity
-      },
-      guardrails: presentAiGatewayGuardrailPolicy(instance.settings.guardrails)
+      fallbacks: { enabled: instance.settings.fallbacksEnabled }
     },
 
     plan_limits: project.platformLimits.map((limit, index) => ({
@@ -70,18 +55,12 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
         {
           content_logging: v.object(
             {
-              enabled: v.boolean({
-                description:
-                  'Whether request and response bodies are stored with inference logs'
-              }),
               retention_days: v.number({
-                description: 'How many days stored request and response bodies are kept'
+                description:
+                  'How many days stored request and response bodies are kept. Whether bodies are stored at all is set by rulesets.'
               })
             },
-            {
-              description:
-                'Storing prompts and responses. Inference logs only return content when this was enabled at the time of the request.'
-            }
+            { description: 'Storing prompts and responses.' }
           ),
           metorial_models: v.object(
             {
@@ -100,47 +79,6 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
               })
             },
             { description: 'Provider fallbacks' }
-          ),
-          zero_data_retention: v.object(
-            {
-              required: v.boolean({
-                description:
-                  'Whether requests are only routed to providers that do not retain prompts or responses. Models without such a provider become unavailable.'
-              })
-            },
-            { description: 'Zero data retention' }
-          ),
-          caching: v.object(
-            {
-              enabled: v.boolean({
-                description:
-                  'Whether repeated identical requests are answered from a stored response instead of calling the model again'
-              }),
-              ttl_seconds: v.number({
-                description: 'How many seconds a stored response is served'
-              }),
-              scope: v.enumOf(['token', 'instance'], {
-                description:
-                  'Who shares stored responses: `token` serves them only to requests made with the same gateway token, `instance` to every token in the instance'
-              })
-            },
-            { description: 'Response caching' }
-          ),
-          prompt_caching: v.object(
-            {
-              mode: v.enumOf(['off', 'auto'], {
-                description:
-                  "`auto` turns on the provider's prompt caching for requests that don't set it themselves. `off` leaves it to each request."
-              }),
-              affinity: v.enumOf(['instance', 'token', 'off'], {
-                description:
-                  'Which requests are sent to the same upstream account so they can reuse its prompt cache: conversations with the same opening across the `instance`, within one `token`, or none when `off`.'
-              })
-            },
-            { description: 'Provider prompt caching' }
-          ),
-          guardrails: aiGatewayGuardrailPolicySchema(
-            'Guardrails for every request in the instance, unless the token has its own. `null` when off.'
           )
         },
         { description: 'Settings for every request made through the AI gateway' }
