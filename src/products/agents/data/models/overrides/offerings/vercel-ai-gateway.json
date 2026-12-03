@@ -517,6 +517,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "microsoft/mai-transcribe-2.5": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "MAI-Transcribe-2.5 is Microsoft's new speech-to-text model announced in public preview on 2026-12-03 (Microsoft Community Hub/Azure docs). The model index only has MAI-Transcribe-1.5 and 2, so defer until it is added.",
+    "by": "agent",
+    "at": "2026-12-03"
+  },
   "microsoft/microsoft-decision-1": {
     "decision": "defer",
     "until": "2026-12-12",
