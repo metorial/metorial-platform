@@ -106,12 +106,18 @@ type LimitInput = Partial<Parameters<typeof gateway.limit.create>[0]['input']> &
 };
 
 export let createLimit = (tenant: Tenant, input: LimitInput = {}) => {
-  let { owner, ...limit } = input;
+  let { owner = { scope: 'instance' }, ...limit } = input;
 
   return gateway.limit.create({
     ...tenant.scope,
-    owner: owner ?? { scope: 'instance' },
-    input: { metric: 'requests', amount: 100, interval: '1d', ...limit }
+    owner,
+    input: {
+      metric: 'requests',
+      amount: 100,
+      interval: '1d',
+      pool: owner.scope == 'instance' ? 'shared' : 'member',
+      ...limit
+    }
   });
 };
 

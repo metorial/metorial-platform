@@ -146,13 +146,13 @@ export let Badge = (props: BadgeProps) => {
         gap: '6px'
       }}
     >
-      {(loading || !hideDot) && (
+      {(loading !== undefined || !hideDot) && (
         <BadgeIndicator
           loading={loading}
           size={indicatorSizes[size]}
           color={theme.colors[getColorKey(color, '800')]}
         >
-          <i style={{ ...styles.dot, flexShrink: 0 }} />
+          <i style={{ ...styles.dot, flexShrink: 0, opacity: hideDot ? 0 : undefined }} />
         </BadgeIndicator>
       )}
 

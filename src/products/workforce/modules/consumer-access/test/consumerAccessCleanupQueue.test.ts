@@ -138,7 +138,7 @@ describe('consumer access cleanup queue', () => {
       organization,
       consumerAccessListing: listing,
       auditScope: expect.objectContaining({
-        actor: { type: 'system', id: 'consumerAccess/listingCleanup' }
+        actor: { type: 'system', id: 'consumer_access_listing_cleanup' }
       })
     });
   });
@@ -158,7 +158,7 @@ describe('consumer access cleanup queue', () => {
       organization,
       consumerAccess: access,
       auditScope: expect.objectContaining({
-        actor: { type: 'system', id: 'consumerAccess/cleanup' }
+        actor: { type: 'system', id: 'consumer_access_cleanup' }
       })
     });
   });

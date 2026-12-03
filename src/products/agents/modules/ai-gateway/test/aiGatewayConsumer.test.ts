@@ -20,8 +20,9 @@ let { aiGatewayConsumerService } = await import('../src/services/aiGatewayConsum
 let instance = {
   oid: 1n,
   id: 'ins_1',
+  status: 'active',
   aiGatewayInstanceId: 'agin_1',
-  organization: { id: 'org_1' }
+  organization: { id: 'org_1', status: 'active' }
 } as any;
 
 beforeEach(() => {

@@ -90,7 +90,6 @@ let token = (overrides: Record<string, unknown> = {}) => ({
   id: 'agtk_1',
   name: 'Backend',
   consumerRef: null,
-  allowedModels: [],
   expiresAt: null,
   revokedAt: null,
   instance: { id: 'agin_1', ref: 'inst_1', projectId: 'agpr_1' },
@@ -163,7 +162,6 @@ describe('ai gateway services', () => {
         id: 'agtk_1',
         name: 'Backend',
         consumerRef: null,
-        allowedModels: [],
         expiresAt: null,
         revokedAt: null
       }

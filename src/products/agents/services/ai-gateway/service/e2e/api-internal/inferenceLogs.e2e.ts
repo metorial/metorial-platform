@@ -20,7 +20,11 @@ describe('ai-gateway inference log api', () => {
   useCatalog();
   let upstream = useUpstream();
 
-  let logsOf = async (tenant: Tenant, count: number, filter: Record<string, unknown> = {}) => {
+  let logsOf = async (
+    tenant: Tenant,
+    count: number,
+    filter: NonNullable<Parameters<typeof gateway.inferenceLog.list>[0]['filter']> = {}
+  ) => {
     let items: Awaited<ReturnType<typeof gateway.inferenceLog.list>>['items'] = [];
 
     await eventually(async () => {
@@ -270,9 +274,7 @@ describe('ai-gateway inference log api', () => {
       await chat(bob.secret, catalogModels.haiku);
       await logsOf(tenant, 3);
 
-      expect(
-        await logsOf(tenant, 2, { owner: { scope: 'token', tokenId: alice.id } })
-      ).toHaveLength(2);
+      expect(await logsOf(tenant, 2, { tokenIds: [alice.id] })).toHaveLength(2);
       expect(await logsOf(tenant, 1, { consumerRefs: ['bob'] })).toHaveLength(1);
       expect(await logsOf(tenant, 2, { modelSlugs: [catalogModels.haiku] })).toHaveLength(2);
       expect(await logsOf(tenant, 3, { sources: ['api'] })).toHaveLength(3);

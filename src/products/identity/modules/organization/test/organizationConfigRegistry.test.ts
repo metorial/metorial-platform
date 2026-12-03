@@ -4,6 +4,7 @@ import * as prettier from 'prettier';
 import { describe, expect, it } from 'vitest';
 import { getOrganizationConfigDeclarations } from '../src/definitions/config';
 import { renderOrganizationConfigRegistry } from '../src/definitions/configRegistry';
+import '../src/definitions/navigationConfigs';
 import '../src/definitions/skillConfigs';
 
 let generatedPath = path.resolve(

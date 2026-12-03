@@ -643,8 +643,12 @@ describe('WorkspaceRuntime', () => {
       writeManifest(join(project.root, 'api'), manifest('two'));
       await runtime.restartUnit('api');
 
-      await until(() => output().includes('foo=two'), 'restart with the new env');
-      expect(runtime.info().units.find(unit => unit.name === 'api')!.state).toBe('running');
+      await until(
+        () =>
+          output().includes('foo=two') &&
+          runtime.info().units.find(unit => unit.name === 'api')?.state === 'running',
+        'restart with the new env'
+      );
     } finally {
       await runtime.stop();
     }

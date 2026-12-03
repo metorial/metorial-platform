@@ -105,7 +105,7 @@ describe('consumerAccessRequestUpdatedQueueProcessor', () => {
       // so it is attributed to the job rather than to the reviewer.
       auditScope: expect.objectContaining({
         organizationOid: organization.oid,
-        actor: { type: 'system', id: 'consumerAccessRequest/approved' }
+        actor: { type: 'system', id: 'consumer_access_request_approval' }
       }),
       access: {
         type: 'provider_template',

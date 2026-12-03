@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 let mocks = vi.hoisted(() => {
   process.env.AGENT_TRACKING_URL = 'http://agent-tracking.internal/metorial-agent-tracking';
   process.env.AGENT_TRACKING_INGEST_PUBLIC_URL = 'https://ingest.example.com';
-  process.env.METORIAL_ENABLED_FLAGS = 'agent-tracking-enabled';
 
   let calls: string[] = [];
 
@@ -35,6 +34,18 @@ vi.mock('@metorial/queue', () => ({
   hourlyPacedDelay: vi.fn(),
   pacedDelay: vi.fn()
 }));
+
+vi.mock('@metorial-subspace/db', () => ({ db: {} }));
+
+vi.mock('@metorial/module-consumer-core', () => ({}));
+
+vi.mock('@metorial/module-usage', () => ({}));
+
+vi.mock('@metorial/module-flags', () => ({
+  flagService: { isFlagEnabledForScope: vi.fn(async () => true) }
+}));
+
+vi.mock('@metorial/lock', () => ({ createLock: vi.fn() }));
 
 vi.mock('@metorial/cron', () => ({
   createCron: vi.fn(() => ({}))

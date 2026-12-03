@@ -319,7 +319,8 @@ let LoadedConversation = ({
   plain: boolean;
 }) => {
   let messages = useMemo(() => normalizeDialectContent(log.dialect, log.content), [log]);
-  let lastResponse = messages.findLastIndex(message => message.origin == 'response');
+  let lastResponse = messages.length - 1;
+  while (lastResponse >= 0 && messages[lastResponse]?.origin != 'response') lastResponse--;
   let served = servedModelSlug(log);
   let avatar = <LabLogo lab={log.model?.labSlug ?? labSlugFromModel(served)} size={24} />;
 

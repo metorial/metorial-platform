@@ -54,9 +54,10 @@ let instance = {
   oid: 3n,
   id: 'inst_1',
   name: 'Default',
+  status: 'active',
   aiGatewayInstanceId: 'agin_1',
-  organization: { oid: 1n, id: 'org_1', name: 'Acme' },
-  project: { oid: 2n, id: 'proj_1', name: 'Production' }
+  organization: { oid: 1n, id: 'org_1', name: 'Acme', status: 'active' },
+  project: { oid: 2n, id: 'proj_1', name: 'Production', status: 'active' }
 } as any;
 
 let scope = { organizationId: 'org_1', instanceId: 'inst_1' };

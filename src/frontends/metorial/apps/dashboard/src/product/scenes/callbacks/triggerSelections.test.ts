@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+
+import { describe, expect, it, vi } from 'vitest';
 import { formValuesAfterLoad, unusedSelections } from './triggerSelections';
+
+vi.mock('@metorial/code-editor', () => ({ CodeEditor: () => null }));
 
 let triggerGroups = [{ key: 'folder_events' }];
 let selections = {

@@ -424,7 +424,8 @@ describe('OrganizationService', () => {
           organizationOid: mockOrg.oid,
           actor: {
             type: 'system',
-            id: mockUser.id
+            id: 'organization_creation',
+            metadata: { userId: mockUser.id }
           }
         })
       });
