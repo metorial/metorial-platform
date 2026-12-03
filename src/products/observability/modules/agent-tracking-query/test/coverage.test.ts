@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   buildCoverage,
+  buildPrivateToolReporting,
   buildToolReporting,
   trackableServiceFamilies,
-  type DetectedPair,
-  type ToolReporting
+  type DetectedPair
 } from '../src/lib/coverage';
 import { agentTrackingCoverageService } from '../src/services/agentTrackingCoverage';
 import {
@@ -29,6 +29,7 @@ let reporting = (toolKey: string, consumerIds: string[], unmatchedUserIds: strin
   toolKey,
   consumerIds,
   unmatchedUserIds,
+  sendingMembers: consumerIds.length + unmatchedUserIds.length,
   lastReportedOn: '2026-11-21'
 });
 
@@ -68,12 +69,14 @@ describe('coverage join', () => {
         toolKey: 'claude-code',
         consumerIds: ['cng_a', 'cng_b'],
         unmatchedUserIds: ['aten_key'],
+        sendingMembers: 3,
         lastReportedOn: '2026-11-30'
       },
       {
         toolKey: 'github-copilot',
         consumerIds: ['cng_a'],
         unmatchedUserIds: [],
+        sendingMembers: 1,
         lastReportedOn: '2026-11-12'
       }
     ]);
@@ -158,38 +161,46 @@ describe('coverage join', () => {
     });
   });
 
-  it('withholds groups below the minimum size while individuals are hidden', () => {
+  it('gives only installed and sending counts per tool while individuals are hidden', () => {
     let pairs: DetectedPair[] = [
       ...['1', '2', '3', '4', '5', '6'].map(id => pair(`cng_${id}`, 'claude-code')),
-      pair('cng_1', 'codex')
-    ];
-    let tools: ToolReporting[] = [
-      reporting('claude-code', ['cng_1', 'cng_2', 'cng_3', 'cng_4', 'cng_5', 'cng_6']),
-      reporting('codex', [])
+      pair('cng_1', 'codex'),
+      pair('cng_2', 'chatgpt')
     ];
     let hidden = { hideIndividuals: true, minGroupUsers: 5 };
 
-    let coverage = buildCoverage({ pairs, reporting: tools, privacy: hidden });
+    let coverage = buildCoverage({
+      pairs,
+      reporting: buildPrivateToolReporting([
+        { family: 'claude-code', members: 9 },
+        { family: 'codex', members: 2 },
+        { family: 'generic', members: 40 }
+      ]),
+      privacy: hidden
+    });
 
-    expect(coverage.tools.find(tool => tool.toolKey == 'claude-code')).toMatchObject({
-      members: 6,
-      coveredMembers: 6,
-      gaps: 0,
-      lastReportedOn: '2026-11-21'
-    });
-    expect(coverage.tools.find(tool => tool.toolKey == 'codex')).toMatchObject({
-      members: null,
-      coveredMembers: null,
-      gaps: null,
-      reportingWithoutDetection: null,
-      lastReportedOn: null
-    });
+    expect(coverage.tools).toEqual([
+      {
+        toolKey: 'claude-code',
+        name: 'Claude Code',
+        clientFamily: 'claude_code',
+        members: 6,
+        sendingMembers: 9,
+        coveredMembers: null,
+        gaps: null,
+        reportingWithoutDetection: null,
+        lastReportedOn: null
+      },
+      expect.objectContaining({ toolKey: 'codex', members: null, sendingMembers: null }),
+      expect.objectContaining({ toolKey: 'chatgpt', members: null, sendingMembers: null })
+    ]);
     expect(coverage.summary).toEqual({
       trackedMembers: null,
       coveredMembers: null,
       membersWithGaps: null,
       reportingWithoutDetection: null
     });
+    expect(coverage.gapPairs).toEqual([]);
   });
 });
 
@@ -243,5 +254,30 @@ describe('agentTrackingCoverageService', () => {
     expect(coverage.range).toMatchObject({ timeZone: 'UTC', to: todayUtc });
     expect(coverage.gaps).toBeNull();
     expect(detectedBefore()).toEqual([todayUtc.toISOString()]);
+  });
+
+  it('reads only distinct member counts per tool while individuals are hidden', async () => {
+    privacy.hideIndividuals = true;
+    detection.pairs = ['1', '2', '3', '4', '5'].map(id => pair(`cng_${id}`, 'claude-code'));
+    rpc.handlers['query:run'] = () => ({
+      rows: [{ 'client.family': 'claude-code', members_active: 7 }],
+      meta: {}
+    });
+
+    let coverage = await agentTrackingCoverageService.getCoverage({
+      ...scope,
+      range: { preset: 'last_7_days' }
+    } as any);
+
+    expect(coverage.tools).toEqual([
+      expect.objectContaining({
+        toolKey: 'claude-code',
+        members: 5,
+        sendingMembers: 7,
+        coveredMembers: null,
+        gaps: null
+      })
+    ]);
+    expect(coverage).toMatchObject({ gaps: null, summary: { trackedMembers: null } });
   });
 });

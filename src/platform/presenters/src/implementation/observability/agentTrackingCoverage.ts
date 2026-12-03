@@ -9,11 +9,11 @@ let withheld = '`null` when withheld, see `min_group_users`.';
 let count = (name: string, description: string) =>
   v.nullable(v.number({ name, description: `${description} ${withheld}` }));
 
-let trackedCount = (name: string, description: string) =>
+let trackedCount = (name: string, description: string, alsoWhileHidden = false) =>
   v.nullable(
     v.number({
       name,
-      description: `${description} \`null\` if untracked or withheld.`
+      description: `${description} \`null\` if untracked or withheld${alsoWhileHidden ? ', and while individuals are hidden' : ''}.`
     })
   );
 
@@ -39,6 +39,7 @@ export let v1AgentTrackingCoveragePresenter = Presenter.create(agentTrackingCove
       name: tool.name,
       client_family: tool.clientFamily,
       members: tool.members,
+      sending_members: tool.sendingMembers,
       covered_members: tool.coveredMembers,
       gaps: tool.gaps,
       reporting_without_detection: tool.reportingWithoutDetection,
@@ -74,7 +75,7 @@ export let v1AgentTrackingCoveragePresenter = Presenter.create(agentTrackingCove
       individuals_hidden: v.boolean({
         name: 'individuals_hidden',
         description:
-          '`true` when the organization hides individual data in agent usage. Then `gaps` is `null`, and counts below `min_group_users` are `null`.'
+          '`true` when the organization hides individual data in agent usage. Then each tool has only `members` and `sending_members`, the summary and `gaps` are `null`, and counts below `min_group_users` are `null`.'
       }),
       min_group_users: v.nullable(
         v.number({
@@ -131,17 +132,24 @@ export let v1AgentTrackingCoveragePresenter = Presenter.create(agentTrackingCove
             })
           ),
           members: count('members', 'Members with the tool detected on one of their devices.'),
+          sending_members: trackedCount(
+            'sending_members',
+            'Members with usage from the tool in the range, whether or not they have it detected.'
+          ),
           covered_members: trackedCount(
             'covered_members',
-            'Of `members`, those with usage from the tool in the range, from any device or ingestion key.'
+            'Of `members`, those with usage from the tool in the range, from any device or ingestion key.',
+            true
           ),
           gaps: trackedCount(
             'gaps',
-            'Of `members`, those with no usage from the tool in the range.'
+            'Of `members`, those with no usage from the tool in the range.',
+            true
           ),
           reporting_without_detection: trackedCount(
             'reporting_without_detection',
-            'Members with usage from the tool who do not have it detected, such as from a server key, plus usage matched to no member.'
+            'Members with usage from the tool who do not have it detected, such as from a server key, plus usage matched to no member.',
+            true
           ),
           last_reported_on: v.nullable(
             v.string({

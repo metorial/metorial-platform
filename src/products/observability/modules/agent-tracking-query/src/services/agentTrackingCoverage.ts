@@ -8,6 +8,7 @@ import {
 } from '@metorial/module-consumer-core';
 import {
   buildCoverage,
+  buildPrivateToolReporting,
   buildToolReporting,
   maxCoverageGaps,
   trackableServiceFamilies,
@@ -15,6 +16,7 @@ import {
 } from '../lib/coverage';
 import { unique } from '../lib/entities';
 import { resolveConsumerRefs } from '../lib/members';
+import { countOf } from '../lib/money';
 import { loadPrivacy } from '../lib/privacy';
 import {
   assertPrivateRead,
@@ -22,7 +24,12 @@ import {
   privateRange,
   privateTimeZone
 } from '../lib/privateSpend';
-import { coverageLastDaysQuery, coverageMembersQuery } from '../lib/queries';
+import {
+  coverageFamilyMembersQuery,
+  coverageLastDaysQuery,
+  coverageMembersQuery,
+  memberCountColumn
+} from '../lib/queries';
 import {
   calendarDateIn,
   calendarDateKey,
@@ -60,7 +67,10 @@ class AgentTrackingCoverageServiceImpl {
             input: range
               ? { range: rangeCacheKey(range, now) }
               : { preset, today: calendarDateKey(calendarDateIn(now, privateTimeZone)) },
-            load: () => this.loadReporting({ scope: d, range: resolved })
+            load: () =>
+              hidden
+                ? this.loadPrivateReporting({ scope: d, range: resolved })
+                : this.loadReporting({ scope: d, range: resolved })
           })
         : { tools: [], capped: false }
     ]);
@@ -93,6 +103,22 @@ class AgentTrackingCoverageServiceImpl {
             total: coverage.gapPairs.length,
             truncated: coverage.gapPairs.length > maxCoverageGaps
           }
+    };
+  }
+
+  private async loadPrivateReporting(d: { scope: ReadScope; range: ResolvedRange }) {
+    let [members] = await runUsageQueries(d.scope, [
+      coverageFamilyMembersQuery(d.range, trackableServiceFamilies)
+    ]);
+
+    return {
+      tools: buildPrivateToolReporting(
+        (members?.rows ?? []).map(row => ({
+          family: row['client.family'],
+          members: countOf(row[memberCountColumn])
+        }))
+      ),
+      capped: anyTruncated(members ? [members] : [])
     };
   }
 

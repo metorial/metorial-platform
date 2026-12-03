@@ -198,7 +198,10 @@ describe('api-core dashboard: agent tracking coverage', () => {
     });
     expect(hidden.tools.find((tool: any) => tool.key == 'cursor')).toMatchObject({
       members: null,
+      sending_members: null,
+      covered_members: null,
       gaps: null,
+      reporting_without_detection: null,
       last_reported_on: null
     });
 
@@ -239,6 +242,7 @@ describe('api-core dashboard: agent tracking coverage', () => {
         let coverage = await readCoverage(coveredOrg);
         expect(coverage.tools.find((tool: any) => tool.key == 'claude-code')).toMatchObject({
           members: 1,
+          sending_members: 1,
           covered_members: 1,
           gaps: 0,
           reporting_without_detection: 0

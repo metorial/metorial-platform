@@ -18,6 +18,7 @@ export type ToolReporting = {
   toolKey: string;
   consumerIds: string[];
   unmatchedUserIds: string[];
+  sendingMembers: number;
   lastReportedOn: string | null;
 };
 
@@ -44,17 +45,41 @@ export let buildToolReporting = (d: {
       let toolKey = agentIdOfClientFamily(serviceFamily);
       if (!toolKey || (!userIds.length && !lastDays.has(toolKey))) return [];
 
+      let consumerIds = unique(userIds.flatMap(id => d.consumerIds.get(id) ?? []));
+      let unmatchedUserIds = unique(userIds.filter(id => !d.consumerIds.has(id)));
+
       return [
         {
           toolKey,
-          consumerIds: unique(userIds.flatMap(id => d.consumerIds.get(id) ?? [])),
-          unmatchedUserIds: unique(userIds.filter(id => !d.consumerIds.has(id))),
+          consumerIds,
+          unmatchedUserIds,
+          sendingMembers: consumerIds.length + unmatchedUserIds.length,
           lastReportedOn: lastDays.get(toolKey) ?? null
         }
       ];
     })
     .sort((a, b) => a.toolKey.localeCompare(b.toolKey));
 };
+
+// While individuals are hidden the service only gives a distinct member count per family.
+export let buildPrivateToolReporting = (rows: { family: unknown; members: unknown }[]) =>
+  rows
+    .flatMap((row): ToolReporting[] => {
+      let toolKey = isString(row.family) ? agentIdOfClientFamily(row.family) : null;
+      let members = typeof row.members == 'number' ? row.members : 0;
+      if (!toolKey || !members) return [];
+
+      return [
+        {
+          toolKey,
+          consumerIds: [],
+          unmatchedUserIds: [],
+          sendingMembers: members,
+          lastReportedOn: null
+        }
+      ];
+    })
+    .sort((a, b) => a.toolKey.localeCompare(b.toolKey));
 
 // Below the minimum group size a count could point at one person, so the whole group is withheld.
 let isWithheld = (counts: Record<string, number | null>, privacy: CoveragePrivacy) =>
@@ -87,24 +112,28 @@ export let buildCoverage = (d: {
     !!reporting.get(pair.toolKey)?.consumers.has(pair.consumerId);
 
   let toolKeys = [...new Set([...detected.keys(), ...reporting.keys()])];
+  let hidden = d.privacy.hideIndividuals;
 
   let tools: AgentTrackingCoverageTool[] = toolKeys
     .map(toolKey => {
       let clientFamily = clientFamilyOfAgent(toolKey);
       let members = detected.get(toolKey) ?? new Set<string>();
       let tool = reporting.get(toolKey);
-      let covered = clientFamily
-        ? [...members].filter(consumerId => isCovered({ consumerId, toolKey })).length
-        : null;
+      let covered =
+        clientFamily && !hidden
+          ? [...members].filter(consumerId => isCovered({ consumerId, toolKey })).length
+          : null;
 
       let counts = {
         members: members.size,
+        sendingMembers: clientFamily ? (tool?.sendingMembers ?? 0) : null,
         coveredMembers: covered,
         gaps: covered === null ? null : members.size - covered,
-        reportingWithoutDetection: clientFamily
-          ? (tool?.consumerIds.filter(id => !members.has(id)).length ?? 0) +
-            (tool?.unmatchedUserIds.length ?? 0)
-          : null
+        reportingWithoutDetection:
+          clientFamily && !hidden
+            ? (tool?.consumerIds.filter(id => !members.has(id)).length ?? 0) +
+              (tool?.unmatchedUserIds.length ?? 0)
+            : null
       };
       let withheld = isWithheld(counts, d.privacy);
 
@@ -125,7 +154,7 @@ export let buildCoverage = (d: {
 
   let trackedPairs = d.pairs.filter(pair => clientFamilyOfAgent(pair.toolKey));
   let gapPairs = trackedPairs
-    .filter(pair => !isCovered(pair))
+    .filter(pair => !hidden && !isCovered(pair))
     .sort(
       (a, b) =>
         b.lastSeenAt.getTime() - a.lastSeenAt.getTime() ||
@@ -151,7 +180,7 @@ export let buildCoverage = (d: {
 
   return {
     tools,
-    summary: isWithheld(summary, d.privacy) ? nulled(summary) : summary,
+    summary: hidden ? nulled(summary) : summary,
     gapPairs
   };
 };

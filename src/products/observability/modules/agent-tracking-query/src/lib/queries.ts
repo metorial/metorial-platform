@@ -556,6 +556,16 @@ export let coverageMembersQuery = (range: ResolvedRange, serviceFamily: string) 
   labels: false
 });
 
+export let coverageFamilyMembersQuery = (range: ResolvedRange, serviceFamilies: string[]) => ({
+  ...usageQuery(range, {
+    and: [withUsage, { field: 'client.family', op: 'in', value: serviceFamilies }]
+  }),
+  dimensions: ['client.family'],
+  measures: [{ fn: 'countDistinct', field: 'user', as: memberCountColumn }],
+  limit: engineMaxLimit,
+  labels: false
+});
+
 export let coverageLastDaysQuery = (range: ResolvedRange, serviceFamilies: string[]) => ({
   ...usageQuery(range, {
     and: [withUsage, { field: 'client.family', op: 'in', value: serviceFamilies }]

@@ -1,4 +1,9 @@
-import { isServiceError, notFoundError, ServiceError } from '@lowerdeck/error';
+import {
+  badRequestError,
+  isServiceError,
+  notFoundError,
+  ServiceError
+} from '@lowerdeck/error';
 import * as clientFamilies from '@metorial/module-agent-tracking-sync/src/definitions/clientFamilies';
 import type { Instance } from '@metorial/db';
 import { vi } from 'vitest';
@@ -10,6 +15,29 @@ export let rpc = {
   handlers: {} as Record<string, Handler>
 };
 
+let personalFields = ['user', 'device', 'session', 'branch', 'pull_request'];
+
+let fieldsOf = (value: unknown): string[] => {
+  if (!value || typeof value != 'object') return [];
+  if (Array.isArray(value)) return value.flatMap(fieldsOf);
+
+  let record = value as Record<string, unknown>;
+  return [
+    ...(typeof record.field == 'string' ? [record.field] : []),
+    ...fieldsOf(record.and),
+    ...fieldsOf(record.or)
+  ];
+};
+
+// Like the real query engine: while individuals are hidden, a personal field may only be counted.
+let personalFieldOf = (query: any) =>
+  [
+    ...(query?.dimensions ?? []).map((dimension: unknown) =>
+      typeof dimension == 'string' ? dimension : (dimension as { field?: string })?.field
+    ),
+    ...fieldsOf(query?.where)
+  ].find(field => personalFields.includes(field));
+
 // Same trap as the real RPC client: every property, `then` included, is a callable path.
 let rpcProxy = (path: string[]): any =>
   new Proxy(() => {}, {
@@ -17,6 +45,19 @@ let rpcProxy = (path: string[]): any =>
     apply: (_, __, [input, opts]) => {
       let name = path.join(':');
       rpc.calls.push({ path: name, input, opts });
+
+      let personal =
+        privacy.hideIndividuals && name == 'query:run' && personalFieldOf(input?.query);
+      if (personal) {
+        return Promise.reject(
+          new ServiceError(
+            badRequestError({
+              code: 'invalid_query',
+              message: `"${personal}" describes individuals, and this organization hides individual data.`
+            })
+          )
+        );
+      }
 
       let handler = rpc.handlers[name];
       if (!handler) return new Promise(() => {});

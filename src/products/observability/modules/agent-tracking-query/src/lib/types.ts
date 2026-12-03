@@ -510,6 +510,7 @@ export type AgentTrackingCoverageTool = {
   name: string;
   clientFamily: string | null;
   members: number | null;
+  sendingMembers: number | null;
   coveredMembers: number | null;
   gaps: number | null;
   reportingWithoutDetection: number | null;

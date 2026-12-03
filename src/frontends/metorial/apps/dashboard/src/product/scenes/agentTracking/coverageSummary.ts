@@ -9,18 +9,24 @@ type Counts = {
 export type CoverageView =
   | { kind: 'detection_off' }
   | { kind: 'no_detections' }
-  | { kind: 'withheld' }
+  | { kind: 'hidden' }
   | { kind: 'members'; installed: number; sending: number; notSending: number };
 
 export let coverageView = (coverage: {
   detectionEnabled: boolean;
+  individualsHidden: boolean;
   summary: Counts;
 }): CoverageView => {
   let { trackedMembers, coveredMembers, membersWithGaps } = coverage.summary;
 
   if (!coverage.detectionEnabled) return { kind: 'detection_off' };
-  if (trackedMembers === null || coveredMembers === null || membersWithGaps === null) {
-    return { kind: 'withheld' };
+  if (
+    coverage.individualsHidden ||
+    trackedMembers === null ||
+    coveredMembers === null ||
+    membersWithGaps === null
+  ) {
+    return { kind: 'hidden' };
   }
   if (!trackedMembers) return { kind: 'no_detections' };
 
@@ -36,9 +42,6 @@ export let coverageEmptyText = (kind: 'detection_off' | 'no_detections') =>
   kind == 'detection_off'
     ? 'AI tool detection is off.'
     : 'No device runs Metorial Desktop with an AI tool yet.';
-
-export let withheldText = (minGroupUsers: number | null) =>
-  `Counts under ${minGroupUsers ?? 'the minimum'} members are hidden.`;
 
 export let gapsTitle = (total: number) =>
   `Not Sending Usage · ${total.toLocaleString('en-US')}`;

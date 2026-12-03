@@ -18,6 +18,7 @@ export type DashboardInstanceAgentTrackingUsageCoverageGetOutput = {
     name: string;
     clientFamily: string | null;
     members: number | null;
+    sendingMembers: number | null;
     coveredMembers: number | null;
     gaps: number | null;
     reportingWithoutDetection: number | null;
@@ -66,6 +67,7 @@ export let mapDashboardInstanceAgentTrackingUsageCoverageGetOutput =
             1,
             [
               'client_family',
+              'sending_members',
               'covered_members',
               'reporting_without_detection',
               'last_reported_on'

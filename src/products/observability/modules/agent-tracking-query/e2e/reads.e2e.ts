@@ -12,6 +12,7 @@ import {
   ingestFirstUsage,
   sendDesktopContext,
   serviceSessions,
+  setGroupMembership,
   trackedTeam,
   type ClaudeCodeRequest
 } from '@metorial/agent-tracking-e2e';
@@ -546,7 +547,12 @@ describe('module-agent-tracking-query reads of ingested usage', () => {
 
   it('keeps usage of members in no team as No Team, and finds nothing for a team of another organization', async () => {
     let otherFixture = await loadOrganizationFixture(otherOrg.ids);
-    let { consumerGroup } = await createConsumerGroup(otherFixture, { members: 0 });
+    let { consumerGroup, members } = await createConsumerGroup(otherFixture, { members: 1 });
+    await setGroupMembership(otherFixture, {
+      consumerGroup,
+      consumerProfile: members[0]!.consumerProfile,
+      member: true
+    });
     let otherTeam = await eventually(() => trackedTeam(otherOrg.ids, consumerGroup.id), {
       timeoutMs: 90_000,
       intervalMs: 1_000

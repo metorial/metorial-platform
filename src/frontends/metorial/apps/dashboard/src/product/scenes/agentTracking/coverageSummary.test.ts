@@ -5,8 +5,7 @@ import {
   coverageView,
   formatReportedDay,
   gapsShownText,
-  gapsTitle,
-  withheldText
+  gapsTitle
 } from './coverageSummary';
 
 let summary = (trackedMembers: number | null, coveredMembers: number | null) => ({
@@ -18,13 +17,25 @@ let summary = (trackedMembers: number | null, coveredMembers: number | null) => 
 
 describe('coverage summary', () => {
   it('splits members with an installed tool into sending and not sending', () => {
-    expect(coverageView({ detectionEnabled: true, summary: summary(20, 16) })).toEqual({
+    expect(
+      coverageView({
+        detectionEnabled: true,
+        individualsHidden: false,
+        summary: summary(20, 16)
+      })
+    ).toEqual({
       kind: 'members',
       installed: 20,
       sending: 16,
       notSending: 4
     });
-    expect(coverageView({ detectionEnabled: true, summary: summary(20, 20) })).toEqual({
+    expect(
+      coverageView({
+        detectionEnabled: true,
+        individualsHidden: false,
+        summary: summary(20, 20)
+      })
+    ).toEqual({
       kind: 'members',
       installed: 20,
       sending: 20,
@@ -33,10 +44,22 @@ describe('coverage summary', () => {
   });
 
   it('has nothing to compare while no tool is found or detection is off', () => {
-    expect(coverageView({ detectionEnabled: true, summary: summary(0, 0) })).toEqual({
+    expect(
+      coverageView({
+        detectionEnabled: true,
+        individualsHidden: false,
+        summary: summary(0, 0)
+      })
+    ).toEqual({
       kind: 'no_detections'
     });
-    expect(coverageView({ detectionEnabled: false, summary: summary(0, 0) })).toEqual({
+    expect(
+      coverageView({
+        detectionEnabled: false,
+        individualsHidden: false,
+        summary: summary(0, 0)
+      })
+    ).toEqual({
       kind: 'detection_off'
     });
     expect(coverageEmptyText('no_detections')).toBe(
@@ -45,12 +68,28 @@ describe('coverage summary', () => {
     expect(coverageEmptyText('detection_off')).toBe('AI tool detection is off.');
   });
 
-  it('shows no numbers when privacy withholds them', () => {
-    expect(coverageView({ detectionEnabled: true, summary: summary(null, null) })).toEqual({
-      kind: 'withheld'
-    });
-    expect(withheldText(5)).toBe('Counts under 5 members are hidden.');
-    expect(withheldText(null)).toBe('Counts under the minimum members are hidden.');
+  it('compares no members while individuals are hidden', () => {
+    expect(
+      coverageView({
+        detectionEnabled: true,
+        individualsHidden: true,
+        summary: summary(null, null)
+      })
+    ).toEqual({ kind: 'hidden' });
+    expect(
+      coverageView({
+        detectionEnabled: true,
+        individualsHidden: true,
+        summary: summary(20, 16)
+      })
+    ).toEqual({ kind: 'hidden' });
+    expect(
+      coverageView({
+        detectionEnabled: false,
+        individualsHidden: true,
+        summary: summary(null, null)
+      })
+    ).toEqual({ kind: 'detection_off' });
   });
 
   it('counts the list in its title and says when it is cut', () => {

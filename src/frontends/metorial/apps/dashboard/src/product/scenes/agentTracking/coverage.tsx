@@ -18,8 +18,7 @@ import {
   coverageView,
   formatReportedDay,
   gapsShownText,
-  gapsTitle,
-  withheldText
+  gapsTitle
 } from './coverageSummary';
 import { agentTrackingErrorFor, PrivacySettingsButton } from './errorState';
 import { WithInfo } from './info';
@@ -52,6 +51,9 @@ let ToolTrack = styled(SplitTrack)`
   width: 72px;
   height: 6px;
 `;
+
+let hiddenSendingInfo =
+  'Members with usage from the tool in this range, whether or not it was found on their devices.';
 
 let hidden = <Muted>Hidden</Muted>;
 
@@ -238,6 +240,37 @@ let ByTool = ({ coverage }: { coverage: Coverage }) => (
   </Box>
 );
 
+let HiddenByTool = ({ coverage }: { coverage: Coverage }) => (
+  <Box title="By Tool">
+    <Table
+      headers={[
+        'Tool',
+        <WithInfo key="installed" info={installedInfo}>
+          Installed
+        </WithInfo>,
+        <WithInfo key="sending" info={hiddenSendingInfo}>
+          Sending Usage
+        </WithInfo>
+      ]}
+      data={coverage.tools.map(tool => ({
+        data: [
+          <Text key="name" as="span" size="2" weight="medium">
+            {tool.name}
+          </Text>,
+          tool.members === null ? hidden : formatNumber(tool.members),
+          !tool.clientFamily ? (
+            <Muted key="sending">Not Tracked</Muted>
+          ) : tool.sendingMembers === null ? (
+            hidden
+          ) : (
+            formatNumber(tool.sendingMembers)
+          )
+        ]
+      }))}
+    />
+  </Box>
+);
+
 let CoverageReport = ({ coverage }: { coverage: Coverage }) => {
   let now = useNow();
   let view = coverageView(coverage);
@@ -250,9 +283,9 @@ let CoverageReport = ({ coverage }: { coverage: Coverage }) => {
         </Callout>
       ) : null}
 
-      {view.kind == 'withheld' ? (
+      {view.kind == 'hidden' ? (
         <Callout color="gray" action={<PrivacySettingsButton />}>
-          {withheldText(coverage.minGroupUsers)}
+          Names are hidden by the privacy settings.
         </Callout>
       ) : null}
 
@@ -265,17 +298,17 @@ let CoverageReport = ({ coverage }: { coverage: Coverage }) => {
         />
       ) : null}
 
-      {view.kind == 'members' && view.notSending > 0 ? (
-        coverage.gaps ? (
-          <NotSendingList gaps={coverage.gaps} now={now} />
-        ) : (
-          <Callout color="gray" action={<PrivacySettingsButton />}>
-            Names are hidden by the privacy settings.
-          </Callout>
-        )
+      {view.kind == 'members' && view.notSending > 0 && coverage.gaps ? (
+        <NotSendingList gaps={coverage.gaps} now={now} />
       ) : null}
 
-      {coverage.tools.length ? <ByTool coverage={coverage} /> : null}
+      {coverage.tools.length ? (
+        view.kind == 'hidden' ? (
+          <HiddenByTool coverage={coverage} />
+        ) : (
+          <ByTool coverage={coverage} />
+        )
+      ) : null}
     </Flex>
   );
 };

@@ -97,18 +97,39 @@ describe('module-agent-tracking-query coverage', () => {
     expect(coverage.summary.reportingWithoutDetection).toBe(0);
   }, 240_000);
 
-  it('drops the per-member list and short ranges while individuals are hidden, and brings them back', async () => {
+  it('gives only withheld or large counts and refuses short ranges while individuals are hidden', async () => {
     await enableDetection(privacyOrg);
     let scope = await readScope(privacyOrg);
 
+    await ingestFirstUsage(privacyOrg, [
+      claudeRequest({
+        email: uniqueEmail('coverage'),
+        at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
+      })
+    ]);
+
     await setHideIndividuals(privacyOrg, true);
-    let hidden = await agentTrackingCoverageService.getCoverage({ ...scope, range: {} });
+    let hidden = await eventually(
+      async () => {
+        let coverage = await agentTrackingCoverageService.getCoverage({ ...scope, range: {} });
+        expect(coverage.tools.find(tool => tool.toolKey == 'claude-code')).toMatchObject({
+          members: null,
+          sendingMembers: null,
+          coveredMembers: null,
+          gaps: null,
+          reportingWithoutDetection: null,
+          lastReportedOn: null
+        });
+        return coverage;
+      },
+      { timeoutMs: 150_000, intervalMs: 5_000 }
+    );
     expect(hidden).toMatchObject({ individualsHidden: true, minGroupUsers: 5, gaps: null });
     expect(hidden.summary).toEqual({
-      trackedMembers: 0,
-      coveredMembers: 0,
-      membersWithGaps: 0,
-      reportingWithoutDetection: 0
+      trackedMembers: null,
+      coveredMembers: null,
+      membersWithGaps: null,
+      reportingWithoutDetection: null
     });
     expect(hidden.range.timeZone).toBe('UTC');
     for (let range of [
@@ -128,5 +149,5 @@ describe('module-agent-tracking-query coverage', () => {
       minGroupUsers: null,
       gaps: { items: [], total: 0, truncated: false }
     });
-  });
+  }, 240_000);
 });
