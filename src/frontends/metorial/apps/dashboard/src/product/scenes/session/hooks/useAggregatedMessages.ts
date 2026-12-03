@@ -34,8 +34,15 @@ export let useAggregatedMessages = (
           ? String(payload.id)
           : undefined;
 
-      if (typeof payload.method === 'string') {
-        current.method = payload.method;
+      let method =
+        typeof payload.method === 'string'
+          ? payload.method
+          : message.toolCall
+            ? 'tools/call'
+            : undefined;
+
+      if (method) {
+        current.method = method;
         current.request = message;
       } else {
         current.response = message;

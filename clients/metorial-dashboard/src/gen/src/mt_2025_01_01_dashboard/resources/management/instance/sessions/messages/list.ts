@@ -124,6 +124,7 @@ export type ManagementInstanceSessionsMessagesListOutput = {
       input: Record<string, any> | null;
       output: Record<string, any> | null;
       createdAt: Date;
+      intent: { operation: string | null; rationale: string | null } | null;
     } | null;
     senderParticipant: {
       object: 'session.participant';

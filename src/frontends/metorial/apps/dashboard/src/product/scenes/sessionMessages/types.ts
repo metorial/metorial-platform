@@ -5,7 +5,12 @@ export type OverviewSection = {
   id: string;
   label?: string;
   content: ReactNode;
+  variant?: 'muted';
 };
+
+export type RecordedToolCall = NonNullable<
+  DashboardInstanceSessionsMessagesGetOutput['toolCall']
+>;
 
 export type EntityDetail = {
   label: string;

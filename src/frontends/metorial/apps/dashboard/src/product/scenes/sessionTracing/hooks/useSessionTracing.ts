@@ -2,6 +2,7 @@ import { DashboardInstanceSessionsGetOutput } from '@metorial/dashboard-sdk';
 import {
   useAccumulatedSessionConnections,
   useCurrentInstance,
+  useSessionConnection,
   useSessionErrors
 } from '@metorial/state';
 import { theme } from '@metorial/ui';
@@ -89,6 +90,14 @@ export let useSessionTracing = (
     { limit: 50, order: 'desc' },
     { pollIntervalMs: fastPollPending ? 1_000 : undefined }
   );
+  let initialConnection = useSessionConnection(
+    instanceId,
+    !initialExplorerTab &&
+      !connections.isLoading &&
+      !connections.items.some(connection => connection.id === initialConnectionId)
+      ? initialConnectionId
+      : null
+  );
   let errorScopedConnectionIds = connections.items
     .slice(0, 100)
     .map(connection => connection.id);
@@ -106,7 +115,7 @@ export let useSessionTracing = (
     setExplorerModeByTabId({});
     setAssistantConversationIdByTabId({});
     setExplorerConnectionByTabId({});
-  }, [session.id]);
+  }, [session.id, initialConnectionId]);
 
   useEffect(() => {
     let listElement = listBodyRef.current;
@@ -156,14 +165,19 @@ export let useSessionTracing = (
     return ids;
   }, [errors.data?.items]);
 
-  let connectionItems = useMemo<TracingConnectionItem[]>(
-    () =>
-      connections.items.map(connection => ({
-        ...connection,
-        hasErrors: connection.hasErrors || errorConnectionIds.has(connection.id)
-      })),
-    [connections.items, errorConnectionIds]
-  );
+  let connectionItems = useMemo<TracingConnectionItem[]>(() => {
+    let items = connections.items.map(connection => ({
+      ...connection,
+      hasErrors: connection.hasErrors || errorConnectionIds.has(connection.id)
+    }));
+
+    let requested = initialConnection.data;
+    if (requested?.sessionId === session.id && !items.some(item => item.id === requested.id)) {
+      return [...items, requested];
+    }
+
+    return items;
+  }, [connections.items, errorConnectionIds, initialConnection.data, session.id]);
 
   let scrollConnectionIntoView = useCallback((connectionId: string) => {
     let listElement = listBodyRef.current;
@@ -215,13 +229,16 @@ export let useSessionTracing = (
     }
 
     if (initialConnectionId) {
-      let requestedConnection = connectionItems.find(connection => connection.id === initialConnectionId);
+      let requestedConnection = connectionItems.find(
+        connection => connection.id === initialConnectionId
+      );
       if (requestedConnection) {
         setOpenTabIds([requestedConnection.id]);
         setActiveTabId(requestedConnection.id);
         setDidInitializeTabs(true);
         return;
       }
+      if (connections.isLoading || initialConnection.isLoading) return;
     }
 
     let firstConnection = connectionItems[0];
@@ -232,7 +249,9 @@ export let useSessionTracing = (
     setDidInitializeTabs(true);
   }, [
     connectionItems,
+    connections.isLoading,
     didInitializeTabs,
+    initialConnection.isLoading,
     initialConnectionId,
     initialExplorerMode,
     initialExplorerTab
@@ -358,17 +377,20 @@ export let useSessionTracing = (
     setActiveTabId(CONNECT_TAB_ID);
   }, []);
 
-  let openExplorerTab = useCallback((mode: ExplorerTabMode = 'manual') => {
-    let nextId = `${EXPLORER_TAB_PREFIX}${explorerTabCounter}__`;
-    setExplorerTabCounter(c => c + 1);
-    setExplorerModeByTabId(current => ({ ...current, [nextId]: mode }));
-    setOpenTabIds(current => [...current, nextId]);
-    setPendingExplorerTabs(current => [
-      ...current,
-      { tabId: nextId, createdAt: Date.now(), mode }
-    ]);
-    setActiveTabId(nextId);
-  }, [explorerTabCounter]);
+  let openExplorerTab = useCallback(
+    (mode: ExplorerTabMode = 'manual') => {
+      let nextId = `${EXPLORER_TAB_PREFIX}${explorerTabCounter}__`;
+      setExplorerTabCounter(c => c + 1);
+      setExplorerModeByTabId(current => ({ ...current, [nextId]: mode }));
+      setOpenTabIds(current => [...current, nextId]);
+      setPendingExplorerTabs(current => [
+        ...current,
+        { tabId: nextId, createdAt: Date.now(), mode }
+      ]);
+      setActiveTabId(nextId);
+    },
+    [explorerTabCounter]
+  );
 
   let selectOrCreateExplorerMode = useCallback(
     (mode: ExplorerTabMode) => {
@@ -482,8 +504,7 @@ export let useSessionTracing = (
             let baseLabel = mode === 'assistant' ? 'Explorer Assistant' : 'Metorial Explorer';
             return {
               id,
-              label:
-                explorerCountByMode[mode] > 1 && n ? `${baseLabel} ${n}` : baseLabel,
+              label: explorerCountByMode[mode] > 1 && n ? `${baseLabel} ${n}` : baseLabel,
               accentColor: mode === 'assistant' ? theme.colors.blue700 : theme.colors.purple700
             };
           }
@@ -517,15 +538,12 @@ export let useSessionTracing = (
       ? (connectionsById.get(activeTabId) ?? null)
       : null;
 
-  let setAssistantConversationId = useCallback(
-    (tabId: string, conversationId: string) => {
-      setAssistantConversationIdByTabId(current => ({
-        ...current,
-        [tabId]: conversationId
-      }));
-    },
-    []
-  );
+  let setAssistantConversationId = useCallback((tabId: string, conversationId: string) => {
+    setAssistantConversationIdByTabId(current => ({
+      ...current,
+      [tabId]: conversationId
+    }));
+  }, []);
 
   let openAssignedExplorer = useCallback(
     (connectionId: string) => {

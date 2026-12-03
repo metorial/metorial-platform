@@ -85,6 +85,7 @@ export type ManagementInstanceToolCallsCreateOutput = {
   input: Record<string, any> | null;
   output: Record<string, any> | null;
   createdAt: Date;
+  intent: { operation: string | null; rationale: string | null } | null;
 };
 
 export let mapManagementInstanceToolCallsCreateOutput =

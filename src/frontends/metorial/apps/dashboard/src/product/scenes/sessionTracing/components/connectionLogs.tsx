@@ -52,7 +52,8 @@ export let ConnectionLogs = ({
     timelineRowContext
   } = useConnectionTimeline({
     session,
-    connection
+    connection,
+    focusedItemId
   });
   let sortedTimelineItemData = useMemo(
     () => [...timelineItemData].sort((a, b) => a.time.getTime() - b.time.getTime()),

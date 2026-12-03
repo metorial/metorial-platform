@@ -9,7 +9,8 @@ import {
   useCurrentInstance,
   useDocumentVisible,
   useProviderInvocations,
-  useSessionConnection
+  useSessionConnection,
+  useSessionMessage
 } from '@metorial/state';
 import { useEffect, useMemo, useRef } from 'react';
 import { useAggregatedMessages } from '../../session/hooks/useAggregatedMessages';
@@ -25,10 +26,12 @@ let TIMELINE_PAGE_SIZE = 50;
 
 export let useConnectionTimeline = ({
   session,
-  connection: connectionProp
+  connection: connectionProp,
+  focusedItemId
 }: {
   session: DashboardInstanceSessionsGetOutput;
   connection: SessionConnection;
+  focusedItemId?: string | null;
 }) => {
   let instance = useCurrentInstance();
   let instanceId = instance.data?.id;
@@ -50,15 +53,27 @@ export let useConnectionTimeline = ({
   let events = useAccumulatedSessionEvents(instanceId, session.id, connectionQueryParams, {
     pausePolling
   });
-  let providerRuns = useAccumulatedProviderRuns(instanceId, session.id, connectionQueryParams, {
-    pausePolling
-  });
+  let providerRuns = useAccumulatedProviderRuns(
+    instanceId,
+    session.id,
+    connectionQueryParams,
+    {
+      pausePolling
+    }
+  );
+
+  let hasFocusedItem =
+    messages.items.some(message => message.id === focusedItemId) ||
+    events.items.some(
+      event => event.type === 'message_created' && event.message?.id === focusedItemId
+    );
+  let focusedMessage = useSessionMessage(
+    instanceId,
+    !hasFocusedItem && !messages.isLoading && !events.isLoading ? focusedItemId : null
+  );
 
   let providerRunItems = useMemo(() => providerRuns.items ?? [], [providerRuns.items]);
-  let providerRunIds = useMemo(
-    () => providerRunItems.map(run => run.id),
-    [providerRunItems]
-  );
+  let providerRunIds = useMemo(() => providerRunItems.map(run => run.id), [providerRunItems]);
 
   let providerInvocations = useProviderInvocations(
     instanceId && providerRunIds.length > 0 ? instanceId : undefined,
@@ -109,13 +124,22 @@ export let useConnectionTimeline = ({
       }
     }
 
+    let focused = focusedMessage.data;
+    if (
+      focused?.sessionId === session.id &&
+      focused.connectionId === connection.id &&
+      !messageMap.has(focused.id)
+    ) {
+      messageMap.set(focused.id, focused);
+    }
+
     return Array.from(messageMap.values()).sort((a, b) => {
       let aId = Number(a.transport?.mcp?.id ?? 0);
       let bId = Number(b.transport?.mcp?.id ?? 0);
       if (aId !== bId) return aId - bId;
       return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
     });
-  }, [events.items, messages.items]);
+  }, [connection.id, events.items, focusedMessage.data, messages.items, session.id]);
 
   let messageById = useMemo(
     () => new Map(allMessages.map(message => [message.id, message])),
@@ -233,8 +257,7 @@ export let useConnectionTimeline = ({
         if (!renderedProviderRunLogs.has(run.id)) {
           let evtForConn = (events.items ?? []).some(
             event =>
-              getEventConnectionId(event) === connection.id &&
-              event.providerRun?.id === run.id
+              getEventConnectionId(event) === connection.id && event.providerRun?.id === run.id
           );
           if (evtForConn) {
             items.push({
@@ -333,8 +356,7 @@ export let useConnectionTimeline = ({
     return (session.providers ?? []).filter(provider => sessionProviderIds.has(provider.id));
   }, [providerRunItems, session.providers]);
 
-  let hasMoreAfter =
-    messages.hasMoreAfter || events.hasMoreAfter || providerRuns.hasMoreAfter;
+  let hasMoreAfter = messages.hasMoreAfter || events.hasMoreAfter || providerRuns.hasMoreAfter;
   let isLoadingMore =
     messages.isLoadingMore || events.isLoadingMore || providerRuns.isLoadingMore;
 
@@ -353,6 +375,7 @@ export let useConnectionTimeline = ({
     isLoading:
       messages.isLoading ||
       events.isLoading ||
+      (!!focusedItemId && !hasFocusedItem && focusedMessage.isLoading) ||
       providerRuns.isLoading ||
       (providerRunIds.length > 0 && providerInvocations.isLoading),
     isLoadingMore,

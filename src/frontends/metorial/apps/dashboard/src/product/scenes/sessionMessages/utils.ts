@@ -141,6 +141,8 @@ export let getMessageMethod = (
   aggregatedMessages?: Map<string, AggregatedMessages>
 ) => {
   let transportMcp = message.transport?.mcp;
+  if (!transportMcp && message.toolCall) return 'tools/call';
+
   let payload = getMessagePayload(message);
   let messageKey = String(payload.id ?? transportMcp?.id ?? message.id);
   let agg = aggregatedMessages?.get(messageKey);
@@ -151,7 +153,9 @@ export let getMessageMethod = (
       ? message.input.method
       : typeof payload.method === 'string'
         ? payload.method
-        : undefined)
+        : message.toolCall
+          ? 'tools/call'
+          : undefined)
   );
 };
 
@@ -163,7 +167,7 @@ export let shouldRenderStandaloneMessage = (
   aggregatedMessages: Map<string, AggregatedMessages>
 ) => {
   let transportMcp = message.transport?.mcp;
-  if (!transportMcp) return false;
+  if (!transportMcp) return !!message.toolCall;
 
   let payload = getMessagePayload(message);
   let messageKey = String(payload.id ?? transportMcp.id);

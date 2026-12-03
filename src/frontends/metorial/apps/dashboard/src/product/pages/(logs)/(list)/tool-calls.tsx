@@ -1,8 +1,8 @@
 import { renderWithLoader } from '@metorial/data-hooks';
 import { useCurrentInstance } from '@metorial/state';
 import {
-  useLogsUsageFilters,
   UsageEventsCard,
+  useLogsUsageFilters,
   type LogsUsageFilterSpec
 } from '../../../scenes/instanceUsage';
 import { ToolCallsTable } from '../../../scenes/logsTable/toolCallsTable';

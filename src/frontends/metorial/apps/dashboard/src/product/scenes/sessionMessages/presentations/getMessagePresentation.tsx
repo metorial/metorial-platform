@@ -9,7 +9,11 @@ import {
   RiToolsLine
 } from '@remixicon/react';
 import { InlineCode, SummaryTitle } from '../styles';
-import type { DashboardInstanceSessionsMessagesGetOutput, MessagePresentation } from '../types';
+import type {
+  DashboardInstanceSessionsMessagesGetOutput,
+  MessagePresentation,
+  RecordedToolCall
+} from '../types';
 import {
   asRecord,
   getDisplayName,
@@ -30,12 +34,14 @@ export let getMessagePresentation = ({
   input,
   message,
   method,
-  output
+  output,
+  toolCall
 }: {
   input: Record<string, any> | null;
   message: DashboardInstanceSessionsMessagesGetOutput;
   method: string;
   output: Record<string, any> | null;
+  toolCall?: RecordedToolCall | null;
 }): MessagePresentation => {
   let transportMeta = getMessageTransportMeta(message);
   let params = getMethodParams(input);
@@ -137,7 +143,8 @@ export let getMessagePresentation = ({
   }
 
   if (method === 'tools/call') {
-    let toolName = params?.name ? String(params.name) : 'unknown tool';
+    let toolName = params?.name ? String(params.name) : (toolCall?.toolKey ?? 'unknown tool');
+    let callerName = getDisplayName(clientInfo ?? message.senderParticipant, 'Client');
 
     return {
       defaultViewMode: 'overview',
@@ -147,11 +154,16 @@ export let getMessagePresentation = ({
           <InlineCode>{toolName}</InlineCode>
         </>
       ),
-      overviewSections: getToolCallOverviewSections({ input, output }),
+      overviewSections: getToolCallOverviewSections({
+        input,
+        output,
+        intent: toolCall?.intent,
+        isMcp: message.transport?.type === 'mcp'
+      }),
       summaryIcon: <RiToolsLine />,
       summaryText: (
         <SummaryTitle>
-          <strong>{clientName}</strong>
+          <strong>{callerName}</strong>
           <span>called tool</span>
           <strong>{toolName}</strong>
         </SummaryTitle>

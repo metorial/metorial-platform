@@ -285,7 +285,7 @@ export let MessageCard = ({
             <Sections>
               {viewMode === 'overview'
                 ? combinedOverviewSections.map(section => (
-                    <Section key={section.id}>
+                    <Section key={section.id} data-variant={section.variant}>
                       {section.label ? <SectionHeader>{section.label}</SectionHeader> : null}
                       {section.content}
                     </Section>

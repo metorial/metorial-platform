@@ -14,7 +14,9 @@ import {
 } from '@metorial/data-list';
 import { Paths } from '@metorial/frontend-config';
 import { useToolCalls } from '@metorial/state';
+import { Text, theme } from '@metorial/ui';
 import { ID } from '@metorial/ui-product';
+import styled from 'styled-components';
 import { useInstanceContext, type InstanceContext } from '../../lib/dataList';
 import { useAgentTrackingIndividualsVisibility } from '../agentTracking/privacy';
 import type { AgentSession } from '../agentTracking/toolCallLinks';
@@ -29,7 +31,39 @@ type ToolCallFilters = Omit<
   'limit' | 'after' | 'before' | 'cursor'
 >;
 
-type ToolCallsListProps = { instanceId: string; filters?: ToolCallFilters; pending?: boolean };
+type ToolCallsListProps = {
+  instanceId: string;
+  filters?: ToolCallFilters;
+  pending?: boolean;
+  showIntent?: boolean;
+};
+
+let ToolWithIntent = styled.div`
+  min-width: 0;
+`;
+
+let ToolSubtitle = styled.span`
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  color: ${theme.colors.gray700};
+`;
+
+let ToolKey = styled.span`
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+`;
+
+let IntentPreview = styled.span`
+  flex: 1;
+  min-width: 0;
+  max-width: clamp(8rem, 22vw, 22rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+`;
 
 let toolCallsList = (name: string) =>
   createDataList<ToolCallsListProps>(name)
@@ -54,15 +88,42 @@ let toolCallsList = (name: string) =>
         : toolCalls;
     });
 
-let toolCallColumns = <Item extends ToolCall>(
-  d: { extra?: TableColumn<Item>[]; showAgent?: boolean } = {}
-): TableColumn<Item>[] => [
-  col.name<Item>({
+let toolColumn = <Item extends ToolCall>() => {
+  let nameColumn = col.name<Item>({
     id: 'tool',
     header: 'Tool',
     get: toolCall => toolCall.tool.name,
     description: toolCall => toolCall.tool.key
-  }),
+  });
+
+  return {
+    ...nameColumn,
+    render: (toolCall: Item, props: ToolCallsListProps, ctx: InstanceContext) => {
+      let intent = toolCall.intent?.operation ?? toolCall.intent?.rationale;
+      if (!props.showIntent || !intent) return nameColumn.render(toolCall, props, ctx);
+
+      return (
+        <ToolWithIntent>
+          <Text size="2" weight="strong">
+            {toolCall.tool.name || 'Unnamed'}
+          </Text>
+          <Text size="1" as="div">
+            <ToolSubtitle>
+              <ToolKey>{toolCall.tool.key}</ToolKey>
+              <span aria-hidden="true">·</span>
+              <IntentPreview>{intent}</IntentPreview>
+            </ToolSubtitle>
+          </Text>
+        </ToolWithIntent>
+      );
+    }
+  };
+};
+
+let toolCallColumns = <Item extends ToolCall>(
+  d: { extra?: TableColumn<Item>[]; showAgent?: boolean } = {}
+): TableColumn<Item>[] => [
+  toolColumn<Item>(),
   col.status<Item, (typeof toolCallStatus.values)[number]>(toolCallStatus),
   col.text<Item>({ id: 'source', header: 'Source', get: toolCall => toolCall.source }),
   col.custom<Item>({
@@ -140,13 +201,15 @@ export let ToolCallsTable = ({
   filters,
   layout,
   listVariant,
-  showAgentSessions = false
+  showAgentSessions = false,
+  showIntent = false
 }: {
   instanceId: string;
   filters?: ToolCallFilters;
   layout?: TableLayoutProps;
   listVariant?: DataListVariant;
   showAgentSessions?: boolean;
+  showIntent?: boolean;
 }) => {
   let List = showAgentSessions ? ToolCallsListForAgentTracking : ToolCallsList;
 
@@ -156,6 +219,7 @@ export let ToolCallsTable = ({
       instanceId={instanceId}
       filters={filters}
       listVariant={listVariant}
+      showIntent={showIntent}
       emptyState="No tool calls found."
     />
   );
