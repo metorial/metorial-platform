@@ -108,18 +108,23 @@ describe('module-agent-tracking-query coverage', () => {
       })
     ]);
 
+    let claudeCodeOf = (
+      coverage: Awaited<ReturnType<typeof agentTrackingCoverageService.getCoverage>>
+    ) => coverage.tools.find(tool => tool.toolKey == 'claude-code');
+
+    await eventually(
+      async () => {
+        let coverage = await agentTrackingCoverageService.getCoverage({ ...scope, range: {} });
+        expect(claudeCodeOf(coverage)?.reportingWithoutDetection).toBeGreaterThanOrEqual(1);
+      },
+      { timeoutMs: 150_000, intervalMs: 5_000 }
+    );
+
     await setHideIndividuals(privacyOrg, true);
     let hidden = await eventually(
       async () => {
         let coverage = await agentTrackingCoverageService.getCoverage({ ...scope, range: {} });
-        expect(coverage.tools.find(tool => tool.toolKey == 'claude-code')).toMatchObject({
-          members: null,
-          sendingMembers: null,
-          coveredMembers: null,
-          gaps: null,
-          reportingWithoutDetection: null,
-          lastReportedOn: null
-        });
+        expect(claudeCodeOf(coverage)).toBeUndefined();
         return coverage;
       },
       { timeoutMs: 150_000, intervalMs: 5_000 }
@@ -149,5 +154,5 @@ describe('module-agent-tracking-query coverage', () => {
       minGroupUsers: null,
       gaps: { items: [], total: 0, truncated: false }
     });
-  }, 240_000);
+  }, 360_000);
 });
