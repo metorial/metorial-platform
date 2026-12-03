@@ -28,21 +28,32 @@ class ProjectServiceImpl {
     };
 
     let project = await withTransaction(async db => {
-      let existing = await db.project.findUnique({ where: { ref: d.input.ref } });
-      if (existing) this.assertProjectChangeable(existing, d.organization);
+      let where = { ref: d.input.ref };
+      let existing = await db.project.findUnique({ where });
 
-      let project = await db.project.upsert({
-        where: { ref: d.input.ref },
-        create: {
-          oid: snowflake.nextId(),
-          id: d.input.ref,
-          ref: d.input.ref,
-          name: d.input.name,
-          ...retention,
-          organizationOid: d.organization.oid
-        },
-        update: { name: d.input.name, ...retention, archivedAt: null }
+      if (!existing) {
+        let [created] = await db.project.createManyAndReturn({
+          data: {
+            oid: snowflake.nextId(),
+            id: d.input.ref,
+            ref: d.input.ref,
+            name: d.input.name,
+            ...retention,
+            organizationOid: d.organization.oid
+          },
+          skipDuplicates: true
+        });
+        if (created) return created;
+
+        existing = await db.project.findUniqueOrThrow({ where });
+      }
+
+      this.assertProjectChangeable(existing, d.organization);
+      let [project] = await db.project.updateManyAndReturn({
+        where: { oid: existing.oid, erasingAt: null },
+        data: { name: d.input.name, ...retention, archivedAt: null }
       });
+      if (!project) throw scopeErasingError('project', existing.id);
 
       await db.instance.updateMany({
         where: { projectOid: project.oid },

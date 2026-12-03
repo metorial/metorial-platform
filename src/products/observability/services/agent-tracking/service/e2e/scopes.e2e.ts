@@ -179,6 +179,21 @@ describe('projects', () => {
     expect(again.name).toBe('Billing');
   });
 
+  it('handles concurrent first upserts of one project', async () => {
+    let organization = await createOrganization();
+    let ref = uniqueId('proj');
+    let projects = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        agentTracking().project.upsert({ organizationId: organization.id, ref })
+      )
+    );
+
+    expect(projects.map(project => project.id)).toEqual([ref, ref, ref, ref]);
+    expect(
+      await agentTracking().project.get({ organizationId: organization.id, projectId: ref })
+    ).toMatchObject({ id: ref, organizationId: organization.id, archivedAt: null });
+  });
+
   it('replicates retention to existing and new instances', async () => {
     let { organization, project, instance } = await createScope();
 
