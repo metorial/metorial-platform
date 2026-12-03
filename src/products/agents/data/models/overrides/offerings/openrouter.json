@@ -328,6 +328,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "minimax/minimax-m4": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "MiniMax M4 is a new 2.74T-parameter (66B active) flagship launched 2026-12-03, per MiniMax's own API docs and the OpenRouter listing (1M context, matching prices). The model index has no minimax-m4 entry, so defer until it is added.",
+    "by": "agent",
+    "at": "2026-12-03"
+  },
   "mistralai/voxtral-mini-tts-3-0": {
     "decision": "defer",
     "until": "2026-12-12",

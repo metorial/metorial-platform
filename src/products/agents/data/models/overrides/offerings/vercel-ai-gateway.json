@@ -524,6 +524,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "minimax/minimax-m4": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "Vercel AI Gateway serves MiniMax M4, a flagship released 2026-12-03 (1M context, $0.8/$3.1 pricing matches MiniMax and OpenRouter listings). The index only goes up to minimax/minimax-m3.1-flash; defer until minimax-m4 is indexed.",
+    "by": "agent",
+    "at": "2026-12-03"
+  },
   "mistral/voxtral-mini-transcribe-3": {
     "decision": "defer",
     "until": "2026-12-12",
