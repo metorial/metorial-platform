@@ -17,8 +17,7 @@ let publishedEntries = [
   'families',
   'models',
   'vendors',
-  'agents',
-  'logos'
+  'agents'
 ];
 
 // Workers static assets reject files over 25 MiB; the whole catalog is larger, so it ships gzipped.
