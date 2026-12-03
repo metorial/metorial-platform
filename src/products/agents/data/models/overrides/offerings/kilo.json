@@ -440,6 +440,20 @@
     "by": "agent",
     "at": "2026-11-21"
   },
+  "recursive/flint-v1.1": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "Recursive's Flint 1.1 (Hugging Face RecursiveSI/flint-v1.1, released 2026-12-02) is an updated checkpoint with new post-training; the index only has recursive/flint (1.0, 2026-10-21), so defer until the catalog adds Flint 1.1.",
+    "by": "agent",
+    "at": "2026-12-03"
+  },
+  "recursive/flint-v1.1:free": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "Free-tier serving of Recursive's Flint 1.1, the same updated 39.8B MoE checkpoint released 2026-12-02; the index only has recursive/flint (1.0), so defer until Flint 1.1 is cataloged.",
+    "by": "agent",
+    "at": "2026-12-03"
+  },
   "ricursiveai/ripple-65b-preview": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -495,6 +509,13 @@
     "reason": "Glyph Cluster is a stealth-preview reasoning model from a third-party provider that has chosen to remain anonymous, free during stealth (per Vercel's changelog); a real new model with no named lab and no index entry, so defer until it is revealed.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "subquadratic/subq-savant-1.4": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "SubQ Savant 1.4 is a real new 4M-context reasoning model from Subquadratic Inc. (Nov 2026, early access); the index has no subquadratic models, so there is nothing to link to.",
+    "by": "agent",
+    "at": "2026-12-02"
   },
   "tencent/hunyuan-a13b-instruct": {
     "decision": "defer",

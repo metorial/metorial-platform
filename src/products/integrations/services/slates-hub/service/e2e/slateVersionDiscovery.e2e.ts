@@ -4,6 +4,10 @@ import { slatesHubClient } from './client';
 import { fixtures } from './fixtures';
 import { db as testDb } from '@mtsrc/slates-hub-db/db';
 
+// Discoveries are listed by id, whose time component has millisecond resolution, so
+// records created within the same millisecond have no defined order.
+let waitForNextIdTimestamp = () => new Promise(resolve => setTimeout(resolve, 5));
+
 describe('slateVersionDiscovery:list E2E', () => {
   const f = fixtures(testDb);
 
@@ -11,6 +15,8 @@ describe('slateVersionDiscovery:list E2E', () => {
     const { discovery, slate } = await f.slateVersionDiscovery.withSlate({
       status: SlateVersionDiscoveryStatus.succeeded
     });
+
+    await waitForNextIdTimestamp();
 
     await f.slateVersionDiscovery.default({
       slateVersionOid: slate.currentVersion.oid,
@@ -46,6 +52,8 @@ describe('slateVersionDiscovery:list E2E', () => {
 
   it('returns the newest discovery first when ordered descending', async () => {
     const { slate } = await f.slateVersionDiscovery.withSlate();
+
+    await waitForNextIdTimestamp();
 
     const newest = await f.slateVersionDiscovery.default({
       slateVersionOid: slate.currentVersion.oid,

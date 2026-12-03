@@ -230,6 +230,7 @@ export type DashboardInstanceAgentTrackingSpendTimelineQuery = {
   timeZone?: string | undefined;
   clientFamily?: string | string[] | undefined;
   modelId?: string | string[] | undefined;
+  teamId?: string | string[] | undefined;
 };
 
 export let mapDashboardInstanceAgentTrackingSpendTimelineQuery =
@@ -238,5 +239,6 @@ export let mapDashboardInstanceAgentTrackingSpendTimelineQuery =
     ['to', 0, 4],
     'time_zone',
     'client_family',
-    'model_id'
+    'model_id',
+    'team_id'
   ]);

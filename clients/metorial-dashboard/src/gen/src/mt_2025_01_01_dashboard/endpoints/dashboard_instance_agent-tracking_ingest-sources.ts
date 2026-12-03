@@ -10,17 +10,19 @@ import {
   mapDashboardInstanceAgentTrackingIngestSourcesListOutput,
   mapDashboardInstanceAgentTrackingIngestSourcesListQuery,
   mapDashboardInstanceAgentTrackingIngestSourcesRevokeOutput,
+  mapDashboardInstanceAgentTrackingIngestSourcesRotateOutput,
   type DashboardInstanceAgentTrackingIngestSourcesCreateBody,
   type DashboardInstanceAgentTrackingIngestSourcesCreateOutput,
   type DashboardInstanceAgentTrackingIngestSourcesGetOutput,
   type DashboardInstanceAgentTrackingIngestSourcesListOutput,
   type DashboardInstanceAgentTrackingIngestSourcesListQuery,
-  type DashboardInstanceAgentTrackingIngestSourcesRevokeOutput
+  type DashboardInstanceAgentTrackingIngestSourcesRevokeOutput,
+  type DashboardInstanceAgentTrackingIngestSourcesRotateOutput
 } from '../resources';
 
 /**
  * @name Agent Tracking Ingestion Keys controller
- * @description Create, list and revoke the keys AI coding agents use to send their usage to agent tracking.
+ * @description An ingestion key is the secret an AI coding agent uses to send its usage to agent tracking. Each key belongs to an instance.
  *
  * @see https://metorial.com/api
  * @see https://metorial.com/docs
@@ -137,6 +139,35 @@ export class MetorialDashboardInstanceAgentTrackingIngestSourcesEndpoint {
 
     return this._get(request).transform(
       mapDashboardInstanceAgentTrackingIngestSourcesGetOutput
+    );
+  }
+
+  /**
+   * @name Rotate ingestion key
+   * @description Replaces the secret of an active ingestion key. The old secret stops working within seconds. The new secret is in the response once and cannot be read again.
+   *
+   * @param `instanceId` - string
+   * @param `ingestSourceId` - string
+   * @param `opts` - { headers?: Record<string, string> }
+   * @returns DashboardInstanceAgentTrackingIngestSourcesRotateOutput
+   * @see https://metorial.com/api
+   * @see https://metorial.com/docs
+   */
+  rotate(
+    instanceId: string,
+    ingestSourceId: string,
+    opts?: { headers?: Record<string, string> }
+  ): Promise<DashboardInstanceAgentTrackingIngestSourcesRotateOutput> {
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/ingest-sources/${encodeURIComponent(ingestSourceId)}/rotate`;
+
+    let request = {
+      path,
+
+      ...(opts?.headers ? { headers: opts.headers } : {})
+    } as any;
+
+    return this._post(request).transform(
+      mapDashboardInstanceAgentTrackingIngestSourcesRotateOutput
     );
   }
 

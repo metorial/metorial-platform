@@ -176,6 +176,14 @@ describe('bind', () => {
     }
   );
 
+  it('treats the pull request of usage as personal while an organization hides individuals', () => {
+    let hidden = { hideIndividuals: true, minGroupUsers: 5 };
+    let grouped = { dataset: 'usage', dimensions: ['pull_request'], measures: ['cost.usd'] };
+
+    expect(bindErrors(grouped, hidden).map(error => error.code)).toContain('personal_field');
+    expect(bindErrors(grouped)).toEqual([]);
+  });
+
   it('rejects rows mode on aggregate-only datasets', () => {
     expect(bindErrors({ dataset: 'usage', mode: 'rows' }).length).toBeGreaterThan(0);
   });
@@ -183,6 +191,7 @@ describe('bind', () => {
   it.each([
     ['usage', 'branch', 'branch'],
     ['usage', 'ticket', 'ticketRefs'],
+    ['usage', 'pull_request', 'pullRequestKeys'],
     ['sessions', 'branch', 'context.branch'],
     ['sessions', 'ticket', 'context.ticketRefs'],
     ['sessions', 'pull_request', 'summary.pullRequestRefs.key'],

@@ -5,7 +5,7 @@ export type DashboardInstanceAgentTrackingViewsGetOutput = {
   id: string;
   name: string;
   page: 'team';
-  kind: 'recent' | 'leaderboard' | 'by_model' | 'practices' | 'seats';
+  kind: 'recent' | 'by_team' | 'leaderboard' | 'by_model' | 'practices' | 'seats';
   params: {
     version: '1';
     range?:

@@ -28,6 +28,7 @@ import {
   consumerSessionController
 } from './consumer';
 import {
+  dashboardAgentTrackingCoverageController,
   dashboardAgentTrackingFilterValueController,
   dashboardAgentTrackingIngestSourceController,
   dashboardAgentTrackingMemberController,
@@ -759,6 +760,7 @@ export let dashboardController = Controller.create<any>(
     dashboardAgentTrackingProjectSettingsController,
     dashboardAgentTrackingSettingsController,
     dashboardAgentTrackingSetupStatusController,
+    dashboardAgentTrackingCoverageController,
     dashboardAgentTrackingViewController,
     dashboardAssistantController,
     dashboardWorkforceConfigurationController,

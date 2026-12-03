@@ -73,6 +73,12 @@ export let usageDataset: DatasetDef = {
       cardinality: 'high',
       searchable: true
     }),
+    pull_request: arrayField(
+      'pullRequestKeys',
+      'string',
+      'Pull requests the session opened or linked, as provider/owner/name#number.',
+      { sensitivity: 'personal', cardinality: 'high', searchable: true }
+    ),
     subagent: stored('subagentId', 'id', 'The subagent entity that made the usage.', {
       label: 'entity',
       entityKind: 'agent',

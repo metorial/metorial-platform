@@ -61,6 +61,12 @@ export type DashboardInstanceAgentTrackingMembersInsightsOutput = {
       seat: string | null;
       plan: string | null;
       listPriceMicros: number | null;
+      usageDays: number | null;
+      reportingDays: number | null;
+      recommendation: {
+        action: 'move_to_standard';
+        confidence: 'low' | 'medium' | 'high';
+      } | null;
     } | null;
     flags: (
       | 'model_share'
@@ -192,7 +198,7 @@ export let mapDashboardInstanceAgentTrackingMembersInsightsOutput =
                   ]
                 ]
               ],
-              ['seat', 0, [1, ['list_price_micros']]]
+              ['seat', 0, [1, ['list_price_micros', 'usage_days', 'reporting_days']]]
             ]
           ]
         ]

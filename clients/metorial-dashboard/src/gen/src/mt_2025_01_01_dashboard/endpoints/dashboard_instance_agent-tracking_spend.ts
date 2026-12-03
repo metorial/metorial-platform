@@ -1,7 +1,4 @@
-import {
-  BaseMetorialEndpoint,
-  MetorialEndpointManager
-} from '@metorial/util-endpoint';
+import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceAgentTrackingSpendBreakdownOutput,
@@ -20,7 +17,7 @@ import {
 
 /**
  * @name Agent Tracking Spend controller
- * @description What AI coding agents cost, over time and by member, model, repository, branch or ticket.
+ * @description What AI coding agents cost, over time and by member, model, repository, branch, ticket, team or pull request.
  *
  * @see https://metorial.com/api
  * @see https://metorial.com/docs
@@ -72,14 +69,12 @@ export class MetorialDashboardInstanceAgentTrackingSpendEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(
-      mapDashboardInstanceAgentTrackingSpendTimelineOutput
-    );
+    return this._get(request).transform(mapDashboardInstanceAgentTrackingSpendTimelineOutput);
   }
 
   /**
    * @name Get spend breakdown
-   * @description Returns the cost of the instance over a range by member, model, repository, branch or ticket: the top 10 with their share of the total, then everything else as one item. Results can be up to a minute old.
+   * @description Returns the cost of the instance over a range by member, model, repository, branch, ticket, team or pull request: the top 10 (50 teams) with their share of the total, then everything else as one item. Results can be up to a minute old.
    *
    * @param `instanceId` - string
    * @param `query` - DashboardInstanceAgentTrackingSpendBreakdownQuery
@@ -99,21 +94,17 @@ export class MetorialDashboardInstanceAgentTrackingSpendEndpoint {
       path,
 
       query: query
-        ? mapDashboardInstanceAgentTrackingSpendBreakdownQuery.transformTo(
-            query
-          )
+        ? mapDashboardInstanceAgentTrackingSpendBreakdownQuery.transformTo(query)
         : undefined,
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(
-      mapDashboardInstanceAgentTrackingSpendBreakdownOutput
-    );
+    return this._get(request).transform(mapDashboardInstanceAgentTrackingSpendBreakdownOutput);
   }
 
   /**
    * @name Get spend report
-   * @description Returns the cost of the instance over one calendar year: per month, by model, AI coding agent and member, how far the data reaches, and for the current year a projection to its end and through the next year. Results can be up to a minute old.
+   * @description Returns the cost of the instance over one calendar year: per month, by model, AI coding agent, member and team, how far the data reaches, and for the current year a projection to its end and through the next year. Results can be up to a minute old.
    *
    * @param `instanceId` - string
    * @param `query` - DashboardInstanceAgentTrackingSpendReportQuery
@@ -138,8 +129,6 @@ export class MetorialDashboardInstanceAgentTrackingSpendEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(
-      mapDashboardInstanceAgentTrackingSpendReportOutput
-    );
+    return this._get(request).transform(mapDashboardInstanceAgentTrackingSpendReportOutput);
   }
 }

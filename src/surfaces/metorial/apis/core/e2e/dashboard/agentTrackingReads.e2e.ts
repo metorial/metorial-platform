@@ -191,7 +191,7 @@ describe('api-core dashboard: agent tracking reads', () => {
     );
     expectError(
       await org.clients.rest.get(agentTrackingPath(org, '/spend/breakdown'), {
-        query: { group_by: 'team' }
+        query: { group_by: 'project' }
       }),
       400,
       'invalid_data'
@@ -209,6 +209,8 @@ describe('api-core dashboard: agent tracking reads', () => {
       ['/filter-values', { field: 'model', value: overLongName }],
       ['/spend/timeline', { client_family: overLong }],
       ['/spend/breakdown', { group_by: 'model', model_id: overLong }],
+      ['/spend/timeline', { team_id: overLong }],
+      ['/spend/breakdown', { group_by: 'team', team_id: overLong }],
       ['/sessions', { client_family: overLong }]
     ] as const) {
       expectError(
@@ -347,7 +349,7 @@ describe('api-core dashboard: agent tracking reads', () => {
         hidden_days: 0,
         starts_before_year: false
       },
-      breakdowns: { model: [], client: [], member: [] },
+      breakdowns: { model: [], client: [], member: [], team: [] },
       projection: {
         status: 'insufficient_data',
         baseline: null,
@@ -435,8 +437,72 @@ describe('api-core dashboard: agent tracking reads', () => {
       client: null,
       repository: null,
       provider: null,
+      team: null,
       requests: null
     });
+  });
+
+  it('accepts the team grouping, filter and field, offering only No Team for a fresh instance', async () => {
+    let breakdown = expectPresented(
+      expectOk(
+        await org.clients.rest.get(agentTrackingPath(org, '/spend/breakdown'), {
+          query: {
+            group_by: 'team',
+            range: 'month_to_date',
+            team_id: ['unknown', 'aten_e2emissing']
+          }
+        })
+      ),
+      'agent_tracking.spend_breakdown'
+    );
+    expect(breakdown).toMatchObject({ group_by: 'team', items: [] });
+
+    let timeline = expectOk(
+      await org.clients.rest.get(agentTrackingPath(org, '/spend/timeline'), {
+        query: { range: 'last_7_days', team_id: 'unknown' }
+      })
+    );
+    expect(timeline).toMatchObject({ counts: { sessions: 0, members: 0 } });
+
+    let values = expectPresented(
+      expectOk(
+        await org.clients.rest.get(agentTrackingPath(org, '/filter-values'), {
+          query: { field: 'team' }
+        })
+      ),
+      'agent_tracking.filter_values'
+    );
+    expect(values).toMatchObject({ field: 'team' });
+    expect(values.items).toEqual([
+      expect.objectContaining({ value: 'unknown', kind: 'unknown', team: null })
+    ]);
+
+    let described = expectOk(
+      await org.clients.rest.get(agentTrackingPath(org, '/filter-values'), {
+        query: { field: 'team', value: ['aten_e2emissing', 'pro_not_a_team'] }
+      })
+    );
+    expect(described.items).toEqual([]);
+  });
+
+  it('accepts the pull request grouping and refuses a misspelled one', async () => {
+    let breakdown = expectPresented(
+      expectOk(
+        await org.clients.rest.get(agentTrackingPath(org, '/spend/breakdown'), {
+          query: { group_by: 'pull_request', range: 'month_to_date' }
+        })
+      ),
+      'agent_tracking.spend_breakdown'
+    );
+    expect(breakdown).toMatchObject({ group_by: 'pull_request', items: [] });
+
+    expectError(
+      await org.clients.rest.get(agentTrackingPath(org, '/spend/breakdown'), {
+        query: { group_by: 'pull_requests' }
+      }),
+      400,
+      'invalid_data'
+    );
   });
 
   it('presents empty agent provider calls for each grouping and validates them', async () => {
@@ -956,6 +1022,7 @@ describe('api-core dashboard: agent tracking reads of ingested usage', () => {
         client: { family: 'claude_code', name: 'Claude Code' },
         repository: null,
         provider: null,
+        team: null,
         requests: 4
       }
     ]);

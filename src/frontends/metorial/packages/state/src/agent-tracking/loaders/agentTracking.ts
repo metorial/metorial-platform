@@ -1,4 +1,5 @@
 import {
+  DashboardInstanceAgentTrackingUsageCoverageGetQuery,
   DashboardInstanceAgentTrackingFilterValuesListQuery,
   DashboardInstanceAgentTrackingIngestSourcesCreateBody,
   DashboardInstanceAgentTrackingIngestSourcesListQuery,
@@ -54,6 +55,13 @@ export let useCreateAgentTrackingIngestSource =
     { disableToast: true }
   );
 
+export let useRotateAgentTrackingIngestSource =
+  agentTrackingIngestSourcesLoader.createExternalMutator(
+    (i: { instanceId: string; ingestSourceId: string }) =>
+      withAuth(sdk => sdk.agentTracking.ingestSources.rotate(i.instanceId, i.ingestSourceId)),
+    { disableToast: true }
+  );
+
 export let useRevokeAgentTrackingIngestSource =
   agentTrackingIngestSourcesLoader.createExternalMutator(
     (i: { instanceId: string; ingestSourceId: string }) =>
@@ -70,6 +78,19 @@ export let agentTrackingSetupStatusLoader = createLoader({
 
 export let useAgentTrackingSetupStatus = (instanceId: string | null | undefined) =>
   agentTrackingSetupStatusLoader.use(instanceId ? { instanceId } : null);
+
+export let agentTrackingCoverageLoader = createLoader({
+  name: 'agentTrackingCoverage',
+  parents: [],
+  fetch: (i: { instanceId: string } & DashboardInstanceAgentTrackingUsageCoverageGetQuery) =>
+    withAuth(sdk => sdk.agentTracking.usageCoverage.get(i.instanceId, i)),
+  mutators: {}
+});
+
+export let useAgentTrackingCoverage = (
+  instanceId: string | null | undefined,
+  query: DashboardInstanceAgentTrackingUsageCoverageGetQuery | null
+) => agentTrackingCoverageLoader.use(instanceId && query ? { instanceId, ...query } : null);
 
 export let agentTrackingSpendTimelineLoader = createLoader({
   name: 'agentTrackingSpendTimeline',
@@ -355,6 +376,7 @@ export let agentTrackingOrganizationSettingsLoader = createLoader({
     agentTrackingSpendReportLoader,
     agentTrackingSkillUsageLoader,
     agentTrackingMcpServerUsageLoader,
+    agentTrackingCoverageLoader,
     agentTrackingSessionsLoader,
     agentTrackingSessionLoader,
     agentTrackingSessionToolCallsLoader,

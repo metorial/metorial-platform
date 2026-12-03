@@ -1,7 +1,7 @@
 import { formatNumber, formatPercent } from '@metorial/chart';
 import type { DashboardInstanceAgentTrackingMembersInsightsOutput } from '@metorial/dashboard-sdk';
 import { formatCost } from '../costFormat';
-import { counted } from '../spendSummary';
+import { counted, teamOverlapNotice } from '../spendSummary';
 import {
   insightFlagDefinition,
   insightFlagDefinitions,
@@ -17,6 +17,10 @@ export type MemberInsights = DashboardInstanceAgentTrackingMembersInsightsOutput
 export type MemberInsight = MemberInsights['items'][number];
 
 type OutdatedModel = NonNullable<MemberInsight['practices']>['outdatedModels'][number];
+
+type MemberSeat = NonNullable<MemberInsight['seat']>;
+
+type SeatRecommendation = NonNullable<MemberSeat['recommendation']>;
 
 export let notReportedLabel = 'Not Reported';
 
@@ -50,6 +54,21 @@ export let describeMaxEffort = (practices: NonNullable<MemberInsight['practices'
   practices.highEffortShare === null
     ? null
     : `${formatNumber(practices.maxEffortRequests)} at max effort`;
+
+export let seatRecommendationLabels: Record<SeatRecommendation['action'], string> = {
+  move_to_standard: 'Move to Standard'
+};
+
+export let seatConfidenceLabels: Record<SeatRecommendation['confidence'], string> = {
+  high: 'High Confidence',
+  medium: 'Medium Confidence',
+  low: 'Low Confidence'
+};
+
+export let describeSeatEvidence = (seat: Pick<MemberSeat, 'usageDays' | 'reportingDays'>) =>
+  seat.usageDays === null || seat.reportingDays === null
+    ? null
+    : `Used on ${formatNumber(seat.usageDays)} of ${counted(seat.reportingDays, 'day')} since the first use in this range`;
 
 let unknownKindLabel = 'Unknown Kind';
 
@@ -130,6 +149,22 @@ export let describeInsightsSummary = (
   summaryParts(kind, summary)
     .filter(part => !!part)
     .join(' · ');
+
+export let describeTeamListSummary = (breakdown: {
+  total: { cost: { totalMicros: number | null; isEstimate: boolean } };
+  items: { kind: string }[];
+}) =>
+  [
+    costText(breakdown.total.cost, 'in the range'),
+    counted(breakdown.items.filter(item => item.kind == 'team').length, 'team')
+  ]
+    .filter(part => !!part)
+    .join(' · ');
+
+export let teamListNote = (items: { kind: string }[]) =>
+  items.some(item => item.kind == 'team')
+    ? teamOverlapNotice
+    : 'No usage in this range is attributed to a team. Teams come from the Access Groups of your portals; usage not attributed to one is under No Team.';
 
 export let describeModelListSummary = (breakdown: {
   total: { cost: { totalMicros: number | null; isEstimate: boolean } };

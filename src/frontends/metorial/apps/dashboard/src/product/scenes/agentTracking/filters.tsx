@@ -13,7 +13,7 @@ import {
 } from './range';
 import { providerLabel } from './providerCalls';
 import { repositoryLabel } from './sessionContext';
-import { modelLabel } from './spendSummary';
+import { modelLabel, noTeamLabel, teamLabel } from './spendSummary';
 
 type FilterValue = DashboardInstanceAgentTrackingFilterValuesListOutput['items'][number];
 
@@ -22,9 +22,9 @@ export let AgentTrackingFilterRangeContext = createContext<AgentTrackingRangePre
 );
 
 let filterValueOption =
-  (label: string) =>
+  (unknownLabel: string) =>
   (value: FilterValue): TableFilterEntityOption => {
-    if (value.kind == 'unknown') return { id: value.value, label: `Unknown ${label}` };
+    if (value.kind == 'unknown') return { id: value.value, label: unknownLabel };
 
     if (value.member) {
       return {
@@ -46,6 +46,8 @@ let filterValueOption =
 
     if (value.provider) return { id: value.value, label: providerLabel(value.provider) };
 
+    if (value.team) return { id: value.value, label: teamLabel(value.team) };
+
     return {
       id: value.value,
       label: value.model ? modelLabel(value.model) : value.value,
@@ -58,9 +60,11 @@ let filterValuesFilter =
     field: DashboardInstanceAgentTrackingFilterValuesListQuery['field'],
     {
       emptyText,
+      unknownLabel,
       ...d
     }: Pick<EntityDefinition, 'id' | 'label' | 'noun' | 'mode'> & {
       emptyText?: (rangeText: string) => string;
+      unknownLabel?: string;
     }
   ) =>
   (instanceId: string | undefined, rangeText = 'this range') =>
@@ -79,7 +83,7 @@ let filterValuesFilter =
             : null
         );
 
-        return useEntityList(values, filterValueOption(d.label));
+        return useEntityList(values, filterValueOption(unknownLabel ?? `Unknown ${d.label}`));
       }
     })();
 
@@ -133,5 +137,12 @@ export let agentTrackingFilters = {
     mode: 'recent',
     emptyText: rangeText =>
       `No coding agent tool call reached a Metorial provider in ${rangeText}.`
+  }),
+  team: filterValuesFilter('team', {
+    id: 'teamId',
+    label: 'Team',
+    noun: 'teams',
+    mode: 'search',
+    unknownLabel: noTeamLabel
   })
 };

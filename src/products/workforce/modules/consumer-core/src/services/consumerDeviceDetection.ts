@@ -20,6 +20,7 @@ import { getDetectionCatalog } from '@metorial/model-catalog/detection';
 import {
   detectionDisabledError,
   detectionObservedAt,
+  detectionStaleBefore,
   diffDetections,
   normalizeFindings,
   visibleDetectionWhere,
@@ -231,6 +232,28 @@ class ConsumerDeviceDetectionServiceImpl {
           })
       )
     );
+  }
+
+  // One row per consumer and tool, counted in the database. The conditions are
+  // visibleDetectionWhere({ excludeStale: true }) plus an active profile, in SQL because Prisma
+  // can't group by a column two relations away.
+  async listDetectedToolsByConsumer(d: { instance: Pick<Instance, 'oid'>; before: Date }) {
+    return await db.$queryRaw<{ consumerId: string; toolKey: string; lastSeenAt: Date }[]>`
+      SELECT c."id" AS "consumerId", d."toolKey", MAX(d."lastSeenAt") AS "lastSeenAt"
+      FROM "ConsumerDeviceDetection" d
+      JOIN "ConsumerDeviceSettings" s ON s."instanceOid" = d."instanceOid"
+      JOIN "ConsumerDevice" cd ON cd."oid" = d."consumerDeviceOid"
+      JOIN "ConsumerProfile" cp ON cp."oid" = cd."consumerProfileOid"
+      JOIN "Consumer" c ON c."oid" = cp."consumerOid"
+      WHERE d."instanceOid" = ${d.instance.oid}
+        AND d."goneAt" IS NULL
+        AND d."firstSeenAt" < ${d.before}
+        AND s."aiToolDetectionEnabled"
+        AND cd."status" = 'active'
+        AND cd."detectionReportedAt" >= ${detectionStaleBefore()}
+        AND cp."status" = 'active'
+      GROUP BY c."id", d."toolKey"
+    `;
   }
 
   // Tools without a policy row are unreviewed, so the filter can't be a plain join.

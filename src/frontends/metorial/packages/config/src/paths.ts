@@ -1272,6 +1272,14 @@ let InstancePaths = Object.assign(
         ...subPages: SubPages
       ) => InstancePaths(organization, project, instance, 'agent-usage', 'tools', ...subPages),
 
+      coverage: (
+        organization: EntityParam,
+        project: EntityParam,
+        instance: EntityParam,
+        ...subPages: SubPages
+      ) =>
+        InstancePaths(organization, project, instance, 'agent-usage', 'coverage', ...subPages),
+
       report: (
         organization: EntityParam,
         project: EntityParam,

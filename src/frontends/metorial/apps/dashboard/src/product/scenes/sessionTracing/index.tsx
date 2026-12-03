@@ -77,7 +77,11 @@ export let SessionTracingScene = ({
             connectionIdByExplorerTabId={tracing.connectionIdByExplorerTabId}
             explorerTabIds={tracing.explorerTabIds}
             explorerModeByTabId={tracing.explorerModeByTabId}
-            focusedItemId={focusedItemId}
+            focusedItemId={
+              initialConnectionId && tracing.activeConnection?.id !== initialConnectionId
+                ? null
+                : focusedItemId
+            }
             inspectorOptions={inspectorOptions}
             isExplorerActive={tracing.isExplorerActive}
             onCloseTab={tracing.onCloseTab}

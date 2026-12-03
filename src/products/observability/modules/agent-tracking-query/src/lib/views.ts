@@ -17,6 +17,7 @@ export let agentTrackingViewPages = ['team'] as const;
 
 export let teamViewKinds = [
   'recent',
+  'by_team',
   'leaderboard',
   'by_model',
   'practices',

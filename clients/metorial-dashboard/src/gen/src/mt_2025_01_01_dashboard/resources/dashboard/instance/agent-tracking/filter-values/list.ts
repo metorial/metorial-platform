@@ -10,7 +10,8 @@ export type DashboardInstanceAgentTrackingFilterValuesListOutput = {
     | 'repository'
     | 'branch'
     | 'ticket'
-    | 'provider';
+    | 'provider'
+    | 'team';
   range: { preset: string | null; from: Date; to: Date; timeZone: string };
   truncated: boolean;
   items: {
@@ -24,6 +25,7 @@ export type DashboardInstanceAgentTrackingFilterValuesListOutput = {
       | 'branch'
       | 'ticket'
       | 'provider'
+      | 'team'
       | 'unknown';
     member: {
       object: 'agent_tracking.member';
@@ -46,17 +48,16 @@ export type DashboardInstanceAgentTrackingFilterValuesListOutput = {
       url: string | null;
     } | null;
     provider: { id: string; name: string | null } | null;
+    team: { id: string; name: string | null } | null;
     requests: number | null;
   }[];
 };
 
 export let mapDashboardInstanceAgentTrackingFilterValuesListOutput =
-  /* @__PURE__ */ mapObject<DashboardInstanceAgentTrackingFilterValuesListOutput>(
-    [
-      ['range', 0, [1, [['from', 0, 4], ['to', 0, 4], 'time_zone']]],
-      ['items', 0, [2, [1, [['member', 0, [1, ['needs_review']]]]]]]
-    ]
-  );
+  /* @__PURE__ */ mapObject<DashboardInstanceAgentTrackingFilterValuesListOutput>([
+    ['range', 0, [1, [['from', 0, 4], ['to', 0, 4], 'time_zone']]],
+    ['items', 0, [2, [1, [['member', 0, [1, ['needs_review']]]]]]]
+  ]);
 
 export type DashboardInstanceAgentTrackingFilterValuesListQuery = {
   field:
@@ -67,22 +68,20 @@ export type DashboardInstanceAgentTrackingFilterValuesListQuery = {
     | 'repository'
     | 'branch'
     | 'ticket'
-    | 'provider';
+    | 'provider'
+    | 'team';
   search?: string | undefined;
   value?: string | string[] | undefined;
   range?:
-    | 'today'
-    | 'last_7_days'
-    | 'last_30_days'
-    | 'month_to_date'
-    | 'last_month'
-    | undefined;
+    'today' | 'last_7_days' | 'last_30_days' | 'month_to_date' | 'last_month' | undefined;
   from?: Date | undefined;
   to?: Date | undefined;
   timeZone?: string | undefined;
 };
 
 export let mapDashboardInstanceAgentTrackingFilterValuesListQuery =
-  /* @__PURE__ */ mapObject<DashboardInstanceAgentTrackingFilterValuesListQuery>(
-    [['from', 0, 4], ['to', 0, 4], 'time_zone']
-  );
+  /* @__PURE__ */ mapObject<DashboardInstanceAgentTrackingFilterValuesListQuery>([
+    ['from', 0, 4],
+    ['to', 0, 4],
+    'time_zone'
+  ]);

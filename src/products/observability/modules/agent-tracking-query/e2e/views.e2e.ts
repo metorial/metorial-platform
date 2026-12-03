@@ -153,6 +153,22 @@ describe('module-agent-tracking-query saved views', () => {
     );
   });
 
+  it('saves a by_team view with only its range', async () => {
+    let fixture = await loadOrganizationFixture(org.ids);
+
+    let created = await createView(fixture, {
+      kind: 'by_team',
+      params: { version: 1, range: 'last_month' }
+    });
+
+    expect(
+      await agentTrackingViewService.getViewById({
+        instance: fixture.instance,
+        viewId: created.id
+      })
+    ).toMatchObject({ kind: 'by_team', params: { version: 1, range: 'last_month' } });
+  });
+
   it('refuses invalid names and by_model views without models, without writing', async () => {
     let fixture = await loadOrganizationFixture(org.ids);
     let before = await db.agentTrackingView.count({

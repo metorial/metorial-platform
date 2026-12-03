@@ -485,6 +485,7 @@ describe('api-core dashboard: agent tracking with individuals hidden', () => {
   let refusedReads: [string, Record<string, string>][] = [
     ['/spend/breakdown', { group_by: 'member' }],
     ['/spend/breakdown', { group_by: 'model' }],
+    ['/spend/breakdown', { group_by: 'pull_request' }],
     ['/sessions', {}],
     [`/sessions/atse_${uniqueId('missing')}`, {}],
     [`/sessions/atse_${uniqueId('missing')}/tool-calls`, {}],
@@ -547,7 +548,7 @@ describe('api-core dashboard: agent tracking with individuals hidden', () => {
     );
     expect(report.range.time_zone).toBe('UTC');
     expect(report.privacy).toMatchObject({ hide_individuals: true, min_group_users: 3 });
-    expect(report.breakdowns).toEqual({ model: null, client: null, member: null });
+    expect(report.breakdowns).toEqual({ model: null, client: null, member: null, team: null });
 
     let viewsPath = (path = '') => agentTrackingPath(org, `/views${path}`);
     let view = expectPresented(

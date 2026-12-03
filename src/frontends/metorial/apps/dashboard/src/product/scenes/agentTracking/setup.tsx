@@ -53,20 +53,11 @@ import {
   type ClaudeCodeSettingsOptions
 } from './settingsFile';
 import { CodexConfigInstructions, CodexRestartInstructions } from './setupCodex';
+import { setupClientIds, setupClients, type SetupClient } from './setupClients';
 import { DeployInstructions } from './setupDeploy';
 import { clientLabel, memberName, modelLabel } from './spendSummary';
 
 let firstEventPollMs = 10 * 1000;
-
-let setupClients = [
-  { id: 'claude-code', label: 'Claude Code' },
-  { id: 'codex', label: 'Codex' },
-  { id: 'other', label: 'Other Tools' }
-] as const;
-
-type SetupClient = (typeof setupClients)[number]['id'];
-
-let setupClientIds = setupClients.map(client => client.id);
 
 let List = styled.ul`
   display: flex;
@@ -423,6 +414,10 @@ export let AgentTrackingSetup = ({ instanceId }: { instanceId: string }) => {
                 instanceId={instanceId}
                 keys={keys}
                 canWrite={canWrite}
+                onRotated={ingestSource => {
+                  setCreated(ingestSource);
+                  setShowDeploy(true);
+                }}
                 onRevoked={revokedId =>
                   setCreated(current => (current?.id == revokedId ? null : current))
                 }

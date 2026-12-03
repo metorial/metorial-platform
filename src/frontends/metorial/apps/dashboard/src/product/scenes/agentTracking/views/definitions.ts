@@ -12,6 +12,7 @@ export let maxSeatUsageDollars = 1_000_000;
 
 export let teamViewKinds = [
   'recent',
+  'by_team',
   'leaderboard',
   'by_model',
   'practices',
@@ -91,7 +92,8 @@ export type TeamViewColumn =
   | 'cacheHitRate'
   | 'seat'
   | 'plan'
-  | 'seatUsage';
+  | 'seatUsage'
+  | 'seatRecommendation';
 
 type TeamViewDefinition = {
   kind: TeamViewKind;
@@ -174,6 +176,16 @@ export let teamViewDefinitions: Record<TeamViewKind, TeamViewDefinition> = {
     include: [],
     fields: ['range'],
     defaults: {},
+    sorts: [],
+    columns: []
+  },
+  by_team: {
+    kind: 'by_team',
+    label: 'By Team',
+    description: 'Cost and usage per team. Teams come from the Access Groups of your portals.',
+    include: [],
+    fields: ['range'],
+    defaults: { range: defaultAgentTrackingRange },
     sorts: [],
     columns: []
   },
@@ -313,6 +325,7 @@ export let teamViewDefinitions: Record<TeamViewKind, TeamViewDefinition> = {
       { id: 'seat', header: 'Seat' },
       { id: 'plan', header: 'Plan' },
       { id: 'seatUsage', header: 'Usage at List Price', flag: 'low_usage_seat' },
+      { id: 'seatRecommendation', header: 'Recommendation' },
       { id: 'cost', header: 'Cost' },
       { id: 'lastActive', header: 'Last Active' }
     ]

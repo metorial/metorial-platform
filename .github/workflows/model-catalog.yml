@@ -31,6 +31,7 @@ env:
   PACKAGE_DIR: src/products/agents/data/models
   PREVIOUS_DIR: ${{ github.workspace }}/model-catalog-previous
   WORK_DIR: ${{ github.workspace }}/model-catalog-work
+  PROVIDER_LOGOS_DIR: ${{ github.workspace }}/model-catalog-provider-logos
   PI_VERSION: '1.5.2'
   WRANGLER_VERSION: '4.160.1'
   SITE_URL: https://models.metorial.com
@@ -57,6 +58,15 @@ jobs:
       # Bun validates the workspace graph even for a filtered install.
       - name: Checkout submodule workspaces
         run: git submodule update --init --depth 1 -- src/products/outpost/implementation clients/metorial-node
+
+      # provider-logos is private, so the generator can't clone it anonymously.
+      - name: Checkout provider logos
+        uses: actions/checkout@v4
+        with:
+          repository: metorial/provider-logos
+          token: ${{ secrets.GH_TOKEN }}
+          path: model-catalog-provider-logos
+          persist-credentials: false
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -231,7 +241,7 @@ jobs:
         env:
           ALLOW_UNSAFE: ${{ inputs.allow-unsafe == true }}
         run: |
-          args=(--out out --cache-dir .cache)
+          args=(--out out --cache-dir .cache --provider-logos "$PROVIDER_LOGOS_DIR")
           if [ -f "$PREVIOUS_DIR/catalog.json" ]; then args+=(--previous "$PREVIOUS_DIR"); fi
           if [ -f "$WORK_DIR/pinned/catalog.json" ]; then
             args+=(--sources "$WORK_DIR/pinned" --models-dev .cache/models.dev)

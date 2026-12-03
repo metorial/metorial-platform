@@ -46,7 +46,8 @@ import {
   hasUsage,
   hiddenCountsNotice,
   hiddenGroupText,
-  isLoadedFor
+  isLoadedFor,
+  teamOverlapNotice
 } from './spendSummary';
 
 let DAY = 24 * 60 * 60 * 1000;
@@ -87,7 +88,9 @@ let breakdownGroups = [
   { id: 'model', label: 'Model' },
   { id: 'repository', label: 'Repository' },
   { id: 'branch', label: 'Branch' },
-  { id: 'ticket', label: 'Ticket' }
+  { id: 'ticket', label: 'Ticket' },
+  { id: 'team', label: 'Team' },
+  { id: 'pull_request', label: 'Pull Request' }
 ] as const;
 
 let measureIds = measures.map(item => item.id);
@@ -96,19 +99,29 @@ let breakdownGroupIds = breakdownGroups.map(item => item.id);
 
 type BreakdownGroup = (typeof breakdownGroups)[number]['id'];
 
-let overlappingGroups: BreakdownGroup[] = ['repository', 'ticket'];
+let overlappingGroups: BreakdownGroup[] = ['repository', 'ticket', 'pull_request'];
 
 type MeasureRow = (typeof measures)[number];
 
 type CountMeasure = Extract<MeasureRow, { series: string }>;
 
-type SpendFilters = { clientFamily?: string[]; modelId?: string[] };
+type SpendFilters = { clientFamily?: string[]; modelId?: string[]; teamId?: string[] };
 
 type Timeline = DashboardInstanceAgentTrackingSpendTimelineOutput;
 
 let GroupSelect = styled.div`
   width: 160px;
 `;
+
+let breakdownInfo = (group: BreakdownGroup) =>
+  group == 'team'
+    ? `Share is of the total. ${teamOverlapNotice}`
+    : overlappingGroups.includes(group)
+      ? 'Share is of the total. A session with several repositories, tickets or pull requests counts fully in each, so shares can add up to more than 100%.'
+      : 'Share is of the total.';
+
+let isFiltered = (filters: SpendFilters) =>
+  !!(filters.clientFamily || filters.modelId || filters.teamId);
 
 let noneIn = (what: string, filtered: unknown) =>
   `${what} in this range${filtered ? ' with these filters' : ''}.`;
@@ -426,17 +439,7 @@ let Breakdown = ({
 
   return (
     <Box
-      title={
-        <WithInfo
-          info={
-            overlappingGroups.includes(group)
-              ? 'Share is of the total. A session with several repositories or tickets counts fully in each, so shares can add up to more than 100%.'
-              : 'Share is of the total.'
-          }
-        >
-          Cost By
-        </WithInfo>
-      }
+      title={<WithInfo info={breakdownInfo(group)}>Cost By</WithInfo>}
       rightActions={
         <GroupSelect>
           <Select
@@ -461,7 +464,7 @@ let Breakdown = ({
           <BreakdownTable items={items} group={group} others={others} />
         ) : (
           <Text size="2" color="gray600">
-            {noneIn('No usage', filters.clientFamily || filters.modelId)}
+            {noneIn('No usage', isFiltered(filters))}
           </Text>
         );
       })}
@@ -481,13 +484,14 @@ let ExpensiveSessions = ({
   filters: SpendFilters;
 }) => {
   let ctx = useInstanceContext();
+  let { teamId, ...sessionFilters } = filters;
   let sessions = useAgentTrackingSessions(instanceId, {
     orderBy: 'cost',
     order: 'desc',
     range,
     timeZone,
     limit: expensiveSessionsLimit,
-    ...filters
+    ...sessionFilters
   });
 
   let params = [ctx.organization, ctx.project, ctx.instance] as const;
@@ -518,6 +522,16 @@ let ExpensiveSessions = ({
         </Link>
       }
     >
+      {teamId ? (
+        <>
+          <Text size="2" color="gray600">
+            The team filter does not apply to sessions.
+          </Text>
+
+          <Spacer height={12} />
+        </>
+      ) : null}
+
       {renderWithLoader(
         { sessions },
         { error: agentTrackingErrorFor(sessions) }
@@ -537,7 +551,7 @@ let ExpensiveSessions = ({
           />
         ) : (
           <Text size="2" color="gray600">
-            {noneIn('No sessions', filters.clientFamily || filters.modelId)}
+            {noneIn('No sessions', isFiltered(sessionFilters))}
           </Text>
         )
       )}
@@ -560,6 +574,7 @@ let useSpendFilters = (instanceId: string, individualsHidden: boolean) => {
     return [
       agentTrackingFilters.client(instanceId),
       agentTrackingFilters.model(instanceId),
+      agentTrackingFilters.team(instanceId),
       rangeFilter.filter
     ];
   }, [instanceId, individualsHidden, rangeFilter]);
@@ -567,7 +582,11 @@ let useSpendFilters = (instanceId: string, individualsHidden: boolean) => {
   let { filterState, payload } = useFilterState({ filters });
   let selected: SpendFilters = individualsHidden
     ? {}
-    : { clientFamily: listValue(payload.clientFamily), modelId: listValue(payload.modelId) };
+    : {
+        clientFamily: listValue(payload.clientFamily),
+        modelId: listValue(payload.modelId),
+        teamId: listValue(payload.teamId)
+      };
 
   return {
     filters,
@@ -591,7 +610,7 @@ let SpendPage = ({
   let timeZone = individualsHidden ? 'UTC' : getBrowserTimeZone();
   let timelineQuery = { range, timeZone, ...selected };
   let timeline = useAgentTrackingSpendTimeline(instanceId, timelineQuery);
-  let filtered = !!(selected.clientFamily || selected.modelId);
+  let filtered = isFiltered(selected);
 
   // Waits for the timeline: the service allows four concurrent queries.
   let timelineReady =

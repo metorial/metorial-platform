@@ -116,6 +116,14 @@ export let Section = styled.section`
   gap: 8px;
   padding: 15px;
 
+  &[data-variant='muted'] {
+    background: ${theme.colors.gray100};
+  }
+
+  [data-error='true'] &[data-variant='muted'] {
+    background: transparent;
+  }
+
   &:not(:last-child) {
     border-bottom: 1px solid ${theme.colors.gray400};
   }

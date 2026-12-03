@@ -518,6 +518,9 @@ let AgentTrackingTeamPage = dynamicPage(() =>
 let AgentTrackingToolsPage = dynamicPage(() =>
   import('./pages/(agent-tracking)/(list)/tools').then(c => c.AgentTrackingToolsPage)
 );
+let AgentTrackingCoveragePage = dynamicPage(() =>
+  import('./pages/(agent-tracking)/(list)/coverage').then(c => c.AgentTrackingCoveragePage)
+);
 let AgentTrackingReportPage = dynamicPage(() =>
   import('./pages/(agent-tracking)/(list)/report').then(c => c.AgentTrackingReportPage)
 );
@@ -800,6 +803,7 @@ export let productAgentTrackingSlice = createSlice([
                   { path: 'team', element: <AgentTrackingTeamPage /> },
                   { path: 'tools', element: <AgentTrackingToolsPage /> },
                   { path: 'report', element: <AgentTrackingReportPage /> },
+                  { path: 'coverage', element: <AgentTrackingCoveragePage /> },
                   { path: 'setup', element: <AgentTrackingSetupPage /> }
                 ]
               },

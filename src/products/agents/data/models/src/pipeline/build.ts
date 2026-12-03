@@ -8,6 +8,7 @@ import { loadAiSdk } from '../sources/aiSdk';
 import { readPinnedSources, type SourceResult } from '../sources/fetch';
 import { loadLiteLlm } from '../sources/litellm';
 import { readModelsDev, type ModelsDevSnapshot } from '../sources/modelsDev';
+import { noProviderLogos, readProviderLogos } from '../sources/providerLogos';
 import { loadPricingSources, pricingSources } from '../sources/providers';
 import { loadOpenRouter } from '../sources/openrouter';
 import type { Catalog, CatalogSource, Offering, ResolutionMethod, SourceKind } from '../types';
@@ -42,6 +43,7 @@ import { buildVendors } from './vendors';
 
 export interface BuildOptions {
   modelsDevPath: string;
+  providerLogosPath?: string | null;
   previousDir: string | null;
   offline: boolean;
   sourcesDir?: string | null;
@@ -57,7 +59,6 @@ export interface BuildResult {
   issues: CatalogIssue[];
   merges: SecondaryMergeStats[];
   resolutionCounts: Record<ResolutionMethod, number>;
-  logoSources: Map<string, string>;
   rawSources: Map<SourceKind, unknown>;
   sourceIssues: string[];
   staleOverrides: OfferingOverride[];
@@ -185,8 +186,11 @@ export let buildCatalog = async (opts: BuildOptions): Promise<BuildResult> => {
     readPreviousCatalog(opts.previousDir)
   ]);
 
-  let orgs = buildOrganizations(snapshot);
-  let vendors = buildVendors(snapshot, orgs);
+  let providerLogos = opts.providerLogosPath
+    ? await readProviderLogos(opts.providerLogosPath)
+    : noProviderLogos;
+  let orgs = buildOrganizations(snapshot, providerLogos);
+  let vendors = buildVendors(snapshot, orgs, providerLogos);
   let agents = buildAgents({ orgs, vendors: vendors.vendors });
   let files = collectSourceFiles(snapshot, orgs, vendors);
   let canonical = canonicalize(files, orgs, patches.merges);
@@ -297,7 +301,6 @@ export let buildCatalog = async (opts: BuildOptions): Promise<BuildResult> => {
     }),
     merges,
     resolutionCounts: countResolutions(sorted.offerings),
-    logoSources: new Map([...orgs.logoSources, ...vendors.logoSources]),
     rawSources: new Map(
       secondary
         .filter(source => source.raw !== null)

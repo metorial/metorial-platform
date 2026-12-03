@@ -1,35 +1,16 @@
-import { eventually, uniqueEmail, uniqueId, useOrganization } from '@metorial/e2e';
+import { eventually, uniqueId, useOrganization } from '@metorial/e2e';
 import {
   agentTracking,
+  createConsumer,
+  storedLinks,
   trackedConsumer,
   trackedInstance,
   trackedOrganization
 } from '@metorial/agent-tracking-e2e';
 import { db, loadOrganizationFixture } from '@metorial/e2e/db';
-import {
-  consumerProfileService,
-  consumerSurfaceService
-} from '@metorial/module-consumer-core';
 import { describe, expect, it } from 'vitest';
 import { agentTrackingSyncService, requireAgentTracking, withInstanceScope } from '../src';
 import { pushInstanceScope } from '../src/lib/scope';
-
-type Fixture = Awaited<ReturnType<typeof loadOrganizationFixture>>;
-
-let storedLinks = async (fixture: Fixture) => {
-  let select = { agentTrackingLinkedAt: true };
-  let [organization, project, instance] = await Promise.all([
-    db.organization.findUniqueOrThrow({ where: { oid: fixture.organization.oid }, select }),
-    db.project.findUniqueOrThrow({ where: { oid: fixture.project.oid }, select }),
-    db.instance.findUniqueOrThrow({ where: { oid: fixture.instance.oid }, select })
-  ]);
-
-  return {
-    organization: organization.agentTrackingLinkedAt,
-    project: project.agentTrackingLinkedAt,
-    instance: instance.agentTrackingLinkedAt
-  };
-};
 
 let trackedProject = (ids: { organizationId: string; projectId: string }) =>
   agentTracking().project.get({
@@ -128,23 +109,7 @@ describe('module-agent-tracking-sync scope and entities', () => {
 
   it('syncs a new consumer and brings it back when the roster is backfilled', async () => {
     let fixture = await loadOrganizationFixture(org.ids);
-    let surface = await consumerSurfaceService.createConsumerSurface({
-      organization: fixture.organization,
-      instance: fixture.instance,
-      context: fixture.context,
-      auditScope: fixture.auditScope,
-      type: 'portal',
-      input: { name: uniqueId('Surface'), sessionExpiryTimeInSeconds: 3600 }
-    });
-    let profile = await consumerProfileService.createConsumerProfile({
-      surface,
-      email: uniqueEmail('agent-tracking-roster'),
-      name: 'E2E Profile',
-      auditScope: fixture.auditScope
-    });
-    let consumer = await db.consumer.findUniqueOrThrow({
-      where: { oid: profile.consumerOid }
-    });
+    let consumer = await createConsumer(fixture);
 
     let synced = await eventually(() => trackedConsumer(org.ids, consumer.id), {
       timeoutMs: 60_000,

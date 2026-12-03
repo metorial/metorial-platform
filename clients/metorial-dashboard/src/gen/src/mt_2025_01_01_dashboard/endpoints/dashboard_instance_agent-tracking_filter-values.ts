@@ -12,7 +12,7 @@ import {
 
 /**
  * @name Agent Tracking Filter Values controller
- * @description The members, models, clients, seats, repositories, branches, tickets and providers a filter can choose from.
+ * @description The members, models, clients, seats, repositories, branches, tickets, providers and teams a filter can choose from.
  *
  * @see https://metorial.com/api
  * @see https://metorial.com/docs

@@ -50,6 +50,7 @@ import {
   v1AccessRoleVersionPresenter,
   v1AgentInstancePresenter,
   v1AgentPresenter,
+  v1AgentTrackingCoveragePresenter,
   v1AgentTrackingFilterValuesPresenter,
   v1AgentTrackingIngestSourcePresenter,
   v1AgentTrackingMcpServerUsagePresenter,
@@ -249,6 +250,7 @@ import {
   v1ProviderSpecificationChangeNotificationPresenter,
   v1ProviderSpecificationPresenter,
   v1ProviderTemplatePresenter,
+  dashboardProviderToolCallPresenter,
   v1ProviderToolCallPresenter,
   v1ProviderToolPresenter,
   v1ProviderToolsPresenter,
@@ -342,7 +344,9 @@ import {
   v1StoreParticipantPresenter,
   v1StorePermissionsPresenter,
   v1StorePresenter,
+  dashboardSubspaceSessionEventPresenter,
   v1SubspaceSessionEventPresenter,
+  dashboardSubspaceSessionMessagePresenter,
   v1SubspaceSessionMessagePresenter,
   v1TeamPresenter,
   dashboardCallbackInstancePresenter,
@@ -442,6 +446,7 @@ import {
   accessRoleType,
   accessRoleVersionType,
   agentInstanceType,
+  agentTrackingCoverageType,
   agentTrackingFilterValuesType,
   agentTrackingIngestSourceType,
   agentTrackingMcpServerUsageType,
@@ -1771,6 +1776,11 @@ export let agentTrackingSetupStatusPresenter = declarePresenter(agentTrackingSet
   mt_2026_01_01_magnetar: v1AgentTrackingSetupStatusPresenter
 });
 
+export let agentTrackingCoveragePresenter = declarePresenter(agentTrackingCoverageType, {
+  mt_2025_01_01_dashboard: v1AgentTrackingCoveragePresenter,
+  mt_2026_01_01_magnetar: v1AgentTrackingCoveragePresenter
+});
+
 export let agentTrackingViewPresenter = declarePresenter(agentTrackingViewType, {
   mt_2025_01_01_dashboard: v1AgentTrackingViewPresenter,
   mt_2026_01_01_magnetar: v1AgentTrackingViewPresenter
@@ -2299,7 +2309,7 @@ export let providerSessionPresenter = declarePresenter(providerSessionType, {
 });
 
 export let subspaceSessionMessagePresenter = declarePresenter(sessionMessageType, {
-  mt_2025_01_01_dashboard: v1SubspaceSessionMessagePresenter,
+  mt_2025_01_01_dashboard: dashboardSubspaceSessionMessagePresenter,
   mt_2026_01_01_magnetar: v1SubspaceSessionMessagePresenter
 });
 
@@ -2310,7 +2320,7 @@ export let subspaceSessionConnectionPresenter = declarePresenter(sessionConnecti
 });
 
 export let subspaceSessionEventPresenter = declarePresenter(sessionEventType, {
-  mt_2025_01_01_dashboard: v1SubspaceSessionEventPresenter,
+  mt_2025_01_01_dashboard: dashboardSubspaceSessionEventPresenter,
   mt_2026_01_01_magnetar: v1SubspaceSessionEventPresenter
 });
 
@@ -2397,7 +2407,7 @@ export let subspaceCustomProviderEnvironmentPresenter = declarePresenter(
 );
 
 export let toolCallPresenter = declarePresenter(toolCallType, {
-  mt_2025_01_01_dashboard: v1ProviderToolCallPresenter,
+  mt_2025_01_01_dashboard: dashboardProviderToolCallPresenter,
   mt_2026_01_01_magnetar: v1ProviderToolCallPresenter,
   mt_2026_04_01_consumer: v1ProviderToolCallPresenter
 });

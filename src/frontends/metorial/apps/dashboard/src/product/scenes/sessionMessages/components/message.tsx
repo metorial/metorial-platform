@@ -26,11 +26,12 @@ let getBodySourceMessages = ({
   aggregatedMessages: Map<string, AggregatedMessages>;
 }) => {
   let transportMcp = message.transport?.mcp;
-  if (!transportMcp) return null;
+  if (!transportMcp && !message.toolCall) return null;
 
   let payload = getMessagePayload(message);
-  let messageKey = String(payload.id ?? transportMcp.id);
-  let agg = aggregatedMessages.get(messageKey);
+  let agg = transportMcp
+    ? aggregatedMessages.get(String(payload.id ?? transportMcp.id))
+    : undefined;
 
   return {
     agg,
@@ -61,21 +62,25 @@ export let useMessagePresentation = ({
   let inputMessage = fullInputMessage ?? sources.inputMessage;
   let outputMessage = fullOutputMessage ?? sources.outputMessage;
 
+  let toolCall = inputMessage?.toolCall ?? message.toolCall;
   let input = getPresentBody(inputMessage?.input);
-  let output = getPresentBody(outputMessage?.output);
+  let output =
+    getPresentBody(outputMessage?.output) ??
+    (message.transport?.mcp ? null : getPresentBody(toolCall?.output));
   let method = getMessageMethod(message, aggregatedMessages) ?? message.type ?? 'message';
-  let isResponseOnly = !input && !isOmittedBody(inputMessage?.input) && !!output;
+  let isResponseOnly = !toolCall && !input && !isOmittedBody(inputMessage?.input) && !!output;
   let date = inputMessage?.createdAt ?? outputMessage?.createdAt ?? message.createdAt;
   let position = isResponseOnly
     ? 'server'
-    : (inputMessage?.senderParticipant?.type ?? 'client');
+    : (inputMessage?.senderParticipant?.type ?? message.senderParticipant?.type ?? 'client');
   let presentation = getMessagePresentation({
     input,
     message,
     method,
-    output
+    output,
+    toolCall
   });
-  let isToolError = getMethodResult(output)?.isError === true;
+  let isToolError = !!message.transport?.mcp && getMethodResult(output)?.isError === true;
 
   let messageError = outputMessage?.error ?? message.error ?? undefined;
   let hasError = !!messageError || isToolError;

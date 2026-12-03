@@ -12,6 +12,40 @@ import { omittedBodyDescription, presentOmittedBody } from './omittedBody';
 import { v1SessionErrorPresenter } from './sessionError';
 import { v1SessionParticipantPresenter } from './sessionParticipant';
 
+let intentTextLimit = 1024;
+
+let presentIntentText = (value: string | null) => {
+  let text = value?.trim();
+  if (!text) return null;
+  if (text.length <= intentTextLimit) return text;
+
+  return `${text
+    .slice(0, intentTextLimit - 1)
+    .replace(/[\uD800-\uDBFF]$/, '')
+    .trimEnd()}…`;
+};
+
+let toolCallIntentSchema = v.nullable(
+  v.object({
+    operation: v.nullable(
+      v.string({
+        description:
+          'What the caller intended to accomplish. Null when the caller supplied no description.'
+      })
+    ),
+    rationale: v.nullable(
+      v.string({
+        description:
+          'Why the caller made the call. Null when the caller supplied no rationale.'
+      })
+    )
+  }),
+  {
+    description:
+      'Caller-supplied intent retained with the call. Null when unavailable. Long values end with an ellipsis.'
+  }
+);
+
 export let v1ProviderToolCallPresenter = Presenter.create(toolCallType)
   .presenter(async ({ toolCall }, opts) => {
     let output = toolCall.message.output;
@@ -77,7 +111,7 @@ export let v1ProviderToolCallPresenter = Presenter.create(toolCallType)
   .schema(
     v.object({
       object: v.literal('session.tool_call', {
-        description: "String representing the object’s type."
+        description: 'String representing the object’s type.'
       }),
 
       id: v.string({
@@ -164,5 +198,22 @@ export let v1ProviderToolCallPresenter = Presenter.create(toolCallType)
         examples: [new Date('2025-09-15T10:30:00Z')]
       })
     })
+  )
+  .build();
+
+export let dashboardProviderToolCallPresenter = Presenter.create(toolCallType)
+  .presenter(async ({ toolCall }, opts) => {
+    let base = await v1ProviderToolCallPresenter.present({ toolCall }, opts).run();
+    let retainIntent = toolCall.message.retentionLevel !== 'none';
+    let operation = retainIntent ? presentIntentText(toolCall.operation) : null;
+    let rationale = retainIntent ? presentIntentText(toolCall.rationale) : null;
+
+    return { ...base, intent: operation || rationale ? { operation, rationale } : null };
+  })
+  .schema(
+    v.object({
+      ...v1ProviderToolCallPresenter.schema.properties,
+      intent: toolCallIntentSchema
+    }) as any
   )
   .build();

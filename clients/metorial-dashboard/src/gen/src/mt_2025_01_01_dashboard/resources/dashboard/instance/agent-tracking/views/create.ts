@@ -5,7 +5,7 @@ export type DashboardInstanceAgentTrackingViewsCreateOutput = {
   id: string;
   name: string;
   page: 'team';
-  kind: 'recent' | 'leaderboard' | 'by_model' | 'practices' | 'seats';
+  kind: 'recent' | 'by_team' | 'leaderboard' | 'by_model' | 'practices' | 'seats';
   params: {
     version: '1';
     range?:
@@ -119,7 +119,7 @@ export let mapDashboardInstanceAgentTrackingViewsCreateOutput =
 export type DashboardInstanceAgentTrackingViewsCreateBody = {
   page: 'team';
   name: string;
-  kind: 'recent' | 'leaderboard' | 'by_model' | 'practices' | 'seats';
+  kind: 'recent' | 'by_team' | 'leaderboard' | 'by_model' | 'practices' | 'seats';
   params: {
     version: '1';
     range?:

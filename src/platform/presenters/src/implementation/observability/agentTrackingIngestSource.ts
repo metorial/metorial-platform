@@ -58,7 +58,7 @@ export let v1AgentTrackingIngestSourcePresenter = Presenter.create(
         v.string({
           name: 'secret',
           description:
-            'The key itself. Returned only when the key is created; null on every other response.'
+            'The key itself. Returned only when the key is created or rotated. `null` on every other response.'
         })
       ),
       ingest_url: v.nullable(

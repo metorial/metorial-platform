@@ -15,7 +15,7 @@ export let dashboardAgentTrackingFilterValueController = Controller.create(
   {
     name: 'Agent Tracking Filter Values',
     description:
-      'The members, models, clients, seats, repositories, branches, tickets and providers a filter can choose from.',
+      'The members, models, clients, seats, repositories, branches, tickets, providers and teams a filter can choose from.',
     hideInDocs: true
   },
   {

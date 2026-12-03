@@ -1,4 +1,5 @@
 import { notFoundError, preconditionFailedError, ServiceError } from '@lowerdeck/error';
+import { LockAcquisitionError } from '@lowerdeck/lock';
 import * as clientFamilies from '@metorial/module-agent-tracking-sync/src/definitions/clientFamilies';
 import {
   acceptedHistoryImportDays,
@@ -8,11 +9,12 @@ import { expect, vi } from 'vitest';
 
 export let mocks = {
   agentTracking: {
-    ingestSource: { create: vi.fn(), get: vi.fn(), revoke: vi.fn() },
+    ingestSource: { create: vi.fn(), get: vi.fn(), revoke: vi.fn(), rotate: vi.fn() },
     ingestToken: { create: vi.fn(), revoke: vi.fn() }
   },
   enabled: { value: true },
   flagged: { value: true },
+  lockContended: { value: false },
   desktop: {
     value: {
       toolDetails: false,
@@ -86,6 +88,25 @@ export let syncModule = {
 
 export let fabricModule = { Fabric: { fire: mocks.fire } };
 
+export let lockModule = {
+  createLock: () => {
+    let held = new Map<string, Promise<unknown>>();
+
+    return {
+      usingLock: async <T>(key: string, run: () => Promise<T>) => {
+        if (mocks.lockContended.value) {
+          throw new LockAcquisitionError(new Error('Resource is locked'), undefined, true);
+        }
+
+        let turn = (held.get(key) ?? Promise.resolve()).catch(() => {}).then(run);
+        held.set(key, turn);
+
+        return await turn;
+      }
+    };
+  }
+};
+
 export let dbModule = (db: object, generatedId: string) => ({
   db,
   ID: { generateId: vi.fn(async () => generatedId) },
@@ -108,6 +129,7 @@ export let resetMocks = () => {
   vi.clearAllMocks();
   mocks.enabled.value = true;
   mocks.flagged.value = true;
+  mocks.lockContended.value = false;
   mocks.desktop.value = {
     toolDetails: false,
     sessionContext: true,

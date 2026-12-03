@@ -160,6 +160,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "fish-audio/s3-pro:free": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "Fish Audio's blog says s3-pro-free serves the same S3 Pro flagship TTS model (released 2 Dec 2026) at no cost; the index has no s3-pro entry yet, only S2 Pro/S2.1 Pro/Drama 3.",
+    "by": "agent",
+    "at": "2026-12-02"
+  },
   "google/gemini-4-hydrogen": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -320,6 +327,13 @@
     "reason": "Microsoft's Phi-4, the 14B small language model for complex reasoning (Hugging Face microsoft/phi-4, created 2024-12-11; OpenRouter lists the Phi-4 card); the index has only phi-4-mini and phi-4-multimodal-instruct, no Phi-4 entry, so defer rather than link the mini.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "minimax/minimax-m4": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "MiniMax M4 is a new 2.74T-parameter (66B active) flagship launched 2026-12-03, per MiniMax's own API docs and the OpenRouter listing (1M context, matching prices). The model index has no minimax-m4 entry, so defer until it is added.",
+    "by": "agent",
+    "at": "2026-12-03"
   },
   "mistralai/voxtral-mini-tts-3-0": {
     "decision": "defer",
@@ -570,6 +584,20 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "qwen/qwen-audio-3.1-tts-flash": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "Alibaba's new Qwen-Audio-3.1-TTS Flash (announced ~23 Sep 2026, served in Model Studio); index only has Qwen-Audio-3.0-TTS Flash, so no matching model yet.",
+    "by": "agent",
+    "at": "2026-12-02"
+  },
+  "qwen/qwen-audio-3.1-tts-plus": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "Alibaba's new Qwen-Audio-3.1-TTS Plus TTS model; documented on Aliyun Model Studio, but the index only contains Qwen-Audio-3.0-TTS Plus, a different generation.",
+    "by": "agent",
+    "at": "2026-12-02"
+  },
   "qwen/qwen3-14b": {
     "decision": "defer",
     "until": "2026-12-24",
@@ -639,6 +667,13 @@
     "reason": "The :free suffix is OpenRouter's free tier of Recursive's Flint, the open-weight MoE for coding agents (Hugging Face RecursiveSI/flint, ~2.5B active of 40B, released 2026-10-21); same checkpoint as recursive/flint, free with rate limits.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "recursive/flint-v1.1:free": {
+    "decision": "defer",
+    "until": "2026-12-30",
+    "reason": "Flint 1.1 is an updated checkpoint released 2026-12-02 (HF: RecursiveSI/flint-v1.1), a new revision distinct from Flint v1.0; the index only has recursive/flint, so defer until the 1.1 checkpoint is added.",
+    "by": "agent",
+    "at": "2026-12-02"
   },
   "ricursiveai/ripple-65b-preview": {
     "decision": "defer",
