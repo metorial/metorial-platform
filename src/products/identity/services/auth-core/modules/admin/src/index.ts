@@ -2,7 +2,6 @@ import { combineQueueProcessors } from '@lowerdeck/queue';
 import { adminCleanupCron } from './cron/cleanup';
 import { purgeDeletedAppProcessor } from './queues/purgeDeletedApp';
 
-export * from './lib/adminApp';
 export * from './queues/purgeDeletedApp';
 export * from './services/admin';
 

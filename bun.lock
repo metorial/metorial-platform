@@ -3433,7 +3433,9 @@
         "@metorial/shared-settings": "workspace:*",
         "@mtsrc/ai-gateway-db": "workspace:*",
         "@mtsrc/ai-gateway-events": "workspace:*",
+        "@mtsrc/ai-gateway-module-cache": "workspace:*",
         "@mtsrc/ai-gateway-module-guardrails": "workspace:*",
+        "@mtsrc/ai-gateway-module-rules": "workspace:*",
         "@mtsrc/ai-gateway-spec": "workspace:*",
       },
       "devDependencies": {
@@ -4510,6 +4512,7 @@
         "@metorial/cron": "^1.0.0",
         "@metorial/db": "^1.0.0",
         "@metorial/db-purge": "^1.0.0",
+        "@metorial/editions": "workspace:*",
         "@metorial/fabric": "^1.0.0",
         "@metorial/module-agent-tracking-sync": "workspace:*",
         "@metorial/module-ai-gateway": "workspace:*",

@@ -244,7 +244,7 @@ describe('ai-gateway inference routing', () => {
 
       let refused = await chat(token.secret, catalogModels.sonnet);
       expect(refused.status).toBe(403);
-      expect(refused.body.error.code).toBe('model_not_allowed');
+      expect(refused.body.error.code).toBe('model_blocked');
     });
 
     it('matches labs and aliases', async () => {

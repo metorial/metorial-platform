@@ -1,5 +1,10 @@
 import { createCron } from '@lowerdeck/cron';
-import { combineQueueProcessors, createQueue, dailyPacedDelay } from '@lowerdeck/queue';
+import {
+  combineQueueProcessors,
+  createQueue,
+  dailyPacedDelay,
+  type BullMqQueueOptions
+} from '@lowerdeck/queue';
 import { subDays } from 'date-fns';
 
 export let RETENTION_BATCH_SIZE = 500;
@@ -172,8 +177,14 @@ export let createPhasedJob = <Subject>(d: {
     workerOpts: d.workerOpts ?? { concurrency: 5, limiter: { max: 10, duration: 1000 } }
   });
 
-  let start = async (subjectId: string) => {
-    await phaseQueue.add({ subjectId, phaseIndex: 0 }, { id: `${subjectId}:start` });
+  let start = async (
+    subjectId: string,
+    options?: Pick<BullMqQueueOptions, 'deduplication'>
+  ) => {
+    await phaseQueue.add(
+      { subjectId, phaseIndex: 0 },
+      { ...options, id: `${subjectId}:start` }
+    );
   };
 
   let processor = phaseQueue.process(async data => {

@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { gateway } from '../support/client';
 import {
   chat,
-  createLimitedToken,
+  createLimit,
+  createToken,
   createTenant,
   useCatalog,
   useTenant,
@@ -304,9 +305,14 @@ describe('ai-gateway event outbox', () => {
 
   it('records a limit trip once per rule and window', async () => {
     let tenant = await createTenant();
-    let token = await createLimitedToken(tenant, [
-      { metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }
-    ]);
+    let token = await createToken(tenant);
+    let limit = await createLimit(tenant, {
+      owner: { scope: 'token', tokenId: token.id },
+      metric: 'requests',
+      amount: 1,
+      interval: '1d',
+      mode: 'enforce'
+    });
 
     expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);
     expect((await chat(token.secret, catalogModels.haiku)).status).toBe(429);
@@ -317,7 +323,7 @@ describe('ai-gateway event outbox', () => {
       expect(events).toHaveLength(1);
       expect(events[0]!.payload).toMatchObject({
         scope: 'token',
-        limitIds: ['daily'],
+        limitIds: [limit.id],
         metric: 'requests',
         amount: 1,
         gatewayTokenId: token.id

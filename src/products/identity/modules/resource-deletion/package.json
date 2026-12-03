@@ -19,6 +19,7 @@
     "@metorial/config": "^1.0.0",
     "@metorial/consumer-auth": "workspace:*",
     "@metorial/cron": "^1.0.0",
+    "@metorial/editions": "workspace:*",
     "@metorial/db": "^1.0.0",
     "@metorial/db-purge": "^1.0.0",
     "@metorial/fabric": "^1.0.0",
@@ -41,5 +42,12 @@
     "@metorial/tsconfig": "^1.0.0",
     "typescript": "5.9.3",
     "vitest": "^5.0.4"
+  },
+  "metorial": {
+    "editionDependencies": {
+      "cloud": [
+        "@metorial/module-sandbox"
+      ]
+    }
   }
 }

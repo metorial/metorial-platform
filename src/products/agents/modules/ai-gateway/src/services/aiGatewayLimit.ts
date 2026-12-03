@@ -77,7 +77,8 @@ class AiGatewayLimitServiceImpl {
       !!d.member &&
       owner.scope == 'instance' &&
       input.metric == 'spend_usd' &&
-      !(await this.hasInstanceLimit({ instance: d.instance, metric: 'spend_usd' }));
+      input.pool == 'shared' &&
+      !(await this.hasSharedInstanceSpendLimit({ instance: d.instance }));
 
     let limit = await gateway.limit.create({
       ...scope,
@@ -165,16 +166,14 @@ class AiGatewayLimitServiceImpl {
     return limit;
   }
 
-  private async hasInstanceLimit(d: {
-    instance: ScopedInstance;
-    metric: AiGatewayLimitMetric;
-  }) {
+  private async hasSharedInstanceSpendLimit(d: { instance: ScopedInstance }) {
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
     let existing = await gateway.limit.list({
       ...scope,
       owner: { scope: 'instance' },
-      metrics: [d.metric],
+      metrics: ['spend_usd'],
+      pools: ['shared'],
       limit: 1,
       order: 'asc'
     });

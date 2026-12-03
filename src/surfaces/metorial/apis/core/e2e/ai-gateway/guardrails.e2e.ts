@@ -1,17 +1,23 @@
 import {
+  bootstrapOrganization,
   expectAuthMatrix,
   expectError,
   expectOk,
   expectPresented,
+  listAll,
   uniqueId,
   useOrganization
 } from '@metorial/e2e';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { crossTenantClients, gatewayPath } from './_shared';
 
 describe('api-core ai-gateway: guardrails', () => {
-  let org = useOrganization();
+  let org: Awaited<ReturnType<typeof bootstrapOrganization>>;
   let otherOrg = useOrganization();
+
+  beforeEach(async () => {
+    org = await bootstrapOrganization();
+  });
 
   let api = () => org.clients.instance;
 
@@ -20,78 +26,83 @@ describe('api-core ai-gateway: guardrails', () => {
     blocked_terms: { input: 'block', terms: ['project falcon'] }
   };
 
-  let presentedPolicy = {
-    pii: { input: 'redact', output: 'flag', types: ['email', 'phone'] },
-    secrets: null,
-    blocked_terms: { input: 'block', output: null, terms: ['project falcon'] }
-  };
+  let putGlobalRules = (config: Record<string, unknown>) =>
+    api().put('/ai-gateway/custom-rules', { scope: 'instance', config });
+
+  let secrets = (input: 'block' | 'redact') => ({ enabled: true, input });
 
   it('sets, replaces and clears the instance policy', async () => {
-    let initial = expectOk(await api().get('/ai-gateway/config'));
-    expect(initial.settings.guardrails).toBeNull();
+    let initial = await listAll(api(), '/ai-gateway/custom-rules', {
+      query: { scope: 'instance' }
+    });
+    expect(initial[0]?.config.guardrails ?? null).toBeNull();
 
     let set = expectOk(
-      await api().patch('/ai-gateway/config', { settings: { guardrails: policy } })
-    );
-    expect(set.settings.guardrails).toEqual(presentedPolicy);
-
-    let replaced = expectOk(
-      await api().patch('/ai-gateway/config', {
-        settings: { guardrails: { secrets: { input: 'block' } } }
+      await putGlobalRules({
+        guardrails: {
+          pii: { enabled: true, ...policy.pii },
+          blocked_terms: { enabled: true, ...policy.blocked_terms }
+        }
       })
     );
-    expect(replaced.settings.guardrails).toEqual({
+    expect(set.config.guardrails).toMatchObject({
+      pii: { enabled: true, ...policy.pii },
+      blocked_terms: { enabled: true, ...policy.blocked_terms },
+      secrets: null
+    });
+
+    let replaced = expectOk(
+      await putGlobalRules({ guardrails: { secrets: secrets('block') } })
+    );
+    expect(replaced.config.guardrails).toMatchObject({
       pii: null,
-      secrets: { input: 'block', output: null },
+      secrets: { enabled: true, input: 'block', output: null },
       blocked_terms: null
     });
 
-    let untouched = expectOk(
-      await api().patch('/ai-gateway/config', {
-        settings: { content_logging: { enabled: true } }
-      })
-    );
-    expect(untouched.settings.guardrails).toEqual(replaced.settings.guardrails);
+    let untouched = expectOk(await putGlobalRules({ response_cache: { enabled: false } }));
+    expect(untouched.config.guardrails).toEqual(replaced.config.guardrails);
 
-    let cleared = expectOk(
-      await api().patch('/ai-gateway/config', { settings: { guardrails: null } })
-    );
-    expect(cleared.settings.guardrails).toBeNull();
+    let cleared = expectOk(await putGlobalRules({ guardrails: null }));
+    expect(cleared.config.guardrails).toBeNull();
   });
 
   it('rejects invalid policies', async () => {
-    expectError(
-      await api().patch('/ai-gateway/config', {
-        settings: { guardrails: { blocked_terms: { input: 'redact', terms: ['falcon'] } } }
-      }),
-      400
-    );
-    expectError(
-      await api().patch('/ai-gateway/config', {
-        settings: { guardrails: { blocked_terms: { input: 'block', terms: ['  a  '] } } }
-      }),
-      400
-    );
+    for (let blocked_terms of [
+      { enabled: true, input: 'redact', terms: ['falcon'] },
+      { enabled: true, input: 'block', terms: ['  a  '] }
+    ]) {
+      expectError(await putGlobalRules({ guardrails: { blocked_terms } }), 400);
+    }
   });
 
-  it("stores a token's own policy and returns to the instance policy with null", async () => {
-    let token = expectOk(
-      await api().post('/ai-gateway/tokens', { name: uniqueId('token'), guardrails: policy })
-    );
-    expect(token.guardrails).toEqual(presentedPolicy);
+  it('resolves a token override and inherits the instance policy when cleared', async () => {
+    expectOk(await putGlobalRules({ guardrails: { secrets: secrets('redact') } }));
+    let token = expectOk(await api().post('/ai-gateway/tokens', { name: uniqueId('token') }));
 
-    let off = expectOk(
-      await api().patch(`/ai-gateway/tokens/${token.id}`, { guardrails: {} })
-    );
-    expect(off.guardrails).toEqual({ pii: null, secrets: null, blocked_terms: null });
+    let effective = async () =>
+      expectOk(
+        await api().get('/ai-gateway/effective-rules', {
+          query: { subject_kind: 'token', subject_id: token.id }
+        })
+      );
+    let putTokenPolicy = (guardrails: Record<string, unknown> | null) =>
+      api().put('/ai-gateway/custom-rules', {
+        scope: 'token',
+        token_id: token.id,
+        config: { guardrails }
+      });
 
-    let inherited = expectOk(
-      await api().patch(`/ai-gateway/tokens/${token.id}`, { guardrails: null })
-    );
-    expect(inherited.guardrails).toBeNull();
+    expect((await effective()).guardrails.secrets).toMatchObject({ input: 'redact' });
 
-    let plain = expectOk(await api().post('/ai-gateway/tokens', { name: uniqueId('token') }));
-    expect(plain.guardrails).toBeNull();
+    expectOk(await putTokenPolicy({ secrets: secrets('block') }));
+    expect((await effective()).guardrails.secrets).toMatchObject({ input: 'block' });
+
+    expectOk(await putTokenPolicy({ secrets: { enabled: false } }));
+    expect((await effective()).guardrails?.secrets ?? null).toBeNull();
+
+    expectOk(await putTokenPolicy(null));
+    expect((await effective()).guardrails.secrets).toMatchObject({ input: 'redact' });
   });
 
   describe('test endpoint', () => {
@@ -133,11 +144,7 @@ describe('api-core ai-gateway: guardrails', () => {
     });
 
     it("uses the instance's policy when none is given", async () => {
-      expectOk(
-        await api().patch('/ai-gateway/config', {
-          settings: { guardrails: { secrets: { input: 'redact' } } }
-        })
-      );
+      expectOk(await putGlobalRules({ guardrails: { secrets: secrets('redact') } }));
 
       let result = expectOk(
         await api().post('/ai-gateway/guardrails/test', {
@@ -145,8 +152,6 @@ describe('api-core ai-gateway: guardrails', () => {
         })
       );
       expect(result.redacted_text).toBe('Key [SECRET_1]');
-
-      expectOk(await api().patch('/ai-gateway/config', { settings: { guardrails: null } }));
     });
   });
 });

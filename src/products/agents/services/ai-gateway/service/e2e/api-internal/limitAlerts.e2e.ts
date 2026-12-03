@@ -158,7 +158,7 @@ describe('ai-gateway limit alert api', () => {
           .map(alert => alert.id)
           .sort();
 
-      expect(await idsOf()).toEqual([instanceAlert.id, disabled.id].sort());
+      expect(await idsOf()).toEqual([instanceAlert.id, tokenAlert.id, disabled.id].sort());
       expect(await idsOf({ tokenIds: [token.id] })).toEqual([tokenAlert.id]);
       expect(await idsOf({ limitIds: [tokenLimit.id] })).toEqual([tokenAlert.id]);
       expect(await idsOf({ enabled: false })).toEqual([disabled.id]);

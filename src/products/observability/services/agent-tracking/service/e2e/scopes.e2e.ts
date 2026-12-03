@@ -1,4 +1,4 @@
-import { eventually, uniqueId } from '@lowerdeck/testing-tools';
+import { eventually, uniqueId, type EventuallyOptions } from '@lowerdeck/testing-tools';
 import { describe, expect, it } from 'vitest';
 import {
   acceptedStatus,
@@ -392,13 +392,16 @@ describe('erasure', () => {
   let counts = async (...targets: { instance: { id: string } }[]) =>
     Promise.all(targets.map(async target => (await instanceRecords(target.instance)).length));
 
-  let untilDeleted = async (erase: () => Promise<{ status: string }>) => {
+  let untilDeleted = async (
+    erase: () => Promise<{ status: string }>,
+    options?: EventuallyOptions
+  ) => {
     let first = await erase();
     expect(first.status).toBe('deleting');
 
     await eventually(async () => {
       expect((await erase()).status).toBe('deleted');
-    });
+    }, options);
   };
 
   it('erases one instance', async () => {
@@ -427,12 +430,13 @@ describe('erasure', () => {
     expect(await counts(first, sibling, cousin, stranger)).toEqual([0, 0, 1, 1]);
   });
 
-  it('erases a whole organization, even once archived', async () => {
+  it('erases a whole organization, even once archived', { timeout: 125_000 }, async () => {
     let { first, sibling, cousin, stranger } = await seed();
 
     await agentTracking().organization.archive({ organizationId: first.organization.id });
-    await untilDeleted(() =>
-      agentTracking().organization.erase({ organizationId: first.organization.id })
+    await untilDeleted(
+      () => agentTracking().organization.erase({ organizationId: first.organization.id }),
+      { timeoutMs: 120_000, intervalMs: 1_000 }
     );
 
     expect(await counts(first, sibling, cousin, stranger)).toEqual([0, 0, 0, 1]);

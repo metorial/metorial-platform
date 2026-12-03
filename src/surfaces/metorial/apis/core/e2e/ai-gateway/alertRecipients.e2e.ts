@@ -1,5 +1,6 @@
 import {
   bootstrapMember,
+  bootstrapOrganization,
   expectError,
   expectOk,
   expectPresented,
@@ -7,13 +8,18 @@ import {
   useMember,
   useOrganization
 } from '@metorial/e2e';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 describe('api-core ai-gateway: alert recipients', () => {
-  let org = useOrganization();
-  let member = useMember(org);
+  let org: Awaited<ReturnType<typeof bootstrapOrganization>>;
+  let member: Awaited<ReturnType<typeof bootstrapMember>>;
   let otherOrg = useOrganization();
   let otherMember = useMember(otherOrg);
+
+  beforeEach(async () => {
+    org = await bootstrapOrganization();
+    member = await bootstrapMember(org);
+  });
 
   let api = () => org.clients.instance;
 
@@ -23,7 +29,8 @@ describe('api-core ai-gateway: alert recipients', () => {
         scope: 'instance',
         metric: 'requests',
         amount: 10,
-        interval: '1h'
+        interval: '1h',
+        pool: 'shared'
       })
     );
 

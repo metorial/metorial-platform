@@ -43,6 +43,16 @@ let missing = (field: string, scope: string) =>
   );
 
 export let toRulesetOwner = (d: OwnerFields): AiGatewayRulesetOwnerInput => {
+  if (
+    (d.token_id !== undefined && d.scope != 'token') ||
+    (d.consumer_id !== undefined && d.scope != 'consumer') ||
+    (d.ruleset_id !== undefined && d.scope != 'ruleset')
+  ) {
+    throw new ServiceError(
+      badRequestError({ message: 'Owner IDs must match the requested scope.' })
+    );
+  }
+
   if (d.scope == 'instance') return { scope: 'instance' };
 
   if (d.scope == 'token') {

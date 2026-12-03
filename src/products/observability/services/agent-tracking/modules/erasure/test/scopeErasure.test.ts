@@ -47,7 +47,9 @@ describe('scopeErasureService', () => {
       status: 'deleting'
     });
     expect(mocks.markOrganizationErasing).toHaveBeenCalledWith({ organization });
-    expect(mocks.start).toHaveBeenCalledWith('organization:org_1');
+    expect(mocks.start).toHaveBeenCalledWith('organization:org_1', {
+      deduplication: { id: 'organization:org_1:1', ttl: 300_000 }
+    });
   });
 
   it('reports a project that is already gone as deleted', async () => {
@@ -68,6 +70,8 @@ describe('scopeErasureService', () => {
         instanceId: 'inst_ref'
       })
     ).toEqual({ status: 'deleting' });
-    expect(mocks.start).toHaveBeenCalledWith('instance:inst_1');
+    expect(mocks.start).toHaveBeenCalledWith('instance:inst_1', {
+      deduplication: { id: 'instance:inst_1:3', ttl: 300_000 }
+    });
   });
 });

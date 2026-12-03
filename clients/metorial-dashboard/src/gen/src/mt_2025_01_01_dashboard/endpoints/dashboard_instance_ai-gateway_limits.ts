@@ -51,7 +51,7 @@ export class MetorialDashboardInstanceAiGatewayLimitsEndpoint {
 
   /**
    * @name List AI gateway limits
-   * @description Returns a paginated list of limits with their current usage. Without `scope`, `token_id`, `consumer_id` or `ruleset_id`, the limits of every ruleset are returned.
+   * @description Returns limits with their current usage. The default list contains global limits. Filter by token, consumer, ruleset or limit ID to list other limits.
    *
    * @param `instanceId` - string
    * @param `query` - DashboardInstanceAiGatewayLimitsListQuery

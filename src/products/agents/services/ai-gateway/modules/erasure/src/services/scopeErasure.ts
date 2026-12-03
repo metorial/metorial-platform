@@ -5,9 +5,19 @@ import {
   organizationService,
   projectService
 } from '@mtsrc/ai-gateway-module-scope';
-import { eraseScopeJob, erasureSubjectId } from '../queues/eraseScope';
+import { eraseScopeJob, erasureSubjectId, type ScopeKind } from '../queues/eraseScope';
+
+let erasureStartRetryMs = 5 * 60 * 1000;
 
 export type ScopeErasureStatus = 'deleting' | 'deleted';
+
+let startErasure = (kind: ScopeKind, scope: { id: string; oid: bigint }) => {
+  let subjectId = erasureSubjectId(kind, scope.id);
+
+  return eraseScopeJob.start(subjectId, {
+    deduplication: { id: `${subjectId}:${scope.oid}`, ttl: erasureStartRetryMs }
+  });
+};
 
 let findOrganization = (organizationId: string) =>
   db.organization.findFirst({
@@ -24,7 +34,7 @@ class ScopeErasureServiceImpl {
     if (!organization) return { status: 'deleted' };
 
     organization = await organizationService.markOrganizationErasing({ organization });
-    await eraseScopeJob.start(erasureSubjectId('organization', organization.id));
+    await startErasure('organization', organization);
 
     return { status: 'deleting' };
   }
@@ -45,7 +55,7 @@ class ScopeErasureServiceImpl {
     if (!project) return { status: 'deleted' };
 
     project = await projectService.markProjectErasing({ organization, project });
-    await eraseScopeJob.start(erasureSubjectId('project', project.id));
+    await startErasure('project', project);
 
     return { status: 'deleting' };
   }
@@ -66,7 +76,7 @@ class ScopeErasureServiceImpl {
     if (!instance) return { status: 'deleted' };
 
     await instanceService.markInstanceErasing({ organization, instance });
-    await eraseScopeJob.start(erasureSubjectId('instance', instance.id));
+    await startErasure('instance', instance);
 
     return { status: 'deleting' };
   }

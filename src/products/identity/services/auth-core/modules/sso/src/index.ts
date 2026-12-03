@@ -28,7 +28,6 @@ export * from './services/identity/utils';
 export * from './services/login/auth';
 export * from './services/login/authRedirect';
 export * from './services/login/authStart';
-export * from './services/login/elevation';
 export * from './services/login/login';
 
 export let ssoQueueProcessor = combineQueueProcessors([

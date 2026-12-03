@@ -1,4 +1,5 @@
 import {
+  bootstrapOrganization,
   eventuallyAudited,
   expectAuthMatrix,
   expectError,
@@ -9,12 +10,16 @@ import {
   uniqueId,
   useOrganization
 } from '@metorial/e2e';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { crossTenantClients, gatewayPath } from './_shared';
 
 describe('api-core ai-gateway: limits', () => {
-  let org = useOrganization();
+  let org: Awaited<ReturnType<typeof bootstrapOrganization>>;
   let otherOrg = useOrganization();
+
+  beforeEach(async () => {
+    org = await bootstrapOrganization();
+  });
 
   let api = () => org.clients.instance;
 
@@ -71,7 +76,7 @@ describe('api-core ai-gateway: limits', () => {
       amount: 100,
       interval: '1mo',
       mode: 'monitor',
-      used: 0,
+      used: null,
       alert_count: 0
     });
 
@@ -96,7 +101,7 @@ describe('api-core ai-gateway: limits', () => {
     expectError(await api().get(`/ai-gateway/limits/${created.id}`), 404);
   });
 
-  it('keeps token and consumer limits out of the default list', async () => {
+  it('lists global limits by default and filters by owner or ID', async () => {
     let token = await createToken();
     let consumer = await createConsumer();
     let instanceLimit = await createLimit();
@@ -129,14 +134,11 @@ describe('api-core ai-gateway: limits', () => {
 
     expect(await ids({ token_id: token.id })).toEqual([tokenLimit.id]);
     expect(await ids({ consumer_id: consumer.id })).toEqual([consumerLimit.id]);
-    expect(await ids({ scope: 'token' })).toContain(tokenLimit.id);
+    expect(await ids({ scope: 'instance' })).toEqual(byDefault);
 
-    let several = await ids({ scope: ['token', 'consumer'] });
-    expect(several).toContain(tokenLimit.id);
-    expect(several).toContain(consumerLimit.id);
-    expect(several).not.toContain(instanceLimit.id);
-
-    expect(await ids({ metric: 'tokens', scope: 'consumer' })).toEqual([consumerLimit.id]);
+    expect(await ids({ metric: 'tokens', consumer_id: consumer.id })).toEqual([
+      consumerLimit.id
+    ]);
     expect(await ids({ id: tokenLimit.id })).toEqual([tokenLimit.id]);
   });
 

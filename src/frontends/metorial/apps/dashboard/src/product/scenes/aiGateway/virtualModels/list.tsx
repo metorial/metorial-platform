@@ -1,4 +1,5 @@
 import { renderWithPagination } from '@metorial/data-hooks';
+import { checkEdition } from '@metorial/editions';
 import { useAiGatewayLabs, useAiGatewayVirtualModels } from '@metorial/state';
 import { Button, theme } from '@metorial/ui';
 import { ItemGrid } from '@metorial/ui-product';
@@ -16,7 +17,7 @@ import { labSlugFromModel } from '../common/modelChip';
 import type { VirtualModel } from './definition';
 import { Mono } from './editor/styles';
 
-let catalogLogoBaseUrl = 'https://models.metorial.com/logos/';
+let catalogLogoBaseUrl = checkEdition('cloud') ? 'https://models.metorial.com/logos/' : null;
 
 let Slug = styled(Mono)`
   min-width: 0;
@@ -41,10 +42,13 @@ let VirtualModelCard = ({
     let lab = labsBySlug.get(labSlugFromModel(model));
     if (!lab?.logoUrl) continue;
 
-    let imageUrl = lab.logoUrl.replace(/^\/?logos\//, catalogLogoBaseUrl);
-    if (logos.has(imageUrl)) continue;
+    let imageUrl = /^\/?logos\//.test(lab.logoUrl)
+      ? catalogLogoBaseUrl && lab.logoUrl.replace(/^\/?logos\//, catalogLogoBaseUrl)
+      : lab.logoUrl;
+    let id = imageUrl ?? lab.name;
+    if (logos.has(id)) continue;
 
-    logos.set(imageUrl, { id: imageUrl, name: lab.name, imageUrl });
+    logos.set(id, { id, name: lab.name, imageUrl });
   }
 
   return (

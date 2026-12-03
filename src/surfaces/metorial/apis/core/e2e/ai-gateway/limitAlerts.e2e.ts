@@ -1,6 +1,7 @@
 import { db } from '@metorial/db';
 import {
   bootstrapMember,
+  bootstrapOrganization,
   eventually,
   eventuallyAudited,
   expectAuthMatrix,
@@ -12,14 +13,19 @@ import {
   useMember,
   useOrganization
 } from '@metorial/e2e';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { crossTenantClients, gatewayPath } from './_shared';
 
 describe('api-core ai-gateway: limit alerts', () => {
-  let org = useOrganization();
-  let member = useMember(org);
+  let org: Awaited<ReturnType<typeof bootstrapOrganization>>;
+  let member: Awaited<ReturnType<typeof bootstrapMember>>;
   let otherOrg = useOrganization();
   let otherMember = useMember(otherOrg);
+
+  beforeEach(async () => {
+    org = await bootstrapOrganization();
+    member = await bootstrapMember(org);
+  });
 
   let api = () => org.clients.instance;
   let dashboard = (path: string) => gatewayPath(org, 'session', path);
@@ -32,6 +38,7 @@ describe('api-core ai-gateway: limit alerts', () => {
         amount: 100,
         interval: '1mo',
         mode: 'monitor',
+        pool: 'shared',
         ...body
       })
     );
@@ -120,6 +127,7 @@ describe('api-core ai-gateway: limit alerts', () => {
     let tokenLimit = await createLimit({
       scope: 'token',
       token_id: token.id,
+      pool: 'member',
       metric: 'requests',
       amount: 10,
       interval: '1d'
@@ -131,10 +139,10 @@ describe('api-core ai-gateway: limit alerts', () => {
 
     let byDefault = await alertIds({});
     expect(byDefault).toContain(onInstance.id);
-    expect(byDefault).not.toContain(onToken.id);
+    expect(byDefault).toContain(onToken.id);
 
     expect(await alertIds({ token_id: token.id })).toEqual([onToken.id]);
-    expect(await alertIds({ scope: ['instance', 'token'] })).toEqual(
+    expect(await alertIds({ limit_id: [instanceLimit.id, tokenLimit.id] })).toEqual(
       expect.arrayContaining([onInstance.id, onToken.id])
     );
     expect(await alertIds({ enabled: false })).toEqual([]);
@@ -206,24 +214,43 @@ describe('api-core ai-gateway: limit alerts', () => {
     );
   });
 
-  it('creates the default alert with the first instance spend limit', async () => {
-    let first = await createLimit({ amount: 100 });
+  let createDashboardSpendLimit = async (options: {
+    amount: number;
+    pool?: 'shared' | 'member';
+    interval?: '1d' | '1mo';
+  }) =>
+    expectOk(
+      await org.clients.rest.post(dashboard('/limits'), {
+        scope: 'instance',
+        metric: 'spend_usd',
+        interval: '1mo',
+        mode: 'monitor',
+        ...options
+      })
+    );
 
-    let alerts = await listAll(api(), '/ai-gateway/limit-alerts', {
-      query: { limit_id: first.id }
-    });
-    expect(alerts).toMatchObject([{ thresholds: [80, 100], recipient_count: 0 }]);
+  it('sets up an alert for the first shared spend limit created in the dashboard', async () => {
+    let alertsFor = (limitId: string) =>
+      listAll(api(), '/ai-gateway/limit-alerts', { query: { limit_id: limitId } });
+
+    let memberLimit = await createDashboardSpendLimit({ amount: 50 });
+    expect(memberLimit.pool).toBe('member');
+    expect(await alertsFor(memberLimit.id)).toEqual([]);
+
+    let first = await createDashboardSpendLimit({ amount: 100, pool: 'shared' });
+    expect(await alertsFor(first.id)).toMatchObject([{ thresholds: [80, 100] }]);
 
     let instanceWide = await listAll(api(), '/ai-gateway/alert-recipients', {
       query: { all_alerts: true }
     });
     expect(instanceWide).toHaveLength(1);
 
-    let second = await createLimit({ amount: 200 });
-    let none = await listAll(api(), '/ai-gateway/limit-alerts', {
-      query: { limit_id: second.id }
+    let second = await createDashboardSpendLimit({
+      amount: 200,
+      pool: 'shared',
+      interval: '1d'
     });
-    expect(none).toEqual([]);
+    expect(await alertsFor(second.id)).toEqual([]);
   });
 
   it('keeps existing instance-wide recipients when creating the default alert', async () => {
@@ -231,7 +258,7 @@ describe('api-core ai-gateway: limit alerts', () => {
       await api().post('/ai-gateway/alert-recipients', { member_id: member.member.id })
     );
 
-    await createLimit({ amount: 100 });
+    await createDashboardSpendLimit({ amount: 100, pool: 'shared' });
 
     let instanceWide = await listAll(api(), '/ai-gateway/alert-recipients', {
       query: { all_alerts: true }

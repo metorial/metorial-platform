@@ -1,11 +1,11 @@
 import { isServiceError } from '@lowerdeck/error';
 import { getConsumerAresInternalClient } from '@metorial/consumer-auth';
 import { db } from '@metorial/db';
+import { checkEdition } from '@metorial/editions';
 import { getAiGateway } from '@metorial/module-ai-gateway';
 import { getAgentTracking } from '@metorial/module-agent-tracking-sync';
 import { nebula } from '@metorial/module-secrets/src/nebula';
 import { voyager } from '@metorial/module-search';
-import { getRegional, sandboxTenantInclude } from '@metorial/module-sandbox';
 import { db as subspaceDb } from '@metorial-subspace/db';
 import {
   defineDeletionHandler,
@@ -122,6 +122,10 @@ export let genesisDeletionHandler = defineDeletionHandler({
   stages: ['purge'],
   after: ['federation.billing'],
   run: async ctx => {
+    let sandbox = checkEdition('cloud') ? await import('@metorial/module-sandbox') : null;
+    if (!sandbox) return { hasMore: false };
+
+    let { getRegional, sandboxTenantInclude } = sandbox;
     let { scope } = await scopedRefs(ctx);
 
     // Tenants are per project, so an instance purge removes its machines and disks individually.

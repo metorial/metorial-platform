@@ -46,12 +46,9 @@ describe('api-core ai-gateway: config', () => {
 
     expectPresented(config, 'ai_gateway.config');
     expect(config.settings).toEqual({
-      content_logging: { enabled: false, retention_days: 7 },
+      content_logging: { retention_days: 7 },
       metorial_models: { enabled: true },
-      fallbacks: { enabled: true },
-      zero_data_retention: { required: false },
-      caching: { enabled: false, ttl_seconds: 3600, scope: 'token' },
-      guardrails: null
+      fallbacks: { enabled: true }
     });
     expect(config.limit_count).toBeUndefined();
     expect(config.limits).toBeUndefined();
@@ -64,23 +61,24 @@ describe('api-core ai-gateway: config', () => {
   it('changes a single setting and keeps the others', async () => {
     let changed = expectOk(
       await api().patch('/ai-gateway/config', {
-        settings: { content_logging: { enabled: true } }
+        settings: { content_logging: { retention_days: 30 } }
       })
     );
-    expect(changed.settings.content_logging).toEqual({ enabled: true, retention_days: 7 });
+    expect(changed.settings).toEqual({
+      content_logging: { retention_days: 30 },
+      metorial_models: { enabled: true },
+      fallbacks: { enabled: true }
+    });
 
     let again = expectOk(
       await api().patch('/ai-gateway/config', {
-        settings: { content_logging: { retention_days: 30 }, fallbacks: { enabled: false } }
+        settings: { fallbacks: { enabled: false } }
       })
     );
     expect(again.settings).toEqual({
-      content_logging: { enabled: true, retention_days: 30 },
+      content_logging: { retention_days: 30 },
       metorial_models: { enabled: true },
-      fallbacks: { enabled: false },
-      zero_data_retention: { required: false },
-      caching: { enabled: false, ttl_seconds: 3600, scope: 'token' },
-      guardrails: null
+      fallbacks: { enabled: false }
     });
 
     let fetched = expectOk(await api().get('/ai-gateway/config'));
@@ -108,12 +106,12 @@ describe('api-core ai-gateway: config', () => {
   it('keeps settings separate per instance and organization', async () => {
     expectOk(
       await api().patch('/ai-gateway/config', {
-        settings: { zero_data_retention: { required: true } }
+        settings: { metorial_models: { enabled: false } }
       })
     );
 
     let theirs = expectOk(await otherOrg.clients.instance.get('/ai-gateway/config'));
-    expect(theirs.settings.zero_data_retention.required).toBe(false);
+    expect(theirs.settings.metorial_models.enabled).toBe(true);
   });
 
   it('rejects invalid input', async () => {
@@ -123,7 +121,7 @@ describe('api-core ai-gateway: config', () => {
       { log_retention_days: 1.5 },
       { settings: { content_logging: { retention_days: 0 } } },
       { settings: { content_logging: { retention_days: 91 } } },
-      { settings: { content_logging: { enabled: 'yes' } } },
+      { settings: { metorial_models: { enabled: 'yes' } } },
       { settings: { fallbacks: { enabled: 1 } } }
     ];
 
