@@ -24,7 +24,7 @@ import {
 
 /**
  * @name AI Gateway Limits controller
- * @description A limit caps what the AI gateway lets through per window, counting requests, tokens or spend. It applies to everyone in the instance, to one consumer, or to one token.
+ * @description A limit caps what the AI gateway lets through per window, counting requests, tokens or spend. It belongs to a ruleset: the global rules, a shared ruleset assigned to consumers and groups, or the custom rules of one consumer or token.
  *
  * @see https://metorial.com/api
  * @see https://metorial.com/docs
@@ -51,7 +51,7 @@ export class MetorialManagementInstanceAiGatewayLimitsEndpoint {
 
   /**
    * @name List AI gateway limits
-   * @description Returns a paginated list of limits with their current usage. Without `scope`, `token_id` or `consumer_id`, only limits that apply to everyone in the instance are returned.
+   * @description Returns a paginated list of limits with their current usage. Without `scope`, `token_id`, `consumer_id` or `ruleset_id`, the limits of every ruleset are returned.
    *
    * @param `instanceId` - string
    * @param `query` - DashboardInstanceAiGatewayLimitsListQuery
@@ -112,7 +112,7 @@ export class MetorialManagementInstanceAiGatewayLimitsEndpoint {
 
   /**
    * @name Create AI gateway limit
-   * @description Creates a limit. A limit counts independently of the others, and the lowest enforced limit for a metric and window applies.
+   * @description Creates a limit in a ruleset. A limit counts independently of the others, and every limit that applies to a request has to have room left.
    *
    * @param `instanceId` - string
    * @param `body` - DashboardInstanceAiGatewayLimitsCreateBody
@@ -142,7 +142,7 @@ export class MetorialManagementInstanceAiGatewayLimitsEndpoint {
 
   /**
    * @name Update AI gateway limit
-   * @description Updates a limit. Omitted fields keep their current value. The scope, token, consumer and metric cannot be changed.
+   * @description Updates a limit. Omitted fields keep their current value. The ruleset, metric and pool cannot be changed.
    *
    * @param `instanceId` - string
    * @param `limitId` - string

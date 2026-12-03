@@ -4,7 +4,7 @@ export type AiGatewayLimitAlertsTestOutput = {
   object: 'ai_gateway.limit_alert';
   id: string;
   name: string | null;
-  scope: 'instance' | 'token' | 'consumer';
+  scope: 'instance' | 'token' | 'consumer' | 'ruleset';
   token: { id: string; name: string } | null;
   consumer: {
     object: 'consumer#preview';

@@ -4,39 +4,9 @@ export type DashboardInstanceAiGatewayConfigGetOutput = {
   object: 'ai_gateway.config';
   logRetentionDays: number;
   settings: {
-    contentLogging: { enabled: boolean; retentionDays: number };
+    contentLogging: { retentionDays: number };
     metorialModels: { enabled: boolean };
     fallbacks: { enabled: boolean };
-    zeroDataRetention: { required: boolean };
-    caching: {
-      enabled: boolean;
-      ttlSeconds: number;
-      scope: 'token' | 'instance';
-    };
-    promptCaching: {
-      mode: 'off' | 'auto';
-      affinity: 'instance' | 'token' | 'off';
-    };
-    guardrails: {
-      pii: {
-        input: 'block' | 'redact' | 'flag';
-        output: 'flag' | null;
-        types:
-          | (
-              'email' | 'phone' | 'credit_card' | 'iban' | 'ssn' | 'ip_address'
-            )[]
-          | null;
-      } | null;
-      secrets: {
-        input: 'block' | 'redact' | 'flag';
-        output: 'flag' | null;
-      } | null;
-      blockedTerms: {
-        input: 'block' | 'flag';
-        output: 'flag' | null;
-        terms: string[];
-      } | null;
-    } | null;
   };
   planLimits: {
     metric: 'requests' | 'tokens' | 'metorial_spend_usd';
@@ -61,14 +31,7 @@ export let mapDashboardInstanceAiGatewayConfigGetOutput =
         0,
         [
           1,
-          [
-            ['content_logging', 1, [1, ['retention_days']]],
-            'metorial_models',
-            'zero_data_retention',
-            ['caching', 0, [1, ['ttl_seconds']]],
-            'prompt_caching',
-            ['guardrails', 0, [1, ['blocked_terms']]]
-          ]
+          [['content_logging', 1, [1, ['retention_days']]], 'metorial_models']
         ]
       ],
       [

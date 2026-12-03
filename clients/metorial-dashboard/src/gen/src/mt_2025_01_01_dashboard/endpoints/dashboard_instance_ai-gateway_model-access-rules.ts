@@ -28,7 +28,7 @@ import {
 
 /**
  * @name AI Gateway Model Access controller
- * @description Model access decides which models and providers the AI gateway lets requests use. Each owner (the instance, a consumer or a token) has a policy with defaults for models and providers, and rules that allow or block a lab, model family, model or provider. The most specific matching rule decides, and every owner has to allow a request.
+ * @description Model access decides which models and providers the AI gateway lets requests use. Each ruleset has a policy with defaults for models and providers, and rules that allow or block a lab, model family, model, virtual model or provider. The most specific matching rule decides, and every ruleset that applies to a request has to allow it, unless a closer one overrides it.
  *
  * @see https://metorial.com/api
  * @see https://metorial.com/docs
@@ -55,7 +55,7 @@ export class MetorialDashboardInstanceAiGatewayModelAccessRulesEndpoint {
 
   /**
    * @name List AI gateway model access rules
-   * @description Returns a paginated list of model access rules. Without `scope`, `token_id` or `consumer_id`, only rules that apply to everyone in the instance are returned.
+   * @description Returns a paginated list of model access rules. Without `scope`, `token_id`, `consumer_id` or `ruleset_id`, the rules of every ruleset are returned.
    *
    * @param `instanceId` - string
    * @param `query` - DashboardInstanceAiGatewayModelAccessRulesListQuery
@@ -150,7 +150,7 @@ export class MetorialDashboardInstanceAiGatewayModelAccessRulesEndpoint {
 
   /**
    * @name Update AI gateway model access rule
-   * @description Updates a rule’s effect or note. Omitted fields keep their current value. The owner and target cannot be changed.
+   * @description Updates a rule’s effect, enforcement or note. Omitted fields keep their current value. The owner and target cannot be changed.
    *
    * @param `instanceId` - string
    * @param `ruleId` - string

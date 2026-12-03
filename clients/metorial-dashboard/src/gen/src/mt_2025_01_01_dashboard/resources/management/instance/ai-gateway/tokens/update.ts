@@ -13,26 +13,7 @@ export type ManagementInstanceAiGatewayTokensUpdateOutput = {
     name: string;
     email: string;
   } | null;
-  allowedModels: string[];
   metadata: Record<string, string>;
-  guardrails: {
-    pii: {
-      input: 'block' | 'redact' | 'flag';
-      output: 'flag' | null;
-      types:
-        | ('email' | 'phone' | 'credit_card' | 'iban' | 'ssn' | 'ip_address')[]
-        | null;
-    } | null;
-    secrets: {
-      input: 'block' | 'redact' | 'flag';
-      output: 'flag' | null;
-    } | null;
-    blockedTerms: {
-      input: 'block' | 'flag';
-      output: 'flag' | null;
-      terms: string[];
-    } | null;
-  } | null;
   lastUsedAt: Date | null;
   lastUsedUserAgent: string | null;
   expiresAt: Date | null;
@@ -44,8 +25,6 @@ export let mapManagementInstanceAiGatewayTokensUpdateOutput =
   /* @__PURE__ */ mapObject<ManagementInstanceAiGatewayTokensUpdateOutput>(
     [
       'secret_redacted',
-      'allowed_models',
-      ['guardrails', 0, [1, ['blocked_terms']]],
       'last_used_at',
       'last_used_user_agent',
       'expires_at',
@@ -57,44 +36,12 @@ export let mapManagementInstanceAiGatewayTokensUpdateOutput =
 
 export type ManagementInstanceAiGatewayTokensUpdateBody = {
   name?: string | undefined;
-  allowedModels?: string[] | undefined;
   metadata?: Record<string, string> | undefined;
-  guardrails?:
-    | {
-        pii?:
-          | {
-              input: 'block' | 'redact' | 'flag';
-              output?: 'flag' | undefined;
-              types?:
-                | (
-                    | 'email'
-                    | 'phone'
-                    | 'credit_card'
-                    | 'iban'
-                    | 'ssn'
-                    | 'ip_address'
-                  )[]
-                | undefined;
-            }
-          | undefined;
-        secrets?:
-          | { input: 'block' | 'redact' | 'flag'; output?: 'flag' | undefined }
-          | undefined;
-        blockedTerms?:
-          | {
-              input: 'block' | 'flag';
-              output?: 'flag' | undefined;
-              terms: string[];
-            }
-          | undefined;
-      }
-    | null
-    | undefined;
   expiresAt?: Date | null | undefined;
 };
 
 export let mapManagementInstanceAiGatewayTokensUpdateBody =
   /* @__PURE__ */ mapObject<ManagementInstanceAiGatewayTokensUpdateBody>(
-    ['allowed_models', ['guardrails', 0, [1, ['blocked_terms']]], 'expires_at'],
+    ['expires_at'],
     1
   );

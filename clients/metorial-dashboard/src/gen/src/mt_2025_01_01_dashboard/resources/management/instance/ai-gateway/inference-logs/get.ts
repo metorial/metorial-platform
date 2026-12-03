@@ -142,6 +142,12 @@ export type ManagementInstanceAiGatewayInferenceLogsGetOutput = {
     }[];
     truncated: boolean;
   } | null;
+  rulesets: {
+    id: string;
+    kind: 'global' | 'shared' | 'custom';
+    name: string | null;
+    tier: 'token' | 'consumer' | 'group' | 'global';
+  }[];
   timing: {
     receivedAt: Date;
     upstreamStartedAt: Date | null;

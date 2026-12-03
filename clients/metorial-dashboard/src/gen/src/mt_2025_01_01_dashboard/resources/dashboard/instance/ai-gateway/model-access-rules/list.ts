@@ -5,7 +5,12 @@ export type DashboardInstanceAiGatewayModelAccessRulesListOutput = {
   items: {
     object: 'ai_gateway.model_access_rule';
     id: string;
-    scope: 'instance' | 'token' | 'consumer';
+    scope: 'instance' | 'token' | 'consumer' | 'ruleset';
+    ruleset: {
+      id: string;
+      kind: 'global' | 'shared' | 'custom';
+      name: string | null;
+    };
     token: { id: string; name: string } | null;
     consumer: {
       object: 'consumer#preview';
@@ -13,8 +18,12 @@ export type DashboardInstanceAiGatewayModelAccessRulesListOutput = {
       name: string;
       email: string;
     } | null;
-    target: { kind: 'lab' | 'family' | 'model' | 'provider'; slug: string };
+    target: {
+      kind: 'lab' | 'family' | 'model' | 'provider' | 'virtual_model';
+      slug: string;
+    };
     effect: 'allow' | 'block';
+    enforced: boolean;
     note: string | null;
     createdAt: Date;
     updatedAt: Date;
@@ -39,20 +48,17 @@ export type DashboardInstanceAiGatewayModelAccessRulesListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
-  scope?:
-    | 'instance'
-    | 'token'
-    | 'consumer'
-    | ('instance' | 'token' | 'consumer')[]
-    | undefined;
-  tokenId?: string | string[] | undefined;
-  consumerId?: string | string[] | undefined;
+  scope?: 'instance' | undefined;
+  tokenId?: string | undefined;
+  consumerId?: string | undefined;
+  rulesetId?: string | undefined;
   targetKind?:
     | 'lab'
     | 'family'
     | 'model'
     | 'provider'
-    | ('lab' | 'family' | 'model' | 'provider')[]
+    | 'virtual_model'
+    | ('lab' | 'family' | 'model' | 'provider' | 'virtual_model')[]
     | undefined;
   effect?: 'allow' | 'block' | ('allow' | 'block')[] | undefined;
   search?: string | undefined;
@@ -61,5 +67,5 @@ export type DashboardInstanceAiGatewayModelAccessRulesListQuery = {
 
 export let mapDashboardInstanceAiGatewayModelAccessRulesListQuery =
   /* @__PURE__ */ createMapper<DashboardInstanceAiGatewayModelAccessRulesListQuery>(
-    [3, [[0, [1, ['token_id', 'consumer_id', 'target_kind']]]]]
+    [3, [[0, [1, ['token_id', 'consumer_id', 'ruleset_id', 'target_kind']]]]]
   );

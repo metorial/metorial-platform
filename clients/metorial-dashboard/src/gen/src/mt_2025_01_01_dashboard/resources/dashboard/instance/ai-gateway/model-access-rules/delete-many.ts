@@ -6,7 +6,12 @@ export type DashboardInstanceAiGatewayModelAccessRulesDeleteManyOutput = {
   rules: {
     object: 'ai_gateway.model_access_rule';
     id: string;
-    scope: 'instance' | 'token' | 'consumer';
+    scope: 'instance' | 'token' | 'consumer' | 'ruleset';
+    ruleset: {
+      id: string;
+      kind: 'global' | 'shared' | 'custom';
+      name: string | null;
+    };
     token: { id: string; name: string } | null;
     consumer: {
       object: 'consumer#preview';
@@ -14,8 +19,12 @@ export type DashboardInstanceAiGatewayModelAccessRulesDeleteManyOutput = {
       name: string;
       email: string;
     } | null;
-    target: { kind: 'lab' | 'family' | 'model' | 'provider'; slug: string };
+    target: {
+      kind: 'lab' | 'family' | 'model' | 'provider' | 'virtual_model';
+      slug: string;
+    };
     effect: 'allow' | 'block';
+    enforced: boolean;
     note: string | null;
     createdAt: Date;
     updatedAt: Date;

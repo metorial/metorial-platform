@@ -20,6 +20,10 @@ import {
   MetorialDashboardInstanceAiGatewayLimitsEndpoint,
   MetorialDashboardInstanceAiGatewayModelAccessEndpoint,
   MetorialDashboardInstanceAiGatewayModelAccessRulesEndpoint,
+  MetorialDashboardInstanceAiGatewayRulesetsEndpoint,
+  MetorialDashboardInstanceAiGatewayRulesetAssignmentsEndpoint,
+  MetorialDashboardInstanceAiGatewayCustomRulesEndpoint,
+  MetorialDashboardInstanceAiGatewayEffectiveRulesEndpoint,
   MetorialDashboardInstanceAiGatewayLogDrainsEndpoint,
   MetorialDashboardInstanceAiGatewayModelOfferingsEndpoint,
   MetorialDashboardInstanceAiGatewayModelsEndpoint,
@@ -1301,6 +1305,12 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
     limits: new MetorialDashboardInstanceAiGatewayLimitsEndpoint(manager),
     modelAccess: new MetorialDashboardInstanceAiGatewayModelAccessEndpoint(manager),
     modelAccessRules: new MetorialDashboardInstanceAiGatewayModelAccessRulesEndpoint(manager),
+    rulesets: new MetorialDashboardInstanceAiGatewayRulesetsEndpoint(manager),
+    rulesetAssignments: new MetorialDashboardInstanceAiGatewayRulesetAssignmentsEndpoint(
+      manager
+    ),
+    customRules: new MetorialDashboardInstanceAiGatewayCustomRulesEndpoint(manager),
+    effectiveRules: new MetorialDashboardInstanceAiGatewayEffectiveRulesEndpoint(manager),
     limitAlerts: new MetorialDashboardInstanceAiGatewayLimitAlertsEndpoint(manager),
     limitAlertTriggers: new MetorialDashboardInstanceAiGatewayLimitAlertTriggersEndpoint(
       manager

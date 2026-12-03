@@ -6,7 +6,12 @@ export type DashboardInstanceAiGatewayLimitsListOutput = {
     object: 'ai_gateway.limit';
     id: string;
     name: string | null;
-    scope: 'instance' | 'token' | 'consumer';
+    scope: 'instance' | 'token' | 'consumer' | 'ruleset';
+    ruleset: {
+      id: string;
+      kind: 'global' | 'shared' | 'custom';
+      name: string | null;
+    };
     token: { id: string; name: string } | null;
     consumer: {
       object: 'consumer#preview';
@@ -18,6 +23,8 @@ export type DashboardInstanceAiGatewayLimitsListOutput = {
     amount: number;
     interval: '1m' | '1h' | '1d' | '1mo';
     mode: 'enforce' | 'monitor';
+    pool: 'member' | 'shared';
+    enforced: boolean;
     used: number | null;
     windowStart: Date | null;
     resetsAt: Date | null;
@@ -58,14 +65,10 @@ export type DashboardInstanceAiGatewayLimitsListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
-  scope?:
-    | 'instance'
-    | 'token'
-    | 'consumer'
-    | ('instance' | 'token' | 'consumer')[]
-    | undefined;
-  tokenId?: string | string[] | undefined;
-  consumerId?: string | string[] | undefined;
+  scope?: 'instance' | undefined;
+  tokenId?: string | undefined;
+  consumerId?: string | undefined;
+  rulesetId?: string | undefined;
   metric?:
     | 'requests'
     | 'tokens'
@@ -73,11 +76,12 @@ export type DashboardInstanceAiGatewayLimitsListQuery = {
     | ('requests' | 'tokens' | 'spend_usd')[]
     | undefined;
   mode?: 'enforce' | 'monitor' | ('enforce' | 'monitor')[] | undefined;
+  pool?: 'member' | 'shared' | ('member' | 'shared')[] | undefined;
   id?: string | string[] | undefined;
 };
 
 export let mapDashboardInstanceAiGatewayLimitsListQuery =
   /* @__PURE__ */ createMapper<DashboardInstanceAiGatewayLimitsListQuery>([
     3,
-    [[0, [1, ['token_id', 'consumer_id']]]]
+    [[0, [1, ['token_id', 'consumer_id', 'ruleset_id']]]]
   ]);

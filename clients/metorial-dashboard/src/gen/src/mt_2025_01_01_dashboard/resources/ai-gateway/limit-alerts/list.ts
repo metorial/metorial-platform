@@ -6,7 +6,7 @@ export type AiGatewayLimitAlertsListOutput = {
     object: 'ai_gateway.limit_alert';
     id: string;
     name: string | null;
-    scope: 'instance' | 'token' | 'consumer';
+    scope: 'instance' | 'token' | 'consumer' | 'ruleset';
     token: { id: string; name: string } | null;
     consumer: {
       object: 'consumer#preview';
@@ -79,12 +79,6 @@ export type AiGatewayLimitAlertsListQuery = {
   order?: 'asc' | 'desc' | undefined;
 } & {
   limitId?: string | string[] | undefined;
-  scope?:
-    | 'instance'
-    | 'token'
-    | 'consumer'
-    | ('instance' | 'token' | 'consumer')[]
-    | undefined;
   tokenId?: string | string[] | undefined;
   consumerId?: string | string[] | undefined;
   enabled?: boolean | undefined;

@@ -53,7 +53,7 @@ export class MetorialAiGatewayLimitAlertsEndpoint {
 
   /**
    * @name List AI gateway limit alerts
-   * @description Returns a paginated list of limit alerts. Without `scope`, `token_id`, `consumer_id` or `limit_id`, only alerts on limits that apply to everyone in the instance are returned.
+   * @description Returns a paginated list of limit alerts. Filter by `limit_id`, `token_id` or `consumer_id` to narrow the list to the alerts on those limits.
    *
    * @param `query` - DashboardInstanceAiGatewayLimitAlertsListQuery
    * @param `opts` - { headers?: Record<string, string> }
@@ -110,7 +110,7 @@ export class MetorialAiGatewayLimitAlertsEndpoint {
 
   /**
    * @name Create AI gateway limit alert
-   * @description Creates a limit alert on a limit. The scope, token and consumer of the alert come from the limit.
+   * @description Creates a limit alert on a limit. The ruleset, token and consumer of the alert come from the limit.
    *
    * @param `body` - DashboardInstanceAiGatewayLimitAlertsCreateBody
    * @param `opts` - { headers?: Record<string, string> }

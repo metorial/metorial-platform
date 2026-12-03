@@ -11,54 +11,108 @@ export type DashboardInstanceAiGatewayModelAccessEvaluateOutput = {
   allowed: boolean;
   modelDecision: {
     allowed: boolean;
+    enforced: boolean;
     steps: {
       policyId: string;
-      scope: 'instance' | 'token' | 'consumer';
-      allowed: boolean;
+      rulesetId: string;
+      tier: 'token' | 'consumer' | 'group' | 'global';
+      allowed: boolean | null;
       rule: {
         id: string;
-        target: { kind: 'lab' | 'family' | 'model' | 'provider'; slug: string };
+        target: {
+          kind: 'lab' | 'family' | 'model' | 'provider' | 'virtual_model';
+          slug: string;
+        };
         effect: 'allow' | 'block';
+        enforced: boolean;
       } | null;
-      default: 'allow' | 'block';
+      default: 'allow' | 'block' | null;
     }[];
+    decidedBy: {
+      policyId: string;
+      rulesetId: string;
+      tier: 'token' | 'consumer' | 'group' | 'global';
+      allowed: boolean | null;
+      rule: {
+        id: string;
+        target: {
+          kind: 'lab' | 'family' | 'model' | 'provider' | 'virtual_model';
+          slug: string;
+        };
+        effect: 'allow' | 'block';
+        enforced: boolean;
+      } | null;
+      default: 'allow' | 'block' | null;
+    } | null;
     blockedBy: {
       policyId: string;
-      scope: 'instance' | 'token' | 'consumer';
-      allowed: boolean;
+      rulesetId: string;
+      tier: 'token' | 'consumer' | 'group' | 'global';
+      allowed: boolean | null;
       rule: {
         id: string;
-        target: { kind: 'lab' | 'family' | 'model' | 'provider'; slug: string };
+        target: {
+          kind: 'lab' | 'family' | 'model' | 'provider' | 'virtual_model';
+          slug: string;
+        };
         effect: 'allow' | 'block';
+        enforced: boolean;
       } | null;
-      default: 'allow' | 'block';
+      default: 'allow' | 'block' | null;
     } | null;
   };
   providers: {
     slug: string;
     name: string;
     allowed: boolean;
+    enforced: boolean;
     steps: {
       policyId: string;
-      scope: 'instance' | 'token' | 'consumer';
-      allowed: boolean;
+      rulesetId: string;
+      tier: 'token' | 'consumer' | 'group' | 'global';
+      allowed: boolean | null;
       rule: {
         id: string;
-        target: { kind: 'lab' | 'family' | 'model' | 'provider'; slug: string };
+        target: {
+          kind: 'lab' | 'family' | 'model' | 'provider' | 'virtual_model';
+          slug: string;
+        };
         effect: 'allow' | 'block';
+        enforced: boolean;
       } | null;
-      default: 'allow' | 'block';
+      default: 'allow' | 'block' | null;
     }[];
+    decidedBy: {
+      policyId: string;
+      rulesetId: string;
+      tier: 'token' | 'consumer' | 'group' | 'global';
+      allowed: boolean | null;
+      rule: {
+        id: string;
+        target: {
+          kind: 'lab' | 'family' | 'model' | 'provider' | 'virtual_model';
+          slug: string;
+        };
+        effect: 'allow' | 'block';
+        enforced: boolean;
+      } | null;
+      default: 'allow' | 'block' | null;
+    } | null;
     blockedBy: {
       policyId: string;
-      scope: 'instance' | 'token' | 'consumer';
-      allowed: boolean;
+      rulesetId: string;
+      tier: 'token' | 'consumer' | 'group' | 'global';
+      allowed: boolean | null;
       rule: {
         id: string;
-        target: { kind: 'lab' | 'family' | 'model' | 'provider'; slug: string };
+        target: {
+          kind: 'lab' | 'family' | 'model' | 'provider' | 'virtual_model';
+          slug: string;
+        };
         effect: 'allow' | 'block';
+        enforced: boolean;
       } | null;
-      default: 'allow' | 'block';
+      default: 'allow' | 'block' | null;
     } | null;
   }[];
 };
@@ -73,8 +127,9 @@ export let mapDashboardInstanceAiGatewayModelAccessEvaluateOutput =
         [
           1,
           [
-            ['steps', 0, [2, [1, ['policy_id']]]],
-            ['blocked_by', 1, [1, ['policy_id']]]
+            ['steps', 0, [2, [1, ['policy_id', 'ruleset_id']]]],
+            ['decided_by', 1, [1, ['policy_id', 'ruleset_id']]],
+            ['blocked_by', 1, [1, ['policy_id', 'ruleset_id']]]
           ]
         ]
       ],
@@ -86,8 +141,9 @@ export let mapDashboardInstanceAiGatewayModelAccessEvaluateOutput =
           [
             1,
             [
-              ['steps', 0, [2, [1, ['policy_id']]]],
-              ['blocked_by', 1, [1, ['policy_id']]]
+              ['steps', 0, [2, [1, ['policy_id', 'ruleset_id']]]],
+              ['decided_by', 1, [1, ['policy_id', 'ruleset_id']]],
+              ['blocked_by', 1, [1, ['policy_id', 'ruleset_id']]]
             ]
           ]
         ]

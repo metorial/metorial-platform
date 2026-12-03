@@ -7,7 +7,7 @@ export type ManagementInstanceAiGatewayModelAccessSearchTargetsOutput = {
   object: 'ai_gateway.model_access_target_search';
   items: {
     object: 'ai_gateway.model_access_target';
-    kind: 'lab' | 'family' | 'model' | 'provider';
+    kind: 'lab' | 'family' | 'model' | 'provider' | 'virtual_model';
     slug: string;
     name: string;
     labSlug: string | null;
@@ -28,7 +28,8 @@ export type ManagementInstanceAiGatewayModelAccessSearchTargetsQuery = {
     | 'family'
     | 'model'
     | 'provider'
-    | ('lab' | 'family' | 'model' | 'provider')[]
+    | 'virtual_model'
+    | ('lab' | 'family' | 'model' | 'provider' | 'virtual_model')[]
     | undefined;
   limit?: number | undefined;
 };

@@ -24,7 +24,7 @@ import {
 
 /**
  * @name AI Gateway Model Access controller
- * @description Model access decides which models and providers the AI gateway lets requests use. Each owner (the instance, a consumer or a token) has a policy with defaults for models and providers, and rules that allow or block a lab, model family, model or provider. The most specific matching rule decides, and every owner has to allow a request.
+ * @description Model access decides which models and providers the AI gateway lets requests use. Each ruleset has a policy with defaults for models and providers, and rules that allow or block a lab, model family, model, virtual model or provider. The most specific matching rule decides, and every ruleset that applies to a request has to allow it, unless a closer one overrides it.
  *
  * @see https://metorial.com/api
  * @see https://metorial.com/docs
