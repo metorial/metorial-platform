@@ -190,6 +190,12 @@ export let toPublicInferenceLog = (
         truncated: log.guardrails.truncated
       }
     : null,
+  rulesets: (log.rulesets ?? []).map(ruleset => ({
+    id: ruleset.id,
+    kind: ruleset.kind,
+    name: ruleset.name,
+    tier: ruleset.tier
+  })),
 
   timing: {
     received_at: log.timing.receivedAt,

@@ -72,7 +72,9 @@ describe('ai-gateway logs module', () => {
   });
 
   it('never persists secrets', async () => {
-    let tenant = await createTenant({ settings: { contentLogging: { enabled: true } } });
+    let tenant = await createTenant({
+      rules: { data: { contentLogging: { enabled: true } } }
+    });
     await createConnection(tenant, { credentials: { apiKey: 'customer-secret-key' } });
     let token = await createToken(tenant);
 
@@ -90,7 +92,8 @@ describe('ai-gateway logs module', () => {
   it('keeps content in its own collection with its own retention', async () => {
     let tenant = await createTenant({
       logRetentionDays: 10,
-      settings: { contentLogging: { enabled: true, retentionDays: 2 } }
+      settings: { contentLogging: { retentionDays: 2 } },
+      rules: { data: { contentLogging: { enabled: true } } }
     });
     let token = await createToken(tenant);
 
@@ -115,7 +118,9 @@ describe('ai-gateway logs module', () => {
   });
 
   it('offloads content larger than the inline limit to object storage', async () => {
-    let tenant = await createTenant({ settings: { contentLogging: { enabled: true } } });
+    let tenant = await createTenant({
+      rules: { data: { contentLogging: { enabled: true } } }
+    });
     let token = await createToken(tenant);
     let prompt = `Large prompt ${'x'.repeat(inlineContentMaxBytes)}`;
 
@@ -149,7 +154,9 @@ describe('ai-gateway logs module', () => {
   });
 
   it('keeps small content inline', async () => {
-    let tenant = await createTenant({ settings: { contentLogging: { enabled: true } } });
+    let tenant = await createTenant({
+      rules: { data: { contentLogging: { enabled: true } } }
+    });
     let token = await createToken(tenant);
 
     await chat(token.secret, catalogModels.haiku);

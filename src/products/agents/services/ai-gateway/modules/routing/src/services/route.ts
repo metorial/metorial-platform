@@ -12,6 +12,13 @@ import {
   type ModelPriceSummary,
   type PriceableModel
 } from '@mtsrc/ai-gateway-module-catalog';
+import {
+  evaluateModelAccess,
+  evaluateProviderAccess,
+  evaluateVirtualModelAccess,
+  loadModelAccessChain,
+  type ModelAccessChainLink
+} from '@mtsrc/ai-gateway-module-access';
 import { platformConnectionRegistry } from '@mtsrc/ai-gateway-module-credentials';
 import { supportedProviderSlugs } from '@mtsrc/ai-gateway-providers';
 import {
@@ -22,10 +29,8 @@ import {
   type ConnectionPricingOverride,
   type GatewayPrincipal,
   type Pricing,
-  type ProviderFeature,
-  type ResolvedInstanceSettings
+  type ProviderFeature
 } from '@mtsrc/ai-gateway-spec';
-import { isModelAllowed } from '../lib/allowedModels';
 import {
   selectCandidates,
   type ConnectionStatus,
@@ -34,9 +39,10 @@ import {
   type RoutingRuleOption
 } from '../lib/candidates';
 import {
-  modelNotAllowedError,
+  modelBlockedError,
   modelNotFoundError,
-  modelUnavailableError
+  modelUnavailableError,
+  providerBlockedError
 } from '../lib/errors';
 import { parseModelName, resolveModelName } from '../lib/modelName';
 import { allRoutingRules } from '../definitions/routingRules';
@@ -75,8 +81,10 @@ let routableOfferingWhere = (providerSlugs: string[]): Prisma.ModelOfferingWhere
   provider: { slug: { in: providerSlugs }, removedAt: null }
 });
 
+type RouteSettings = { metorialModelsEnabled: boolean; zdrRequired: boolean };
+
 let requiredFeaturesFor = (d: {
-  settings: ResolvedInstanceSettings;
+  settings: RouteSettings;
   requiredFeatures?: ProviderFeature[];
 }) => {
   let required = new Set(d.requiredFeatures ?? []);
@@ -84,6 +92,11 @@ let requiredFeaturesFor = (d: {
 
   return [...required];
 };
+
+let principalRouteSettings = (principal: GatewayPrincipal): RouteSettings => ({
+  metorialModelsEnabled: principal.instance.settings.metorialModelsEnabled,
+  zdrRequired: principal.rules.data.zdrRequired
+});
 
 type Reachability = {
   customerConnections: {
@@ -127,23 +140,16 @@ class RouteServiceImpl {
     model: string;
     requiredFeatures?: ProviderFeature[];
     draw?: RouteDraw;
-    allowedModelsChecked?: boolean;
   }) {
     let { request, model, via } = await this.resolveModel({ model: d.model });
     let requiredFeatures = requiredFeaturesFor({
-      settings: d.principal.instance.settings,
+      settings: principalRouteSettings(d.principal),
       requiredFeatures: d.requiredFeatures
     });
 
-    if (
-      !d.allowedModelsChecked &&
-      !isModelAllowed({
-        allowedModels: d.principal.token.allowedModels,
-        requested: d.model,
-        modelSlug: model.slug
-      })
-    ) {
-      throw new ServiceError(modelNotAllowedError());
+    let modelAccess = await loadModelAccessChain(d.principal.rules.modelAccess);
+    if (!evaluateModelAccess(modelAccess, model).allowed) {
+      throw new ServiceError(modelBlockedError());
     }
 
     let instance = await this.getInstance(d.principal.instance.id);
@@ -195,6 +201,10 @@ class RouteServiceImpl {
       })
     ]);
 
+    let allowedOfferings = offerings.filter(
+      offering => evaluateProviderAccess(modelAccess, offering.provider.slug).allowed
+    );
+
     let candidates = selectCandidates({
       model,
       target,
@@ -202,7 +212,7 @@ class RouteServiceImpl {
       requiredFeatures,
       draw: d.draw,
 
-      offerings: offerings.map(offering => ({
+      offerings: allowedOfferings.map(offering => ({
         id: offering.id,
         providerSlug: offering.provider.slug,
         vendorModelId: offering.vendorModelId,
@@ -223,6 +233,10 @@ class RouteServiceImpl {
     });
 
     if (!candidates.length) {
+      if (allowedOfferings.length < offerings.length) {
+        throw new ServiceError(providerBlockedError());
+      }
+
       throw new ServiceError(
         requiredFeatures.length
           ? noFeatureMatchError(requiredFeatures)
@@ -233,16 +247,44 @@ class RouteServiceImpl {
     return { request, model, via, candidates };
   }
 
+  async isModelAccessible(d: {
+    principal: GatewayPrincipal;
+    modelSlug: string;
+    virtualModelSlug?: string | null;
+  }) {
+    let modelAccess = await loadModelAccessChain(d.principal.rules.modelAccess);
+    if (!modelAccess.length) return true;
+
+    if (
+      d.virtualModelSlug &&
+      !evaluateVirtualModelAccess(modelAccess, d.virtualModelSlug).allowed
+    ) {
+      return false;
+    }
+
+    let model = await databaseModelNameSource.modelBySlug(d.modelSlug);
+    if (!model) return false;
+
+    return evaluateModelAccess(modelAccess, model).allowed;
+  }
+
+  async isVirtualModelAccessible(d: { principal: GatewayPrincipal; slug: string }) {
+    let modelAccess = await loadModelAccessChain(d.principal.rules.modelAccess);
+    return evaluateVirtualModelAccess(modelAccess, d.slug);
+  }
+
   async listAvailableModels(d: {
     principal: GatewayPrincipal;
     requiredFeatures?: ProviderFeature[];
   }) {
     let instance = await this.getInstance(d.principal.instance.id);
+    let modelAccess = await loadModelAccessChain(d.principal.rules.modelAccess);
     let reachable = this.reachableModelWhere(
       await this.reachability({
         instanceOid: instance.oid,
-        settings: d.principal.instance.settings,
-        requiredFeatures: d.requiredFeatures
+        settings: principalRouteSettings(d.principal),
+        requiredFeatures: d.requiredFeatures,
+        modelAccess
       })
     );
     if (!reachable.length) return [];
@@ -253,12 +295,13 @@ class RouteServiceImpl {
       orderBy: { slug: 'asc' }
     });
 
-    return models.filter(model =>
-      isModelAllowed({
-        allowedModels: d.principal.token.allowedModels,
-        requested: model.slug,
-        modelSlug: model.slug
-      })
+    return models.filter(
+      model =>
+        evaluateModelAccess(modelAccess, {
+          slug: model.slug,
+          labSlug: model.lab.slug,
+          familySlug: model.familySlug
+        }).allowed
     );
   }
 
@@ -270,7 +313,7 @@ class RouteServiceImpl {
     let reachable = this.reachableModelWhere(
       await this.reachability({
         instanceOid: d.instance.oid,
-        settings: resolveInstanceSettings(d.instance.settings)
+        settings: await this.instanceRouteSettings(d.instance)
       })
     );
 
@@ -287,7 +330,7 @@ class RouteServiceImpl {
   }): Promise<Map<bigint, ModelAccess>> {
     let { customerConnections, rules } = await this.reachability({
       instanceOid: d.instance.oid,
-      settings: resolveInstanceSettings(d.instance.settings)
+      settings: await this.instanceRouteSettings(d.instance)
     });
     let candidateProviders = [
       ...new Set([
@@ -397,10 +440,13 @@ class RouteServiceImpl {
 
   private async reachability(d: {
     instanceOid: bigint;
-    settings: ResolvedInstanceSettings;
+    settings: RouteSettings;
     requiredFeatures?: ProviderFeature[];
+    modelAccess?: ModelAccessChainLink[];
   }): Promise<Reachability> {
     let requiredFeatures = requiredFeaturesFor(d);
+    let providerAllowed = (providerSlug: string) =>
+      !d.modelAccess || evaluateProviderAccess(d.modelAccess, providerSlug).allowed;
 
     let connections = await db.providerConnection.findMany({
       where: {
@@ -415,12 +461,17 @@ class RouteServiceImpl {
       ? platformRules().filter(
           rule =>
             usableConnectionStatuses.includes(rule.connection.status) &&
-            hasFeatures(rule.connection.features, requiredFeatures)
+            hasFeatures(rule.connection.features, requiredFeatures) &&
+            providerAllowed(rule.connection.providerSlug)
         )
       : [];
 
     let customerConnections = connections
-      .filter(connection => hasFeatures(connection.features, requiredFeatures))
+      .filter(
+        connection =>
+          hasFeatures(connection.features, requiredFeatures) &&
+          providerAllowed(connection.provider.slug)
+      )
       .map(connection => ({
         providerSlug: connection.provider.slug,
         pricingOverride: connection.pricingOverride
@@ -442,6 +493,21 @@ class RouteServiceImpl {
         offerings: { some: routableOfferingWhere([rule.connection.providerSlug]) }
       }))
     ];
+  }
+
+  // Instance-wide views have no principal, so they follow the global rules alone.
+  private async instanceRouteSettings(
+    instance: Pick<Instance, 'oid' | 'settings'>
+  ): Promise<RouteSettings> {
+    let globalRuleset = await db.ruleset.findUnique({
+      where: { globalInstanceOid: instance.oid },
+      select: { config: true }
+    });
+
+    return {
+      metorialModelsEnabled: resolveInstanceSettings(instance.settings).metorialModelsEnabled,
+      zdrRequired: globalRuleset?.config.data?.zdr?.required ?? false
+    };
   }
 
   private async getInstance(instanceId: string) {

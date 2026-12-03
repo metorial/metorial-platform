@@ -1,6 +1,7 @@
-import type { Consumer, GatewayToken, Limit } from '@mtsrc/ai-gateway-db';
+import type { Limit } from '@mtsrc/ai-gateway-db';
 import type { LimitUsage, LimitUsageRead } from '@mtsrc/ai-gateway-module-limits';
 import { limitIntervalFromDb } from '@mtsrc/ai-gateway-spec';
+import { rulesetOwnerFields, type RulesetWithOwner } from './ruleset';
 
 export let limitUsagePresenter = (usage: LimitUsage) => ({
   object: 'ai_gateway#limit_usage',
@@ -25,25 +26,21 @@ export let limitUsageReadPresenter = (read: LimitUsageRead) => ({
 });
 
 export let limitPresenter = (
-  limit: Limit & {
-    token: GatewayToken | null;
-    consumer: Consumer | null;
-    _count?: { alerts: number };
-  },
+  limit: Limit & { ruleset: RulesetWithOwner; _count?: { alerts: number } },
   usage: LimitUsage | null
 ) => ({
   object: 'ai_gateway#limit',
 
   id: limit.id,
   name: limit.name,
-  scope: limit.scope,
-  token: limit.token ? { id: limit.token.id, name: limit.token.name } : null,
-  consumerRef: limit.consumer?.ref ?? null,
+  ...rulesetOwnerFields(limit.ruleset),
 
   metric: limit.metric,
   amount: limit.amount,
   interval: limitIntervalFromDb[limit.interval],
   mode: limit.mode,
+  pool: limit.pool,
+  enforced: limit.enforced,
 
   alertCount: limit._count?.alerts ?? 0,
   usage: usage && limitUsagePresenter(usage),

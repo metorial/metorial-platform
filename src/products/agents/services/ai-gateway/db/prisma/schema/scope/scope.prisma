@@ -88,6 +88,11 @@ model Instance {
   gatewayEvents        GatewayEventOutbox[]
   exports              GatewayExport[]
   modelUsage           InstanceModelUsage[]
+  modelAccessPolicies  ModelAccessPolicy[]
+  modelAccessRules     ModelAccessRule[]
+  rulesets             Ruleset[]                @relation("InstanceRulesets")
+  rulesetAssignments   RulesetAssignment[]
+  consumerGroups       ConsumerGroup[]
 
   @@index([organizationOid])
   @@index([projectOid])

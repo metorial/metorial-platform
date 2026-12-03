@@ -2,6 +2,7 @@ import { catalogModels, type RecordedRequest } from '@mtsrc/ai-gateway-testing';
 import { describe, expect, it } from 'vitest';
 import { gateway } from '../support/client';
 import {
+  allowOnlyModels,
   chat,
   createTenant,
   createToken,
@@ -150,12 +151,20 @@ describe('ai-gateway inference through virtual models', () => {
     let { tenant } = await setup(tiers);
     let long = { messages: [{ role: 'user', content: longPrompt }] };
 
-    let allowed = await createToken(tenant, { allowedModels: ['router'] });
+    let allowed = await createToken(tenant);
+    await allowOnlyModels(tenant, [{ kind: 'virtual_model', slug: 'router' }], {
+      scope: 'token',
+      tokenId: allowed.id
+    });
     expect((await chat(allowed.secret, 'router', long)).status).toBe(200);
     expect(modelsOf(upstream)).toEqual(['claude-sonnet-5']);
 
     upstream.reset();
-    let restricted = await createToken(tenant, { allowedModels: [catalogModels.haiku] });
+    let restricted = await createToken(tenant);
+    await allowOnlyModels(tenant, [{ kind: 'model', slug: catalogModels.haiku }], {
+      scope: 'token',
+      tokenId: restricted.id
+    });
     let refused = await chat(restricted.secret, 'router');
     expect(refused.status).toBe(403);
     expect(refused.body.error.code).toBe('model_not_allowed');

@@ -3,17 +3,18 @@ import { catalogModels } from '@mtsrc/ai-gateway-testing';
 import { describe, expect, it } from 'vitest';
 import { gateway, inferenceRest } from '../support/client';
 import {
+  allowOnlyModels,
   chat,
   createTenant,
   createToken,
+  setRules,
   useCatalog,
   useUpstream,
   type Tenant
 } from '../support/fixtures';
 
-let cachingOn = (caching: { ttlSeconds?: number; scope?: 'token' | 'instance' } = {}) => ({
-  settings: { caching: { enabled: true, ...caching } }
-});
+let cachedTenant = (cache: { ttlSeconds?: number; scope?: 'token' | 'instance' } = {}) =>
+  createTenant({ rules: { responseCache: { enabled: true, ...cache } } });
 
 let contentOf = (response: { body: any }) => response.body?.choices?.[0]?.message?.content;
 
@@ -51,7 +52,7 @@ describe('ai-gateway response caching', () => {
   };
 
   it('serves a repeated request from the cache without calling the provider', async () => {
-    let tenant = await createTenant(cachingOn());
+    let tenant = await cachedTenant();
     let token = await createToken(tenant);
     upstream.respond({ steps: [{ type: 'text', text: 'Cached answer' }] });
 
@@ -83,7 +84,7 @@ describe('ai-gateway response caching', () => {
   });
 
   it('logs hits with the source request, no provider usage and no cost', async () => {
-    let tenant = await createTenant(cachingOn());
+    let tenant = await cachedTenant();
     let token = await createToken(tenant);
     upstream.respond({
       steps: [{ type: 'text', text: 'Logged' }],
@@ -113,7 +114,7 @@ describe('ai-gateway response caching', () => {
   });
 
   it('honours skip and refresh', async () => {
-    let tenant = await createTenant(cachingOn());
+    let tenant = await cachedTenant();
     let token = await createToken(tenant);
     upstream.respond({ steps: [{ type: 'text', text: 'First' }] });
 
@@ -148,7 +149,7 @@ describe('ai-gateway response caching', () => {
   });
 
   it('rejects invalid cache headers', async () => {
-    let tenant = await createTenant(cachingOn());
+    let tenant = await cachedTenant();
     let token = await createToken(tenant);
 
     let response = await chat(
@@ -162,7 +163,7 @@ describe('ai-gateway response caching', () => {
   });
 
   it('stops serving an entry once its ttl has passed', async () => {
-    let tenant = await createTenant(cachingOn());
+    let tenant = await cachedTenant();
     let token = await createToken(tenant);
     let ttl = { 'x-metorial-cache-ttl': '1' };
 
@@ -177,7 +178,7 @@ describe('ai-gateway response caching', () => {
   });
 
   it('keeps tokens apart unless the cache is shared across the instance', async () => {
-    let separate = await createTenant(cachingOn());
+    let separate = await cachedTenant();
     let [a, b] = await Promise.all([createToken(separate), createToken(separate)]);
     await chat(a.secret, catalogModels.haiku);
     await chatUntilHit(a.secret);
@@ -185,7 +186,7 @@ describe('ai-gateway response caching', () => {
       'miss'
     );
 
-    let shared = await createTenant(cachingOn({ scope: 'instance' }));
+    let shared = await cachedTenant({ scope: 'instance' });
     let [c, d] = await Promise.all([createToken(shared), createToken(shared)]);
     await chat(c.secret, catalogModels.haiku);
     await chatUntilHit(c.secret);
@@ -195,9 +196,13 @@ describe('ai-gateway response caching', () => {
   });
 
   it('does not serve a hit to a token that may not use the model', async () => {
-    let tenant = await createTenant(cachingOn({ scope: 'instance' }));
+    let tenant = await cachedTenant({ scope: 'instance' });
     let open = await createToken(tenant);
-    let restricted = await createToken(tenant, { allowedModels: [catalogModels.sonnet] });
+    let restricted = await createToken(tenant);
+    await allowOnlyModels(tenant, [{ kind: 'model', slug: catalogModels.sonnet }], {
+      scope: 'token',
+      tokenId: restricted.id
+    });
 
     await chat(open.secret, catalogModels.haiku);
     await chatUntilHit(open.secret);
@@ -207,7 +212,7 @@ describe('ai-gateway response caching', () => {
   });
 
   it('purges stored responses for the instance or a single token', async () => {
-    let tenant = await createTenant(cachingOn());
+    let tenant = await cachedTenant();
     let [a, b] = await Promise.all([createToken(tenant), createToken(tenant)]);
 
     for (let token of [a, b]) {
@@ -236,29 +241,25 @@ describe('ai-gateway response caching', () => {
     );
   });
 
-  it('is off by default and cannot be combined with zero data retention', async () => {
-    let tenant = await createTenant();
-    let token = await createToken(tenant);
-    let response = await chat(token.secret, catalogModels.haiku);
+  it('is off by default and off for tokens whose rules require zero data retention', async () => {
+    let plain = await createTenant();
+    let plainToken = await createToken(plain);
+    let response = await chat(plainToken.secret, catalogModels.haiku);
     expect(response.headers.get('x-metorial-cache')).toBeNull();
 
-    await expectServiceError(
-      gateway.instance.upsert({
-        organizationId: tenant.organization.id,
-        projectId: tenant.project.id,
-        ref: tenant.instance.ref,
-        settings: { zeroDataRetention: { required: true }, caching: { enabled: true } }
-      }),
-      'bad_request'
+    let tenant = await cachedTenant();
+    let token = await createToken(tenant);
+    await setRules(
+      tenant,
+      { data: { zdr: { required: true } } },
+      {
+        scope: 'token',
+        tokenId: token.id
+      }
     );
 
-    let cached = await createTenant(cachingOn());
-    let updated = await gateway.instance.upsert({
-      organizationId: cached.organization.id,
-      projectId: cached.project.id,
-      ref: cached.instance.ref,
-      settings: { zeroDataRetention: { required: true } }
-    });
-    expect(updated.settings.caching.enabled).toBe(false);
+    await chat(token.secret, catalogModels.haiku);
+    let second = await chat(token.secret, catalogModels.haiku);
+    expect(second.headers.get('x-metorial-cache')).toBeNull();
   });
 });

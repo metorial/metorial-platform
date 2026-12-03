@@ -42,7 +42,7 @@ class ConsumerServiceImpl {
     return { updated: result.count };
   }
 
-  async getConsumerByRef(d: { instance: Instance; consumerRef: string }) {
+  async getConsumerByRef(d: { instance: Pick<Instance, 'oid'>; consumerRef: string }) {
     let consumer = await this.findConsumerByRef(d);
     if (!consumer) throw new ServiceError(notFoundError('consumer', d.consumerRef));
 

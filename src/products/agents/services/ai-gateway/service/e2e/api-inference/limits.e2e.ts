@@ -5,6 +5,7 @@ import {
   chat,
   createConnection,
   createLimit,
+  createLimitedToken,
   createTenant,
   createToken,
   ensureConsumer,
@@ -28,9 +29,9 @@ describe('ai-gateway inference limits', () => {
   describe('token limits', () => {
     it('stops a token at its request limit', async () => {
       let tenant = await createTenant();
-      let token = await createToken(tenant, {
-        limits: [{ metric: 'requests', amount: 2, interval: '1d', mode: 'enforce' }]
-      });
+      let token = await createLimitedToken(tenant, [
+        { metric: 'requests', amount: 2, interval: '1d', mode: 'enforce' }
+      ]);
 
       expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);
       expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);
@@ -59,8 +60,8 @@ describe('ai-gateway inference limits', () => {
         }
       ];
       let [first, second] = await Promise.all([
-        createToken(tenant, { limits }),
-        createToken(tenant, { limits })
+        createLimitedToken(tenant, limits),
+        createLimitedToken(tenant, limits)
       ]);
 
       expect((await chat(first.secret, catalogModels.haiku)).status).toBe(200);
@@ -70,9 +71,9 @@ describe('ai-gateway inference limits', () => {
 
     it('answers limit errors in the Anthropic format', async () => {
       let tenant = await createTenant();
-      let token = await createToken(tenant, {
-        limits: [{ metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }]
-      });
+      let token = await createLimitedToken(tenant, [
+        { metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }
+      ]);
       let call = () =>
         inferenceRest(token.secret).post('/v1/messages', {
           body: {
@@ -95,9 +96,9 @@ describe('ai-gateway inference limits', () => {
 
     it('refuses a request larger than the token limit', async () => {
       let tenant = await createTenant();
-      let token = await createToken(tenant, {
-        limits: [{ metric: 'tokens', amount: 50, interval: '1d', mode: 'enforce' }]
-      });
+      let token = await createLimitedToken(tenant, [
+        { metric: 'tokens', amount: 50, interval: '1d', mode: 'enforce' }
+      ]);
 
       let response = await chat(token.secret, catalogModels.haiku, {
         messages: [{ role: 'user', content: 'lorem ipsum '.repeat(500) }]
@@ -110,16 +111,14 @@ describe('ai-gateway inference limits', () => {
 
     it('stops a token at its spend limit', async () => {
       let tenant = await createTenant();
-      let token = await createToken(tenant, {
-        limits: [
-          {
-            metric: 'spend_usd',
-            amount: 0.0002,
-            interval: '1d',
-            mode: 'enforce'
-          }
-        ]
-      });
+      let token = await createLimitedToken(tenant, [
+        {
+          metric: 'spend_usd',
+          amount: 0.0002,
+          interval: '1d',
+          mode: 'enforce'
+        }
+      ]);
 
       let successes = await tripsAfter(() => chat(token.secret, catalogModels.haiku));
       expect(successes).toBeGreaterThanOrEqual(1);
@@ -147,13 +146,18 @@ describe('ai-gateway inference limits', () => {
 
     it('stops enforcing a token limit once it is deleted', async () => {
       let tenant = await createTenant();
-      let token = await createToken(tenant, {
-        limits: [{ metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }]
-      });
+      let token = await createLimitedToken(tenant, [
+        { metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }
+      ]);
       expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);
       expect((await chat(token.secret, catalogModels.haiku)).status).toBe(429);
 
-      let [limit] = (await gateway.limit.list({ ...tenant.scope, tokenIds: [token.id] })).items;
+      let [limit] = (
+        await gateway.limit.list({
+          ...tenant.scope,
+          owner: { scope: 'token', tokenId: token.id }
+        })
+      ).items;
       await gateway.limit.delete({ ...tenant.scope, limitId: limit!.id });
 
       expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);
@@ -161,15 +165,20 @@ describe('ai-gateway inference limits', () => {
 
     it('counts a monitor limit without blocking', async () => {
       let tenant = await createTenant();
-      let token = await createToken(tenant, {
-        limits: [{ metric: 'requests', amount: 1, interval: '1d', mode: 'monitor' }]
-      });
+      let token = await createLimitedToken(tenant, [
+        { metric: 'requests', amount: 1, interval: '1d', mode: 'monitor' }
+      ]);
 
       for (let request = 0; request < 3; request++) {
         expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);
       }
 
-      let [limit] = (await gateway.limit.list({ ...tenant.scope, tokenIds: [token.id] })).items;
+      let [limit] = (
+        await gateway.limit.list({
+          ...tenant.scope,
+          owner: { scope: 'token', tokenId: token.id }
+        })
+      ).items;
       let usage = await gateway.limits.usage({ ...tenant.scope, limitIds: [limit!.id] });
       expect(usage.limits[limit!.id]).toMatchObject({
         limitId: limit!.id,
@@ -181,12 +190,10 @@ describe('ai-gateway inference limits', () => {
 
     it('enforces the stricter of a monitor and an enforce limit on the same counter', async () => {
       let tenant = await createTenant();
-      let token = await createToken(tenant, {
-        limits: [
-          { metric: 'requests', amount: 1, interval: '1d', mode: 'monitor' },
-          { metric: 'requests', amount: 2, interval: '1d', mode: 'enforce' }
-        ]
-      });
+      let token = await createLimitedToken(tenant, [
+        { metric: 'requests', amount: 1, interval: '1d', mode: 'monitor' },
+        { metric: 'requests', amount: 2, interval: '1d', mode: 'enforce' }
+      ]);
 
       expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);
       expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);

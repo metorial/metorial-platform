@@ -15,20 +15,17 @@ import {
   type Instance,
   type Organization
 } from '@mtsrc/ai-gateway-db';
-import { guardrailService } from '@mtsrc/ai-gateway-module-guardrails';
 import {
   maxTokenMetadataEntries,
   playgroundSessionTtlMinutes,
-  type GatewayLimitInput,
   type GatewayTokenMetadata,
   type GatewayTokenStatus,
-  type GuardrailPolicy,
   type PlaygroundSession
 } from '@mtsrc/ai-gateway-spec';
 import { getCachedGatewayToken } from '../lib/tokenCache';
 import { generateGatewayToken, hashGatewayTokenSecret } from '../lib/tokenSecret';
 import { consumerService } from './consumer';
-import { limitService } from './limit';
+import { rulesetAssignmentService } from './rulesetAssignment';
 
 let maxCreateAttempts = 5;
 let playgroundTokenRetentionMs = 60 * 60 * 1000;
@@ -57,22 +54,23 @@ class GatewayTokenServiceImpl {
     input: {
       name: string;
       consumerRef?: string;
-      allowedModels?: string[];
-      limits?: GatewayLimitInput[];
       metadata?: GatewayTokenMetadata;
-      guardrails?: GuardrailPolicy | null;
+      rulesetIds?: string[];
       expiresAt?: Date;
       createdByRef?: string;
     };
   }) {
     this.assertExpiryInFuture(d.input.expiresAt);
     this.assertMetadataSize(d.input.metadata);
-    guardrailService.assertValidPolicy(d.input.guardrails);
 
     let consumerRef = d.input.consumerRef?.trim();
     let consumer = consumerRef
       ? await consumerService.getConsumerByRef({ instance: d.instance, consumerRef })
       : null;
+    let rulesets = await rulesetAssignmentService.getAssignableRulesets({
+      instance: d.instance,
+      rulesetIds: d.input.rulesetIds ?? []
+    });
 
     for (let attempt = 1; ; attempt++) {
       let { prefix, secret, token, redacted } = generateGatewayToken();
@@ -93,9 +91,7 @@ class GatewayTokenServiceImpl {
               consumerOid: consumer?.oid,
               createdByRef: d.input.createdByRef,
 
-              allowedModels: normalizeModelList(d.input.allowedModels),
               metadata: d.input.metadata ?? {},
-              guardrails: d.input.guardrails ?? undefined,
 
               expiresAt: d.input.expiresAt,
 
@@ -105,15 +101,16 @@ class GatewayTokenServiceImpl {
             include: gatewayTokenInclude
           });
 
-          if (d.input.limits?.length) {
-            await limitService.createLimitRows({
-              owner: {
-                scope: 'token',
+          if (rulesets.length) {
+            await db.rulesetAssignment.createMany({
+              data: rulesets.map(ruleset => ({
+                ...getId('rulesetAssignment'),
+                subjectKind: 'token' as const,
+                rulesetOid: ruleset.oid,
+                tokenOid: gatewayToken.oid,
                 instanceOid: d.instance.oid,
-                tokenOid: gatewayToken.oid
-              },
-              inputs: d.input.limits,
-              createdByRef: d.input.createdByRef
+                createdByRef: d.input.createdByRef
+              }))
             });
           }
 
@@ -254,9 +251,7 @@ class GatewayTokenServiceImpl {
     gatewayToken: GatewayToken;
     input: {
       name?: string;
-      allowedModels?: string[];
       metadata?: GatewayTokenMetadata;
-      guardrails?: GuardrailPolicy | null;
       expiresAt?: Date | null;
     };
   }) {
@@ -268,15 +263,12 @@ class GatewayTokenServiceImpl {
 
     if (d.input.expiresAt) this.assertExpiryInFuture(d.input.expiresAt);
     this.assertMetadataSize(d.input.metadata);
-    guardrailService.assertValidPolicy(d.input.guardrails);
 
     let gatewayToken = await db.gatewayToken.update({
       where: { oid: d.gatewayToken.oid },
       data: {
         name: d.input.name,
-        allowedModels: d.input.allowedModels && normalizeModelList(d.input.allowedModels),
         metadata: d.input.metadata,
-        guardrails: d.input.guardrails === null ? Prisma.DbNull : d.input.guardrails,
         expiresAt: d.input.expiresAt
       },
       include: gatewayTokenInclude
@@ -318,10 +310,6 @@ class GatewayTokenServiceImpl {
     }
   }
 }
-
-let normalizeModelList = (models: string[] | undefined) => [
-  ...new Set((models ?? []).map(model => model.trim()).filter(Boolean))
-];
 
 export let gatewayTokenService = Service.create(
   'gatewayTokenService',

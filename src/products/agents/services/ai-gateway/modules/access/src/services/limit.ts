@@ -1,4 +1,4 @@
-import { conflictError, notFoundError, ServiceError, badRequestError } from '@lowerdeck/error';
+import { badRequestError, conflictError, notFoundError, ServiceError } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import {
@@ -7,7 +7,8 @@ import {
   withTransaction,
   type Instance,
   type Limit,
-  type Prisma
+  type Prisma,
+  type Ruleset
 } from '@mtsrc/ai-gateway-db';
 import { Events } from '@mtsrc/ai-gateway-events';
 import {
@@ -16,29 +17,34 @@ import {
   type GatewayLimitInput,
   type GatewayLimitMetric,
   type GatewayLimitMode,
-  type GatewayLimitScope
+  type GatewayLimitPool
 } from '@mtsrc/ai-gateway-spec';
-import { limitOwnerColumns, limitOwnerKey, type LimitOwnerRef } from '../lib/limitOwner';
-import { consumerCacheTag, getCachedGatewayToken, instanceCacheTag } from '../lib/tokenCache';
-import { consumerService } from './consumer';
+import { rulesetService, type RulesetOwnerInput } from './ruleset';
 
 export let limitInclude = {
-  token: true,
-  consumer: true,
+  ruleset: {
+    include: {
+      ownerToken: { select: { id: true, name: true } },
+      ownerConsumer: { select: { ref: true, name: true } }
+    }
+  },
   _count: { select: { alerts: true } }
 } as const;
 
-export type LimitOwnerInput =
-  | { scope: 'instance' }
-  | { scope: 'token'; tokenId: string }
-  | { scope: 'consumer'; consumerRef: string };
+export type LimitOwnerInput = RulesetOwnerInput;
 
 let isUniqueViolation = (error: unknown) =>
   (error as { code?: string } | null)?.code == 'P2002';
 
 let badRequest = (message: string) => new ServiceError(badRequestError({ message }));
 
-let uniqueLimitConflict = (message: string) => new ServiceError(conflictError({ message }));
+let uniqueLimitConflict = () =>
+  new ServiceError(
+    conflictError({
+      message:
+        'A limit with the same metric, interval, mode and pool already exists in these rules.'
+    })
+  );
 
 class LimitServiceImpl {
   async createLimit(d: {
@@ -47,34 +53,45 @@ class LimitServiceImpl {
     input: GatewayLimitInput;
     createdByRef?: string;
   }) {
-    let owner = await this.resolveOwner({ instance: d.instance, owner: d.owner });
+    let ruleset = await rulesetService.resolveOwner({
+      instance: d.instance,
+      owner: d.owner,
+      ensure: true
+    });
 
-    let limit = await this.createLimitRows({
-      owner,
+    let [limit] = await this.createLimitRows({
+      instance: d.instance,
+      ruleset,
       inputs: [d.input],
       createdByRef: d.createdByRef
     });
 
-    await this.clearLimitCache({ instance: d.instance, limit: limit[0]! });
+    await rulesetService.bumpRevision({ instance: d.instance, rulesetOid: ruleset.oid });
 
-    return await this.getLimitById({ instance: d.instance, limitId: limit[0]!.id });
+    return await this.getLimitById({ instance: d.instance, limitId: limit!.id });
   }
 
-  // Joins the caller's transaction, so a token and its limits commit together.
   async createLimitRows(d: {
-    owner: LimitOwnerRef;
+    instance: Pick<Instance, 'oid'>;
+    ruleset: Ruleset;
     inputs: GatewayLimitInput[];
     createdByRef?: string;
   }) {
-    if (d.inputs.length > maxLimitsPerOwner) {
-      throw badRequest(`An owner can have at most ${maxLimitsPerOwner} limits.`);
+    for (let input of d.inputs) {
+      rulesetService.assertCanEnforce({ kind: d.ruleset.kind, enforced: input.enforced });
+
+      if (input.pool == 'shared' && d.ruleset.kind == 'custom' && d.ruleset.ownerTokenOid) {
+        throw badRequest(
+          'Token limits always count for the token alone; they have no shared pool.'
+        );
+      }
     }
 
     try {
       return await withTransaction(async db => {
-        let existing = await db.limit.count({ where: { ownerKey: limitOwnerKey(d.owner) } });
+        let existing = await db.limit.count({ where: { rulesetOid: d.ruleset.oid } });
         if (existing + d.inputs.length > maxLimitsPerOwner) {
-          throw badRequest(`An owner can have at most ${maxLimitsPerOwner} limits.`);
+          throw badRequest(`A ruleset can have at most ${maxLimitsPerOwner} limits.`);
         }
 
         let created: Limit[] = [];
@@ -84,12 +101,15 @@ class LimitServiceImpl {
             await db.limit.create({
               data: {
                 ...getId('limit'),
-                ...limitOwnerColumns(d.owner),
+                instanceOid: d.instance.oid,
+                rulesetOid: d.ruleset.oid,
 
                 name: input.name ?? null,
                 metric: input.metric,
                 interval: limitIntervalToDb[input.interval],
                 mode: input.mode ?? 'enforce',
+                pool: input.pool ?? 'member',
+                enforced: !!input.enforced,
                 amount: input.amount,
 
                 createdByRef: d.createdByRef
@@ -102,10 +122,7 @@ class LimitServiceImpl {
       });
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
-
-      throw uniqueLimitConflict(
-        'A limit with the same metric, interval and mode already exists for this owner.'
-      );
+      throw uniqueLimitConflict();
     }
   }
 
@@ -119,16 +136,20 @@ class LimitServiceImpl {
     return limit;
   }
 
+  // Without an owner filter only the global rules' limits are listed, so the instance page is not
+  // buried in every custom and shared ruleset's rows; asking for specific ids opts out.
   async listLimits(d: {
-    instance: Pick<Instance, 'oid'>;
-    scopes?: GatewayLimitScope[];
-    tokenIds?: string[];
-    consumerRefs?: string[];
+    instance: Instance;
+    owner?: LimitOwnerInput;
     metrics?: GatewayLimitMetric[];
     modes?: GatewayLimitMode[];
+    pools?: GatewayLimitPool[];
     ids?: string[];
   }) {
-    let scopes = defaultScopes(d);
+    let owner = d.owner ?? (d.ids?.length ? undefined : ({ scope: 'instance' } as const));
+    let ruleset = owner
+      ? await rulesetService.resolveOwner({ instance: d.instance, owner })
+      : undefined;
 
     return Paginator.create(({ prisma }) =>
       prisma(
@@ -137,11 +158,10 @@ class LimitServiceImpl {
             ...opts,
             where: {
               instanceOid: d.instance.oid,
-              scope: scopes ? { in: scopes } : undefined,
-              token: d.tokenIds?.length ? { id: { in: d.tokenIds } } : undefined,
-              consumer: d.consumerRefs?.length ? { ref: { in: d.consumerRefs } } : undefined,
+              rulesetOid: ruleset === undefined ? undefined : (ruleset?.oid ?? -1n),
               metric: d.metrics?.length ? { in: d.metrics } : undefined,
               mode: d.modes?.length ? { in: d.modes } : undefined,
+              pool: d.pools?.length ? { in: d.pools } : undefined,
               id: d.ids?.length ? { in: d.ids } : undefined
             },
             include: limitInclude
@@ -158,13 +178,18 @@ class LimitServiceImpl {
       amount?: number;
       interval?: GatewayLimitInput['interval'];
       mode?: GatewayLimitMode;
+      enforced?: boolean;
     };
   }) {
+    let ruleset = await db.ruleset.findUniqueOrThrow({ where: { oid: d.limit.rulesetOid } });
+    rulesetService.assertCanEnforce({ kind: ruleset.kind, enforced: d.input.enforced });
+
     let data: Prisma.LimitUpdateInput = {
       name: d.input.name,
       amount: d.input.amount,
       interval: d.input.interval && limitIntervalToDb[d.input.interval],
-      mode: d.input.mode
+      mode: d.input.mode,
+      enforced: d.input.enforced
     };
 
     let changesEvaluation =
@@ -183,13 +208,10 @@ class LimitServiceImpl {
       });
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
-
-      throw uniqueLimitConflict(
-        'A limit with the same metric, interval and mode already exists for this owner.'
-      );
+      throw uniqueLimitConflict();
     }
 
-    await this.clearLimitCache({ instance: d.instance, limit: d.limit });
+    await rulesetService.bumpRevision({ instance: d.instance, rulesetOid: ruleset.oid });
 
     return await this.getLimitById({ instance: d.instance, limitId: d.limit.id });
   }
@@ -198,87 +220,13 @@ class LimitServiceImpl {
     let limit = await this.getLimitById({ instance: d.instance, limitId: d.limit.id });
 
     await db.limit.delete({ where: { oid: d.limit.oid } });
-    await this.clearLimitCache({ instance: d.instance, limit: d.limit });
+    await rulesetService.bumpRevision({
+      instance: d.instance,
+      rulesetOid: d.limit.rulesetOid
+    });
 
     return limit;
   }
-
-  async countLimitsByToken(d: { tokenOids: bigint[] }) {
-    if (!d.tokenOids.length) return new Map<bigint, number>();
-
-    let rows = await db.limit.groupBy({
-      by: ['tokenOid'],
-      where: { tokenOid: { in: d.tokenOids } },
-      _count: { _all: true }
-    });
-
-    return new Map(rows.map(row => [row.tokenOid!, row._count._all]));
-  }
-
-  private async resolveOwner(d: {
-    instance: Instance;
-    owner: LimitOwnerInput;
-  }): Promise<LimitOwnerRef> {
-    if (d.owner.scope == 'instance') {
-      return { scope: 'instance', instanceOid: d.instance.oid };
-    }
-
-    if (d.owner.scope == 'token') {
-      let token = await db.gatewayToken.findFirst({
-        where: { id: d.owner.tokenId, instanceOid: d.instance.oid, kind: 'standard' }
-      });
-      if (!token) throw new ServiceError(notFoundError('gateway_token', d.owner.tokenId));
-
-      return { scope: 'token', instanceOid: d.instance.oid, tokenOid: token.oid };
-    }
-
-    let consumer = await consumerService.getConsumerByRef({
-      instance: d.instance,
-      consumerRef: d.owner.consumerRef
-    });
-
-    return { scope: 'consumer', instanceOid: d.instance.oid, consumerOid: consumer.oid };
-  }
-
-  private async clearLimitCache(d: {
-    instance: Instance;
-    limit: Pick<Limit, 'scope' | 'tokenOid' | 'consumerOid'>;
-  }) {
-    if (d.limit.scope == 'instance') {
-      await getCachedGatewayToken.clearByTagAndWait(instanceCacheTag(d.instance.id));
-      return;
-    }
-
-    if (d.limit.scope == 'consumer') {
-      let consumer = await db.consumer.findUniqueOrThrow({
-        where: { oid: d.limit.consumerOid! }
-      });
-
-      await getCachedGatewayToken.clearByTagAndWait(
-        consumerCacheTag({ instanceId: d.instance.id, consumerRef: consumer.ref })
-      );
-      return;
-    }
-
-    let token = await db.gatewayToken.findUniqueOrThrow({ where: { oid: d.limit.tokenOid! } });
-    await getCachedGatewayToken.clearAndWait({ prefix: token.prefix });
-  }
 }
-
-// Token and consumer limits stay out of the default list so the instance page is not buried in
-// per-token and per-consumer rows; asking for one of them (or specific ids) opts in.
-let defaultScopes = (d: {
-  scopes?: GatewayLimitScope[];
-  tokenIds?: string[];
-  consumerRefs?: string[];
-  ids?: string[];
-}): GatewayLimitScope[] | undefined => {
-  if (d.scopes?.length) return d.scopes;
-  if (d.tokenIds?.length) return ['token'];
-  if (d.consumerRefs?.length) return ['consumer'];
-  if (d.ids?.length) return undefined;
-
-  return ['instance'];
-};
 
 export let limitService = Service.create('limitService', () => new LimitServiceImpl()).build();

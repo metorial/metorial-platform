@@ -5,6 +5,7 @@ import { gateway } from '../support/client';
 import {
   chat,
   createLimit,
+  createLimitedToken,
   createTenant,
   createToken,
   ensureConsumer,
@@ -173,30 +174,25 @@ describe('ai-gateway limit api', () => {
     it('creates the limits sent with a token as token limits', async () => {
       let tenant = await createTenant();
 
-      let token = await createToken(tenant, {
-        limits: [
-          { metric: 'requests', amount: 10, interval: '1m' },
-          { metric: 'tokens', amount: 1000, interval: '1d', mode: 'monitor' }
-        ]
-      });
+      let token = await createLimitedToken(tenant, [
+        { metric: 'requests', amount: 10, interval: '1m' },
+        { metric: 'tokens', amount: 1000, interval: '1d', mode: 'monitor' }
+      ]);
 
-      let limits = await gateway.limit.list({ ...tenant.scope, tokenIds: [token.id] });
+      let limits = await gateway.limit.list({
+        ...tenant.scope,
+        owner: { scope: 'token', tokenId: token.id }
+      });
       expect(limits.items).toHaveLength(2);
       expect(limits.items.every(limit => limit.token?.id == token.id)).toBe(true);
     });
 
-    it('creates no token when one of its limits is invalid', async () => {
+    it('creates no token when one of its rulesets does not exist', async () => {
       let tenant = await createTenant();
       let name = uniqueId('atomic');
 
       await expect(
-        createToken(tenant, {
-          name,
-          limits: [
-            { metric: 'requests', amount: 10, interval: '1m' },
-            { metric: 'requests', amount: 10, interval: '1m' }
-          ]
-        })
+        createToken(tenant, { name, rulesetIds: ['rs_missing'] })
       ).rejects.toThrow();
 
       let tokens = await gateway.gatewayToken.list({
@@ -225,11 +221,12 @@ describe('ai-gateway limit api', () => {
         (await gateway.limit.list({ ...tenant.scope, ...input })).items.map(limit => limit.id);
 
       expect(await idsOf()).toEqual([instance.id]);
-      expect(await idsOf({ tokenIds: [token.id] })).toEqual([tokenLimit.id]);
-      expect(await idsOf({ consumerRefs: ['csm_1'] })).toEqual([consumerLimit.id]);
-      expect((await idsOf({ scopes: ['instance', 'token', 'consumer'] })).sort()).toEqual(
-        [instance.id, tokenLimit.id, consumerLimit.id].sort()
-      );
+      expect(await idsOf({ owner: { scope: 'token', tokenId: token.id } })).toEqual([
+        tokenLimit.id
+      ]);
+      expect(await idsOf({ owner: { scope: 'consumer', consumerRef: 'csm_1' } })).toEqual([
+        consumerLimit.id
+      ]);
       expect(await idsOf({ ids: [tokenLimit.id] })).toEqual([tokenLimit.id]);
     });
 

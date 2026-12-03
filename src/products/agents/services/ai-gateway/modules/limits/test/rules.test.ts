@@ -164,11 +164,7 @@ describe('limitRules', () => {
     });
 
     let fromScopes = rulesForScopes({
-      tenantScopes: [
-        { scope: 'token', scopeId: 'agtk_1', limits: principal.token.limits },
-        { scope: 'consumer', scopeId: 'agin_1:csm_1', limits: principal.consumer!.limits },
-        { scope: 'instance', scopeId: 'agin_1', limits: principal.instance.limits }
-      ],
+      tenantScopes: principal.rules.limits,
       platformLimits: principal.project.platformLimits,
       projectId: 'agpr_1',
       now: noon

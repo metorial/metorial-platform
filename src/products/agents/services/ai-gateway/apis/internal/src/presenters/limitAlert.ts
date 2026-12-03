@@ -1,6 +1,4 @@
 import type {
-  Consumer,
-  GatewayToken,
   Instance,
   InstanceAlertRecipient,
   Limit,
@@ -13,8 +11,9 @@ import type {
 import type { LimitUsage } from '@mtsrc/ai-gateway-module-limits';
 import { limitIntervalFromDb } from '@mtsrc/ai-gateway-spec';
 import { limitPresenter } from './limits';
+import { rulesetOwnerScope, type RulesetWithOwner } from './ruleset';
 
-type LimitWithOwner = Limit & { token: GatewayToken | null; consumer: Consumer | null };
+type LimitWithOwner = Limit & { ruleset: RulesetWithOwner };
 
 export let limitAlertTriggerPresenter = (
   trigger: LimitAlertTrigger & { alert?: LimitAlert }
@@ -50,7 +49,7 @@ export let limitAlertPresenter = (
 
   id: alert.id,
   name: alert.name,
-  scope: alert.scope,
+  scope: rulesetOwnerScope(alert.limit.ruleset),
   limitId: alert.limit.id,
   limit: limitPresenter(alert.limit, usage),
 
@@ -109,7 +108,7 @@ export let pendingLimitAlertTriggerPresenter = (
   alert: {
     id: trigger.alert.id,
     name: trigger.alert.name,
-    scope: trigger.alert.scope,
+    scope: rulesetOwnerScope(trigger.alert.limit.ruleset),
     memberRefs: trigger.alert.recipients.map(recipient => recipient.memberRef),
     instanceMemberRefs: trigger.alert.instance.alertRecipients.map(
       recipient => recipient.memberRef
@@ -122,10 +121,17 @@ export let pendingLimitAlertTriggerPresenter = (
     metric: trigger.alert.limit.metric,
     interval: limitIntervalFromDb[trigger.alert.limit.interval],
     mode: trigger.alert.limit.mode,
-    token: trigger.alert.limit.token
-      ? { id: trigger.alert.limit.token.id, name: trigger.alert.limit.token.name }
+    ruleset: {
+      id: trigger.alert.limit.ruleset.id,
+      name: trigger.alert.limit.ruleset.name
+    },
+    token: trigger.alert.limit.ruleset.ownerToken
+      ? {
+          id: trigger.alert.limit.ruleset.ownerToken.id,
+          name: trigger.alert.limit.ruleset.ownerToken.name
+        }
       : null,
-    consumerRef: trigger.alert.limit.consumer?.ref ?? null
+    consumerRef: trigger.alert.limit.ruleset.ownerConsumer?.ref ?? null
   },
 
   organization: {

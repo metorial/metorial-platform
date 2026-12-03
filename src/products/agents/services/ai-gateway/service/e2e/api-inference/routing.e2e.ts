@@ -1,6 +1,7 @@
 import { catalogModels } from '@mtsrc/ai-gateway-testing';
 import { describe, expect, it } from 'vitest';
 import {
+  allowOnlyModels,
   apiKeys,
   chat,
   createConnection,
@@ -194,10 +195,8 @@ describe('ai-gateway inference routing', () => {
     expect(keysOf(upstream)).toEqual(['customer-openai']);
   });
 
-  it('requires zero data retention connections when the instance asks for it', async () => {
-    let { tenant, token } = await setup({
-      settings: { zeroDataRetention: { required: true } }
-    });
+  it('requires zero data retention connections when the rules ask for it', async () => {
+    let { tenant, token } = await setup({ rules: { data: { zdr: { required: true } } } });
     await createConnection(tenant, { credentials: { apiKey: 'plain-key' } });
 
     let refused = await chat(token.secret, catalogModels.haiku);
@@ -234,7 +233,11 @@ describe('ai-gateway inference routing', () => {
   describe('token restrictions', () => {
     it('refuses models the token may not use', async () => {
       let { tenant } = await setup();
-      let token = await createToken(tenant, { allowedModels: [catalogModels.haiku] });
+      let token = await createToken(tenant);
+      await allowOnlyModels(tenant, [{ kind: 'model', slug: catalogModels.haiku }], {
+        scope: 'token',
+        tokenId: token.id
+      });
 
       let allowed = await chat(token.secret, catalogModels.haiku);
       expect(allowed.status).toBe(200);
@@ -244,25 +247,27 @@ describe('ai-gateway inference routing', () => {
       expect(refused.body.error.code).toBe('model_not_allowed');
     });
 
-    it('matches wildcards and aliases', async () => {
+    it('matches labs and aliases', async () => {
       let { tenant } = await setup();
-      let token = await createToken(tenant, { allowedModels: ['anthropic/*'] });
+      let token = await createToken(tenant);
+      await allowOnlyModels(tenant, [{ kind: 'lab', slug: 'anthropic' }], {
+        scope: 'token',
+        tokenId: token.id
+      });
 
       expect((await chat(token.secret, catalogModels.sonnet)).status).toBe(200);
       expect((await chat(token.secret, 'claude-haiku-latest')).status).toBe(200);
       expect((await chat(token.secret, catalogModels.gpt)).status).toBe(403);
     });
 
-    it('applies changes to allowed models to a token already in use', async () => {
+    it('applies model access changes to a token already in use', async () => {
       let { tenant } = await setup();
       let token = await createToken(tenant);
       expect((await chat(token.secret, catalogModels.gpt)).status).toBe(200);
 
-      let { gateway } = await import('../support/client');
-      await gateway.gatewayToken.update({
-        organizationId: tenant.organization.id,
-        gatewayTokenId: token.id,
-        allowedModels: [catalogModels.haiku]
+      await allowOnlyModels(tenant, [{ kind: 'model', slug: catalogModels.haiku }], {
+        scope: 'token',
+        tokenId: token.id
       });
 
       expect((await chat(token.secret, catalogModels.gpt)).status).toBe(403);

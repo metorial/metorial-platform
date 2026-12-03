@@ -396,11 +396,9 @@ describe('request context', () => {
         ...principal,
         instance: {
           ...principal.instance,
-          settings: {
-            ...principal.instance.settings,
-            contentLogging: { enabled: true, retentionDays: 2 }
-          }
-        }
+          settings: { ...principal.instance.settings, contentLogging: { retentionDays: 2 } }
+        },
+        rules: { ...principal.rules, data: { ...principal.rules.data, contentLogging: true } }
       }
     });
 

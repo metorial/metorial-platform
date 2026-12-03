@@ -24,10 +24,19 @@ vi.mock('@mtsrc/ai-gateway-db', () => ({
 }));
 
 vi.mock('@mtsrc/ai-gateway-module-limits', () => ({
+  limitOwnerInclude: {},
+  limitCounterOf: (_instance: unknown, limit: { ruleset: { kind: string } }) =>
+    limit.ruleset.kind == 'shared' ? null : { scope: 'instance', scopeId: 'agin_1' },
   limitUsageService: { readLimits: mocks.readLimits }
 }));
 
 import { Events } from '@mtsrc/ai-gateway-events';
+
+let globalPoolLimit = {
+  oid: 2n,
+  pool: 'shared',
+  ruleset: { kind: 'global', ownerToken: null, ownerConsumer: null }
+};
 import { evaluateLimitAlerts } from '../src/internal/evaluate';
 import '../src/listeners';
 import { limitAlertService } from '../src/services/limitAlert';
@@ -191,7 +200,7 @@ describe('limit alerts', () => {
     });
 
     it('caps the alerts of an instance', async () => {
-      mocks.db.limit.findFirst.mockResolvedValue({ oid: 2n, scope: 'instance' });
+      mocks.db.limit.findFirst.mockResolvedValue(globalPoolLimit);
       mocks.db.limitAlert.count.mockResolvedValue(1000);
 
       await expect(
@@ -203,8 +212,27 @@ describe('limit alerts', () => {
       expect(mocks.db.limitAlert.create).not.toHaveBeenCalled();
     });
 
-    it('denormalizes the scope and creates the initial recipients', async () => {
-      mocks.db.limit.findFirst.mockResolvedValue({ oid: 2n, scope: 'token' });
+    it('rejects limits that count per member', async () => {
+      mocks.db.limit.findFirst.mockResolvedValue({
+        oid: 2n,
+        pool: 'member',
+        ruleset: { kind: 'shared', ownerToken: null, ownerConsumer: null }
+      });
+
+      await expect(
+        limitAlertService.createLimitAlert({
+          instance,
+          input: { limitId: 'aglm_1', thresholds: [80] }
+        })
+      ).rejects.toThrow(/single counter/);
+    });
+
+    it('creates the initial recipients', async () => {
+      mocks.db.limit.findFirst.mockResolvedValue({
+        oid: 2n,
+        pool: 'member',
+        ruleset: { kind: 'custom', ownerToken: { id: 'agtk_1' }, ownerConsumer: null }
+      });
       mocks.db.limitAlert.create.mockResolvedValue({ oid: 3n, id: 'agla_new' });
       mocks.db.limitAlert.findFirst.mockResolvedValue({ id: 'agla_new' });
 
@@ -219,7 +247,6 @@ describe('limit alerts', () => {
 
       expect(mocks.db.limitAlert.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
-          scope: 'token',
           thresholds: [80, 100],
           limitOid: 2n,
           instanceOid: 5n
@@ -240,7 +267,7 @@ describe('limit alerts', () => {
       await Events.fire('access.consumers.deleted:after', { consumerOids: [9n] });
 
       expect(mocks.db.limitAlert.updateMany).toHaveBeenCalledWith({
-        where: { limit: { consumerOid: { in: [9n] } }, enabled: true },
+        where: { limit: { ruleset: { ownerConsumerOid: { in: [9n] } } }, enabled: true },
         data: { enabled: false }
       });
     });

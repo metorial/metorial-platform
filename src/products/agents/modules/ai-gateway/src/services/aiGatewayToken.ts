@@ -7,7 +7,6 @@ import type { AiGateway, AiGatewayInput, AiGatewayToken } from '../lib/client';
 import { createGatewayPaginator } from '../lib/paginator';
 import type { ScopedInstance } from '../lib/scope';
 import { aiGatewayConsumerService } from './aiGatewayConsumer';
-import { aiGatewayGuardrailService } from './aiGatewayGuardrail';
 import { aiGatewayTenantService } from './aiGatewayTenant';
 
 export type AiGatewayTokenStatus = NonNullable<
@@ -81,11 +80,6 @@ class AiGatewayTokenServiceImpl {
       consumerId?: string;
     };
   }) {
-    await aiGatewayGuardrailService.assertAvailableFor({
-      instance: d.instance,
-      policy: d.input.guardrails
-    });
-
     let { consumerId, ...input } = d.input;
     let consumer = consumerId
       ? await aiGatewayConsumerService.ensure({ instance: d.instance, consumerId })
@@ -114,11 +108,6 @@ class AiGatewayTokenServiceImpl {
     auditScope: AuditScope;
     input: Omit<AiGatewayInput<AiGateway['gatewayToken']['update']>, 'gatewayTokenId'>;
   }) {
-    await aiGatewayGuardrailService.assertAvailableFor({
-      instance: d.instance,
-      policy: d.input.guardrails
-    });
-
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
     let gatewayToken = await gateway.gatewayToken.update({

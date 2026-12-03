@@ -7,22 +7,13 @@ import {
   forcedSignalsSchema,
   gatewayTokenMetadataSchema,
   gatewayTokenStatuses,
-  guardrailPolicySchema,
-  limitInputSchema,
-  maxLimitsPerOwner,
+  maxAssignmentsPerSubject,
   requestMetadataSchema,
   virtualModelDefinitionSchema
 } from '@mtsrc/ai-gateway-spec';
 import { gatewayTokenPresenter } from '../presenters/gatewayToken';
 import { app, instanceApp, organizationApp } from './_app';
 import { idList } from './_filters';
-
-let allowedModelsSchema = v.array(
-  v.string({ modifiers: [v.minLength(1), v.maxLength(200)] }),
-  {
-    modifiers: [v.maxLength(200)]
-  }
-);
 
 export let gatewayTokenController = app.controller({
   create: instanceApp
@@ -35,12 +26,12 @@ export let gatewayTokenController = app.controller({
         name: v.string({ modifiers: [v.minLength(1)] }),
         consumerRef: v.optional(v.string()),
 
-        allowedModels: v.optional(allowedModelsSchema),
-        limits: v.optional(
-          v.array(limitInputSchema, { modifiers: [v.maxLength(maxLimitsPerOwner)] })
+        rulesetIds: v.optional(
+          v.array(v.string({ modifiers: [v.minLength(1)] }), {
+            modifiers: [v.maxLength(maxAssignmentsPerSubject)]
+          })
         ),
         metadata: v.optional(gatewayTokenMetadataSchema),
-        guardrails: v.optional(v.nullable(guardrailPolicySchema)),
         createdByRef: v.optional(v.string()),
 
         expiresAt: v.optional(v.date())
@@ -53,10 +44,8 @@ export let gatewayTokenController = app.controller({
         input: {
           name: ctx.input.name,
           consumerRef: ctx.input.consumerRef,
-          allowedModels: ctx.input.allowedModels,
-          limits: ctx.input.limits,
           metadata: ctx.input.metadata,
-          guardrails: ctx.input.guardrails,
+          rulesetIds: ctx.input.rulesetIds,
           createdByRef: ctx.input.createdByRef,
           expiresAt: ctx.input.expiresAt
         }
@@ -178,9 +167,7 @@ export let gatewayTokenController = app.controller({
         gatewayTokenId: v.string(),
 
         name: v.optional(v.string({ modifiers: [v.minLength(1)] })),
-        allowedModels: v.optional(allowedModelsSchema),
         metadata: v.optional(gatewayTokenMetadataSchema),
-        guardrails: v.optional(v.nullable(guardrailPolicySchema)),
 
         expiresAt: v.optional(v.nullable(v.date()))
       })
@@ -195,9 +182,7 @@ export let gatewayTokenController = app.controller({
         gatewayToken,
         input: {
           name: ctx.input.name,
-          allowedModels: ctx.input.allowedModels,
           metadata: ctx.input.metadata,
-          guardrails: ctx.input.guardrails,
           expiresAt: ctx.input.expiresAt
         }
       });

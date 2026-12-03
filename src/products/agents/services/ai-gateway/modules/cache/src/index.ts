@@ -1,4 +1,4 @@
-export { reconcileCacheSettings } from './lib/settings';
+export { assertResponseCacheAvailable } from './lib/settings';
 export { cacheQueueProcessor } from './queues/cleanup';
 export {
   responseCacheService,

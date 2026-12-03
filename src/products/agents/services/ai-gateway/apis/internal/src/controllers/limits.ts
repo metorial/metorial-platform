@@ -5,7 +5,7 @@ import { limitUsageService } from '@mtsrc/ai-gateway-module-limits';
 import {
   gatewayLimitMetrics,
   gatewayLimitModes,
-  gatewayLimitScopes,
+  gatewayLimitPools,
   limitAmountSchema,
   limitInputSchema,
   limitIntervalSchema,
@@ -14,19 +14,11 @@ import {
 } from '@mtsrc/ai-gateway-spec';
 import { limitPresenter, limitUsageReadPresenter } from '../presenters/limits';
 import { app, instanceApp } from './_app';
+import { rulesetOwnerInput } from './_owner';
 
 let idList = v.optional(
   v.array(v.string({ modifiers: [v.minLength(1)] }), { modifiers: [v.maxLength(200)] })
 );
-
-let limitOwnerInput = v.union([
-  v.object({ scope: v.literal('instance') }),
-  v.object({ scope: v.literal('token'), tokenId: v.string({ modifiers: [v.minLength(1)] }) }),
-  v.object({
-    scope: v.literal('consumer'),
-    consumerRef: v.string({ modifiers: [v.minLength(1)] })
-  })
-]);
 
 export let limitsController = app.controller({
   usage: instanceApp
@@ -55,7 +47,7 @@ export let limitController = app.controller({
       v.object({
         organizationId: v.string(),
         instanceId: v.string(),
-        owner: limitOwnerInput,
+        owner: rulesetOwnerInput,
         input: limitInputSchema,
         createdByRef: v.optional(v.string())
       })
@@ -100,11 +92,10 @@ export let limitController = app.controller({
         v.object({
           organizationId: v.string(),
           instanceId: v.string(),
-          scopes: v.optional(v.array(v.enumOf(gatewayLimitScopes))),
-          tokenIds: idList,
-          consumerRefs: idList,
+          owner: v.optional(rulesetOwnerInput),
           metrics: v.optional(v.array(v.enumOf(gatewayLimitMetrics))),
           modes: v.optional(v.array(v.enumOf(gatewayLimitModes))),
+          pools: v.optional(v.array(v.enumOf(gatewayLimitPools))),
           ids: idList
         })
       )
@@ -112,11 +103,10 @@ export let limitController = app.controller({
     .do(async ctx => {
       let paginator = await limitService.listLimits({
         instance: ctx.instance,
-        scopes: ctx.input.scopes,
-        tokenIds: ctx.input.tokenIds,
-        consumerRefs: ctx.input.consumerRefs,
+        owner: ctx.input.owner,
         metrics: ctx.input.metrics,
         modes: ctx.input.modes,
+        pools: ctx.input.pools,
         ids: ctx.input.ids
       });
       let list = await paginator.run(ctx.input);
@@ -139,7 +129,8 @@ export let limitController = app.controller({
         name: v.optional(v.nullable(limitNameSchema)),
         amount: v.optional(limitAmountSchema),
         interval: v.optional(limitIntervalSchema),
-        mode: v.optional(limitModeSchema)
+        mode: v.optional(limitModeSchema),
+        enforced: v.optional(v.boolean())
       })
     )
     .do(async ctx => {
@@ -155,7 +146,8 @@ export let limitController = app.controller({
           name: ctx.input.name,
           amount: ctx.input.amount,
           interval: ctx.input.interval,
-          mode: ctx.input.mode
+          mode: ctx.input.mode,
+          enforced: ctx.input.enforced
         }
       });
 

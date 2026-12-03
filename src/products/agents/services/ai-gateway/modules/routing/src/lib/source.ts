@@ -3,10 +3,12 @@ import type { ModelNameSource } from './modelName';
 
 let aliasLookupLimit = 50;
 
-let modelSelect = { slug: true, lab: { select: { slug: true } } } as const;
+let modelSelect = { slug: true, familySlug: true, lab: { select: { slug: true } } } as const;
 
-let toModelRef = (model: { slug: string; lab: { slug: string } } | null | undefined) =>
-  model ? { slug: model.slug, labSlug: model.lab.slug } : null;
+let toModelRef = (
+  model: { slug: string; familySlug: string | null; lab: { slug: string } } | null | undefined
+) =>
+  model ? { slug: model.slug, labSlug: model.lab.slug, familySlug: model.familySlug } : null;
 
 let aliasesWhere = (where: { raw: string } | { key: string }) =>
   db.modelAlias.findMany({

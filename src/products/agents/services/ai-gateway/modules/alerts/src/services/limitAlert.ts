@@ -1,4 +1,4 @@
-import { conflictError, notFoundError, ServiceError } from '@lowerdeck/error';
+import { badRequestError, conflictError, notFoundError, ServiceError } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import {
@@ -9,13 +9,23 @@ import {
   type LimitAlert,
   type Prisma
 } from '@mtsrc/ai-gateway-db';
-import { maxLimitAlertsPerInstance, type GatewayLimitScope } from '@mtsrc/ai-gateway-spec';
+import { limitCounterOf, limitOwnerInclude } from '@mtsrc/ai-gateway-module-limits';
+import { maxLimitAlertsPerInstance } from '@mtsrc/ai-gateway-spec';
 import { normalizeThresholds } from '../lib/thresholds';
 
 export let maxRecipientPreviews = 50;
 
+export let limitDisplayInclude = {
+  ruleset: {
+    include: {
+      ownerToken: { select: { id: true, name: true } },
+      ownerConsumer: { select: { ref: true, name: true } }
+    }
+  }
+} as const;
+
 export let limitAlertInclude = {
-  limit: { include: { token: true, consumer: true } },
+  limit: { include: limitDisplayInclude },
   _count: { select: { recipients: true } },
   recipients: {
     select: { memberRef: true },
@@ -40,9 +50,21 @@ class LimitAlertServiceImpl {
     createdByRef?: string;
   }) {
     let limit = await db.limit.findFirst({
-      where: { id: d.input.limitId, instanceOid: d.instance.oid }
+      where: { id: d.input.limitId, instanceOid: d.instance.oid },
+      include: limitOwnerInclude
     });
     if (!limit) throw new ServiceError(notFoundError('limit', d.input.limitId));
+
+    // Alerts watch one counter; a per-member or group-pool limit of a shared ruleset has one
+    // counter per member or group instead.
+    if (!limitCounterOf(d.instance, limit)) {
+      throw new ServiceError(
+        badRequestError({
+          message:
+            'Alerts can only watch limits with a single counter: global shared pools and token or consumer limits.'
+        })
+      );
+    }
 
     let thresholds = normalizeThresholds(d.input.thresholds);
     let memberRefs = [...new Set(d.input.memberRefs ?? [])];
@@ -61,7 +83,6 @@ class LimitAlertServiceImpl {
         data: {
           ...getId('limitAlert'),
           name: d.input.name ?? null,
-          scope: limit.scope,
           thresholds,
           enabled: d.input.enabled ?? true,
           createdByRef: d.createdByRef,
@@ -100,7 +121,6 @@ class LimitAlertServiceImpl {
 
   async listLimitAlerts(d: {
     instance: Pick<Instance, 'oid'>;
-    scopes?: GatewayLimitScope[];
     limitIds?: string[];
     tokenIds?: string[];
     consumerRefs?: string[];
@@ -108,19 +128,23 @@ class LimitAlertServiceImpl {
     memberRefs?: string[];
     ids?: string[];
   }) {
-    let scopes = defaultScopes(d);
-
     let where: Prisma.LimitAlertWhereInput = {
       instanceOid: d.instance.oid,
-      scope: scopes ? { in: scopes } : undefined,
       enabled: d.enabled,
       id: d.ids?.length ? { in: d.ids } : undefined,
       limit:
         d.limitIds?.length || d.tokenIds?.length || d.consumerRefs?.length
           ? {
               id: d.limitIds?.length ? { in: d.limitIds } : undefined,
-              token: d.tokenIds?.length ? { id: { in: d.tokenIds } } : undefined,
-              consumer: d.consumerRefs?.length ? { ref: { in: d.consumerRefs } } : undefined
+              ruleset:
+                d.tokenIds?.length || d.consumerRefs?.length
+                  ? {
+                      ownerToken: d.tokenIds?.length ? { id: { in: d.tokenIds } } : undefined,
+                      ownerConsumer: d.consumerRefs?.length
+                        ? { ref: { in: d.consumerRefs } }
+                        : undefined
+                    }
+                  : undefined
             }
           : undefined,
       OR: d.memberRefs?.length
@@ -176,21 +200,6 @@ class LimitAlertServiceImpl {
 }
 
 // Mirrors the limit list: alerts on token and consumer limits stay out of the default list.
-let defaultScopes = (d: {
-  scopes?: GatewayLimitScope[];
-  limitIds?: string[];
-  tokenIds?: string[];
-  consumerRefs?: string[];
-  ids?: string[];
-}): GatewayLimitScope[] | undefined => {
-  if (d.scopes?.length) return d.scopes;
-  if (d.tokenIds?.length) return ['token'];
-  if (d.consumerRefs?.length) return ['consumer'];
-  if (d.limitIds?.length || d.ids?.length) return undefined;
-
-  return ['instance'];
-};
-
 export let limitAlertService = Service.create(
   'limitAlertService',
   () => new LimitAlertServiceImpl()

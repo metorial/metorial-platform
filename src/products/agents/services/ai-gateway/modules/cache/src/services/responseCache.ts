@@ -9,11 +9,7 @@ import {
   type Instance,
   type Prisma
 } from '@mtsrc/ai-gateway-db';
-import {
-  emptyUsage,
-  resolveInstanceSettings,
-  type GatewayUsage
-} from '@mtsrc/ai-gateway-spec';
+import { emptyUsage, type GatewayUsage } from '@mtsrc/ai-gateway-spec';
 import { encodePart, isStoredPart, readParts } from '../lib/codec';
 import { createCacheSpool } from '../lib/spool';
 import { ensureCacheBucket, getCacheStorage, isMissingObject } from '../lib/store';
@@ -80,12 +76,9 @@ let reserveCacheEntry = async (d: CacheWrite) => {
       id: d.tokenId,
       instance: { id: d.instanceId, archivedAt: null, erasingAt: null }
     },
-    select: { oid: true, instance: { select: { oid: true, settings: true } } }
+    select: { oid: true, instance: { select: { oid: true } } }
   });
   if (!token) return null;
-
-  let settings = resolveInstanceSettings(token.instance.settings);
-  if (!settings.caching.enabled || settings.zdrRequired) return null;
 
   let instanceOid = token.instance.oid;
   let now = new Date();

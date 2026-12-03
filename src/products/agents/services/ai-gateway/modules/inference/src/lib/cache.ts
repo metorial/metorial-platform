@@ -25,11 +25,11 @@ let cacheableFinishes = new Set(['stop', 'length', 'tool-calls']);
 
 export type InferenceResponseCache = {
   virtualModelVersionId: (d: { instanceId: string; model: string }) => Promise<string | null>;
-  isModelAllowed: (d: {
-    allowedModels: string[];
-    requested: string;
+  isModelAccessible: (d: {
+    principal: GatewayPrincipal;
     modelSlug: string;
-  }) => boolean;
+    virtualModelSlug?: string | null;
+  }) => Promise<boolean>;
   lookup: (d: { instanceId: string; keyHash: string }) => Promise<CacheHit | null>;
   startWrite: (d: {
     instanceId: string;
@@ -53,8 +53,10 @@ export let openResponseCache = async (d: {
   parsed: ParsedRequest;
   operation: InferenceOperation;
 }): Promise<CacheSession> => {
-  let settings = d.principal.instance.settings;
-  if (!d.cache || !settings.caching.enabled || settings.zdrRequired) return { status: 'off' };
+  let rules = d.principal.rules;
+  if (!d.cache || !rules.responseCache.enabled || rules.data.zdrRequired) {
+    return { status: 'off' };
+  }
   if (d.operation != 'generate' && d.operation != 'stream') return { status: 'off' };
 
   let mode = d.control?.mode ?? 'default';
@@ -63,8 +65,8 @@ export let openResponseCache = async (d: {
   let cache = d.cache;
   let instanceId = d.principal.instance.id;
   let ttlSeconds = Math.min(
-    d.control?.ttlSeconds ?? settings.caching.ttlSeconds,
-    settings.caching.ttlSeconds
+    d.control?.ttlSeconds ?? rules.responseCache.ttlSeconds,
+    rules.responseCache.ttlSeconds
   );
 
   try {
@@ -74,7 +76,7 @@ export let openResponseCache = async (d: {
     });
     let keyHash = responseCacheKey({
       instanceId,
-      tokenId: settings.caching.scope == 'token' ? d.principal.token.id : null,
+      tokenId: rules.responseCache.scope == 'token' ? d.principal.token.id : null,
       requestedModel: d.parsed.model,
       virtualModelVersionId,
       options: d.parsed.options
@@ -91,14 +93,15 @@ export let openResponseCache = async (d: {
 
     let hit = mode == 'default' ? await cache.lookup({ instanceId, keyHash }) : null;
 
-    // A hit skips routing, which is where the token's model allow-list is otherwise enforced.
+    // A hit skips routing, which is where model access rules are otherwise enforced. Provider
+    // rules don't apply: a hit never calls a provider.
     if (
       hit &&
-      !cache.isModelAllowed({
-        allowedModels: d.principal.token.allowedModels,
-        requested: d.parsed.model,
-        modelSlug: virtualModelVersionId ? d.parsed.model : hit.model.slug
-      })
+      !(await cache.isModelAccessible({
+        principal: d.principal,
+        modelSlug: hit.model.slug,
+        virtualModelSlug: virtualModelVersionId ? d.parsed.model : null
+      }))
     ) {
       hit.release();
       return { status: 'miss', startWrite };

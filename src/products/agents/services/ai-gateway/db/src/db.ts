@@ -25,6 +25,7 @@ declare global {
     type GatewayTokenMetadata = Spec.GatewayTokenMetadata;
     type PlaygroundSession = Spec.PlaygroundSession;
     type GuardrailPolicy = Spec.GuardrailPolicy;
+    type RulesetConfig = Spec.RulesetConfig;
     type CatalogSyncCounts = Spec.CatalogSyncCounts;
     type ModelCapabilities = Spec.ModelCapabilities;
     type OfferingVariant = Spec.OfferingVariant;

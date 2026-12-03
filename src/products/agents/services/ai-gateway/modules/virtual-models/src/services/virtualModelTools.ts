@@ -114,11 +114,11 @@ class VirtualModelToolsServiceImpl {
     let summary = summarizeRequest(d.dialect, d.body);
 
     let principal = await instancePrincipal({ scope: d.scope, tokenId: d.tokenId });
-    // A draft has no slug a token could allow, so only saved virtual models are checked.
-    if (!d.virtualModel) principal.token = { ...principal.token, allowedModels: [] };
 
     let route = await virtualModelRoutingService.routeVirtual({
       principal,
+      // A draft has no slug a rule could name, so only saved virtual models are checked.
+      skipAccessCheck: !d.virtualModel,
       virtualModel: activeModelOf(d.virtualModel ?? null, definition),
       summary,
       metadata: d.metadata ?? {},

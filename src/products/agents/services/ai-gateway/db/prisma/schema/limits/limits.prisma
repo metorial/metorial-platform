@@ -1,7 +1,6 @@
-enum LimitScope {
-  instance
-  token
-  consumer
+enum LimitPool {
+  member
+  shared
 }
 
 enum LimitMetric {
@@ -28,13 +27,12 @@ model Limit {
 
   name String?
 
-  scope    LimitScope
-  ownerKey String
-
   metric   LimitMetric
   interval LimitInterval
   mode     LimitMode
+  pool     LimitPool     @default(member)
   amount   Float
+  enforced Boolean       @default(false)
 
   createdByRef String?
 
@@ -44,18 +42,13 @@ model Limit {
   instanceOid BigInt
   instance    Instance @relation(fields: [instanceOid], references: [oid])
 
-  tokenOid BigInt?
-  token    GatewayToken? @relation(fields: [tokenOid], references: [oid], onDelete: Cascade)
-
-  consumerOid BigInt?
-  consumer    Consumer? @relation(fields: [consumerOid], references: [oid], onDelete: Cascade)
+  rulesetOid BigInt
+  ruleset    Ruleset @relation(fields: [rulesetOid], references: [oid], onDelete: Cascade)
 
   alerts LimitAlert[]
 
-  @@unique([ownerKey, metric, interval, mode])
-  @@index([instanceOid, scope, oid])
-  @@index([tokenOid])
-  @@index([consumerOid])
+  @@unique([rulesetOid, metric, interval, mode, pool])
+  @@index([instanceOid, oid])
 }
 
 model LimitAlert {
@@ -63,8 +56,6 @@ model LimitAlert {
   id  String @unique
 
   name String?
-
-  scope LimitScope
 
   thresholds Int[]
   enabled    Boolean @default(true)
@@ -86,7 +77,7 @@ model LimitAlert {
   triggers   LimitAlertTrigger[]
 
   @@index([limitOid])
-  @@index([instanceOid, scope, oid])
+  @@index([instanceOid, oid])
   @@index([enabled, nextEvaluateAt, oid])
 }
 

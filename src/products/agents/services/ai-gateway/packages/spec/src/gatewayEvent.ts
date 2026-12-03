@@ -6,7 +6,7 @@ export let gatewayEventTypes = [
 
 export type GatewayEventType = (typeof gatewayEventTypes)[number];
 
-export type GatewayLimitTripScope = 'token' | 'consumer' | 'instance' | 'plan';
+export type GatewayLimitTripScope = 'token' | 'consumer' | 'group' | 'instance' | 'plan';
 
 export type GatewayLimitTrippedPayload = {
   scope: GatewayLimitTripScope;

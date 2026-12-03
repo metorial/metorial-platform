@@ -3,14 +3,13 @@ import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import {
   db,
+  getId,
   snowflake,
   type Instance,
   type Organization,
   type Project
 } from '@mtsrc/ai-gateway-db';
 import { Events } from '@mtsrc/ai-gateway-events';
-import { reconcileCacheSettings } from '@mtsrc/ai-gateway-module-cache';
-import { guardrailService } from '@mtsrc/ai-gateway-module-guardrails';
 import { mergeSettings, type InstanceSettings } from '@mtsrc/ai-gateway-spec';
 import { scopeErasingError } from '../lib/errors';
 import { retryOnUniqueViolation } from '../lib/retryOnUniqueViolation';
@@ -45,12 +44,7 @@ class InstanceServiceImpl {
     if (existing) this.assertInstanceChangeable(existing, d);
     if (existing?.erasingAt) throw scopeErasingError('instance', existing.id);
 
-    guardrailService.assertValidPolicy(d.input.settings?.guardrails);
-
-    let settings = reconcileCacheSettings({
-      settings: mergeSettings(existing?.settings, d.input.settings),
-      changes: d.input.settings
-    });
+    let settings = mergeSettings(existing?.settings, d.input.settings);
 
     let instance = await db.instance.upsert({
       where: { ref: d.input.ref },
@@ -71,6 +65,17 @@ class InstanceServiceImpl {
         archivedAt: null
       },
       include: instanceInclude
+    });
+
+    await db.ruleset.upsert({
+      where: { globalInstanceOid: instance.oid },
+      create: {
+        ...getId('ruleset'),
+        kind: 'global',
+        instanceOid: instance.oid,
+        globalInstanceOid: instance.oid
+      },
+      update: {}
     });
 
     await Events.fire('scope.instance.changed:after', {

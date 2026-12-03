@@ -205,7 +205,7 @@ class GuardrailServiceImpl {
   }
 
   private compiledFor(principal: GatewayPrincipal) {
-    let resolved = principal.guardrails;
+    let resolved = principal.rules.guardrails;
     if (!resolved) return null;
 
     let compiled = this.compiled.get(resolved.key);

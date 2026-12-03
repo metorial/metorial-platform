@@ -18,7 +18,11 @@ import {
   providerCountsTokens,
   providerPromptCaching
 } from '@mtsrc/ai-gateway-providers';
-import type { GatewayPrincipal, Pricing } from '@mtsrc/ai-gateway-spec';
+import {
+  emptyEffectiveRules,
+  type GatewayPrincipal,
+  type Pricing
+} from '@mtsrc/ai-gateway-spec';
 import {
   createFakeUpstream,
   type Script,
@@ -75,8 +79,6 @@ export let principal: GatewayPrincipal = {
     id: 'agtk_e2e',
     kind: 'standard',
     consumerRef: null,
-    allowedModels: [],
-    limits: [],
     metadata: {},
     playground: null
   },
@@ -93,17 +95,13 @@ export let principal: GatewayPrincipal = {
     id: 'agin_e2e',
     ref: 'instance',
     logRetentionDays: 30,
-    limits: [],
     settings: {
-      contentLogging: { enabled: false, retentionDays: 7 },
+      contentLogging: { retentionDays: 7 },
       metorialModelsEnabled: true,
-      fallbacksEnabled: true,
-      zdrRequired: false,
-      caching: { enabled: false, ttlSeconds: 3600, scope: 'token' },
-      promptCaching: { mode: 'off', affinity: 'instance' },
-      guardrails: null
+      fallbacksEnabled: true
     }
-  }
+  },
+  rules: emptyEffectiveRules()
 };
 
 type ConnectionOwner = 'customer' | 'platform';

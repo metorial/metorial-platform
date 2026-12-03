@@ -7,7 +7,7 @@ import {
   providerConnectionService
 } from '@mtsrc/ai-gateway-module-credentials';
 import { inferenceLogService } from '@mtsrc/ai-gateway-module-logs';
-import { isModelAllowed } from '@mtsrc/ai-gateway-module-routing';
+import { routeService } from '@mtsrc/ai-gateway-module-routing';
 import {
   findActiveVirtualModel,
   virtualModelRoutingService
@@ -94,7 +94,7 @@ export let createProductionRunner = (d: {
     cache: {
       virtualModelVersionId: async ({ instanceId, model }) =>
         (await findActiveVirtualModel({ instanceId, slug: model }))?.versionId ?? null,
-      isModelAllowed,
+      isModelAccessible: access => routeService.isModelAccessible(access),
       lookup: lookup => responseCacheService.lookup(lookup),
       startWrite: write => responseCacheService.startWrite(write)
     }

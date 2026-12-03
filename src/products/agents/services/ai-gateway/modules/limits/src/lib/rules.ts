@@ -1,8 +1,10 @@
-import type {
-  GatewayLimit,
-  GatewayPrincipal,
-  PlatformLimit,
-  PlatformLimitMetric
+import {
+  consumerLimitScopeId,
+  type GatewayLimit,
+  type GatewayPrincipal,
+  type LimitCounterScope,
+  type PlatformLimit,
+  type PlatformLimitMetric
 } from '@mtsrc/ai-gateway-spec';
 import {
   fixedWindow,
@@ -14,9 +16,9 @@ import {
 
 export let microUsdPerUsd = 1_000_000;
 
-export type LimitScope = 'token' | 'consumer' | 'instance' | 'project';
+export type LimitScope = LimitCounterScope | 'project';
 
-export type TenantLimitScope = 'token' | 'consumer' | 'instance';
+export type TenantLimitScope = LimitCounterScope;
 
 export type LimitMetric = 'requests' | 'tokens' | 'spend';
 
@@ -65,25 +67,10 @@ export let limitMetric = (limit: Pick<GatewayLimit, 'metric'>): LimitMetric =>
 // Plan limits have no ids of their own; rules refer to them by position.
 export let platformLimitId = (index: number) => `plan:${index}`;
 
-export let consumerScopeId = (d: { instanceId: string; consumerRef: string }) =>
-  `${d.instanceId}:${d.consumerRef}`;
+export let consumerScopeId = consumerLimitScopeId;
 
-export let principalLimitScopes = (principal: GatewayPrincipal): TenantLimits[] => [
-  { scope: 'token', scopeId: principal.token.id, limits: principal.token.limits },
-  ...(principal.consumer
-    ? [
-        {
-          scope: 'consumer' as const,
-          scopeId: consumerScopeId({
-            instanceId: principal.instance.id,
-            consumerRef: principal.consumer.ref
-          }),
-          limits: principal.consumer.limits
-        }
-      ]
-    : []),
-  { scope: 'instance', scopeId: principal.instance.id, limits: principal.instance.limits }
-];
+export let principalLimitScopes = (principal: GatewayPrincipal): TenantLimits[] =>
+  principal.rules.limits;
 
 // Limits of one scope with the same metric and interval share one counter. The rule keeps the
 // lowest enforced amount and enforces if any of them does, so a monitor limit next to an

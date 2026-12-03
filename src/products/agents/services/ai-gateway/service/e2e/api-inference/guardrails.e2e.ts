@@ -5,8 +5,10 @@ import { anthropicHeaders, gateway, inferenceRest } from '../support/client';
 import {
   chat,
   createConnection,
+  createLimit,
   createTenant,
   createToken,
+  setRules,
   useCatalog,
   useUpstream,
   type Tenant
@@ -37,7 +39,8 @@ describe('ai-gateway inference guardrails', () => {
 
   let tenantWith = async (guardrails: Record<string, unknown>) => {
     let tenant = await createTenant({
-      settings: { contentLogging: { enabled: true, retentionDays: 3 }, guardrails }
+      settings: { contentLogging: { retentionDays: 3 } },
+      rules: { data: { contentLogging: { enabled: true } }, guardrails }
     });
     await createConnection(tenant);
     return tenant;
@@ -46,8 +49,11 @@ describe('ai-gateway inference guardrails', () => {
   describe('blocking', () => {
     it('rejects an OpenAI request without calling the model or storing content', async () => {
       let tenant = await tenantWith({ pii: { input: 'block' } });
-      let token = await createToken(tenant, {
-        limits: [{ metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }]
+      let token = await createToken(tenant);
+      await createLimit(tenant, {
+        amount: 1,
+        mode: 'enforce',
+        owner: { scope: 'token', tokenId: token.id }
       });
 
       let blocked = await chat(token.secret, catalogModels.haiku, {
@@ -173,54 +179,70 @@ describe('ai-gateway inference guardrails', () => {
     });
   });
 
-  describe('token policies', () => {
-    it("replace the instance's policy, and an empty policy turns guardrails off", async () => {
-      let tenant = await tenantWith({ pii: { input: 'block' } });
-      let off = await createToken(tenant, { guardrails: {} });
-      let own = await createToken(tenant, { guardrails: { secrets: { input: 'block' } } });
-      let prompt = { messages: [{ role: 'user', content: `Write to ${email}` }] };
+  describe('token rules', () => {
+    let secretPrompt = { messages: [{ role: 'user', content: 'Key AKIAIOSFODNN7EXAMPLE' }] };
+    let emailPrompt = { messages: [{ role: 'user', content: `Write to ${email}` }] };
 
-      expect((await chat(off.secret, catalogModels.haiku, prompt)).status).toBe(200);
-      expect((await chat(own.secret, catalogModels.haiku, prompt)).status).toBe(200);
-      expect(
-        (
-          await chat(own.secret, catalogModels.haiku, {
-            messages: [{ role: 'user', content: 'Key AKIAIOSFODNN7EXAMPLE' }]
-          })
-        ).status
-      ).toBe(400);
+    let tokenOwner = (token: { id: string }) => ({
+      scope: 'token' as const,
+      tokenId: token.id
     });
 
-    it('apply as soon as the token is updated', async () => {
+    it('override the global rules check by check, and null turns a check off', async () => {
+      let tenant = await tenantWith({ pii: { input: 'block' } });
+      let off = await createToken(tenant);
+      let own = await createToken(tenant);
+      await setRules(tenant, { guardrails: { pii: null } }, tokenOwner(off));
+      await setRules(tenant, { guardrails: { secrets: { input: 'block' } } }, tokenOwner(own));
+
+      expect((await chat(off.secret, catalogModels.haiku, emailPrompt)).status).toBe(200);
+      expect((await chat(own.secret, catalogModels.haiku, emailPrompt)).status).toBe(400);
+      expect((await chat(own.secret, catalogModels.haiku, secretPrompt)).status).toBe(400);
+    });
+
+    it('cannot turn off a check the global rules enforce', async () => {
+      let tenant = await tenantWith({ pii: { input: 'block', enforced: true } });
+      let token = await createToken(tenant);
+      await setRules(tenant, { guardrails: { pii: null } }, tokenOwner(token));
+
+      expect((await chat(token.secret, catalogModels.haiku, emailPrompt)).status).toBe(400);
+    });
+
+    it('apply as soon as they change', async () => {
       let tenant = await tenantWith({});
       let token = await createToken(tenant);
-      let prompt = { messages: [{ role: 'user', content: `Write to ${email}` }] };
-      expect((await chat(token.secret, catalogModels.haiku, prompt)).status).toBe(200);
+      expect((await chat(token.secret, catalogModels.haiku, emailPrompt)).status).toBe(200);
 
-      let updated = await gateway.gatewayToken.update({
-        organizationId: tenant.organization.id,
-        gatewayTokenId: token.id,
-        guardrails: { pii: { input: 'block' } }
-      });
-      expect(updated.guardrails).toEqual({ pii: { input: 'block' } });
+      let updated = await setRules(
+        tenant,
+        { guardrails: { pii: { input: 'block' } } },
+        tokenOwner(token)
+      );
+      expect(updated.config.guardrails).toEqual({ pii: { input: 'block' } });
+      expect((await chat(token.secret, catalogModels.haiku, emailPrompt)).status).toBe(400);
 
-      expect((await chat(token.secret, catalogModels.haiku, prompt)).status).toBe(400);
-
-      await gateway.gatewayToken.update({
-        organizationId: tenant.organization.id,
-        gatewayTokenId: token.id,
-        guardrails: null
-      });
-      expect((await chat(token.secret, catalogModels.haiku, prompt)).status).toBe(200);
+      await setRules(tenant, { guardrails: null }, tokenOwner(token));
+      expect((await chat(token.secret, catalogModels.haiku, emailPrompt)).status).toBe(200);
     });
 
-    it('reject invalid blocked terms', async () => {
+    it('reject invalid blocked terms and enforcement on a custom ruleset', async () => {
       let tenant = await createTenant();
+      let token = await createToken(tenant);
 
       await expectServiceError(
-        createToken(tenant, {
-          guardrails: { blockedTerms: { input: 'block', terms: ['  a  '] } }
-        }),
+        setRules(
+          tenant,
+          { guardrails: { blockedTerms: { input: 'block', terms: ['  a  '] } } },
+          tokenOwner(token)
+        ),
+        'bad_request'
+      );
+      await expectServiceError(
+        setRules(
+          tenant,
+          { guardrails: { secrets: { input: 'block', enforced: true } } },
+          tokenOwner(token)
+        ),
         'bad_request'
       );
     });

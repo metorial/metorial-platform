@@ -5,7 +5,11 @@ import type {
   AuditAiGatewayLimit,
   AuditAiGatewayLimitAlert,
   AuditAiGatewayLogDrain,
+  AuditAiGatewayModelAccessPolicy,
+  AuditAiGatewayModelAccessRule,
   AuditAiGatewayProviderConnection,
+  AuditAiGatewayRuleset,
+  AuditAiGatewayRulesetAssignment,
   AuditAiGatewayToken,
   AuditAiGatewayVirtualModel
 } from '@metorial/fabric';
@@ -14,7 +18,11 @@ import type {
   AiGatewayLimit,
   AiGatewayLimitAlert,
   AiGatewayLogDrain,
+  AiGatewayModelAccessPolicy,
+  AiGatewayModelAccessRule,
   AiGatewayProviderConnection,
+  AiGatewayRuleset,
+  AiGatewayRulesetAssignment,
   AiGatewayToken,
   AiGatewayVirtualModel
 } from './client';
@@ -23,12 +31,56 @@ export let toAuditLimit = (limit: AiGatewayLimit): AuditAiGatewayLimit => ({
   id: limit.id,
   name: limit.name,
   scope: limit.scope,
+  rulesetId: limit.ruleset.id,
+  rulesetName: limit.ruleset.name,
   tokenId: limit.token?.id ?? null,
   consumerId: limit.consumerRef,
   metric: limit.metric,
   amount: limit.amount,
   interval: limit.interval,
-  mode: limit.mode
+  mode: limit.mode,
+  pool: limit.pool,
+  enforced: limit.enforced
+});
+
+export let toAuditModelAccessRule = (
+  rule: Pick<
+    AiGatewayModelAccessRule,
+    | 'id'
+    | 'scope'
+    | 'ruleset'
+    | 'token'
+    | 'consumerRef'
+    | 'target'
+    | 'effect'
+    | 'enforced'
+    | 'note'
+  >
+): AuditAiGatewayModelAccessRule => ({
+  id: rule.id,
+  scope: rule.scope,
+  rulesetId: rule.ruleset.id,
+  rulesetName: rule.ruleset.name,
+  tokenId: rule.token?.id ?? null,
+  consumerId: rule.consumerRef,
+  targetKind: rule.target.kind,
+  targetSlug: rule.target.slug,
+  effect: rule.effect,
+  enforced: rule.enforced,
+  note: rule.note
+});
+
+export let toAuditModelAccessPolicy = (
+  policy: AiGatewayModelAccessPolicy
+): AuditAiGatewayModelAccessPolicy => ({
+  id: policy.id,
+  scope: policy.scope,
+  rulesetId: policy.rulesetId,
+  rulesetName: null,
+  tokenId: policy.tokenId,
+  consumerId: policy.consumerRef,
+  modelDefault: policy.modelDefault,
+  providerDefault: policy.providerDefault
 });
 
 export let toAuditLimitAlert = (alert: AiGatewayLimitAlert): AuditAiGatewayLimitAlert => ({
@@ -81,8 +133,6 @@ export let toAuditToken = (token: AiGatewayToken): AuditAiGatewayToken => ({
   id: token.id,
   name: token.name,
   consumerRef: token.consumerRef,
-  allowedModels: token.allowedModels,
-  guardrails: token.guardrails,
   expiresAt: token.expiresAt,
   revokedAt: token.revokedAt
 });
@@ -106,3 +156,28 @@ export let toAuditVirtualModel = (
   versionId: virtualModel.currentVersion?.id ?? null,
   versionNumber: virtualModel.currentVersion?.number ?? null
 });
+
+export let toAuditRuleset = (ruleset: AiGatewayRuleset): AuditAiGatewayRuleset => ({
+  id: ruleset.id,
+  kind: ruleset.kind,
+  name: ruleset.name,
+  description: ruleset.description,
+  priority: ruleset.priority,
+  config: ruleset.config as Record<string, unknown>
+});
+
+export let toAuditRulesetAssignment = (
+  assignment: AiGatewayRulesetAssignment
+): AuditAiGatewayRulesetAssignment => {
+  let { subject } = assignment;
+
+  return {
+    id: assignment.id,
+    rulesetId: assignment.ruleset.id,
+    rulesetName: assignment.ruleset.name,
+    subjectKind: subject.kind,
+    subjectId: subject.consumerGroup?.ref ?? subject.consumer?.ref ?? subject.token?.id ?? '',
+    subjectName:
+      subject.consumerGroup?.name ?? subject.consumer?.name ?? subject.token?.name ?? null
+  };
+};

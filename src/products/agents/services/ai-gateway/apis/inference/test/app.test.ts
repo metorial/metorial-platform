@@ -1,7 +1,7 @@
 import { createError, ServiceError } from '@lowerdeck/error';
 import type { SseEvent } from '@mtsrc/ai-gateway-dialects';
 import type { InferenceRequest, InferenceResult } from '@mtsrc/ai-gateway-module-inference';
-import type { GatewayPrincipal } from '@mtsrc/ai-gateway-spec';
+import { emptyEffectiveRules, type GatewayPrincipal } from '@mtsrc/ai-gateway-spec';
 import { describe, expect, it, vi } from 'vitest';
 import { createInferenceApp, type InferenceDependencies } from '../src/app';
 
@@ -10,8 +10,6 @@ let principal: GatewayPrincipal = {
     id: 'agtk_1',
     kind: 'standard',
     consumerRef: null,
-    allowedModels: [],
-    limits: [],
     metadata: {},
     playground: null
   },
@@ -28,17 +26,13 @@ let principal: GatewayPrincipal = {
     id: 'agin_1',
     ref: 'instance',
     logRetentionDays: 90,
-    limits: [],
     settings: {
-      contentLogging: { enabled: false, retentionDays: 7 },
+      contentLogging: { retentionDays: 7 },
       metorialModelsEnabled: true,
-      fallbacksEnabled: true,
-      zdrRequired: false,
-      caching: { enabled: false, ttlSeconds: 3600, scope: 'token' },
-      promptCaching: { mode: 'off', affinity: 'instance' },
-      guardrails: null
+      fallbacksEnabled: true
     }
-  }
+  },
+  rules: emptyEffectiveRules()
 };
 
 let invalidToken = createError({

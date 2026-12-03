@@ -49,6 +49,18 @@ export type AiGatewayLimitUsage = NonNullable<AiGatewayLimit['usage']>;
 
 export type AiGatewayLimitAlert = Output<AiGateway['limitAlert']['get']>;
 
+export type AiGatewayModelAccessRule = Output<AiGateway['modelAccess']['getRule']>;
+
+export type AiGatewayModelAccessRuleBatch = Output<AiGateway['modelAccess']['setRules']>;
+
+export type AiGatewayModelAccessPolicy = Output<AiGateway['modelAccess']['getPolicy']>;
+
+export type AiGatewayModelAccessTarget = Output<
+  AiGateway['modelAccess']['searchTargets']
+>[number];
+
+export type AiGatewayModelAccessEvaluation = Output<AiGateway['modelAccess']['evaluate']>;
+
 export type AiGatewayLimitAlertRecipient = Output<AiGateway['limitAlertRecipient']['get']>;
 
 export type AiGatewayInstanceAlertRecipient = Output<
@@ -65,8 +77,18 @@ export type AiGatewayLogDrain = Output<AiGateway['logDrain']['get']>;
 
 export type AiGatewayExport = Output<AiGateway['export']['get']>;
 
+export type AiGatewayRuleset = NonNullable<Output<AiGateway['ruleset']['get']>>;
+
+export type AiGatewayRulesetAssignment = Output<
+  AiGateway['rulesetAssignment']['list']
+>[number];
+
+export type AiGatewayEffectiveRules = Output<AiGateway['rulesetAssignment']['effective']>;
+
+export type AiGatewayConsumerGroup = Output<AiGateway['consumerGroup']['sync']>;
+
 export type AiGatewayGuardrailPolicy = NonNullable<
-  AiGatewayInstance['settings']['guardrails']
+  AiGatewayRuleset['config']['guardrails']
 >;
 
 export type AiGatewayGuardrailTest = Output<AiGateway['guardrail']['test']>;

@@ -17,12 +17,9 @@ let testSendWindowMs = 60_000;
 
 export type AiGatewayLimitAlertStatus = 'active' | 'disabled' | 'no_recipients';
 
-type ListInput = AiGatewayInput<AiGateway['limitAlert']['list']>;
-
 class AiGatewayLimitAlertServiceImpl {
   list(d: {
     instance: ScopedInstance;
-    scopes?: ListInput['scopes'];
     limitIds?: string[];
     tokenIds?: string[];
     consumerIds?: string[];
@@ -40,7 +37,6 @@ class AiGatewayLimitAlertServiceImpl {
 
       return await gateway.limitAlert.list({
         ...scope,
-        scopes: d.scopes,
         limitIds: d.limitIds,
         tokenIds: d.tokenIds,
         consumerRefs,
@@ -199,6 +195,7 @@ class AiGatewayLimitAlertServiceImpl {
         limitId: limit.id,
         limitName: limit.name,
         scope: limit.scope,
+        rulesetName: limit.ruleset.name,
         instance: d.instance,
         token: limit.token,
         consumer: consumer && { id: consumer.id, name: consumer.name },

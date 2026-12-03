@@ -28,6 +28,7 @@ export {
   type InferenceLogCost,
   type InferenceLogDocument,
   type InferenceOperation,
+  type InferenceRulesetLog,
   type InferenceSource,
   type InferenceStatus,
   type InferenceVirtualModelLog

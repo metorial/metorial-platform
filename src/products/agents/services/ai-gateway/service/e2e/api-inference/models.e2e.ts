@@ -6,7 +6,13 @@ import {
   inferenceRest,
   openaiClient
 } from '../support/client';
-import { createConnection, createTenant, createToken, useCatalog } from '../support/fixtures';
+import {
+  allowOnlyModels,
+  createConnection,
+  createTenant,
+  createToken,
+  useCatalog
+} from '../support/fixtures';
 
 let slugs = Object.values(catalogModels);
 
@@ -55,7 +61,11 @@ describe('ai-gateway models endpoint', () => {
 
   it('only lists models the token may use', async () => {
     let tenant = await createTenant();
-    let token = await createToken(tenant, { allowedModels: ['anthropic/*'] });
+    let token = await createToken(tenant);
+    await allowOnlyModels(tenant, [{ kind: 'lab', slug: 'anthropic' }], {
+      scope: 'token',
+      tokenId: token.id
+    });
 
     let page = await openaiClient(token.secret).models.list();
     let ids = page.data.map(model => model.id);

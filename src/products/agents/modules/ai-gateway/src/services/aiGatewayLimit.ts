@@ -1,4 +1,3 @@
-import { badRequestError, ServiceError } from '@lowerdeck/error';
 import { Service } from '@lowerdeck/service';
 import type { AuditScope } from '@metorial/audit-scope';
 import type { OrganizationMember } from '@metorial/db';
@@ -6,17 +5,16 @@ import { Fabric } from '@metorial/fabric';
 import { toAuditLimit } from '../lib/audit';
 import type { AiGateway, AiGatewayInput, AiGatewayLimit } from '../lib/client';
 import { createGatewayPaginator } from '../lib/paginator';
+import { resolveRulesetOwner, type AiGatewayRulesetOwnerInput } from '../lib/rulesetOwner';
 import type { ScopedInstance } from '../lib/scope';
 import { aiGatewayAlertRecipientService } from './aiGatewayAlertRecipient';
-import { aiGatewayConsumerService } from './aiGatewayConsumer';
 import { aiGatewayLimitAlertService } from './aiGatewayLimitAlert';
 import { aiGatewayTenantService } from './aiGatewayTenant';
-import { aiGatewayTokenService } from './aiGatewayToken';
 
 type LimitInput = AiGatewayInput<AiGateway['limit']['create']>['input'];
 
-export type AiGatewayLimitScope = NonNullable<
-  AiGatewayInput<AiGateway['limit']['list']>['scopes']
+export type AiGatewayLimitPool = NonNullable<
+  AiGatewayInput<AiGateway['limit']['list']>['pools']
 >[number];
 
 export type AiGatewayLimitMetric = NonNullable<
@@ -32,28 +30,24 @@ export let defaultAlertThresholds = [80, 100];
 class AiGatewayLimitServiceImpl {
   list(d: {
     instance: ScopedInstance;
-    scopes?: AiGatewayLimitScope[];
-    tokenIds?: string[];
-    consumerIds?: string[];
+    owner?: AiGatewayRulesetOwnerInput;
     metrics?: AiGatewayLimitMetric[];
     modes?: AiGatewayLimitMode[];
+    pools?: AiGatewayLimitPool[];
     ids?: string[];
   }) {
     return createGatewayPaginator(async page => {
-      let consumerRefs = await aiGatewayConsumerService.resolveRefs({
-        instance: d.instance,
-        consumerIds: d.consumerIds
-      });
+      let owner =
+        d.owner && (await resolveRulesetOwner({ instance: d.instance, owner: d.owner }));
 
       let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
       return await gateway.limit.list({
         ...scope,
-        scopes: d.scopes,
-        tokenIds: d.tokenIds,
-        consumerRefs,
+        owner,
         metrics: d.metrics,
         modes: d.modes,
+        pools: d.pools,
         ids: d.ids,
         ...page
       });
@@ -70,20 +64,12 @@ class AiGatewayLimitServiceImpl {
     instance: ScopedInstance;
     auditScope: AuditScope;
     member?: OrganizationMember;
-    input: LimitInput & {
-      scope: AiGatewayLimitScope;
-      tokenId?: string;
-      consumerId?: string;
-    };
+    owner: AiGatewayRulesetOwnerInput;
+    input: LimitInput;
   }) {
-    let { scope: limitScope, tokenId, consumerId, ...input } = d.input;
+    let { input } = d;
 
-    let owner = await this.resolveOwner({
-      instance: d.instance,
-      scope: limitScope,
-      tokenId,
-      consumerId
-    });
+    let owner = await resolveRulesetOwner({ instance: d.instance, owner: d.owner });
 
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
@@ -136,6 +122,7 @@ class AiGatewayLimitServiceImpl {
       amount?: number;
       interval?: LimitInput['interval'];
       mode?: LimitInput['mode'];
+      enforced?: boolean;
     };
   }) {
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
@@ -146,7 +133,8 @@ class AiGatewayLimitServiceImpl {
       name: d.input.name,
       amount: d.input.amount,
       interval: d.input.interval,
-      mode: d.input.mode
+      mode: d.input.mode,
+      enforced: d.input.enforced
     });
 
     await Fabric.fire('ai_gateway.limit.updated:after', {
@@ -177,59 +165,6 @@ class AiGatewayLimitServiceImpl {
     return limit;
   }
 
-  private async resolveOwner(d: {
-    instance: ScopedInstance;
-    scope: AiGatewayLimitScope;
-    tokenId: string | undefined;
-    consumerId: string | undefined;
-  }) {
-    if (d.scope == 'instance') {
-      this.assertOnly(d, 'instance');
-
-      return { scope: 'instance' as const };
-    }
-
-    if (d.scope == 'token') {
-      this.assertOnly(d, 'token');
-
-      let token = await aiGatewayTokenService.get({
-        instance: d.instance,
-        gatewayTokenId: d.tokenId!
-      });
-
-      return { scope: 'token' as const, tokenId: token.id };
-    }
-
-    this.assertOnly(d, 'consumer');
-
-    let consumer = await aiGatewayConsumerService.ensure({
-      instance: d.instance,
-      consumerId: d.consumerId!
-    });
-
-    return { scope: 'consumer' as const, consumerRef: consumer.id };
-  }
-
-  private assertOnly(
-    d: { tokenId: string | undefined; consumerId: string | undefined },
-    scope: AiGatewayLimitScope
-  ) {
-    let problems = [
-      scope != 'token' && d.tokenId ? 'token_id is only allowed for scope token' : null,
-      scope != 'consumer' && d.consumerId
-        ? 'consumer_id is only allowed for scope consumer'
-        : null,
-      scope == 'token' && !d.tokenId ? 'token_id is required for scope token' : null,
-      scope == 'consumer' && !d.consumerId
-        ? 'consumer_id is required for scope consumer'
-        : null
-    ].filter((problem): problem is string => !!problem);
-
-    if (problems.length) {
-      throw new ServiceError(badRequestError({ message: `${problems.join('. ')}.` }));
-    }
-  }
-
   private async hasInstanceLimit(d: {
     instance: ScopedInstance;
     metric: AiGatewayLimitMetric;
@@ -238,7 +173,7 @@ class AiGatewayLimitServiceImpl {
 
     let existing = await gateway.limit.list({
       ...scope,
-      scopes: ['instance'],
+      owner: { scope: 'instance' },
       metrics: [d.metric],
       limit: 1,
       order: 'asc'

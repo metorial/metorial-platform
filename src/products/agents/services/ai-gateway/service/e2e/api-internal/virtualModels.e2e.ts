@@ -2,7 +2,13 @@ import { expectServiceError, uniqueId } from '@metorial/e2e';
 import { catalogModels } from '@mtsrc/ai-gateway-testing';
 import { describe, expect, it } from 'vitest';
 import { gateway } from '../support/client';
-import { createTenant, createToken, useCatalog, useTenant } from '../support/fixtures';
+import {
+  allowOnlyModels,
+  createTenant,
+  createToken,
+  useCatalog,
+  useTenant
+} from '../support/fixtures';
 
 let longPrompt = 'lorem ipsum '.repeat(2500);
 
@@ -386,7 +392,11 @@ describe('ai-gateway virtual model api', () => {
     });
 
     it('tests as a specific token', async () => {
-      let token = await createToken(tenant, { allowedModels: [catalogModels.haiku] });
+      let token = await createToken(tenant);
+      await allowOnlyModels(tenant, [{ kind: 'model', slug: catalogModels.haiku }], {
+        scope: 'token',
+        tokenId: token.id
+      });
 
       let allowed = await gateway.virtualModel.test({
         ...tenant.scope,

@@ -1,6 +1,5 @@
 import type { Pricing, ProviderFeatures } from '@mtsrc/ai-gateway-spec';
 import { describe, expect, it, vi } from 'vitest';
-import { isModelAllowed } from '../src/lib/allowedModels';
 import {
   routeDraw,
   selectCandidates,
@@ -420,26 +419,5 @@ describe('selectCandidates', () => {
       'pc_zdr',
       'pc_rr_zdr'
     ]);
-  });
-});
-
-describe('isModelAllowed', () => {
-  let check = (allowedModels: string[], requested: string, modelSlug = requested) =>
-    isModelAllowed({ allowedModels, requested, modelSlug });
-
-  it('allows everything without restrictions', () => {
-    expect(check([], 'anything')).toBe(true);
-    expect(check(['*'], 'anything')).toBe(true);
-  });
-
-  it('matches exact names against the request or the resolved slug', () => {
-    expect(check(['anthropic/claude-sonnet-5'], 'claude-sonnet-5', sonnet.slug)).toBe(true);
-    expect(check(['openai:gpt-6'], 'openai:gpt-6', 'openai/gpt-6')).toBe(true);
-    expect(check(['openai/gpt-6'], 'anthropic/claude-sonnet-5')).toBe(false);
-  });
-
-  it('supports trailing wildcards', () => {
-    expect(check(['anthropic/*'], 'claude-sonnet-latest', sonnet.slug)).toBe(true);
-    expect(check(['anthropic/*'], 'openai/gpt-6')).toBe(false);
   });
 });

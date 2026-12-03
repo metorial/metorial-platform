@@ -23,7 +23,9 @@
     "@metorial/shared-settings": "workspace:*",
     "@mtsrc/ai-gateway-db": "workspace:*",
     "@mtsrc/ai-gateway-events": "workspace:*",
+    "@mtsrc/ai-gateway-module-cache": "workspace:*",
     "@mtsrc/ai-gateway-module-guardrails": "workspace:*",
+    "@mtsrc/ai-gateway-module-rules": "workspace:*",
     "@mtsrc/ai-gateway-spec": "workspace:*"
   },
   "devDependencies": {

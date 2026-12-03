@@ -165,6 +165,49 @@ let deleteProviderConnections = (subject: ErasureSubject) =>
       db.providerConnection.deleteMany({ where: { oid: { in: oidsOf(records) } } })
   });
 
+// Rules cascade with their policy, so deleting policies clears both.
+let deleteModelAccessPolicies = (subject: ErasureSubject) =>
+  retentionPhaseBatch({
+    findMany: () =>
+      db.modelAccessPolicy.findMany({
+        where: instanceScopeWhere(subject),
+        select: selectOid,
+        take: RETENTION_BATCH_SIZE
+      }),
+    deleteMany: records =>
+      db.modelAccessPolicy.deleteMany({ where: { oid: { in: oidsOf(records) } } })
+  });
+
+let instanceRelationWhere = (subject: ErasureSubject) => {
+  if (subject.kind == 'instance') return { instanceOid: subject.instanceOid! };
+  if (subject.kind == 'project') return { instance: { projectOid: subject.projectOid! } };
+  return { instance: { organizationOid: subject.organization.oid } };
+};
+
+// Assignments, limits and model access policies cascade with their ruleset.
+let deleteRulesets = (subject: ErasureSubject) =>
+  retentionPhaseBatch({
+    findMany: () =>
+      db.ruleset.findMany({
+        where: instanceRelationWhere(subject),
+        select: selectOid,
+        take: RETENTION_BATCH_SIZE
+      }),
+    deleteMany: records => db.ruleset.deleteMany({ where: { oid: { in: oidsOf(records) } } })
+  });
+
+let deleteConsumerGroups = (subject: ErasureSubject) =>
+  retentionPhaseBatch({
+    findMany: () =>
+      db.consumerGroup.findMany({
+        where: instanceRelationWhere(subject),
+        select: selectOid,
+        take: RETENTION_BATCH_SIZE
+      }),
+    deleteMany: records =>
+      db.consumerGroup.deleteMany({ where: { oid: { in: oidsOf(records) } } })
+  });
+
 let deleteGatewayTokens = (subject: ErasureSubject) =>
   retentionPhaseBatch({
     findMany: () =>
@@ -265,6 +308,9 @@ export let eraseScopePhases: PhasedJobPhase<ErasureSubject>[] = [
   { name: 'connectionChecks', run: deleteConnectionChecks },
   { name: 'connectionSecrets', run: disableConnectionSecrets },
   { name: 'providerConnections', run: deleteProviderConnections },
+  { name: 'modelAccessPolicies', run: deleteModelAccessPolicies },
+  { name: 'rulesets', run: deleteRulesets },
+  { name: 'consumerGroups', run: deleteConsumerGroups },
   { name: 'gatewayTokens', run: deleteGatewayTokens },
   { name: 'virtualModels', run: deleteVirtualModels },
   { name: 'billingWindows', run: deleteBillingWindows },

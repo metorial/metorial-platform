@@ -97,6 +97,7 @@ export let deliverLimitAlertTrigger = async (trigger: QueuedTrigger) => {
       limitId: trigger.limit.id,
       limitName: trigger.limit.name,
       scope: trigger.alert.scope,
+      rulesetName: trigger.limit.ruleset?.name ?? null,
       instance,
       token: trigger.limit.token,
       consumer: consumer && { id: consumer.id, name: consumer.name },

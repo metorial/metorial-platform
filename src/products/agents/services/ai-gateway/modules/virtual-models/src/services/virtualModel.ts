@@ -19,7 +19,6 @@ import { routeService } from '@mtsrc/ai-gateway-module-routing';
 import {
   decisionModels,
   hasFeatures,
-  resolveInstanceSettings,
   virtualModelLimits,
   virtualModelSlugPattern,
   type VirtualModelDefinition
@@ -431,7 +430,7 @@ class VirtualModelServiceImpl {
     if (!config) return null;
 
     let model = decisionModels[config.model];
-    let zdrRequired = resolveInstanceSettings(d.scope.instance.settings).zdrRequired;
+    let zdrRequired = (await instancePrincipal({ scope: d.scope })).rules.data.zdrRequired;
 
     if (!config.connectionId) {
       if (!zdrRequired) return null;

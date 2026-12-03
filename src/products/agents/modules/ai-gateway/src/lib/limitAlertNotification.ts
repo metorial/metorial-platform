@@ -5,7 +5,8 @@ export type LimitAlertNotificationInput = {
   limitAlertId: string;
   limitId: string;
   limitName: string | null;
-  scope: 'instance' | 'token' | 'consumer';
+  scope: 'instance' | 'token' | 'consumer' | 'ruleset';
+  rulesetName?: string | null;
   instance: { id: string; slug: string; name: string };
   token: { id: string; name: string } | null;
   consumer: { id: string; name: string } | null;
@@ -45,6 +46,7 @@ let subject = (d: LimitAlertNotificationInput) => {
   if (d.scope == 'token')
     return `The token ${d.token?.name ?? d.token?.id ?? 'that was deleted'}`;
   if (d.scope == 'consumer') return `The consumer ${d.consumer?.name ?? 'that was deleted'}`;
+  if (d.scope == 'ruleset') return `The ruleset ${d.rulesetName ?? 'that was deleted'}`;
   return `The AI gateway of ${d.instance.name}`;
 };
 

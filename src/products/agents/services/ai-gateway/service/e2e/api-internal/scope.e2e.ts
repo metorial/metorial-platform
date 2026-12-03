@@ -125,17 +125,16 @@ describe('ai-gateway scope api', () => {
         organizationId: tenant.organization.id,
         project: { id: tenant.project.id, ref: tenant.project.ref },
         settings: {
-          contentLogging: { enabled: false, retentionDays: 7 },
+          contentLogging: { retentionDays: 7 },
           metorialModelsEnabled: true,
-          fallbacksEnabled: true,
-          zdrRequired: false
+          fallbacksEnabled: true
         }
       });
     });
 
     it('merges settings across upserts instead of replacing them', async () => {
       let tenant = await createTenant({
-        settings: { contentLogging: { enabled: true, retentionDays: 30 } }
+        settings: { contentLogging: { retentionDays: 30 } }
       });
 
       let updated = await gateway.instance.upsert({
@@ -147,7 +146,7 @@ describe('ai-gateway scope api', () => {
 
       expect(updated.id).toBe(tenant.instance.id);
       expect(updated.settings).toMatchObject({
-        contentLogging: { enabled: true, retentionDays: 30 },
+        contentLogging: { retentionDays: 30 },
         metorialModelsEnabled: false
       });
     });

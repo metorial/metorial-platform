@@ -16,16 +16,11 @@ model GatewayToken {
 
   name String
 
-  allowedModels String[]
-
   /// [GatewayTokenMetadata]
   metadata Json @default("{}")
 
   /// [PlaygroundSession]
   playground Json?
-
-  /// [GuardrailPolicy]
-  guardrails Json?
 
   lastUsedUserAgent String?
 
@@ -44,7 +39,8 @@ model GatewayToken {
   consumerOid BigInt?
   consumer    Consumer? @relation(fields: [consumerOid], references: [oid])
 
-  limits Limit[]
+  customRuleset      Ruleset?            @relation("CustomRuleset")
+  rulesetAssignments RulesetAssignment[]
 
   @@index([organizationOid])
   @@index([instanceOid, kind])
@@ -71,8 +67,10 @@ model Consumer {
   instanceOid BigInt
   instance    Instance @relation(fields: [instanceOid], references: [oid])
 
-  gatewayTokens GatewayToken[]
-  limits        Limit[]
+  gatewayTokens      GatewayToken[]
+  customRuleset      Ruleset?              @relation("CustomRuleset")
+  rulesetAssignments RulesetAssignment[]
+  groupMemberships   ConsumerGroupMember[]
 
   @@unique([instanceOid, ref])
   @@index([parentRef])

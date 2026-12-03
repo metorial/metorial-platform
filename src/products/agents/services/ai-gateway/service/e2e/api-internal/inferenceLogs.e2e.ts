@@ -5,6 +5,7 @@ import { gateway, openaiClient } from '../support/client';
 import {
   chat,
   createConnection,
+  createLimitedToken,
   createTenant,
   createToken,
   drain,
@@ -195,9 +196,9 @@ describe('ai-gateway inference log api', () => {
 
   it('records requests the gateway rejected', async () => {
     let tenant = await createTenant();
-    let token = await createToken(tenant, {
-      limits: [{ metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }]
-    });
+    let token = await createLimitedToken(tenant, [
+      { metric: 'requests', amount: 1, interval: '1d', mode: 'enforce' }
+    ]);
 
     await chat(token.secret, catalogModels.haiku);
     await chat(token.secret, catalogModels.haiku);
@@ -269,7 +270,9 @@ describe('ai-gateway inference log api', () => {
       await chat(bob.secret, catalogModels.haiku);
       await logsOf(tenant, 3);
 
-      expect(await logsOf(tenant, 2, { tokenIds: [alice.id] })).toHaveLength(2);
+      expect(
+        await logsOf(tenant, 2, { owner: { scope: 'token', tokenId: alice.id } })
+      ).toHaveLength(2);
       expect(await logsOf(tenant, 1, { consumerRefs: ['bob'] })).toHaveLength(1);
       expect(await logsOf(tenant, 2, { modelSlugs: [catalogModels.haiku] })).toHaveLength(2);
       expect(await logsOf(tenant, 3, { sources: ['api'] })).toHaveLength(3);
@@ -365,7 +368,8 @@ describe('ai-gateway inference log api', () => {
 
     it('stores the prompt and response when content logging is on', async () => {
       let tenant = await createTenant({
-        settings: { contentLogging: { enabled: true, retentionDays: 3 } }
+        settings: { contentLogging: { retentionDays: 3 } },
+        rules: { data: { contentLogging: { enabled: true } } }
       });
       let token = await createToken(tenant);
       upstream.respond({ steps: [{ type: 'text', text: 'The secret answer' }] });

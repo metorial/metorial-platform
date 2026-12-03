@@ -22,7 +22,7 @@ let platformDecisionUsable = async (principal: GatewayPrincipal) =>
   await resolveDecisionBackend({
     instanceId: principal.instance.id,
     config: { model: defaultDecisionModel },
-    requiredFeatures: principal.instance.settings.zdrRequired ? ['zdr'] : [],
+    requiredFeatures: principal.rules.data.zdrRequired ? ['zdr'] : [],
     billingRestriction: principal.project.billingRestriction
   })
     .then(() => true)

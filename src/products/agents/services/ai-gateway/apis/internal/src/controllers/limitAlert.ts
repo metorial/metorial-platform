@@ -7,7 +7,6 @@ import {
   limitAlertTriggerService
 } from '@mtsrc/ai-gateway-module-alerts';
 import { limitUsageService } from '@mtsrc/ai-gateway-module-limits';
-import { gatewayLimitScopes } from '@mtsrc/ai-gateway-spec';
 import {
   instanceAlertRecipientPresenter,
   limitAlertPresenter,
@@ -91,7 +90,6 @@ export let limitAlertController = app.controller({
       Paginator.validate(
         v.object({
           ...instanceInput,
-          scopes: v.optional(v.array(v.enumOf(gatewayLimitScopes))),
           limitIds: idList,
           tokenIds: idList,
           consumerRefs: idList,
@@ -104,7 +102,6 @@ export let limitAlertController = app.controller({
     .do(async ctx => {
       let paginator = await limitAlertService.listLimitAlerts({
         instance: ctx.instance,
-        scopes: ctx.input.scopes,
         limitIds: ctx.input.limitIds,
         tokenIds: ctx.input.tokenIds,
         consumerRefs: ctx.input.consumerRefs,

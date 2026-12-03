@@ -163,7 +163,6 @@ describe('ai-gateway limit alert api', () => {
       expect(await idsOf({ limitIds: [tokenLimit.id] })).toEqual([tokenAlert.id]);
       expect(await idsOf({ enabled: false })).toEqual([disabled.id]);
       expect(await idsOf({ memberRefs: ['om_1'] })).toEqual([instanceAlert.id]);
-      expect(await idsOf({ scopes: ['token'] })).toEqual([tokenAlert.id]);
     });
 
     it('deletes alerts together with their limit', async () => {
@@ -220,8 +219,12 @@ describe('ai-gateway limit alert api', () => {
       );
 
       expect(
-        (await gateway.limitAlertRecipient.list({ ...tenant.scope, limitAlertIds: [alert.id] }))
-          .items
+        (
+          await gateway.limitAlertRecipient.list({
+            ...tenant.scope,
+            limitAlertIds: [alert.id]
+          })
+        ).items
       ).toMatchObject([{ id: recipient.id }]);
 
       await gateway.limitAlertRecipient.delete({
@@ -229,8 +232,12 @@ describe('ai-gateway limit alert api', () => {
         recipientId: recipient.id
       });
       expect(
-        (await gateway.limitAlertRecipient.list({ ...tenant.scope, limitAlertIds: [alert.id] }))
-          .items
+        (
+          await gateway.limitAlertRecipient.list({
+            ...tenant.scope,
+            limitAlertIds: [alert.id]
+          })
+        ).items
       ).toEqual([]);
       expect(
         (await gateway.limitAlert.get({ ...tenant.scope, limitAlertId: alert.id }))

@@ -1,6 +1,7 @@
 import { v } from '@lowerdeck/validation';
+import { rulesetAssignmentService } from '@mtsrc/ai-gateway-module-access';
 import { guardrailService } from '@mtsrc/ai-gateway-module-guardrails';
-import { guardrailPolicySchema, resolveInstanceSettings } from '@mtsrc/ai-gateway-spec';
+import { guardrailPolicySchema } from '@mtsrc/ai-gateway-spec';
 import { app, instanceApp } from './_app';
 
 export let guardrailController = app.controller({
@@ -14,11 +15,20 @@ export let guardrailController = app.controller({
         policy: v.optional(guardrailPolicySchema)
       })
     )
-    .do(async ctx => ({
-      object: 'ai_gateway#guardrail_test',
-      ...guardrailService.test({
-        text: ctx.input.text,
-        policy: ctx.input.policy ?? resolveInstanceSettings(ctx.instance.settings).guardrails
-      })
-    }))
+    .do(async ctx => {
+      let policy =
+        ctx.input.policy ??
+        (
+          await rulesetAssignmentService.effectiveRules({
+            instance: ctx.instance,
+            subject: { kind: 'instance' }
+          })
+        ).guardrails?.policy ??
+        null;
+
+      return {
+        object: 'ai_gateway#guardrail_test',
+        ...guardrailService.test({ text: ctx.input.text, policy })
+      };
+    })
 });

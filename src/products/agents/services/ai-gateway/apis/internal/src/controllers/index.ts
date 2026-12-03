@@ -16,10 +16,16 @@ import {
 } from './limitAlert';
 import { limitController, limitsController } from './limits';
 import { logDrainController } from './logDrain';
+import { modelAccessController } from './modelAccess';
 import { platformLimitController } from './platformLimit';
 import { providerConnectionController } from './providerConnection';
 import { responseCacheController } from './responseCache';
 import { routingController } from './routing';
+import {
+  consumerGroupController,
+  rulesetAssignmentController,
+  rulesetController
+} from './ruleset';
 import { instanceController, organizationController, projectController } from './scope';
 import { virtualModelController } from './virtualModel';
 
@@ -37,6 +43,9 @@ export let rootController = app.controller({
   platformLimit: platformLimitController,
   limits: limitsController,
   limit: limitController,
+  ruleset: rulesetController,
+  rulesetAssignment: rulesetAssignmentController,
+  consumerGroup: consumerGroupController,
   limitAlert: limitAlertController,
   limitAlertRecipient: limitAlertRecipientController,
   instanceAlertRecipient: instanceAlertRecipientController,
@@ -45,7 +54,8 @@ export let rootController = app.controller({
   logDrain: logDrainController,
   export: exportController,
   responseCache: responseCacheController,
-  guardrail: guardrailController
+  guardrail: guardrailController,
+  modelAccess: modelAccessController
 });
 
 export let AiGatewayRPC = createServer({})(rootController);

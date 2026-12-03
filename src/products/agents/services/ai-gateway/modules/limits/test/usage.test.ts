@@ -31,23 +31,9 @@ describe('readLimitUsage', () => {
       store,
       now: noon,
       project: project(principal.project.platformLimits),
-      limits: [
-        ...principal.token.limits.map(limit => ({
-          ...limit,
-          scope: 'token' as const,
-          scopeId: 'agtk_1'
-        })),
-        ...principal.consumer!.limits.map(limit => ({
-          ...limit,
-          scope: 'consumer' as const,
-          scopeId: 'agin_1:csm_1'
-        })),
-        ...principal.instance.limits.map(limit => ({
-          ...limit,
-          scope: 'instance' as const,
-          scopeId: 'agin_1'
-        }))
-      ]
+      limits: principal.rules.limits.flatMap(scope =>
+        scope.limits.map(limit => ({ ...limit, scope: scope.scope, scopeId: scope.scopeId }))
+      )
     });
 
     expect(read).toHaveBeenCalledTimes(1);

@@ -1,13 +1,10 @@
-import { forbiddenError, ServiceError } from '@lowerdeck/error';
 import { Service } from '@lowerdeck/service';
 import type { AuditScope } from '@metorial/audit-scope';
 import { Fabric } from '@metorial/fabric';
-import { flagService } from '@metorial/module-flags';
 import { aiGatewaySettings } from '../env';
 import { toAuditConfig } from '../lib/audit';
 import type { AiGateway, AiGatewayInput } from '../lib/client';
 import type { ScopedInstance } from '../lib/scope';
-import { aiGatewayGuardrailService } from './aiGatewayGuardrail';
 import { aiGatewayLimitUsageService } from './aiGatewayLimitUsage';
 import { aiGatewayTenantService } from './aiGatewayTenant';
 
@@ -47,26 +44,6 @@ class AiGatewayConfigServiceImpl {
       'logRetentionDays' | 'settings'
     >;
   }) {
-    if (d.input.settings?.caching?.enabled) {
-      let cachingEnabled = await flagService.isFlagEnabledForScope({
-        organization: d.instance.organization,
-        project: d.instance.project,
-        flag: 'ai-gateway-caching'
-      });
-      if (!cachingEnabled) {
-        throw new ServiceError(
-          forbiddenError({
-            message: 'Response caching is not available for this organization.'
-          })
-        );
-      }
-    }
-
-    await aiGatewayGuardrailService.assertAvailableFor({
-      instance: d.instance,
-      policy: d.input.settings?.guardrails
-    });
-
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
     let { instance: previous, project } = await this.load(d);

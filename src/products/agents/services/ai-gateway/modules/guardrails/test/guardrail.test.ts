@@ -1,14 +1,23 @@
 import { isServiceError } from '@lowerdeck/error';
 import type { CallOptions, CollectedResponse } from '@mtsrc/ai-gateway-dialects';
-import type { GatewayPrincipal, GuardrailPolicy } from '@mtsrc/ai-gateway-spec';
+import { isGuardrailPolicyEmpty } from '@mtsrc/ai-gateway-guardrails';
+import {
+  emptyEffectiveRules,
+  type GatewayPrincipal,
+  type GuardrailPolicy
+} from '@mtsrc/ai-gateway-spec';
 import { describe, expect, it } from 'vitest';
 import { collectPromptTexts, mapBodyStrings, replacePromptTexts } from '../src/lib/prompt';
-import { resolveGuardrailPolicy } from '../src/lib/resolve';
 import { guardrailService } from '../src/services/guardrail';
 
 let principalWith = (policy: GuardrailPolicy | null) =>
   ({
-    guardrails: resolveGuardrailPolicy({ token: null, instance: policy })
+    rules: emptyEffectiveRules({
+      guardrails:
+        policy && !isGuardrailPolicyEmpty(policy)
+          ? { key: JSON.stringify(policy), policy }
+          : null
+    })
   }) as GatewayPrincipal;
 
 let prompt: CallOptions['prompt'] = [
@@ -114,33 +123,6 @@ describe('prompt texts', () => {
     expect(JSON.stringify(mapped)).toContain('https://example.com/secret.png');
     expect(JSON.stringify(mapped)).toContain('"file_data":"secret"');
     expect(mapped.note).toBe('data:text/plain,secret');
-  });
-});
-
-describe('policy resolution', () => {
-  let instance: GuardrailPolicy = { pii: { input: 'block' } };
-  let token: GuardrailPolicy = { secrets: { input: 'flag' } };
-
-  it("replaces the instance policy with the token's", () => {
-    expect(resolveGuardrailPolicy({ token, instance })?.policy).toEqual(token);
-  });
-
-  it('uses the instance policy when the token has none', () => {
-    expect(resolveGuardrailPolicy({ token: null, instance })?.policy).toEqual(instance);
-  });
-
-  it('turns guardrails off for a token with an empty policy', () => {
-    expect(resolveGuardrailPolicy({ token: {}, instance })).toBeNull();
-    expect(resolveGuardrailPolicy({ token: null, instance: null })).toBeNull();
-  });
-
-  it('keys equal policies the same and different policies differently', () => {
-    let a = resolveGuardrailPolicy({ token: null, instance });
-    let b = resolveGuardrailPolicy({ token: null, instance: { pii: { input: 'block' } } });
-    let c = resolveGuardrailPolicy({ token, instance });
-
-    expect(a!.key).toBe(b!.key);
-    expect(a!.key).not.toBe(c!.key);
   });
 });
 

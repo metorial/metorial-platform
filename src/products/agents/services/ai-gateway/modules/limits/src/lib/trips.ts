@@ -11,6 +11,7 @@ let expiryGraceMs = 60_000;
 let tripScopes: Record<LimitRule['scope'], GatewayLimitTripScope> = {
   token: 'token',
   consumer: 'consumer',
+  assignment: 'group',
   instance: 'instance',
   project: 'plan'
 };

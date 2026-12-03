@@ -1,6 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { createGatewayLimiter, createMemoryLimitStore } from '@mtsrc/ai-gateway-module-limits';
-import type { GatewayLimit, GatewayPrincipal, PlatformLimit } from '@mtsrc/ai-gateway-spec';
+import type {
+  EffectiveLimit,
+  GatewayLimit,
+  GatewayPrincipal,
+  PlatformLimit
+} from '@mtsrc/ai-gateway-spec';
 import type { Script } from '@mtsrc/ai-gateway-testing';
 import OpenAI from 'openai';
 import { describe, expect, it } from 'vitest';
@@ -9,11 +14,18 @@ import { createGateway, principal, providerCases } from './harness';
 
 let hello: Script = { steps: [{ type: 'text', text: 'Hello.' }] };
 
-type LimitInput = Omit<GatewayLimit, 'id' | 'mode'> &
+type LimitInput = Omit<GatewayLimit, 'id' | 'mode' | 'pool' | 'enforced'> &
   Partial<Pick<GatewayLimit, 'id' | 'mode'>>;
 
-let withIds = (limits: LimitInput[] = [], prefix: string): GatewayLimit[] =>
-  limits.map((limit, i) => ({ id: `${prefix}_${i}`, mode: 'enforce', ...limit }));
+let withIds = (limits: LimitInput[] = [], prefix: string): EffectiveLimit[] =>
+  limits.map((limit, i) => ({
+    id: `${prefix}_${i}`,
+    mode: 'enforce',
+    pool: 'member',
+    enforced: false,
+    rulesetId: `${prefix}_rules`,
+    ...limit
+  }));
 
 let limited = (d: {
   token?: LimitInput[];
@@ -21,9 +33,30 @@ let limited = (d: {
   platform?: PlatformLimit[];
 }): GatewayPrincipal => ({
   ...principal,
-  token: { ...principal.token, limits: withIds(d.token, 'token') },
-  instance: { ...principal.instance, limits: withIds(d.instance, 'instance') },
-  project: { ...principal.project, platformLimits: d.platform ?? [] }
+  project: { ...principal.project, platformLimits: d.platform ?? [] },
+  rules: {
+    ...principal.rules,
+    limits: [
+      ...(d.token?.length
+        ? [
+            {
+              scope: 'token' as const,
+              scopeId: principal.token.id,
+              limits: withIds(d.token, 'token')
+            }
+          ]
+        : []),
+      ...(d.instance?.length
+        ? [
+            {
+              scope: 'instance' as const,
+              scopeId: principal.instance.id,
+              limits: withIds(d.instance, 'instance')
+            }
+          ]
+        : [])
+    ]
+  }
 });
 
 let caught = async (promise: Promise<unknown>) => {

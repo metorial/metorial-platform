@@ -5,7 +5,9 @@ import type {
   GuardrailLog,
   InferenceSource,
   InferenceStatus,
-  PricingSource
+  PricingSource,
+  RulesetKind,
+  RulesetTier
 } from '@mtsrc/ai-gateway-spec';
 import mongoose from 'mongoose';
 
@@ -81,6 +83,15 @@ export type InferenceLogCost = {
   decisionUsd: number;
 };
 
+// The rulesets that applied, in the order they were consulted. Names are kept as they were at
+// request time so the log still reads correctly after a ruleset is renamed or archived.
+export type InferenceRulesetLog = {
+  id: string;
+  kind: RulesetKind;
+  name: string | null;
+  tier: RulesetTier;
+};
+
 export type InferenceCacheLog = {
   hit: boolean;
   sourceLogId: string;
@@ -136,6 +147,8 @@ export type InferenceLogDocument = {
 
   // Counts only: matched values are never stored, not even hashed.
   guardrails?: GuardrailLog;
+
+  rulesets?: InferenceRulesetLog[];
 
   timing: {
     receivedAt: Date;
@@ -234,6 +247,7 @@ export let InferenceLogSchema = new mongoose.Schema<InferenceLogDocument>(
     cost: Mixed,
     cache: Mixed,
     guardrails: Mixed,
+    rulesets: Mixed,
 
     timing: Mixed,
     request: Mixed,

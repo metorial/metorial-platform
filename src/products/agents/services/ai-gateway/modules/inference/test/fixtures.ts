@@ -9,10 +9,12 @@ import type {
   GatewayRoute,
   GatewayRouteCandidate
 } from '@mtsrc/ai-gateway-module-virtual-models';
-import type {
-  GatewayPrincipal,
-  Pricing,
-  ResolvedInstanceSettings
+import {
+  emptyEffectiveRules,
+  type EffectiveRules,
+  type GatewayPrincipal,
+  type GuardrailPolicy,
+  type Pricing
 } from '@mtsrc/ai-gateway-spec';
 import { vi } from 'vitest';
 import { unlimitedLimiter, type InferenceLimiter } from '../src/lib/limiter';
@@ -48,19 +50,25 @@ export let providerPricing: Pricing = {
   text: { ...pricing.text!, input: 1, output: 5 }
 };
 
-export let principalWith = (
-  settings: Partial<ResolvedInstanceSettings> = {}
-): GatewayPrincipal => ({
+export type TestPrincipalSettings = {
+  contentLogging?: { enabled: boolean; retentionDays: number };
+  metorialModelsEnabled?: boolean;
+  fallbacksEnabled?: boolean;
+  zdrRequired?: boolean;
+  caching?: EffectiveRules['responseCache'];
+  promptCaching?: EffectiveRules['promptCaching'];
+  guardrails?: GuardrailPolicy | null;
+};
+
+export let principalWith = (settings: TestPrincipalSettings = {}): GatewayPrincipal => ({
   token: {
     id: 'agtk_1',
     kind: 'standard',
     consumerRef: 'consumer_1',
-    allowedModels: [],
-    limits: [],
     metadata: {},
     playground: null
   },
-  consumer: { ref: 'consumer_1', limits: [] },
+  consumer: { ref: 'consumer_1' },
   organization: { id: 'agor_1', ref: 'org' },
   project: {
     id: 'agpr_1',
@@ -73,18 +81,23 @@ export let principalWith = (
     id: 'agin_1',
     ref: 'instance',
     logRetentionDays: 30,
-    limits: [],
     settings: {
-      contentLogging: { enabled: false, retentionDays: 7 },
-      metorialModelsEnabled: true,
-      fallbacksEnabled: true,
-      zdrRequired: false,
-      caching: { enabled: false, ttlSeconds: 3600, scope: 'token' },
-      promptCaching: { mode: 'off', affinity: 'instance' },
-      guardrails: null,
-      ...settings
+      contentLogging: { retentionDays: settings.contentLogging?.retentionDays ?? 7 },
+      metorialModelsEnabled: settings.metorialModelsEnabled ?? true,
+      fallbacksEnabled: settings.fallbacksEnabled ?? true
     }
-  }
+  },
+  rules: emptyEffectiveRules({
+    ...(settings.caching ? { responseCache: settings.caching } : {}),
+    ...(settings.promptCaching ? { promptCaching: settings.promptCaching } : {}),
+    guardrails: settings.guardrails
+      ? { key: JSON.stringify(settings.guardrails), policy: settings.guardrails }
+      : null,
+    data: {
+      zdrRequired: settings.zdrRequired ?? false,
+      contentLogging: settings.contentLogging?.enabled ?? false
+    }
+  })
 });
 
 export let customerCandidate = (

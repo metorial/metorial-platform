@@ -1,13 +1,14 @@
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import { db, type Instance, type Prisma } from '@mtsrc/ai-gateway-db';
+import { limitDisplayInclude } from './limitAlert';
 
 export let limitAlertTriggerInclude = { alert: true } as const;
 
 export let pendingTriggerInclude = {
   alert: {
     include: {
-      limit: { include: { token: true, consumer: true } },
+      limit: { include: limitDisplayInclude },
       recipients: { select: { memberRef: true } },
       instance: {
         include: {

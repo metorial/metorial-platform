@@ -53,14 +53,18 @@ describe('limit interval mapping', () => {
         metric: 'spend_usd',
         amount: 5,
         interval: 'month',
-        mode: 'monitor'
+        mode: 'monitor',
+        pool: 'shared',
+        enforced: true
       })
     ).toEqual({
       id: 'aglm_1',
       metric: 'spend_usd',
       amount: 5,
       interval: '1mo',
-      mode: 'monitor'
+      mode: 'monitor',
+      pool: 'shared',
+      enforced: true
     });
   });
 });

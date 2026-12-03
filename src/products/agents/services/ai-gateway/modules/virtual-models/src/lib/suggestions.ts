@@ -7,7 +7,7 @@ export type ResolvedSuggestion = { model: string; available: boolean };
 
 export let canRoute = async (d: { principal: GatewayPrincipal; model: string }) =>
   await routeService
-    .route({ principal: d.principal, model: d.model, allowedModelsChecked: true })
+    .route({ principal: d.principal, model: d.model })
     .then(() => true)
     .catch(error => {
       if (error instanceof ServiceError) return false;

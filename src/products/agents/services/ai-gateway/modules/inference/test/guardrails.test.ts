@@ -1,5 +1,4 @@
-import { resolveGuardrailPolicy } from '@mtsrc/ai-gateway-module-guardrails';
-import type { GuardrailPolicy, ResolvedInstanceSettings } from '@mtsrc/ai-gateway-spec';
+import type { GuardrailPolicy } from '@mtsrc/ai-gateway-spec';
 import { describe, expect, it, vi } from 'vitest';
 import type { InferenceLimiter } from '../src/lib/limiter';
 import type { InferenceResult } from '../src/lib/runner';
@@ -12,16 +11,12 @@ import {
   principalWith,
   readEvents,
   setupRunner,
-  textParts
+  textParts,
+  type TestPrincipalSettings
 } from './fixtures';
 
-let principalWithPolicy = (
-  policy: GuardrailPolicy,
-  settings: Partial<ResolvedInstanceSettings> = {}
-) => ({
-  ...principalWith(settings),
-  guardrails: resolveGuardrailPolicy({ token: null, instance: policy })
-});
+let principalWithPolicy = (policy: GuardrailPolicy, settings: TestPrincipalSettings = {}) =>
+  principalWith({ ...settings, guardrails: policy });
 
 let answering = (text = 'Hi') => createControlledModel([...textParts(text), finishPart()]);
 

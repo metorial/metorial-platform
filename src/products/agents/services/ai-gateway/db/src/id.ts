@@ -25,7 +25,12 @@ export let ID = createIdGenerator({
   logDrain: idType.sorted('agld_'),
   gatewayEvent: idType.sorted('agev_'),
   consumer: idType.sorted('agcn_'),
-  gatewayExport: idType.sorted('agex_')
+  gatewayExport: idType.sorted('agex_'),
+  modelAccessPolicy: idType.sorted('agmp_'),
+  modelAccessRule: idType.sorted('agmr_'),
+  ruleset: idType.sorted('agrs_'),
+  rulesetAssignment: idType.sorted('agra_'),
+  consumerGroup: idType.sorted('agcg_')
 });
 
 let workerIdBits = 12;

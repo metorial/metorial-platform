@@ -10,8 +10,7 @@ import {
 } from '@mtsrc/ai-gateway-decisions';
 import { billingService } from '@mtsrc/ai-gateway-module-billing';
 import {
-  isModelAllowed,
-  modelNotAllowedError,
+  modelBlockedError,
   routeDraw,
   routeService,
   type RouteCandidate,
@@ -117,7 +116,7 @@ type Selection = {
 };
 
 let requiredFeaturesOf = (principal: GatewayPrincipal): ProviderFeature[] =>
-  principal.instance.settings.zdrRequired ? ['zdr'] : [];
+  principal.rules.data.zdrRequired ? ['zdr'] : [];
 
 export let draftVersionId = (definition: unknown) =>
   `draft_${createHash('sha256').update(JSON.stringify(definition)).digest('hex').slice(0, 24)}`;
@@ -212,6 +211,7 @@ class VirtualModelRoutingServiceImpl {
     resolveCandidates?: boolean;
     presetSignals?: SignalValues;
     forcedSignals?: ForcedSignals;
+    skipAccessCheck?: boolean;
     draw?: RouteDraw;
     now?: Date;
   }): Promise<GatewayRoute> {
@@ -225,13 +225,11 @@ class VirtualModelRoutingServiceImpl {
     let forcedNames = forced ? Object.keys(forced) : undefined;
 
     if (
-      !isModelAllowed({
-        allowedModels: principal.token.allowedModels,
-        requested: virtualModel.slug,
-        modelSlug: virtualModel.slug
-      })
+      !d.skipAccessCheck &&
+      !(await routeService.isVirtualModelAccessible({ principal, slug: virtualModel.slug }))
+        .allowed
     ) {
-      throw new ServiceError(modelNotAllowedError());
+      throw new ServiceError(modelBlockedError());
     }
 
     let definition = virtualModel.definition;
@@ -442,8 +440,7 @@ class VirtualModelRoutingServiceImpl {
           .route({
             principal,
             model: target.model,
-            draw,
-            allowedModelsChecked: true
+            draw
           })
           .then(result => ({ target, result }))
           .catch(error => {

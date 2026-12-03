@@ -1,5 +1,5 @@
 import { db, getId } from '@mtsrc/ai-gateway-db';
-import { limitUsageService } from '@mtsrc/ai-gateway-module-limits';
+import { limitOwnerInclude, limitUsageService } from '@mtsrc/ai-gateway-module-limits';
 import { nextEvaluationAt, pendingThresholds } from '../lib/thresholds';
 
 let unreadableRetryMs = 5 * 60_000;
@@ -16,7 +16,7 @@ export let evaluateLimitAlerts = async (d: { alertOids: bigint[]; now?: Date }) 
   let alerts = await db.limitAlert.findMany({
     where: { oid: { in: d.alertOids }, enabled: true },
     include: {
-      limit: { include: { token: true, consumer: true, instance: true } },
+      limit: { include: { ...limitOwnerInclude, instance: true } },
       instance: true
     }
   });

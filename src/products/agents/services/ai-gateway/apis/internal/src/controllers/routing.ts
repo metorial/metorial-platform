@@ -1,4 +1,5 @@
 import { v } from '@lowerdeck/validation';
+import { rulesetAssignmentService } from '@mtsrc/ai-gateway-module-access';
 import { routeService } from '@mtsrc/ai-gateway-module-routing';
 import {
   providerFeatureSlugs,
@@ -9,7 +10,7 @@ import { previewCandidate } from '../presenters/route';
 import { app, instanceApp } from './_app';
 
 // Lets operators see how a model name would route for an instance without sending a request.
-// Token restrictions are not applied: the preview answers "what can this instance reach".
+// Only the global rules apply: the preview answers "what can this instance reach".
 export let routingController = app.controller({
   preview: instanceApp
     .handler()
@@ -27,8 +28,6 @@ export let routingController = app.controller({
           id: 'preview',
           kind: 'standard',
           consumerRef: null,
-          allowedModels: [],
-          limits: [],
           metadata: {},
           playground: null
         },
@@ -47,9 +46,12 @@ export let routingController = app.controller({
           id: ctx.instance.id,
           ref: ctx.instance.ref,
           logRetentionDays: ctx.instance.logRetentionDays,
-          settings: resolveInstanceSettings(ctx.instance.settings),
-          limits: []
-        }
+          settings: resolveInstanceSettings(ctx.instance.settings)
+        },
+        rules: await rulesetAssignmentService.effectiveRules({
+          instance: ctx.instance,
+          subject: { kind: 'instance' }
+        })
       };
 
       let route = await routeService.route({

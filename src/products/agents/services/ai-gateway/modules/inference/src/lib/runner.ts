@@ -315,6 +315,16 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
       ...(principal.token.playground?.actorRef
         ? { actorRef: principal.token.playground.actorRef }
         : {}),
+      ...(principal.rules.rulesets.length
+        ? {
+            rulesets: principal.rules.rulesets.map(ruleset => ({
+              id: ruleset.id,
+              kind: ruleset.kind,
+              name: ruleset.name,
+              tier: ruleset.tier
+            }))
+          }
+        : {}),
       dialect: request.dialect,
       operation,
       ...(request.requestId ? { requestId: request.requestId } : {}),
@@ -385,7 +395,7 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
             request: requestStats(d.parsed)
           },
           retentionDays: principal.instance.logRetentionDays,
-          ...(settings.contentLogging.enabled && !guardrailLog?.blocked
+          ...(principal.rules.data.contentLogging && !guardrailLog?.blocked
             ? {
                 content: {
                   request: request.body,
@@ -571,7 +581,7 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
     let affinityKey = promptAffinityKey({
       options: parsed.options,
       principal,
-      scope: settings.promptCaching.affinity
+      scope: principal.rules.promptCaching.affinity
     });
 
     let route: GatewayRoute;
@@ -660,7 +670,7 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
     let upstreamStartedAt: Date | undefined;
     let committed: { candidate: GatewayRouteCandidate; success: AttemptSuccess } | null = null;
 
-    let promptCacheMode = request.promptCache ?? settings.promptCaching.mode;
+    let promptCacheMode = request.promptCache ?? principal.rules.promptCaching.mode;
 
     for (let candidate of candidates) {
       let result = await attempt({

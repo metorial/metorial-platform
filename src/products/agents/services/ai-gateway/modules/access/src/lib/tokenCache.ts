@@ -16,6 +16,7 @@ export type CachedGatewayToken = {
   revokedAt: Date | null;
 
   principal: GatewayPrincipal;
+  groupIds: string[];
 };
 
 export let organizationCacheTag = (organizationId: string) => `organization:${organizationId}`;
@@ -24,6 +25,10 @@ export let instanceCacheTag = (instanceId: string) => `instance:${instanceId}`;
 
 export let consumerCacheTag = (d: { instanceId: string; consumerRef: string }) =>
   `consumer:${d.instanceId}:${d.consumerRef}`;
+
+export let rulesetCacheTag = (rulesetId: string) => `ruleset:${rulesetId}`;
+
+export let consumerGroupCacheTag = (groupId: string) => `consumer-group:${groupId}`;
 
 export let getCachedGatewayToken = createCachedFunction<
   { prefix: string },
@@ -45,7 +50,9 @@ export let getCachedGatewayToken = createCachedFunction<
                   consumerRef: o.principal.consumer.ref
                 })
               ]
-            : [])
+            : []),
+          ...o.principal.rules.rulesets.map(ruleset => rulesetCacheTag(ruleset.id)),
+          ...(o.groupIds ?? []).map(consumerGroupCacheTag)
         ]
       : [],
 
@@ -67,7 +74,10 @@ export let getCachedGatewayToken = createCachedFunction<
       expiresAt: gatewayToken.expiresAt,
       revokedAt: gatewayToken.revokedAt,
 
-      principal: tokenPrincipal(gatewayToken)
+      principal: tokenPrincipal(gatewayToken),
+      groupIds: (gatewayToken.consumer?.groupMemberships ?? []).map(
+        membership => membership.group.id
+      )
     };
   }
 });

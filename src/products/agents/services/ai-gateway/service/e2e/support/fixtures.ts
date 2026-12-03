@@ -13,11 +13,19 @@ import { gateway, inferenceRest } from './client';
 
 type CreateInstance = Parameters<typeof gateway.instance.upsert>[0];
 
+type RulesetOwner = Parameters<typeof gateway.ruleset.update>[0]['owner'];
+
+type RulesetConfig = NonNullable<Parameters<typeof gateway.ruleset.update>[0]['config']>;
+
 export type Tenant = Awaited<ReturnType<typeof createTenant>>;
 
 export let createTenant = async (
-  instance: Partial<Pick<CreateInstance, 'settings' | 'logRetentionDays'>> = {}
+  input: Partial<Pick<CreateInstance, 'settings' | 'logRetentionDays'>> & {
+    rules?: RulesetConfig;
+  } = {}
 ) => {
+  let { rules, ...instance } = input;
+
   let organization = await gateway.organization.upsert({
     ref: uniqueId('org'),
     name: 'E2E organization'
@@ -35,12 +43,11 @@ export let createTenant = async (
     ...instance
   });
 
-  return {
-    organization,
-    project,
-    instance: created,
-    scope: { organizationId: organization.id, instanceId: created.id }
-  };
+  let scope = { organizationId: organization.id, instanceId: created.id };
+  if (rules)
+    await gateway.ruleset.update({ ...scope, owner: { scope: 'instance' }, config: rules });
+
+  return { organization, project, instance: created, scope };
 };
 
 export let useTenant = (instance: Parameters<typeof createTenant>[0] = {}) => {
@@ -70,6 +77,30 @@ export let createToken = async (tenant: Tenant, input: TokenInput = {}) => {
   });
 };
 
+type ModelAccessTarget = Parameters<
+  typeof gateway.modelAccess.setRules
+>[0]['rules'][number]['target'];
+
+export let setRules = (
+  tenant: Tenant,
+  config: RulesetConfig,
+  owner: RulesetOwner = { scope: 'instance' }
+) => gateway.ruleset.update({ ...tenant.scope, owner, config });
+
+export let allowOnlyModels = async (
+  tenant: Tenant,
+  targets: ModelAccessTarget[],
+  owner: RulesetOwner = { scope: 'instance' }
+) => {
+  await gateway.modelAccess.updatePolicy({ ...tenant.scope, owner, modelDefault: 'block' });
+
+  return await gateway.modelAccess.setRules({
+    ...tenant.scope,
+    owner,
+    rules: targets.map(target => ({ target, effect: 'allow' as const }))
+  });
+};
+
 type LimitInput = Partial<Parameters<typeof gateway.limit.create>[0]['input']> & {
   owner?: Parameters<typeof gateway.limit.create>[0]['owner'];
 };
@@ -82,6 +113,20 @@ export let createLimit = (tenant: Tenant, input: LimitInput = {}) => {
     owner: owner ?? { scope: 'instance' },
     input: { metric: 'requests', amount: 100, interval: '1d', ...limit }
   });
+};
+
+export let createLimitedToken = async (
+  tenant: Tenant,
+  limits: Omit<LimitInput, 'owner'>[],
+  input: TokenInput = {}
+) => {
+  let token = await createToken(tenant, input);
+
+  for (let limit of limits) {
+    await createLimit(tenant, { ...limit, owner: { scope: 'token', tokenId: token.id } });
+  }
+
+  return token;
 };
 
 export let createLimitAlert = (

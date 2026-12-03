@@ -5,8 +5,7 @@ import {
   encodePart,
   isStoredPart
 } from '@mtsrc/ai-gateway-module-cache/src/lib/codec';
-import { isModelAllowed } from '@mtsrc/ai-gateway-module-routing/src/lib/allowedModels';
-import { emptyUsage, type ResolvedInstanceSettings } from '@mtsrc/ai-gateway-spec';
+import { emptyUsage, type EffectiveRules } from '@mtsrc/ai-gateway-spec';
 import { createMockModel } from '@mtsrc/ai-gateway-testing';
 import { describe, expect, it, vi } from 'vitest';
 import type { InferenceResponseCache } from '../src/lib/cache';
@@ -18,7 +17,8 @@ import {
   principalWith,
   readEvents,
   setupRunner,
-  textParts
+  textParts,
+  type TestPrincipalSettings
 } from './fixtures';
 
 let storedAt = new Date(1_699_999_990_000);
@@ -32,7 +32,7 @@ let createMemoryCache = (d: { versionId?: string | null } = {}) => {
 
   let cache: InferenceResponseCache = {
     virtualModelVersionId: async () => d.versionId ?? null,
-    isModelAllowed,
+    isModelAccessible: async () => true,
     lookup: async ({ keyHash }) => {
       lookups.push(keyHash);
 
@@ -87,8 +87,8 @@ let createMemoryCache = (d: { versionId?: string | null } = {}) => {
 };
 
 let caching = (
-  overrides: Partial<ResolvedInstanceSettings['caching']> = {}
-): Partial<ResolvedInstanceSettings> => ({
+  overrides: Partial<EffectiveRules['responseCache']> = {}
+): TestPrincipalSettings => ({
   caching: { enabled: true, ttlSeconds: 3600, scope: 'token', ...overrides }
 });
 
@@ -394,14 +394,12 @@ describe('response caching', () => {
     }
   });
 
-  it("does not serve a hit for a model outside the token's allow-list", async () => {
+  it("does not serve a hit for a model the token's rules block", async () => {
     let memory = createMemoryCache();
     let { run, deps } = setupRunner({ models: { off_1: hello() }, cache: memory.cache });
     let principal = principalWith(caching({ scope: 'instance' }));
-    let restricted = {
-      ...principal,
-      token: { ...principal.token, id: 'agtk_2', allowedModels: ['anthropic/claude-test'] }
-    };
+    let restricted = { ...principal, token: { ...principal.token, id: 'agtk_2' } };
+    memory.cache.isModelAccessible = async ({ principal }) => principal.token.id != 'agtk_2';
 
     await run({ dialect: 'openai_chat', body: bodies.openai_chat() }, principal);
     await tick();

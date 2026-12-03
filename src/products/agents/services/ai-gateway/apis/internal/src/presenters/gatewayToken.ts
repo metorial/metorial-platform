@@ -21,9 +21,7 @@ export let gatewayTokenPresenter = (
     projectId: gatewayToken.instance.project.id
   },
 
-  allowedModels: gatewayToken.allowedModels,
   metadata: gatewayToken.metadata,
-  guardrails: gatewayToken.guardrails,
 
   lastUsedAt: gatewayToken.lastUsedAt,
   lastUsedUserAgent: gatewayToken.lastUsedUserAgent,

@@ -138,8 +138,8 @@ describe('ai-gateway routing api', () => {
     expect(route.candidates.map(candidate => candidate.connectionId)).toEqual([zdr.id]);
   });
 
-  it('applies the zero data retention instance setting to every route', async () => {
-    let tenant = await createTenant({ settings: { zeroDataRetention: { required: true } } });
+  it('applies a global zero data retention rule to every route', async () => {
+    let tenant = await createTenant({ rules: { data: { zdr: { required: true } } } });
 
     await expectServiceError(preview(tenant, catalogModels.haiku), 'model_unavailable');
 
