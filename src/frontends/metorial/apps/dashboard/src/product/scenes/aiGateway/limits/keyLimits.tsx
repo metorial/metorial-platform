@@ -166,7 +166,7 @@ export let showKeyLimitDialog = (opts: {
 
     let fixedTarget =
       opts.target ??
-      (limit && limit.scope != 'instance'
+      (limit && (limit.scope == 'token' || limit.scope == 'consumer')
         ? {
             scope: limit.scope,
             id: (limit.scope == 'token' ? limit.token?.id : limit.consumer?.id) ?? '',

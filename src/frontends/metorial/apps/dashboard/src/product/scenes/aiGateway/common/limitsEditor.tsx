@@ -1,4 +1,3 @@
-import type { DashboardInstanceAiGatewayTokensCreateBody } from '@metorial/dashboard-sdk';
 import { Button, Input, NumberInput, Select, Text, theme } from '@metorial/ui';
 import { RiAddLine, RiDeleteBinLine } from '@remixicon/react';
 import React from 'react';
@@ -12,9 +11,14 @@ import {
   type GatewayLimitMode
 } from './format';
 
-export type TokenLimitInput = NonNullable<
-  DashboardInstanceAiGatewayTokensCreateBody['limits']
->[number];
+export type TokenLimitInput = {
+  id?: string;
+  name?: string;
+  metric: GatewayLimitMetric;
+  amount: number;
+  interval: GatewayLimitInterval;
+  mode: GatewayLimitMode;
+};
 
 export type LimitDraft = {
   key: string;

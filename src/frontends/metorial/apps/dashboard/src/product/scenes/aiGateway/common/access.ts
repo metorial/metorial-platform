@@ -1,5 +1,6 @@
 import {
   useAiGatewayConfig,
+  useAiGatewayCustomRules,
   useCurrentInstance,
   useCurrentOrganization,
   useDashboardFlags,
@@ -38,9 +39,9 @@ export let useGatewayAccess = () => {
     flags.data?.flags as Record<string, unknown> | undefined
   );
   let scopes = useOrganizationScopes(features.enabled ? organization.data?.id : null);
-  let config = useAiGatewayConfig(
-    features.enabled && features.paid ? instance.data?.id : null
-  );
+  let gatewayInstanceId = features.enabled && features.paid ? instance.data?.id : null;
+  let config = useAiGatewayConfig(gatewayInstanceId);
+  let globalRules = useAiGatewayCustomRules(gatewayInstanceId, { scope: 'instance' });
 
   let has = (scope: string) => !!scopes.data?.scopes.includes(scope);
 
@@ -49,6 +50,8 @@ export let useGatewayAccess = () => {
     flags,
     scopes,
     config,
+    globalRules,
+    globalConfig: globalRules.data?.items[0]?.config ?? null,
     instanceId: instance.data?.id,
     canRead: has(aiGatewayReadScope),
     canWrite: has(aiGatewayWriteScope),

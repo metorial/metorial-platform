@@ -13,8 +13,6 @@ let suggestionWindowDays = 30;
 
 let hourMs = 60 * 60 * 1000;
 
-let allScopes: ('instance' | 'token' | 'consumer')[] = ['instance', 'token', 'consumer'];
-
 export let useInstanceLimits = (instanceId: string) =>
   aiGatewayLimitsLoader.use({
     instanceId,
@@ -23,18 +21,29 @@ export let useInstanceLimits = (instanceId: string) =>
     order: 'asc'
   });
 
-export let useKeyLimits = (instanceId: string) =>
-  aiGatewayLimitsLoader.use({
-    instanceId,
-    scope: ['token', 'consumer'],
-    limit: 100,
-    order: 'asc'
-  });
+export let useKeyLimits = (instanceId: string) => {
+  let limits = aiGatewayLimitsLoader.use({ instanceId, limit: 100, order: 'asc' });
+
+  return useMemo(
+    () =>
+      limits.data
+        ? {
+            ...limits,
+            data: {
+              ...limits.data,
+              items: limits.data.items.filter(
+                limit => limit.scope == 'token' || limit.scope == 'consumer'
+              )
+            }
+          }
+        : limits,
+    [limits]
+  );
+};
 
 export let useTokenLimits = (instanceId: string, tokenId: string) =>
   aiGatewayLimitsLoader.use({
     instanceId,
-    scope: 'token',
     tokenId,
     limit: 100,
     order: 'asc'
@@ -43,7 +52,6 @@ export let useTokenLimits = (instanceId: string, tokenId: string) =>
 export let useLimitAlerts = (instanceId: string) =>
   aiGatewayLimitAlertsLoader.use({
     instanceId,
-    scope: allScopes,
     limit: 100,
     order: 'asc'
   });

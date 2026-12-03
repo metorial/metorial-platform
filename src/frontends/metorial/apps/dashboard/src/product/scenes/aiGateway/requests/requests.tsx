@@ -71,18 +71,17 @@ export let RequestsNoAccess = ({ title = 'Requests' }: { title?: string }) => (
 
 let ContentLoggingCallout = ({ access }: { access: GatewayAccess }) => {
   let ctx = useInstanceContext();
-  let config = access.config.data;
-  if (!config) return null;
+  if (!access.globalRules.data) return null;
 
   let settingsHref = Paths.instance.aiGateway.settings(
     ctx.organization,
     ctx.project,
     ctx.instance
   );
-  let contentLogging = config.settings.contentLogging;
+  let contentLoggingEnabled = !!access.globalConfig?.data?.contentLogging?.enabled;
 
   return (
-    !contentLogging.enabled && (
+    !contentLoggingEnabled && (
       <Callout
         color="gray"
         action={

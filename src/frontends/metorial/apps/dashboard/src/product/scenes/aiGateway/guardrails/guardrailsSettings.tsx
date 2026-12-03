@@ -1,5 +1,5 @@
 import { renderWithLoader, useForm } from '@metorial/data-hooks';
-import { useAiGatewayConfig } from '@metorial/state';
+import { useAiGatewayCustomRules, useUpdateAiGatewayCustomRules } from '@metorial/state';
 import { Callout } from '@metorial/ui';
 import { PageHeader } from '@metorial/layout';
 import { Box } from '@metorial/ui-product';
@@ -7,14 +7,17 @@ import { isEqual } from 'lodash';
 import React from 'react';
 import styled from 'styled-components';
 import { useGatewayAccess } from '../common/access';
-import type { GatewayConfig } from '../settings/settingsForm';
 import { SaveChangesButton } from '../settings/saveChangesButton';
 import { GuardrailTesterButton } from './guardrailTester';
 import {
   draftToPolicy,
   getPolicyDraftErrors,
   type GuardrailPolicyDraft,
-  policyToDraft
+  policyToDraft,
+  policyToRulesetBody,
+  type RulesetGuardrails,
+  rulesetEnforcedChecks,
+  rulesetToPolicy
 } from './policy';
 import { GuardrailPolicyEditor } from './policyEditor';
 import { RecentGuardrailMatches } from './recentMatches';
@@ -28,29 +31,37 @@ let Stack = styled.div`
 let GuardrailsHeader = ({ actions }: { actions?: React.ReactNode }) => (
   <PageHeader
     title="Guardrails"
-    description="Check prompts for personal data, secrets and terms you never want sent to a model. Every gateway token uses this policy unless it has its own."
+    description="Check prompts for personal data, secrets and terms you never want sent to a model. These are the global guardrails; rulesets can change them for specific groups, people or tokens."
     actions={actions}
   />
 );
 
 let GuardrailsForm = ({
   instanceId,
-  config,
+  guardrails,
   canWrite
 }: {
   instanceId: string;
-  config: GatewayConfig;
+  guardrails: RulesetGuardrails | null;
   canWrite: boolean;
 }) => {
-  let update = useAiGatewayConfig(instanceId).useUpdateMutator();
-  let initialValues = policyToDraft(config.settings.guardrails);
+  let update = useUpdateAiGatewayCustomRules();
+  let initialValues = policyToDraft(rulesetToPolicy(guardrails));
   let savedPolicy = draftToPolicy(initialValues);
 
   let form = useForm<GuardrailPolicyDraft, {}>({
     initialValues,
     updateInitialValues: true,
     onSubmit: async values => {
-      await update.mutate({ settings: { guardrails: draftToPolicy(values) } });
+      await update.mutate({
+        instanceId,
+        scope: 'instance',
+        config: {
+          guardrails: policyToRulesetBody(draftToPolicy(values), {
+            enforced: rulesetEnforcedChecks(guardrails)
+          })
+        }
+      });
     }
   });
 
@@ -85,7 +96,7 @@ let GuardrailsForm = ({
 
         <Box
           title="Policy"
-          description="Applies to every token that doesn't have its own policy."
+          description="Applies to everyone unless a ruleset changes it."
           noPadding
         >
           <GuardrailPolicyEditor
@@ -115,12 +126,13 @@ let GuardrailsForm = ({
 
 export let GatewayGuardrails = () => {
   let access = useGatewayAccess();
+  let globalRules = useAiGatewayCustomRules(access.instanceId, { scope: 'instance' });
 
-  if (!access.config.data || !access.instanceId) {
+  if (!globalRules.data || !access.instanceId) {
     return (
       <>
         <GuardrailsHeader />
-        {renderWithLoader({ config: access.config })(() => null)}
+        {renderWithLoader({ globalRules })(() => null)}
       </>
     );
   }
@@ -128,7 +140,7 @@ export let GatewayGuardrails = () => {
   return (
     <GuardrailsForm
       instanceId={access.instanceId}
-      config={access.config.data}
+      guardrails={globalRules.data.items[0]?.config.guardrails ?? null}
       canWrite={access.canWrite}
     />
   );

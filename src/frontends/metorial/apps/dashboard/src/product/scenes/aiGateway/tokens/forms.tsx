@@ -7,89 +7,18 @@ import {
   Dialog,
   Error as FieldError,
   Input,
-  MultiSelect,
   Select,
   showModal,
   Spacer
 } from '@metorial/ui';
-import { useDebounced } from '@metorial/use-debounced';
-import { useState } from 'react';
 import styled from 'styled-components';
-import {
-  filterGatewayOptions,
-  useGatewayModelOptions,
-  useGatewayVirtualModelOptions
-} from '../common/entityOptions';
 import { showTokenSecret } from '../common/tokenSecret';
-import {
-  isModelPattern,
-  maxAllowedModels,
-  normalizeAllowedModels,
-  type TokenExpiryPreset,
-  tokenExpiryPresets
-} from './lib';
+import { type TokenExpiryPreset, tokenExpiryPresets } from './lib';
 
 let Field = styled.div`
   display: flex;
   flex-direction: column;
 `;
-
-export let AllowedModelsField = ({
-  instanceId,
-  value,
-  onChange,
-  disabled
-}: {
-  instanceId: string;
-  value: string[];
-  onChange: (value: string[]) => void;
-  disabled?: boolean;
-}) => {
-  let [search, setSearch] = useState('');
-  let debouncedSearch = useDebounced(search, 300);
-  let models = useGatewayModelOptions(instanceId, { search: debouncedSearch });
-  let virtualModels = useGatewayVirtualModelOptions(instanceId, { value: 'slug' });
-
-  let typed = search.trim();
-  let matchingVirtualModels = filterGatewayOptions(virtualModels.items, { search });
-  let known = [...matchingVirtualModels, ...models.items].some(item => item.id == typed);
-
-  let items = [
-    ...(typed && !known && !value.includes(typed)
-      ? [
-          {
-            id: typed,
-            label: typed,
-            description: isModelPattern(typed) ? 'Add pattern' : 'Add model slug'
-          }
-        ]
-      : []),
-    ...matchingVirtualModels.map(item => ({
-      id: item.id,
-      label: item.id,
-      description: `Virtual model · ${item.label}`
-    })),
-    ...models.items.map(item => ({ id: item.id, label: item.id, description: item.label }))
-  ];
-
-  return (
-    <MultiSelect
-      label="Models"
-      description="Leave empty to allow every model. Patterns like anthropic/* allow a whole lab."
-      placeholder="All models"
-      searchable
-      searchPlaceholder="Search models or type a pattern"
-      onSearchChange={setSearch}
-      isLoading={models.isLoading || virtualModels.isLoading}
-      empty={search ? 'No matching models.' : 'No models available.'}
-      items={items}
-      value={value}
-      disabled={disabled}
-      error={value.length > maxAllowedModels ? `At most ${maxAllowedModels} models.` : false}
-      onChange={next => onChange(normalizeAllowedModels(next))}
-    />
-  );
-};
 
 export let ExpiryField = ({
   preset,

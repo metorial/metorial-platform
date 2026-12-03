@@ -1,6 +1,7 @@
 import {
   Badge,
   Button,
+  Checkbox,
   Error,
   getControlSize,
   OptionToggle,
@@ -37,6 +38,17 @@ import {
 } from './policy';
 
 let columns = 'minmax(0, 1fr) auto 140px';
+
+export type GuardrailOverrideState = {
+  overridden: Record<GuardrailCheckId, boolean>;
+  enforced: Record<GuardrailCheckId, boolean>;
+  includeInherited: boolean;
+};
+
+export type GuardrailOverrides = {
+  value: GuardrailOverrideState;
+  onChange: (value: GuardrailOverrideState) => void;
+};
 
 export let actionDotColors: Record<GuardrailCheckAction, string> = {
   off: theme.colors.gray550,
@@ -361,7 +373,7 @@ let SecretFormats = () => (
   </>
 );
 
-let CustomTerms = ({
+export let CustomTerms = ({
   value,
   disabled,
   onChange
@@ -458,7 +470,8 @@ let CheckRow = ({
   open,
   onToggleOpen,
   onChange,
-  details
+  details,
+  inheritance
 }: {
   id: GuardrailCheckId;
   draft: GuardrailPolicyDraft;
@@ -469,17 +482,24 @@ let CheckRow = ({
   onToggleOpen: () => void;
   onChange: (patch: { action?: GuardrailCheckAction; flagOutput?: boolean }) => void;
   details: React.ReactNode;
+  inheritance?: { inherited: boolean; onChange: (inherited: boolean) => void };
 }) => {
-  let check = draft[id];
+  let inherited = !!inheritance?.inherited && !!compareTo;
+  let check = inherited ? compareTo![id] : draft[id];
   let off = check.action == 'off';
   let info = guardrailChecks[id];
-  let changed = compareTo ? isCheckDifferent(draft, compareTo, id) : false;
+  let changed = compareTo && !inheritance ? isCheckDifferent(draft, compareTo, id) : false;
+  let showReadOnly = readOnly || inherited;
 
-  let hint = compareTo
-    ? `Instance: ${guardrailActionLabels[compareTo[id].action]}${
-        compareTo[id].action != 'off' && compareTo[id].flagOutput ? ', responses flagged' : ''
-      }`
-    : info.description;
+  let hint = inherited
+    ? 'Inherited from the global guardrails.'
+    : compareTo
+      ? `Global: ${guardrailActionLabels[compareTo[id].action]}${
+          compareTo[id].action != 'off' && compareTo[id].flagOutput
+            ? ', responses flagged'
+            : ''
+        }`
+      : info.description;
 
   return (
     <Row>
@@ -511,6 +531,16 @@ let CheckRow = ({
                   Differs
                 </Badge>
               )}
+              {inheritance && !readOnly && !disabled && (
+                <Button
+                  type="button"
+                  size="1"
+                  variant="ghost"
+                  onClick={() => inheritance.onChange(!inherited)}
+                >
+                  {inherited ? 'Override' : 'Use Global'}
+                </Button>
+              )}
             </TitleLine>
             <Text size="1" color="gray600">
               {hint}
@@ -518,7 +548,7 @@ let CheckRow = ({
           </CheckText>
         </CheckInfo>
 
-        {readOnly ? (
+        {showReadOnly ? (
           <div>
             <ActionBadge action={check.action} />
           </div>
@@ -533,7 +563,7 @@ let CheckRow = ({
           />
         )}
 
-        {readOnly ? (
+        {showReadOnly ? (
           <Text size="2" color="gray600">
             {off ? '—' : check.flagOutput ? 'Flagged' : 'Not checked'}
           </Text>
@@ -547,7 +577,7 @@ let CheckRow = ({
         )}
       </RowMain>
 
-      {details && open && <Details>{details}</Details>}
+      {details && open && !inherited && <Details>{details}</Details>}
     </Row>
   );
 };
@@ -558,7 +588,8 @@ export let GuardrailPolicyEditor = ({
   disabled,
   readOnly,
   compareTo,
-  bordered = true
+  bordered = true,
+  overrides
 }: {
   value: GuardrailPolicyDraft;
   onChange?: (value: GuardrailPolicyDraft) => void;
@@ -566,6 +597,7 @@ export let GuardrailPolicyEditor = ({
   readOnly?: boolean;
   compareTo?: GuardrailPolicyDraft;
   bordered?: boolean;
+  overrides?: GuardrailOverrides;
 }) => {
   let [open, setOpen] = useState<Record<GuardrailCheckId, boolean>>({
     pii: false,
@@ -596,8 +628,31 @@ export let GuardrailPolicyEditor = ({
     disabled,
     readOnly,
     open: open[id],
-    onToggleOpen: () => setOpen(current => ({ ...current, [id]: !current[id] }))
+    onToggleOpen: () => setOpen(current => ({ ...current, [id]: !current[id] })),
+    inheritance: overrides && {
+      inherited: !overrides.value.overridden[id],
+      onChange: (inherited: boolean) =>
+        overrides.onChange({
+          ...overrides.value,
+          overridden: { ...overrides.value.overridden, [id]: !inherited }
+        })
+    }
   });
+
+  let enforceSwitch = (id: GuardrailCheckId) =>
+    overrides ? (
+      <Switch
+        label="Enforced: rulesets further down can't loosen this check"
+        checked={overrides.value.enforced[id]}
+        disabled={!editable}
+        onCheckedChange={enforced =>
+          overrides.onChange({
+            ...overrides.value,
+            enforced: { ...overrides.value.enforced, [id]: enforced }
+          })
+        }
+      />
+    ) : null;
 
   return (
     <Wrapper $bordered={bordered}>
@@ -611,18 +666,26 @@ export let GuardrailPolicyEditor = ({
         {...rowProps('pii')}
         onChange={update('pii')}
         details={
-          <PiiTypes
-            value={value.pii.types}
-            disabled={!editable}
-            onChange={types => update('pii')({ types })}
-          />
+          <>
+            <PiiTypes
+              value={value.pii.types}
+              disabled={!editable}
+              onChange={types => update('pii')({ types })}
+            />
+            {enforceSwitch('pii')}
+          </>
         }
       />
 
       <CheckRow
         {...rowProps('secrets')}
         onChange={update('secrets')}
-        details={<SecretFormats />}
+        details={
+          <>
+            <SecretFormats />
+            {enforceSwitch('secrets')}
+          </>
+        }
       />
 
       <CheckRow
@@ -631,11 +694,27 @@ export let GuardrailPolicyEditor = ({
           update('blockedTerms')(patch as Partial<GuardrailPolicyDraft['blockedTerms']>)
         }
         details={
-          <CustomTerms
-            value={value.blockedTerms.terms}
-            disabled={!editable}
-            onChange={terms => update('blockedTerms')({ terms })}
-          />
+          <>
+            <CustomTerms
+              value={value.blockedTerms.terms}
+              disabled={!editable}
+              onChange={terms => update('blockedTerms')({ terms })}
+            />
+            {overrides && (
+              <Checkbox
+                label="Also include the terms from the global guardrails"
+                checked={overrides.value.includeInherited}
+                disabled={!editable}
+                onCheckedChange={includeInherited =>
+                  overrides.onChange({
+                    ...overrides.value,
+                    includeInherited: !!includeInherited
+                  })
+                }
+              />
+            )}
+            {enforceSwitch('blockedTerms')}
+          </>
         }
       />
     </Wrapper>

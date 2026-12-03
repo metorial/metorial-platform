@@ -14,7 +14,7 @@ import { Box } from '@metorial/ui-product';
 import React, { useState } from 'react';
 import styled from 'styled-components';
 import { DeleteResourceDangerZone } from '../../deleteResourceDangerZone';
-import { AllowedModelsField, ExpiryField } from './forms';
+import { ExpiryField } from './forms';
 import { getMetadataError, resolveTokenExpiry, type TokenExpiryPreset } from './lib';
 import { type GatewayToken, useCurrentToken } from './shared';
 
@@ -39,7 +39,6 @@ let GeneralSettings = ({ instanceId, token }: { instanceId: string; token: Gatew
   let form = useForm({
     initialValues: {
       name: token.name,
-      allowedModels: token.allowedModels,
       expiryPreset: (token.expiresAt ? 'custom' : 'never') as TokenExpiryPreset,
       expiryDate: token.expiresAt ? new Date(token.expiresAt) : null
     },
@@ -49,7 +48,6 @@ let GeneralSettings = ({ instanceId, token }: { instanceId: string; token: Gatew
 
       await update.mutate({
         name: values.name.trim(),
-        allowedModels: values.allowedModels,
         metadata: keyValueEntriesToRecord(metadata),
         expiresAt
       });
@@ -65,14 +63,6 @@ let GeneralSettings = ({ instanceId, token }: { instanceId: string; token: Gatew
       <form onSubmit={form.handleSubmit}>
         <Input label="Name" required {...form.getFieldProps('name')} />
         <form.RenderError field="name" />
-
-        <Spacer size={16} />
-
-        <AllowedModelsField
-          instanceId={instanceId}
-          value={form.values.allowedModels}
-          onChange={value => form.setFieldValue('allowedModels', value)}
-        />
 
         <Spacer size={16} />
 

@@ -25,6 +25,7 @@ import {
   RiMessage3Line,
   RiRouteLine,
   RiSettings3Line,
+  RiFilter3Line,
   RiShieldCheckLine,
   RiSpeedUpLine,
   RiColorFilterAiLine,
@@ -517,6 +518,11 @@ export let ProjectPageLayout = () => {
                     gatewayPaths.tokens(...params)
                   ),
                   gatewayItem(<RiSpeedUpLine />, 'Limits', gatewayPaths.limits(...params)),
+                  gatewayItem(
+                    <RiFilter3Line />,
+                    'Model Access',
+                    gatewayPaths.modelAccess(...params)
+                  ),
                   ...(aiGateway.guardrails
                     ? [
                         gatewayItem(

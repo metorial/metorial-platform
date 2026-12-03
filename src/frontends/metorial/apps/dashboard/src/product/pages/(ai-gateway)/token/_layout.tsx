@@ -10,12 +10,10 @@ import { useGatewayLinks } from '../../../scenes/aiGateway/common/links';
 import { getTokenStatus } from '../../../scenes/aiGateway/common/statusBadge';
 import { GatewayStatusBanner } from '../../../scenes/aiGateway/common/statusBanner';
 import {
-  AllowedModels,
   type GatewayToken,
   TokenConsumer,
   TokenSecretPreview,
-  useCurrentToken,
-  useVirtualModelSlugs
+  useCurrentToken
 } from '../../../scenes/aiGateway/tokens/shared';
 
 let InactiveNotice = ({ token }: { token: GatewayToken }) => {
@@ -24,8 +22,9 @@ let InactiveNotice = ({ token }: { token: GatewayToken }) => {
   if (status == 'revoked' && token.revokedAt) {
     return (
       <Callout color="red">
-        <strong>Revoked.</strong> Revoked on <RenderDate date={token.revokedAt} format="date" />.
-        Requests made with this token are rejected.
+        <strong>Revoked.</strong> Revoked on{' '}
+        <RenderDate date={token.revokedAt} format="date" />. Requests made with this token are
+        rejected.
       </Callout>
     );
   }
@@ -33,9 +32,9 @@ let InactiveNotice = ({ token }: { token: GatewayToken }) => {
   if (status == 'expired' && token.expiresAt) {
     return (
       <Callout color="orange">
-        <strong>Expired.</strong> Expired on <RenderDate date={token.expiresAt} format="date" />.
-        Requests made with this token are rejected. Change the expiry in the settings to use it
-        again.
+        <strong>Expired.</strong> Expired on{' '}
+        <RenderDate date={token.expiresAt} format="date" />. Requests made with this token are
+        rejected. Change the expiry in the settings to use it again.
       </Callout>
     );
   }
@@ -47,7 +46,6 @@ export let AiGatewayTokenLayout = () => {
   let { organization, project, instance } = useInstanceContext();
   let links = useGatewayLinks();
   let { access, tokenId, token } = useCurrentToken();
-  let virtualModelSlugs = useVirtualModelSlugs(access.instanceId);
 
   let data = token.data;
 
@@ -65,6 +63,7 @@ export let AiGatewayTokenLayout = () => {
       tabs={[
         { label: 'Overview', to: links.tokenHref(tokenId) },
         { label: 'Limits', to: links.tokenHref(tokenId, 'limits') },
+        { label: 'Model Access', to: links.tokenHref(tokenId, 'model-access') },
         ...(access.guardrails
           ? [{ label: 'Guardrails', to: links.tokenHref(tokenId, 'guardrails') }]
           : []),
@@ -77,16 +76,6 @@ export let AiGatewayTokenLayout = () => {
               ...(data.consumer
                 ? [{ label: 'Consumer', value: <TokenConsumer consumer={data.consumer} /> }]
                 : []),
-              {
-                label: 'Models',
-                value: (
-                  <AllowedModels
-                    models={data.allowedModels}
-                    virtualModelSlugs={virtualModelSlugs}
-                    stacked
-                  />
-                )
-              },
               {
                 label: 'Expires',
                 value: data.expiresAt ? (
@@ -103,7 +92,10 @@ export let AiGatewayTokenLayout = () => {
                   <Text size="2">Never</Text>
                 )
               },
-              { label: 'Created', value: <RenderDate date={data.createdAt} format="date" plain /> }
+              {
+                label: 'Created',
+                value: <RenderDate date={data.createdAt} format="date" plain />
+              }
             ]
           : []
       }

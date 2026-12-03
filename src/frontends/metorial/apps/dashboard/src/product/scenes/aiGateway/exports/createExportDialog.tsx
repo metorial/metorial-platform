@@ -349,7 +349,9 @@ let CreateExportForm = ({
                       checked={includeContent}
                       onCheckedChange={setIncludeContent}
                     />
-                    {includeContent && config && !config.settings.contentLogging.enabled ? (
+                    {includeContent &&
+                    access.globalRules.data &&
+                    !access.globalConfig?.data?.contentLogging?.enabled ? (
                       <>
                         <Spacer size={10} />
                         <Callout color="gray" size="1">

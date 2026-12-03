@@ -3,6 +3,7 @@ import {
   getLoweredRetentions,
   type GatewaySettingsValues,
   retentionItems,
+  toGlobalRulesBody,
   toSettingsUpdateBody
 } from './settingsForm';
 
@@ -30,16 +31,30 @@ describe('settings form', () => {
         promptCachingAffinity: 'token',
         logRetentionDays: 90
       })
-    ).toEqual({
-      settings: {
-        zeroDataRetention: { required: true },
-        promptCaching: { mode: 'auto', affinity: 'token' }
-      },
-      logRetentionDays: 90
-    });
+    ).toEqual({ logRetentionDays: 90 });
 
-    expect(toSettingsUpdateBody(initial, { ...initial, contentLogging: false })).toEqual({
-      settings: { contentLogging: { enabled: false, retentionDays: 14 } }
+    expect(toSettingsUpdateBody(initial, { ...initial, contentRetentionDays: 30 })).toEqual({
+      settings: { contentLogging: { retentionDays: 30 } }
+    });
+  });
+
+  it('sends global rule changes as whole sections and keeps enforcement', () => {
+    expect(toGlobalRulesBody(null, initial, { ...initial })).toBeNull();
+
+    expect(
+      toGlobalRulesBody(
+        {
+          guardrails: null,
+          responseCache: null,
+          promptCaching: { mode: 'auto', affinity: 'instance', enforced: true },
+          data: null
+        },
+        initial,
+        { ...initial, zeroDataRetention: true, promptCachingAffinity: 'token' }
+      )
+    ).toEqual({
+      data: { zdr: { required: true }, contentLogging: { enabled: true } },
+      promptCaching: { mode: 'auto', affinity: 'token', enforced: true }
     });
   });
 

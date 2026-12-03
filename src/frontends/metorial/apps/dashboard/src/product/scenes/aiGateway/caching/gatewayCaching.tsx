@@ -7,8 +7,8 @@ import {
   type MetricsQuery
 } from '@metorial/metrics-page';
 import {
-  useAiGatewayConfig,
   useAiGatewayUsageBreakdown,
+  useUpdateAiGatewayCustomRules,
   useAiGatewayUsageTimeline,
   usePurgeAiGatewayCache
 } from '@metorial/state';
@@ -34,7 +34,7 @@ import { GatewayRangeToolbar } from '../common/filter/rangeToolbar';
 import { formatCount, formatDurationMs, formatPercent, formatUsd } from '../common/format';
 import { useGatewayLinks } from '../common/links';
 import { ControlWidth, SettingRow, SettingRows } from '../settings/settingRow';
-import type { GatewayConfig } from '../settings/settingsForm';
+import { responseCacheOf, type RulesetConfig, zdrRequiredOf } from '../rules/rulesetConfig';
 import { SaveChangesButton } from '../settings/saveChangesButton';
 import {
   type CacheScope,
@@ -171,36 +171,41 @@ let CacheStats = ({
 
 let ResponseCacheForm = ({
   instanceId,
-  config,
+  rules,
   canWrite
 }: {
   instanceId: string;
-  config: GatewayConfig;
+  rules: RulesetConfig | null;
   canWrite: boolean;
 }) => {
-  let update = useAiGatewayConfig(instanceId).useUpdateMutator();
-  let initialValues: ResponseCacheValues = {
-    enabled: config.settings.caching.enabled,
-    ttlSeconds: config.settings.caching.ttlSeconds,
-    scope: config.settings.caching.scope
-  };
+  let update = useUpdateAiGatewayCustomRules();
+  let initialValues: ResponseCacheValues = responseCacheOf(rules);
 
   let form = useForm<ResponseCacheValues, {}>({
     initialValues,
     updateInitialValues: true,
     onSubmit: async values => {
-      await update.mutate({ settings: { caching: values } });
+      await update.mutate({
+        instanceId,
+        scope: 'instance',
+        config: {
+          responseCache: {
+            ...values,
+            ...(rules?.responseCache?.enforced ? { enforced: true } : {})
+          }
+        }
+      });
     }
   });
 
   let values = form.values;
-  let zdrRequired = config.settings.zeroDataRetention.required;
+  let zdrRequired = zdrRequiredOf(rules);
 
   return (
     <>
       <Box
         title="Response Cache"
-        description="Exact-match caching at the gateway, separate from providers' prompt caching."
+        description="Exact-match caching at the gateway, separate from providers' prompt caching. This is the global rule; rulesets can change it."
       >
         {zdrRequired ? (
           <>
@@ -322,26 +327,29 @@ export let GatewayCaching = () => {
   let access = useGatewayAccess();
   let [query, setQuery] = useGatewayRangeParams();
 
-  return renderWithLoader({ config: access.config })(({ config }) => (
-    <Stack>
-      <CacheStats
-        instanceId={access.instanceId!}
-        query={query}
-        setQuery={setQuery}
-        retentionDays={config.data.logRetentionDays}
-      />
+  return renderWithLoader({ config: access.config, globalRules: access.globalRules })(
+    ({ config, globalRules }) => (
+      <Stack>
+        <CacheStats
+          instanceId={access.instanceId!}
+          query={query}
+          setQuery={setQuery}
+          retentionDays={config.data.logRetentionDays}
+        />
 
-      {!access.canWrite ? (
-        <Callout color="gray">
-          You can view cache settings, but changing them needs write access to the AI gateway.
-        </Callout>
-      ) : null}
+        {!access.canWrite ? (
+          <Callout color="gray">
+            You can view cache settings, but changing them needs write access to the AI
+            gateway.
+          </Callout>
+        ) : null}
 
-      <ResponseCacheForm
-        instanceId={access.instanceId!}
-        config={config.data}
-        canWrite={access.canWrite}
-      />
-    </Stack>
-  ));
+        <ResponseCacheForm
+          instanceId={access.instanceId!}
+          rules={globalRules.data.items[0]?.config ?? null}
+          canWrite={access.canWrite}
+        />
+      </Stack>
+    )
+  );
 };

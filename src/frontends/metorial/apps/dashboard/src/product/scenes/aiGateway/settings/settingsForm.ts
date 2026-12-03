@@ -2,12 +2,21 @@ import type {
   DashboardInstanceAiGatewayConfigGetOutput,
   DashboardInstanceAiGatewayConfigUpdateBody
 } from '@metorial/dashboard-sdk';
+import {
+  contentLoggingOf,
+  type PromptCachingAffinity,
+  promptCachingOf,
+  type RulesetConfig,
+  type RulesetConfigBody,
+  toDataBody,
+  zdrRequiredOf
+} from '../rules/rulesetConfig';
 
 export type GatewayConfig = DashboardInstanceAiGatewayConfigGetOutput;
 
 export type GatewayConfigBody = DashboardInstanceAiGatewayConfigUpdateBody;
 
-export type PromptCachingAffinity = GatewayConfig['settings']['promptCaching']['affinity'];
+export type { PromptCachingAffinity };
 
 export let logRetentionOptions = [7, 30, 90, 180, 400];
 
@@ -24,14 +33,17 @@ export type GatewaySettingsValues = {
   contentRetentionDays: number;
 };
 
-export let configToSettingsValues = (config: GatewayConfig): GatewaySettingsValues => ({
+export let configToSettingsValues = (
+  config: GatewayConfig,
+  rules: RulesetConfig | null
+): GatewaySettingsValues => ({
   metorialModels: config.settings.metorialModels.enabled,
   fallbacks: config.settings.fallbacks.enabled,
-  zeroDataRetention: config.settings.zeroDataRetention.required,
-  promptCachingAuto: config.settings.promptCaching.mode == 'auto',
-  promptCachingAffinity: config.settings.promptCaching.affinity,
+  zeroDataRetention: zdrRequiredOf(rules),
+  promptCachingAuto: promptCachingOf(rules).auto,
+  promptCachingAffinity: promptCachingOf(rules).affinity,
   logRetentionDays: config.logRetentionDays,
-  contentLogging: config.settings.contentLogging.enabled,
+  contentLogging: contentLoggingOf(rules),
   contentRetentionDays: config.settings.contentLogging.retentionDays
 });
 
@@ -48,28 +60,8 @@ export let toSettingsUpdateBody = (
   if (values.fallbacks != initial.fallbacks) {
     settings.fallbacks = { enabled: values.fallbacks };
   }
-  if (values.zeroDataRetention != initial.zeroDataRetention) {
-    settings.zeroDataRetention = { required: values.zeroDataRetention };
-  }
-
-  if (
-    values.promptCachingAuto != initial.promptCachingAuto ||
-    values.promptCachingAffinity != initial.promptCachingAffinity
-  ) {
-    settings.promptCaching = {
-      mode: values.promptCachingAuto ? 'auto' : 'off',
-      affinity: values.promptCachingAffinity
-    };
-  }
-
-  if (
-    values.contentLogging != initial.contentLogging ||
-    values.contentRetentionDays != initial.contentRetentionDays
-  ) {
-    settings.contentLogging = {
-      enabled: values.contentLogging,
-      retentionDays: values.contentRetentionDays
-    };
+  if (values.contentRetentionDays != initial.contentRetentionDays) {
+    settings.contentLogging = { retentionDays: values.contentRetentionDays };
   }
 
   if (Object.keys(settings).length) body.settings = settings;
@@ -78,6 +70,37 @@ export let toSettingsUpdateBody = (
   }
 
   return body;
+};
+
+export let toGlobalRulesBody = (
+  rules: RulesetConfig | null,
+  initial: GatewaySettingsValues,
+  values: GatewaySettingsValues
+): RulesetConfigBody | null => {
+  let body: RulesetConfigBody = {};
+
+  if (
+    values.zeroDataRetention != initial.zeroDataRetention ||
+    values.contentLogging != initial.contentLogging
+  ) {
+    body.data = toDataBody(rules, {
+      zdrRequired: values.zeroDataRetention,
+      contentLogging: values.contentLogging
+    });
+  }
+
+  if (
+    values.promptCachingAuto != initial.promptCachingAuto ||
+    values.promptCachingAffinity != initial.promptCachingAffinity
+  ) {
+    body.promptCaching = {
+      mode: values.promptCachingAuto ? 'auto' : 'off',
+      affinity: values.promptCachingAffinity,
+      ...(rules?.promptCaching?.enforced ? { enforced: true } : {})
+    };
+  }
+
+  return Object.keys(body).length ? body : null;
 };
 
 export let getLoweredRetentions = (

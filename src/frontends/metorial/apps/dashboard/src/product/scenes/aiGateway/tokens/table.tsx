@@ -12,18 +12,10 @@ import {
   tokenTypeOptions,
   toTokenTypeQuery
 } from './lib';
-import {
-  AllowedModels,
-  type GatewayToken,
-  TokenConsumer,
-  TokenSecretPreview,
-  useTokenUsage,
-  useVirtualModelSlugs
-} from './shared';
+import { type GatewayToken, TokenConsumer, TokenSecretPreview, useTokenUsage } from './shared';
 
 type TokenRow = GatewayToken & {
   spendUsd: number | null | undefined;
-  virtualModelSlugs: Set<string>;
 };
 
 let Muted = ({ children }: { children: React.ReactNode }) => (
@@ -38,7 +30,6 @@ let useTokenRows = (
 ): DataListEnrichResult<TokenRow> => {
   let ids = useMemo(() => items.map(item => item.id), [items]);
   let usage = useTokenUsage(ctx.instanceId, ids);
-  let virtualModelSlugs = useVirtualModelSlugs(ctx.instanceId);
 
   let rows = useMemo(
     () =>
@@ -48,10 +39,9 @@ let useTokenRows = (
           ? undefined
           : usage.error
             ? null
-            : (usage.byToken.get(item.id)?.costUsd ?? 0),
-        virtualModelSlugs
+            : (usage.byToken.get(item.id)?.costUsd ?? 0)
       })),
-    [items, usage.byToken, usage.isLoading, usage.error, virtualModelSlugs]
+    [items, usage.byToken, usage.isLoading, usage.error]
   );
 
   return { items: rows };
@@ -87,17 +77,6 @@ let TokensList = createDataList('ai-gateway-tokens')
       header: 'Consumer',
       isDefault: false,
       render: token => <TokenConsumer consumer={token.consumer} />
-    }),
-    col.custom<TokenRow>({
-      id: 'models',
-      header: 'Models',
-      isDefault: false,
-      render: token => (
-        <AllowedModels
-          models={token.allowedModels}
-          virtualModelSlugs={token.virtualModelSlugs}
-        />
-      )
     }),
     col.custom<TokenRow>({
       id: 'spend',

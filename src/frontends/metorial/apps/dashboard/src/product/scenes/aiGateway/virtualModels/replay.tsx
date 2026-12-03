@@ -171,7 +171,9 @@ export let VirtualModelReplay = ({ virtualModel }: { virtualModel: VirtualModel 
   let [shiftFilter, setShiftFilter] = useState<string | null>(null);
 
   let effectiveSource = draft.isDirty ? source : 'live';
-  let contentLogging = access.config.data?.settings.contentLogging.enabled;
+  let contentLogging = access.globalRules.data
+    ? !!access.globalConfig?.data?.contentLogging?.enabled
+    : undefined;
   let canReplay = access.canReadLogs === true;
   let canWrite = access.canWrite === true;
   let liveNumber = draft.liveVersion?.number ?? 0;

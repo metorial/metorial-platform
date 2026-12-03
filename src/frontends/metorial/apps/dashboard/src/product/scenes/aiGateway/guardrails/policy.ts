@@ -1,6 +1,7 @@
 import type {
-  DashboardInstanceAiGatewayConfigGetOutput,
-  DashboardInstanceAiGatewayTokensUpdateBody
+  DashboardInstanceAiGatewayCustomRulesGetOutput,
+  DashboardInstanceAiGatewayCustomRulesUpdateBody,
+  DashboardInstanceAiGatewayGuardrailsTestBody
 } from '@metorial/dashboard-sdk';
 
 export let maxBlockedTerms = 500;
@@ -8,12 +9,16 @@ export let minTermLength = 2;
 export let maxTermLength = 100;
 export let maxBlockedTermsBytes = 50 * 1024;
 
-export type GuardrailPolicy = NonNullable<
-  DashboardInstanceAiGatewayConfigGetOutput['settings']['guardrails']
+export type GuardrailPolicyBody = NonNullable<
+  DashboardInstanceAiGatewayGuardrailsTestBody['policy']
 >;
 
-export type GuardrailPolicyBody = NonNullable<
-  DashboardInstanceAiGatewayTokensUpdateBody['guardrails']
+export type RulesetGuardrails = NonNullable<
+  DashboardInstanceAiGatewayCustomRulesGetOutput['items'][number]['config']['guardrails']
+>;
+
+export type RulesetGuardrailsBody = NonNullable<
+  DashboardInstanceAiGatewayCustomRulesUpdateBody['config']['guardrails']
 >;
 
 export type GuardrailCheckId = 'pii' | 'secrets' | 'blockedTerms';
@@ -22,7 +27,7 @@ export type GuardrailInputAction = 'block' | 'redact' | 'flag';
 
 export type GuardrailCheckAction = 'off' | GuardrailInputAction;
 
-export type PiiType = NonNullable<NonNullable<GuardrailPolicy['pii']>['types']>[number];
+export type PiiType = NonNullable<NonNullable<RulesetGuardrails['pii']>['types']>[number];
 
 export let piiTypes: { id: PiiType; label: string }[] = [
   { id: 'email', label: 'Email' },
@@ -187,3 +192,113 @@ export let isCheckDifferent = (
 
 export let countChangedChecks = (a: GuardrailPolicyDraft, b: GuardrailPolicyDraft) =>
   guardrailCheckIds.filter(id => isCheckDifferent(a, b, id)).length;
+
+export let rulesetToPolicy = (
+  guardrails: RulesetGuardrails | null | undefined
+): StoredPolicy => {
+  let pii = guardrails?.pii;
+  let secrets = guardrails?.secrets;
+  let blockedTerms = guardrails?.blockedTerms;
+
+  return {
+    pii:
+      pii?.enabled && pii.input
+        ? { input: pii.input, output: pii.output, types: pii.types }
+        : null,
+    secrets:
+      secrets?.enabled && secrets.input
+        ? { input: secrets.input, output: secrets.output }
+        : null,
+    blockedTerms:
+      blockedTerms?.enabled && blockedTerms.input
+        ? { input: blockedTerms.input, output: blockedTerms.output, terms: blockedTerms.terms }
+        : null
+  };
+};
+
+export let policyToRulesetBody = (
+  policy: GuardrailPolicyBody | null,
+  d: { enforced?: Partial<Record<GuardrailCheckId, boolean>> } = {}
+): RulesetGuardrailsBody | null => {
+  let enforced = (id: GuardrailCheckId) => (d.enforced?.[id] ? { enforced: true } : {});
+  let off = (id: GuardrailCheckId) =>
+    d.enforced?.[id] ? { enabled: false, enforced: true } : null;
+
+  let body: RulesetGuardrailsBody = {
+    pii: policy?.pii ? { enabled: true, ...policy.pii, ...enforced('pii') } : off('pii'),
+    secrets: policy?.secrets
+      ? { enabled: true, ...policy.secrets, ...enforced('secrets') }
+      : off('secrets'),
+    blockedTerms: policy?.blockedTerms
+      ? { enabled: true, ...policy.blockedTerms, ...enforced('blockedTerms') }
+      : off('blockedTerms')
+  };
+
+  return body.pii || body.secrets || body.blockedTerms ? body : null;
+};
+
+export let rulesetEnforcedChecks = (guardrails: RulesetGuardrails | null | undefined) => ({
+  pii: !!guardrails?.pii?.enforced,
+  secrets: !!guardrails?.secrets?.enforced,
+  blockedTerms: !!guardrails?.blockedTerms?.enforced
+});
+
+export type GuardrailRulesetState = {
+  draft: GuardrailPolicyDraft;
+  overridden: Record<GuardrailCheckId, boolean>;
+  enforced: Record<GuardrailCheckId, boolean>;
+  includeInherited: boolean;
+};
+
+export let rulesetToState = (
+  guardrails: RulesetGuardrails | null | undefined
+): GuardrailRulesetState => ({
+  draft: policyToDraft(rulesetToPolicy(guardrails)),
+  overridden: {
+    pii: !!guardrails?.pii,
+    secrets: !!guardrails?.secrets,
+    blockedTerms: !!guardrails?.blockedTerms
+  },
+  enforced: rulesetEnforcedChecks(guardrails),
+  includeInherited: guardrails?.blockedTerms?.includeInherited ?? false
+});
+
+let onlyOverridden = (state: GuardrailRulesetState): GuardrailPolicyDraft => {
+  let off = policyToDraft(null);
+
+  return {
+    pii: state.overridden.pii ? state.draft.pii : off.pii,
+    secrets: state.overridden.secrets ? state.draft.secrets : off.secrets,
+    blockedTerms: state.overridden.blockedTerms ? state.draft.blockedTerms : off.blockedTerms
+  };
+};
+
+export let getRulesetStateErrors = (state: GuardrailRulesetState) =>
+  getPolicyDraftErrors(onlyOverridden(state));
+
+export let stateToRulesetBody = (
+  state: GuardrailRulesetState
+): RulesetGuardrailsBody | null => {
+  let policy = draftToPolicy(onlyOverridden(state));
+  let enforced = (id: GuardrailCheckId) => (state.enforced[id] ? { enforced: true } : {});
+  let check = <T extends object>(id: GuardrailCheckId, on: T | undefined) =>
+    !state.overridden[id]
+      ? undefined
+      : on
+        ? { enabled: true, ...on, ...enforced(id) }
+        : { enabled: false, ...enforced(id) };
+
+  let body: RulesetGuardrailsBody = {
+    pii: check('pii', policy?.pii),
+    secrets: check('secrets', policy?.secrets),
+    blockedTerms: check(
+      'blockedTerms',
+      policy?.blockedTerms && {
+        ...policy.blockedTerms,
+        ...(state.includeInherited ? { includeInherited: true } : {})
+      }
+    )
+  };
+
+  return guardrailCheckIds.some(id => body[id]) ? body : null;
+};

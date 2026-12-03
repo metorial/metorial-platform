@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   getMetadataError,
   isModelPattern,
-  normalizeAllowedModels,
   rankLimitsByUsage,
   resolveTokenExpiry,
   toTokenTypeQuery
@@ -48,13 +47,6 @@ describe('allowed models', () => {
   it('detects patterns', () => {
     expect(isModelPattern('openai/*')).toBe(true);
     expect(isModelPattern('openai/gpt-5')).toBe(false);
-  });
-
-  it('trims, drops empty values and dedupes', () => {
-    expect(normalizeAllowedModels([' openai/* ', 'openai/*', '', 'support'])).toEqual([
-      'openai/*',
-      'support'
-    ]);
   });
 });
 

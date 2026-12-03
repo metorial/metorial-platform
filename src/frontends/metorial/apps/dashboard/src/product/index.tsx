@@ -581,11 +581,23 @@ let AiGatewayTokenLimitsPage = dynamicPage(() =>
 let AiGatewayTokenGuardrailsPage = dynamicPage(() =>
   import('./pages/(ai-gateway)/token/guardrails').then(c => c.AiGatewayTokenGuardrailsPage)
 );
+let AiGatewayTokenModelAccessPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/token/model-access').then(c => c.AiGatewayTokenModelAccessPage)
+);
 let AiGatewayTokenSettingsPage = dynamicPage(() =>
   import('./pages/(ai-gateway)/token/settings').then(c => c.AiGatewayTokenSettingsPage)
 );
+let AiGatewayRulesPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/rules').then(c => c.AiGatewayRulesPage)
+);
+let AiGatewayRulesetPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/ruleset').then(c => c.AiGatewayRulesetPage)
+);
 let AiGatewayLimitsPage = dynamicPage(() =>
   import('./pages/(ai-gateway)/limits').then(c => c.AiGatewayLimitsPage)
+);
+let AiGatewayModelAccessPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/model-access').then(c => c.AiGatewayModelAccessPage)
 );
 let AiGatewayGuardrailsPage = dynamicPage(() =>
   import('./pages/(ai-gateway)/guardrails').then(c => c.AiGatewayGuardrailsPage)
@@ -864,14 +876,21 @@ export let productAiGatewaySlice = createSlice([
                 children: [
                   { path: '', element: <AiGatewayTokenOverviewPage /> },
                   { path: 'limits', element: <AiGatewayTokenLimitsPage /> },
+                  { path: 'model-access', element: <AiGatewayTokenModelAccessPage /> },
                   {
                     element: <AiGatewayGuardrailsGate />,
-                    children: [{ path: 'guardrails', element: <AiGatewayTokenGuardrailsPage /> }]
+                    children: [
+                      { path: 'guardrails', element: <AiGatewayTokenGuardrailsPage /> }
+                    ]
                   },
                   { path: 'settings', element: <AiGatewayTokenSettingsPage /> }
                 ]
               },
+              { path: 'rules', element: <AiGatewayRulesPage /> },
+              { path: 'ruleset/:rulesetId', element: <AiGatewayRulesetPage /> },
+              { path: 'ruleset/:rulesetId/:tab', element: <AiGatewayRulesetPage /> },
               { path: 'limits', element: <AiGatewayLimitsPage /> },
+              { path: 'model-access', element: <AiGatewayModelAccessPage /> },
               { path: 'alerts', element: <Navigate to="../limits" replace /> },
               {
                 element: <AiGatewayGuardrailsGate />,

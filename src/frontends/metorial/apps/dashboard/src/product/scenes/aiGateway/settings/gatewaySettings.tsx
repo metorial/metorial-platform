@@ -1,5 +1,5 @@
 import { renderWithLoader, useForm } from '@metorial/data-hooks';
-import { useAiGatewayConfig } from '@metorial/state';
+import { useAiGatewayConfig, useUpdateAiGatewayCustomRules } from '@metorial/state';
 import { Callout, confirm, OptionToggle, Select, Switch, theme } from '@metorial/ui';
 import { Box } from '@metorial/ui-product';
 import React from 'react';
@@ -18,8 +18,10 @@ import {
   logRetentionOptions,
   type PromptCachingAffinity,
   retentionItems,
+  toGlobalRulesBody,
   toSettingsUpdateBody
 } from './settingsForm';
+import type { RulesetConfig } from '../rules/rulesetConfig';
 import { ZdrImpactCallout } from './zdrImpactCallout';
 
 let routeOperations: Record<string, string> = {
@@ -93,24 +95,31 @@ let LinkRow = styled(Link)`
 let SettingsForm = ({
   instanceId,
   config,
+  rules,
   canWrite,
   children
 }: {
   instanceId: string;
   config: GatewayConfig;
+  rules: RulesetConfig | null;
   canWrite: boolean;
   children?: React.ReactNode;
 }) => {
   let update = useAiGatewayConfig(instanceId).useUpdateMutator();
-  let initialValues = configToSettingsValues(config);
+  let updateRules = useUpdateAiGatewayCustomRules();
+  let initialValues = configToSettingsValues(config, rules);
 
   let form = useForm<GatewaySettingsValues, {}>({
     initialValues,
     updateInitialValues: true,
     onSubmit: async values => {
       let body = toSettingsUpdateBody(initialValues, values);
+      let rulesBody = toGlobalRulesBody(rules, initialValues, values);
       let save = async () => {
-        await update.mutate(body);
+        if (Object.keys(body).length) await update.mutate(body);
+        if (rulesBody) {
+          await updateRules.mutate({ instanceId, scope: 'instance', config: rulesBody });
+        }
       };
 
       let lowered = getLoweredRetentions(initialValues, values);
@@ -162,7 +171,10 @@ let SettingsForm = ({
         </SettingRows>
       </Box>
 
-      <Box title="Privacy" description="Where prompts and responses may be sent.">
+      <Box
+        title="Privacy"
+        description="Where prompts and responses may be sent. This is the global rule; rulesets can change it for specific groups, people or tokens."
+      >
         <SettingRows>
           <SettingRow
             title="Require Zero Data Retention"
@@ -187,7 +199,7 @@ let SettingsForm = ({
 
       <Box
         title="Prompt Caching"
-        description="Provider-side caching of long, repeated prompts."
+        description="Provider-side caching of long, repeated prompts. These are the global rules; rulesets can change them."
       >
         <SettingRows>
           <SettingRow
@@ -268,10 +280,15 @@ let SettingsForm = ({
       {canWrite ? (
         <SaveChangesButton
           dirty={form.dirty}
-          saving={update.isLoading}
-          saved={update.isSuccess}
+          saving={update.isLoading || updateRules.isLoading}
+          saved={update.isSuccess || updateRules.isSuccess}
           onSave={() => void form.submitForm()}
-          error={<update.RenderError />}
+          error={
+            <>
+              <update.RenderError />
+              <updateRules.RenderError />
+            </>
+          }
         />
       ) : null}
     </>
@@ -281,19 +298,23 @@ let SettingsForm = ({
 export let GatewaySettings = () => {
   let access = useGatewayAccess();
 
-  return renderWithLoader({ config: access.config })(({ config }) => (
-    <Stack>
-      {!access.canWrite ? (
-        <Callout color="gray">
-          You can view these settings, but changing them needs write access to the AI gateway.
-        </Callout>
-      ) : null}
+  return renderWithLoader({ config: access.config, globalRules: access.globalRules })(
+    ({ config, globalRules }) => (
+      <Stack>
+        {!access.canWrite ? (
+          <Callout color="gray">
+            You can view these settings, but changing them needs write access to the AI
+            gateway.
+          </Callout>
+        ) : null}
 
-      <SettingsForm
-        instanceId={access.instanceId!}
-        config={config.data}
-        canWrite={access.canWrite}
-      />
-    </Stack>
-  ));
+        <SettingsForm
+          instanceId={access.instanceId!}
+          config={config.data}
+          rules={globalRules.data.items[0]?.config ?? null}
+          canWrite={access.canWrite}
+        />
+      </Stack>
+    )
+  );
 };

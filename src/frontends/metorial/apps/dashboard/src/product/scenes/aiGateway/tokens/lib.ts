@@ -4,8 +4,6 @@ import { getUsageRatio } from '../common/limitUsageBar';
 
 let DAY = 24 * 60 * 60 * 1000;
 
-export let maxAllowedModels = 200;
-
 export let maxMetadataValueLength = 256;
 
 export type TokenExpiryPreset = 'never' | '7d' | '30d' | '90d' | 'custom';
@@ -52,10 +50,6 @@ export let resolveTokenExpiry = (
 };
 
 export let isModelPattern = (value: string) => value.includes('*');
-
-export let normalizeAllowedModels = (values: string[]) => [
-  ...new Set(values.map(value => value.trim()).filter(Boolean))
-];
 
 export let getMetadataError = (entries: KeyValueEntry[]) => {
   let filled = entries.filter(entry => entry.key.trim() || entry.value);

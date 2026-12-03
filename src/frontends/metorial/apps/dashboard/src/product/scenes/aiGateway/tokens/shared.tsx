@@ -1,20 +1,14 @@
 import type { DashboardInstanceAiGatewayTokensGetOutput } from '@metorial/dashboard-sdk';
 import { autoMetricsInterval, type MetricsQuery } from '@metorial/metrics-page';
 import { useAiGatewayToken, useAiGatewayUsageBreakdown } from '@metorial/state';
-import { Button, Text, theme } from '@metorial/ui';
+import { Text, theme } from '@metorial/ui';
 import { RiUser3Line } from '@remixicon/react';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useGatewayAccess } from '../common/access';
-import { useGatewayVirtualModelOptions } from '../common/entityOptions';
 import { useGatewayRange } from '../common/filter/range';
 import { gatewayPanelParams } from '../common/links';
-import { ModelChip } from '../common/modelChip';
-import { isModelPattern } from './lib';
-
-let collapsedModelCount = 5;
-let expandedModelCount = 20;
 
 export type GatewayToken = DashboardInstanceAiGatewayTokensGetOutput;
 
@@ -22,20 +16,6 @@ export let tokenSpendQuery: MetricsQuery = {
   range: { type: 'preset', preset: '30d' },
   interval: autoMetricsInterval
 };
-
-let Chips = styled.div<{ $stacked?: boolean }>`
-  display: flex;
-  flex-direction: ${p => (p.$stacked ? 'column' : 'row')};
-  flex-wrap: wrap;
-  align-items: ${p => (p.$stacked ? 'flex-start' : 'center')};
-  gap: ${p => (p.$stacked ? '8px' : '4px')};
-  min-width: 0;
-`;
-
-let ModelsFooter = styled.div`
-  display: flex;
-  align-items: center;
-`;
 
 let ConsumerName = styled.span`
   display: inline-flex;
@@ -106,74 +86,6 @@ export let useTokenUsage = (instanceId: string | null | undefined, tokenIds: str
     isLoading: breakdown.isLoading && !breakdown.data,
     error: breakdown.error
   };
-};
-
-export let useVirtualModelSlugs = (instanceId: string | null | undefined) => {
-  let virtualModels = useGatewayVirtualModelOptions(instanceId, { value: 'slug' });
-  return useMemo(
-    () => new Set(virtualModels.items.map(item => item.id)),
-    [virtualModels.items]
-  );
-};
-
-export let AllowedModels = ({
-  models,
-  virtualModelSlugs,
-  link = true,
-  stacked
-}: {
-  models: string[];
-  virtualModelSlugs: Set<string>;
-  link?: boolean;
-  stacked?: boolean;
-}) => {
-  let [expanded, setExpanded] = useState(false);
-
-  if (!models.length) {
-    return (
-      <Text size="2" color="gray600">
-        All models
-      </Text>
-    );
-  }
-
-  let visible = models.slice(0, expanded ? expandedModelCount : collapsedModelCount);
-  let hidden = models.length - visible.length;
-
-  return (
-    <Chips $stacked={stacked}>
-      {visible.map(slug => (
-        <ModelChip
-          key={slug}
-          slug={slug}
-          pattern={isModelPattern(slug)}
-          virtualModel={virtualModelSlugs.has(slug)}
-          link={link}
-        />
-      ))}
-
-      {hidden > 0 && (
-        <ModelsFooter>
-          {expanded ? (
-            <Text size="2" color="gray600">
-              +{hidden} more
-            </Text>
-          ) : (
-            <Button
-              size="1"
-              variant="ghost"
-              onClick={event => {
-                event.stopPropagation();
-                setExpanded(true);
-              }}
-            >
-              View More
-            </Button>
-          )}
-        </ModelsFooter>
-      )}
-    </Chips>
-  );
 };
 
 export let TokenConsumer = ({ consumer }: { consumer: GatewayToken['consumer'] }) =>

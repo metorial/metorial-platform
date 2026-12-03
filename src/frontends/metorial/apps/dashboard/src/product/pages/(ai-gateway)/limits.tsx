@@ -118,34 +118,7 @@ let LimitsContent = ({ instanceId, canWrite }: { instanceId: string; canWrite: b
               />
             </Columns>
           ) : (
-            canWrite && (
-              <Strip>
-                <div>
-                  <Text size="2" weight="medium">
-                    Need finer control?
-                  </Text>
-                  <Text size="2" color="gray600">
-                    Cap requests per minute, or give a single token or consumer its own limit.
-                  </Text>
-                </div>
-                <StripActions>
-                  <Button
-                    size="2"
-                    variant="outline"
-                    onClick={() => showRateLimitDialog({ instanceId, planLimits })}
-                  >
-                    Add Rate Limit
-                  </Button>
-                  <Button
-                    size="2"
-                    variant="outline"
-                    onClick={() => showKeyLimitDialog({ instanceId })}
-                  >
-                    Limit a Token
-                  </Button>
-                </StripActions>
-              </Strip>
-            )
+            <></>
           )}
 
           {showNotifications && (
