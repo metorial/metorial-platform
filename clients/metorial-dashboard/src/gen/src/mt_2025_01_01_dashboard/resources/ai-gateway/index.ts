@@ -9,6 +9,8 @@ export * from './limit-alert-triggers';
 export * from './limit-alerts';
 export * from './limits';
 export * from './log-drains';
+export * from './model-access';
+export * from './model-access-rules';
 export * from './model-offerings';
 export * from './models';
 export * from './playground';
