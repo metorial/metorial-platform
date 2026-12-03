@@ -1,4 +1,4 @@
-import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { groupBy } from '../lib/util';
 import { sourceSnapshotPath } from '../sources/fetch';
@@ -24,7 +24,6 @@ let generatedEntries = [
   'models',
   'vendors',
   'agents',
-  'logos',
   'sources'
 ];
 
@@ -151,12 +150,6 @@ export let emitCatalog = async (dir: string, result: BuildResult, gate?: DeployG
 
   for (let [kind, raw] of result.rawSources)
     await writeJson(sourceSnapshotPath(dir, kind as SourceKind), raw, true);
-
-  for (let [target, source] of result.logoSources) {
-    let file = path.join(dir, target);
-    await mkdir(path.dirname(file), { recursive: true });
-    await copyFile(source, file);
-  }
 
   await writeFile(path.join(dir, 'report.md'), renderReport(result, gate));
 };

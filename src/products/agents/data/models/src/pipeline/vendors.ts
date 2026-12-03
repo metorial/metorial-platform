@@ -6,6 +6,7 @@ import {
   type VendorSeed
 } from '../registry/vendors';
 import type { ModelsDevSnapshot } from '../sources/modelsDev';
+import { noProviderLogos, type ProviderLogos } from '../sources/providerLogos';
 import type { Endpoint, EndpointPlan, Vendor, VendorKind } from '../types';
 import type { OrganizationIndex } from './organizations';
 
@@ -21,7 +22,6 @@ export interface VendorIndex {
   vendors: Map<string, Vendor>;
   endpoints: Map<string, Endpoint>;
   byProvider: Map<string, ProviderEndpoint>;
-  logoSources: Map<string, string>;
   isFirstParty: (vendorId: string, labId: string) => boolean;
 }
 
@@ -53,12 +53,12 @@ let looksFirstParty = (
 
 export let buildVendors = (
   snapshot: ModelsDevSnapshot,
-  orgs: OrganizationIndex
+  orgs: OrganizationIndex,
+  logos: ProviderLogos = noProviderLogos
 ): VendorIndex => {
   let vendors = new Map<string, Vendor>();
   let endpoints = new Map<string, Endpoint>();
   let byProvider = new Map<string, ProviderEndpoint>();
-  let logoSources = new Map<string, string>();
 
   let seedByUpstream = new Map<string, VendorSeed>();
   for (let seed of vendorSeeds)
@@ -101,10 +101,7 @@ export let buildVendors = (
       vendors.set(vendorId, vendor);
     }
 
-    if (provider.logoPath && !vendor.logo) {
-      vendor.logo = `logos/vendors/${vendorId}.svg`;
-      logoSources.set(vendor.logo, provider.logoPath);
-    }
+    vendor.logo = vendor.logo ?? logos.urlFor('providers', [provider.id, vendorId]);
 
     let endpointSeed = seed?.upstream[provider.id] ?? inferEndpoint(provider.id);
     let endpointId = `${vendorId}/${endpointSeed.slug}`;
@@ -136,5 +133,5 @@ export let buildVendors = (
     return !!vendor && vendor.kind === 'first-party' && vendor.organizationId === labId;
   };
 
-  return { vendors, endpoints, byProvider, logoSources, isFirstParty };
+  return { vendors, endpoints, byProvider, isFirstParty };
 };
