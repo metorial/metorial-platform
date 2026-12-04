@@ -2,6 +2,7 @@ import { theme } from '@metorial/ui';
 import type ApexCharts from 'apexcharts';
 import React, { memo, useMemo, useRef } from 'react';
 import ReactApexChart from 'react-apexcharts';
+import { captureChartInstance } from './instance';
 import type { ValueFormatter } from './format';
 import { useStableFormatters } from './hooks';
 import { ChartHoverLayer } from './hover';
@@ -82,16 +83,12 @@ export let Sparkline = memo(
       [seriesKey, linesKey, xAxis, domainFrom, domainTo, yMin, yMax, binaryScale]
     );
 
+    let chartOptions = useMemo(() => captureChartInstance(options, chartRef), [options]);
+
     if (!hasChartData(series)) return <SparklineBaseline height={height} />;
 
     let chart = (
-      <ReactApexChart
-        chartRef={chartRef}
-        options={options}
-        series={apexSeries}
-        type="area"
-        height={height}
-      />
+      <ReactApexChart options={chartOptions} series={apexSeries} type="area" height={height} />
     );
 
     return (
