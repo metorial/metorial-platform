@@ -1,7 +1,7 @@
-import { db, getId } from '@mtsrc/telemetry-export-db';
+import { db, getId, type Prisma } from '@mtsrc/telemetry-export-db';
 import {
   encodeRecords,
-  sendBatches,
+  sendBatch,
   toDestinationError
 } from '@mtsrc/telemetry-export-destinations';
 import { destinationService, exportEventService } from '@mtsrc/telemetry-export-module-config';
@@ -23,6 +23,10 @@ export type DeliverTargetResult = 'idle' | 'leased' | 'more' | 'failed';
 
 type LoadedTarget = NonNullable<Awaited<ReturnType<typeof loadTarget>>>;
 
+type DeliveryLease = { targetOid: bigint; until: Date };
+
+class DeliveryLeaseLostError extends Error {}
+
 let loadTarget = (targetOid: bigint) =>
   db.target.findUnique({
     where: { oid: targetOid },
@@ -38,21 +42,42 @@ let isDeliverable = (target: LoadedTarget, now: Date) =>
 
 let acquireLease = async (targetOid: bigint) => {
   let now = new Date();
+  let until = new Date(now.getTime() + leaseMs);
 
   let result = await db.target.updateMany({
     where: {
       oid: targetOid,
-      OR: [{ deliveryLeaseUntil: null }, { deliveryLeaseUntil: { lt: now } }]
+      OR: [{ deliveryLeaseUntil: null }, { deliveryLeaseUntil: { lte: now } }]
     },
-    data: { deliveryLeaseUntil: new Date(now.getTime() + leaseMs) }
+    data: { deliveryLeaseUntil: until }
   });
 
-  return result.count == 1;
+  return result.count == 1 ? { targetOid, until } : null;
 };
 
-let releaseLease = async (targetOid: bigint) => {
+let updateLeasedTarget = async (
+  lease: DeliveryLease,
+  data: Prisma.TargetUpdateManyMutationInput
+) => {
+  let result = await db.target.updateMany({
+    where: {
+      oid: lease.targetOid,
+      deliveryLeaseUntil: { equals: lease.until, gt: new Date() }
+    },
+    data
+  });
+  if (result.count != 1) throw new DeliveryLeaseLostError();
+};
+
+let renewLease = async (lease: DeliveryLease) => {
+  let until = new Date(Date.now() + leaseMs);
+  await updateLeasedTarget(lease, { deliveryLeaseUntil: until });
+  lease.until = until;
+};
+
+let releaseLease = async (lease: DeliveryLease) => {
   await db.target.updateMany({
-    where: { oid: targetOid },
+    where: { oid: lease.targetOid, deliveryLeaseUntil: lease.until },
     data: { deliveryLeaseUntil: null }
   });
 };
@@ -77,14 +102,15 @@ let loadPass = async (target: LoadedTarget) => {
   return chunks;
 };
 
-let recordGap = async (target: LoadedTarget, firstAvailableSeq: bigint) => {
+let recordGap = async (
+  target: LoadedTarget,
+  firstAvailableSeq: bigint,
+  lease: DeliveryLease
+) => {
   let missedFromSeq = target.cursorSeq + 1n;
   let missedToSeq = firstAvailableSeq - 1n;
 
-  await db.target.update({
-    where: { oid: target.oid },
-    data: { cursorSeq: missedToSeq }
-  });
+  await updateLeasedTarget(lease, { cursorSeq: missedToSeq });
 
   await exportEventService.record({
     organizationOid: target.organizationOid,
@@ -100,11 +126,13 @@ let recordGap = async (target: LoadedTarget, firstAvailableSeq: bigint) => {
   return { ...target, cursorSeq: missedToSeq };
 };
 
-let deliverPass = async (target: LoadedTarget) => {
+let deliverPass = async (target: LoadedTarget, lease: DeliveryLease) => {
   let chunks = await loadPass(target);
   if (!chunks.length) return 'idle' as const;
 
-  if (chunks[0]!.seq > target.cursorSeq + 1n) target = await recordGap(target, chunks[0]!.seq);
+  if (chunks[0]!.seq > target.cursorSeq + 1n) {
+    target = await recordGap(target, chunks[0]!.seq, lease);
+  }
 
   let skipThrough = target.skipThroughSourceKey;
   let lastChunkSeq = chunks[chunks.length - 1]!.seq;
@@ -135,51 +163,44 @@ let deliverPass = async (target: LoadedTarget) => {
     records: selected
   });
 
-  let sendable = plan.batches.flat();
+  let positions = plan.batches.flat().map((entry, index) => ({ seq: entry.meta.seq, index }));
   let sentCount = 0;
   let completedSeq = target.cursorSeq;
 
   let commitProgress = async (lastSent: boolean) => {
-    await db.target.update({
-      where: { oid: target.oid },
-      data: {
-        cursorSeq: completedSeq,
-        deliveredRecordCount: { increment: sentCount },
-        droppedRecordCount: lastSent ? { increment: plan.oversized.length } : undefined,
-        skipThroughSourceKey: lastSent && passedSkip ? null : undefined,
-        lastDeliveredAt: sentCount ? new Date() : undefined,
-        deliveryLeaseUntil: new Date(Date.now() + leaseMs)
-      }
+    await updateLeasedTarget(lease, {
+      cursorSeq: completedSeq,
+      deliveredRecordCount: { increment: sentCount },
+      droppedRecordCount: lastSent ? { increment: plan.oversized.length } : undefined,
+      skipThroughSourceKey: lastSent && passedSkip ? null : undefined,
+      lastDeliveredAt: sentCount ? new Date() : undefined
     });
   };
 
-  try {
-    await sendBatches({
-      provider: target.destination.provider,
-      config,
-      batches: plan.batches,
-      onBatchSent: async batch => {
-        sentCount += batch.length;
-        completedSeq = completedSeqAfter({
-          lastSentIndex: sentCount - 1,
-          entries: sendable.map((entry, index) => ({ seq: entry.meta.seq, index })),
-          lastChunkSeq
-        });
-      }
-    });
-  } catch (caught) {
-    let error = toDestinationError(caught);
+  for (let batch of plan.batches) {
+    await renewLease(lease);
 
-    await commitProgress(false);
-    await handleFailure(target, error, {
-      fromSeq: target.cursorSeq + 1n,
-      toSeq: lastChunkSeq,
-      recordCount: sentCount,
-      batchCount: plan.batches.length,
-      durationMs: Date.now() - startedAt
-    });
+    try {
+      await sendBatch({ provider: target.destination.provider, config, batch });
+    } catch (caught) {
+      await commitProgress(false);
+      await handleFailure(target, lease, toDestinationError(caught), {
+        fromSeq: target.cursorSeq + 1n,
+        toSeq: lastChunkSeq,
+        recordCount: sentCount,
+        batchCount: plan.batches.length,
+        durationMs: Date.now() - startedAt
+      });
 
-    return 'failed' as const;
+      return 'failed' as const;
+    }
+
+    sentCount += batch.length;
+    completedSeq = completedSeqAfter({
+      lastSentIndex: sentCount - 1,
+      entries: positions,
+      lastChunkSeq
+    });
   }
 
   completedSeq = lastChunkSeq;
@@ -202,15 +223,12 @@ let deliverPass = async (target: LoadedTarget) => {
   }
 
   if (target.consecutiveErrorCount > 0 || target.failingSince) {
-    await db.target.update({
-      where: { oid: target.oid },
-      data: {
-        consecutiveErrorCount: 0,
-        failingSince: null,
-        nextAttemptAt: null,
-        lastErrorMessage: null,
-        lastErrorCode: null
-      }
+    await updateLeasedTarget(lease, {
+      consecutiveErrorCount: 0,
+      failingSince: null,
+      nextAttemptAt: null,
+      lastErrorMessage: null,
+      lastErrorCode: null
     });
 
     await exportEventService.record({
@@ -226,6 +244,7 @@ let deliverPass = async (target: LoadedTarget) => {
 
 let handleFailure = async (
   target: LoadedTarget,
+  lease: DeliveryLease,
   error: ReturnType<typeof toDestinationError>,
   run: {
     fromSeq: bigint;
@@ -247,18 +266,15 @@ let handleFailure = async (
     now
   });
 
-  await db.target.update({
-    where: { oid: target.oid },
-    data: {
-      consecutiveErrorCount,
-      failingSince,
-      lastErrorMessage: error.message,
-      lastErrorCode: error.kind,
-      lastErrorAt: now,
-      isPausedDueToError: decision.action == 'pause',
-      pausedAt: decision.action == 'pause' ? now : undefined,
-      nextAttemptAt: decision.action == 'retry' ? decision.nextAttemptAt : null
-    }
+  await updateLeasedTarget(lease, {
+    consecutiveErrorCount,
+    failingSince,
+    lastErrorMessage: error.message,
+    lastErrorCode: error.kind,
+    lastErrorAt: now,
+    isPausedDueToError: decision.action == 'pause',
+    pausedAt: decision.action == 'pause' ? now : undefined,
+    nextAttemptAt: decision.action == 'retry' ? decision.nextAttemptAt : null
   });
 
   await db.deliveryRun.create({
@@ -310,19 +326,23 @@ export let deliverTarget = async (d: { targetOid: bigint }): Promise<DeliverTarg
   let target = await loadTarget(d.targetOid);
   if (!target || !isDeliverable(target, new Date())) return 'idle';
 
-  if (!(await acquireLease(d.targetOid))) return 'leased';
+  let lease = await acquireLease(d.targetOid);
+  if (!lease) return 'leased';
 
   try {
     for (let pass = 0; pass < maxPassesPerRun; pass++) {
       target = await loadTarget(d.targetOid);
       if (!target || !isDeliverable(target, new Date())) return 'idle';
 
-      let result = await deliverPass(target);
+      let result = await deliverPass(target, lease);
       if (result != 'delivered') return result;
     }
 
     return 'more';
+  } catch (error) {
+    if (error instanceof DeliveryLeaseLostError) return 'leased';
+    throw error;
   } finally {
-    await releaseLease(d.targetOid);
+    await releaseLease(lease);
   }
 };

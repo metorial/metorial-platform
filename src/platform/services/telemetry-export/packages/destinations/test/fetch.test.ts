@@ -22,7 +22,8 @@ describe('destinationFetch', () => {
     expect(safeFetch).toHaveBeenCalledWith(
       'https://http-intake.logs.datadoghq.com/api/v2/logs',
       {
-        method: 'POST'
+        method: 'POST',
+        signal: expect.any(AbortSignal)
       }
     );
   });
@@ -39,7 +40,7 @@ describe('destinationFetch', () => {
     expect(safeFetch).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledWith(
       'http://127.0.0.1:9999/acme.splunkcloud.com/services/collector?x=1',
-      { method: 'POST' }
+      { method: 'POST', signal: expect.any(AbortSignal) }
     );
   });
 });

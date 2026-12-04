@@ -23,13 +23,7 @@ export class DestinationError extends Error {
 let maxResponseBodyLength = 4000;
 
 export let readResponseBody = async (response: Response, sensitiveValues: string[]) => {
-  let body: string;
-  try {
-    body = await response.text();
-  } catch {
-    return null;
-  }
-
+  let body = await response.text();
   let sanitized = sensitiveValues
     .filter(value => value.length > 0)
     .reduce((value, sensitive) => value.replaceAll(sensitive, '[REDACTED]'), body)
@@ -75,7 +69,7 @@ export let httpError = async (d: {
       httpStatusCode: response.status,
       httpStatusText: response.statusText || null,
       providerErrorCode: null,
-      responseBody: await readResponseBody(response, d.sensitiveValues)
+      responseBody: await readResponseBody(response, d.sensitiveValues).catch(() => null)
     },
     parseRetryAfter(response.headers.get('retry-after'))
   );

@@ -13,5 +13,6 @@ export type ManagementOrganizationTelemetryExportDestinationsTestOutput = {
 
 export let mapManagementOrganizationTelemetryExportDestinationsTestOutput =
   /* @__PURE__ */ mapObject<ManagementOrganizationTelemetryExportDestinationsTestOutput>(
-    ['destination_id', ['error', 0, [1, ['http_status_code']]]]
+    ['destination_id', ['error', 0, [1, ['http_status_code']]]],
+    1
   );

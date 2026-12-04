@@ -172,11 +172,18 @@ export let migrateOrganization = async (d: {
           lastAuditLogOid: imported.cursorStart,
           revision: 1
         },
-        update: {
-          lastAuditLogOid: imported.cursorStart ?? undefined,
-          revision: { increment: 1 }
-        }
+        update: { revision: { increment: 1 } }
       });
+
+      if (imported.cursorStart != null) {
+        await db.auditLogExportCursor.updateMany({
+          where: {
+            organizationOid: organization.oid,
+            OR: [{ lastAuditLogOid: null }, { lastAuditLogOid: { lt: imported.cursorStart } }]
+          },
+          data: { lastAuditLogOid: imported.cursorStart }
+        });
+      }
 
       let migratedOrganization = await db.organization.update({
         where: { oid: organization.oid },

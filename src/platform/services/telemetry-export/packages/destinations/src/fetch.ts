@@ -1,5 +1,6 @@
 import { safeFetch } from '@lowerdeck/ssrf';
 
+let requestTimeoutMs = 30_000;
 let proxyBaseUrl: string | null = null;
 
 // Sends every destination request to `<baseUrl>/<original host>/<original path>` instead of the
@@ -10,8 +11,16 @@ export let routeDestinationTrafficThrough = (baseUrl: string | null) => {
 };
 
 export let destinationFetch = async (url: string, init: RequestInit) => {
-  if (!proxyBaseUrl) return await safeFetch(url, init as any);
+  let timeout = AbortSignal.timeout(requestTimeoutMs);
+  let options = {
+    ...init,
+    signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
+  };
+  if (!proxyBaseUrl) return await safeFetch(url, options as any);
 
   let parsed = new URL(url);
-  return await fetch(`${proxyBaseUrl}/${parsed.host}${parsed.pathname}${parsed.search}`, init);
+  return await fetch(
+    `${proxyBaseUrl}/${parsed.host}${parsed.pathname}${parsed.search}`,
+    options
+  );
 };

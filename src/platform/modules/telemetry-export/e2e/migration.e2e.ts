@@ -144,17 +144,34 @@ describe('module-telemetry-export migration', () => {
 
   describe('migrating again after a demotion', () => {
     let org = useOrganization();
+    let receiver = useDatadogReceiver();
 
-    it('reuses the destinations it imported before', async () => {
+    it('reuses imported destinations and preserves the export cursor', async () => {
       let fixture = await setTelemetryExportMode(
         await loadOrganizationFixture(org.ids),
         'legacy'
       );
-      await createLegacyStream(fixture);
+      let { stream, apiKey } = await createLegacyStream(fixture);
 
       let first = await telemetryExportMigrationService.migrate({
         organization: fixture.organization
       });
+      let exported = await recordAuditedAction(org);
+      await eventually(
+        async () => {
+          await pushAuditLogs({ organizationOid: fixture.organization.oid });
+          expect(receiver.auditLogIds(apiKey)).toContain(exported.id);
+        },
+        { timeoutMs: 60_000, intervalMs: 500 }
+      );
+
+      let before = (await exportCursor(fixture))?.lastAuditLogOid;
+      expect(before).toBeGreaterThan(0n);
+      await db.auditLogStream.update({
+        where: { oid: stream.oid },
+        data: { lastAuditLogOid: 0n, isPausedDueToError: true }
+      });
+
       await telemetryExportMigrationService.demote({ organization: fixture.organization });
       let second = await telemetryExportMigrationService.migrate({
         organization: (await reload(fixture)).organization
@@ -162,12 +179,15 @@ describe('module-telemetry-export migration', () => {
 
       expect(first.status).toBe('migrated');
       expect(second).toEqual(first);
+      expect((await exportCursor(fixture))?.lastAuditLogOid).toBeGreaterThanOrEqual(before!);
 
       let destinations = await telemetryExportDestinationService.listDestinations({
         organization: (await reload(fixture)).organization
       });
-      expect(destinations).toHaveLength(1);
-    });
+      expect(
+        destinations.filter(destination => destination.legacyAuditLogStreamId == stream.id)
+      ).toHaveLength(1);
+    }, 240_000);
   });
 
   describe('eligibility', () => {

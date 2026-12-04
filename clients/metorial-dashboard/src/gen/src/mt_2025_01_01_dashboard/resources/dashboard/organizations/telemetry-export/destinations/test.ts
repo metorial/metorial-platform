@@ -13,5 +13,6 @@ export type DashboardOrganizationsTelemetryExportDestinationsTestOutput = {
 
 export let mapDashboardOrganizationsTelemetryExportDestinationsTestOutput =
   /* @__PURE__ */ mapObject<DashboardOrganizationsTelemetryExportDestinationsTestOutput>(
-    ['destination_id', ['error', 0, [1, ['http_status_code']]]]
+    ['destination_id', ['error', 0, [1, ['http_status_code']]]],
+    1
   );

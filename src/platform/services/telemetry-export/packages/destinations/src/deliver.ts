@@ -25,18 +25,23 @@ export let encodeRecords = <Meta>(d: {
   return planBatches(entries, definition.limits);
 };
 
-// Sends batches in order and reports each one as it lands, so the caller can advance its cursor
-// past everything already delivered before a later batch fails.
+export let sendBatch = async <Meta>(d: {
+  provider: DestinationProvider;
+  config: unknown;
+  batch: EncodedEntry<Meta>[];
+}) => {
+  let definition = getDestination(d.provider);
+  await definition.send({ config: d.config, entries: d.batch.map(entry => entry.json) });
+};
+
 export let sendBatches = async <Meta>(d: {
   provider: DestinationProvider;
   config: unknown;
   batches: EncodedEntry<Meta>[][];
   onBatchSent?: (batch: EncodedEntry<Meta>[]) => Promise<void> | void;
 }) => {
-  let definition = getDestination(d.provider);
-
   for (let batch of d.batches) {
-    await definition.send({ config: d.config, entries: batch.map(entry => entry.json) });
+    await sendBatch({ provider: d.provider, config: d.config, batch });
     await d.onBatchSent?.(batch);
   }
 };

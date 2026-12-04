@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { encodeRecords, sendBatches, splunkDestination } from '../src';
+import { encodeRecords, sendBatches, splunkDestination, toDestinationError } from '../src';
 import { auditRecord, genericRecord, legacyAuditLog } from './fixtures';
 
 vi.mock('@lowerdeck/ssrf', () => ({
@@ -143,5 +143,17 @@ describe('Splunk destination', () => {
     expect(error.message).toBe('Splunk delivery failed with HTTP 503 Unavailable');
     expect(error.kind).toBe('transient');
     expect(error.details.responseBody).toBe('down for [REDACTED]');
+  });
+
+  it('treats a response body timeout as a transient delivery failure', async () => {
+    let response = ok();
+    vi.spyOn(response, 'text').mockRejectedValue(
+      new DOMException('Timed out', 'TimeoutError')
+    );
+    fetchMock.mockResolvedValue(response);
+
+    await expect(
+      deliver({ endpoint, token: 't' }, [auditRecord()]).catch(toDestinationError)
+    ).resolves.toMatchObject({ kind: 'transient', details: { code: 'network_error' } });
   });
 });
