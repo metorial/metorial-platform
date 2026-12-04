@@ -40,6 +40,8 @@ export type Flags = {
   outposts: FlagValue;
 
   'skills-manifest-sync': FlagValue;
+  'telemetry-export-migrate': FlagValue;
+  'telemetry-export': FlagValue;
 
   'paid-integrations': FlagValue;
   'paid-integration-runtime': FlagValue;
@@ -113,6 +115,8 @@ export let defaultFlags: Flags = {
   outposts: false,
 
   'skills-manifest-sync': false,
+  'telemetry-export-migrate': false,
+  'telemetry-export': false,
 
   'paid-integrations': true,
   'paid-integration-runtime': true,
@@ -199,10 +203,28 @@ export let applyAiAvailability = (flags: Flags, available: boolean): Flags => {
   return result;
 };
 
+export let isTelemetryExportConfigured = () => !!process.env.TELEMETRY_EXPORT_API_URL?.trim();
+
+export let telemetryExportUnavailableReason =
+  'Data exports are not available because TELEMETRY_EXPORT_API_URL is not configured';
+
+// Whether the organization uses data exports instead of legacy audit log streams. It follows the
+// organization's migration state, so no flag provider can switch it on its own.
+export let getTelemetryExportFlag = (
+  organization: Pick<Organization, 'telemetryExportMode'>
+): FlagValue => {
+  if (!isTelemetryExportConfigured()) return disabledFlag(telemetryExportUnavailableReason);
+
+  return organization.telemetryExportMode == 'telemetry_export'
+    ? true
+    : disabledFlag('This organization still uses legacy audit log streams');
+};
+
 export let getFlags = async (params: FlagProviderParams): Promise<Flags> => {
   let flags = await flagProviderRef.current(params);
   return {
     ...applyAiAvailability(flags, isAiAvailable()),
-    'ai-reviews-available': isAiReviewConfigured()
+    'ai-reviews-available': isAiReviewConfigured(),
+    'telemetry-export': getTelemetryExportFlag(params.organization)
   };
 };
