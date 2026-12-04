@@ -163,6 +163,8 @@ model IntegrationInstanceGroupProvider {
 
   isOverrideToolFilter Boolean @default(false)
 
+  preferredNameTemplate String?
+
   tenantOid BigInt
   tenant    Tenant @relation(fields: [tenantOid], references: [oid])
 

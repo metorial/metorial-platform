@@ -12,6 +12,20 @@ enum ProviderAuthConfigSource {
   public_mcp
 }
 
+enum ProviderAuthConfigProfileStatus {
+  pending
+  resolved
+  unsupported
+  failed
+}
+
+enum ProviderAuthConfigProfileSource {
+  slates
+  userinfo
+  id_token
+  access_token
+}
+
 enum ProviderAuthConfigStatus {
   active
   archived
@@ -44,6 +58,16 @@ model ProviderAuthConfig {
 
   /// [ToolFilter]
   toolFilter Json @default("{\"type\":\"v1.allow_all\"}")
+
+  profileStatus ProviderAuthConfigProfileStatus?
+  profileSource ProviderAuthConfigProfileSource?
+
+  profileUid      String?
+  profileEmail    String?
+  profileName     String?
+  profileImageUrl String?
+
+  profileUpdatedAt DateTime?
 
   providerOid BigInt
   provider    Provider @relation(fields: [providerOid], references: [oid], onDelete: Cascade)
@@ -128,6 +152,8 @@ model ProviderAuthConfig {
   @@index([instanceOid, providerOid, status])
   @@index([ownerActorOid])
   @@index([ownerPublicMcpServerOid])
+  @@index([providerOid, profileUid])
+  @@index([profileStatus])
 }
 
 model ProviderAuthConfigVersion {

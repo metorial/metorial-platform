@@ -18,6 +18,8 @@ model ProviderTemplate {
   hasSubspaceBacking         Boolean @default(false)
   subspaceIntegrationId      String?
 
+  allowPersonalConnections Boolean @default(true)
+
   organizationOid BigInt
   organization    Organization @relation(fields: [organizationOid], references: [oid], onDelete: Cascade)
 
@@ -34,6 +36,8 @@ model ProviderTemplate {
   accessRequests               ConsumerAccessRequest[]               @relation("ConsumerAccessRequestProviderTemplate")
   providerSetupSessionBindings ConsumerProviderSetupSessionBinding[]
   consumerAccessListings       ConsumerAccessListing[]
+  consumerConnections          ConsumerConnection[]
+  serviceAccounts              ProviderTemplateServiceAccount[]
 
   @@unique([instanceOid, legacyProviderDeploymentId])
   @@unique([instanceOid, subspaceIntegrationId])

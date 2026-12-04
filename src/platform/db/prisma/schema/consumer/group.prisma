@@ -36,8 +36,9 @@ model ConsumerGroup {
   archivedAt DateTime?
   deletedAt  DateTime?
 
-  profiles         ConsumerProfileGroup[]
-  consumerAccesses ConsumerAccess[]
-  personalOwner    ConsumerProfile?       @relation("ConsumerProfilePersonalGroup")
-  consumerSurfaces ConsumerSurface[]      @relation("PortalManagedEveryoneGroup")
+  profiles             ConsumerProfileGroup[]
+  consumerAccesses     ConsumerAccess[]
+  serviceAccountGrants ProviderTemplateServiceAccountGrant[]
+  personalOwner        ConsumerProfile?                      @relation("ConsumerProfilePersonalGroup")
+  consumerSurfaces     ConsumerSurface[]                     @relation("PortalManagedEveryoneGroup")
 }

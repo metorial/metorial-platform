@@ -54,6 +54,7 @@ model MagicMcpEndpoint {
   deletedAt DateTime?
 
   servers                        MagicMcpEndpointServer[]
+  members                        MagicMcpEndpointMember[]
   subspaceSession                MagicMcpSession[]
   tokens                         MagicMcpToken[]
   uses                           MagicMcpTokenUse[]
@@ -84,6 +85,39 @@ model MagicMcpEndpointServer {
   createdAt DateTime @default(now())
 
   @@unique([magicMcpEndpointOid, magicMcpServerOid])
+}
+
+enum MagicMcpEndpointMemberType {
+  magic_mcp_server
+  connection_account
+}
+
+model MagicMcpEndpointMember {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  type MagicMcpEndpointMemberType
+
+  toolFilters Json?
+
+  legacyEndpointServerId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  magicMcpEndpointOid BigInt
+  magicMcpEndpoint    MagicMcpEndpoint @relation(fields: [magicMcpEndpointOid], references: [oid], onDelete: Cascade)
+
+  magicMcpServerOid BigInt?
+  magicMcpServer    MagicMcpServer? @relation(fields: [magicMcpServerOid], references: [oid], onDelete: Cascade)
+
+  connectionAccountOid BigInt?
+  connectionAccount    ConsumerConnectionAccount? @relation(fields: [connectionAccountOid], references: [oid], onDelete: Cascade)
+
+  @@unique([magicMcpEndpointOid, magicMcpServerOid])
+  @@unique([magicMcpEndpointOid, connectionAccountOid])
+  @@index([magicMcpServerOid])
+  @@index([connectionAccountOid])
 }
 
 model MagicMcpEndpointSkillSelection {

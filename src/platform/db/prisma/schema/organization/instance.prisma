@@ -144,6 +144,8 @@ model Instance {
   agentClients                         AgentClient[]
   consumerTokens                       ConsumerToken[]
   consumerIntegrations                 ConsumerIntegration[]
+  consumerConnections                  ConsumerConnection[]
+  providerTemplateServiceAccounts      ProviderTemplateServiceAccount[]
   consumerIntegrationEndpoints         ConsumerIntegrationEndpoint[]
   consumerIntegrationSessions          ConsumerIntegrationSession[]
   magicMcpSessions                     MagicMcpSession[]

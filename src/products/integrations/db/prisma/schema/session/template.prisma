@@ -100,6 +100,8 @@ model SessionTemplateProvider {
   /// [ToolFilterChain]
   toolFilter Json
 
+  preferredNameTemplate String?
+
   sessionTemplateOid BigInt
   sessionTemplate    SessionTemplate @relation(fields: [sessionTemplateOid], references: [oid])
 

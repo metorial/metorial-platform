@@ -51,6 +51,7 @@ model MagicMcpServerBacking {
   createdAt DateTime @default(now())
 
   endpoints               MagicMcpEndpointServerBacking[]
+  endpointMembers         MagicMcpEndpointBackingMember[]
   magicMcpServerProviders MagicMcpServerProvider[]
 
   @@index([integrationInstanceOid, ownerType])
@@ -109,6 +110,7 @@ model MagicMcpEndpointBacking {
   ownerActor    IdentityActor? @relation("MagicMcpEndpointBackingOwnerActor", fields: [ownerActorOid], references: [oid], onDelete: SetNull)
 
   servers MagicMcpEndpointServerBacking[]
+  members MagicMcpEndpointBackingMember[]
 }
 
 model MagicMcpEndpointServerBacking {
@@ -127,6 +129,38 @@ model MagicMcpEndpointServerBacking {
 
   @@index([magicMcpEndpointBackingOid])
   @@index([magicMcpServerBackingOid])
+}
+
+enum MagicMcpEndpointBackingMemberType {
+  magic_mcp_server_backing
+  integration_instance_provider
+}
+
+model MagicMcpEndpointBackingMember {
+  oid BigInt @id
+  id  String @unique
+
+  type MagicMcpEndpointBackingMemberType
+
+  /// [ToolFilter]
+  toolFilters  Json?
+  nameTemplate String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  magicMcpEndpointBackingOid BigInt
+  magicMcpEndpointBacking    MagicMcpEndpointBacking @relation(fields: [magicMcpEndpointBackingOid], references: [oid], onDelete: Cascade)
+
+  magicMcpServerBackingOid BigInt?
+  magicMcpServerBacking    MagicMcpServerBacking? @relation(fields: [magicMcpServerBackingOid], references: [oid], onDelete: Cascade)
+
+  integrationInstanceProviderOid BigInt?
+  integrationInstanceProvider    IntegrationInstanceProvider? @relation(fields: [integrationInstanceProviderOid], references: [oid], onDelete: Cascade)
+
+  @@index([magicMcpEndpointBackingOid])
+  @@index([magicMcpServerBackingOid])
+  @@index([integrationInstanceProviderOid])
 }
 
 model ProviderTemplateBacking {

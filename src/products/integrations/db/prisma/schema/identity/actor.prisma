@@ -73,6 +73,7 @@ model IdentityActor {
   magicMcpServerBackings         MagicMcpServerBacking[]     @relation("MagicMcpServerBackingActor")
   ephemeralManagedSessions       EphemeralManagedSession[]   @relation("EphemeralManagedSessionActor")
   ownedIntegrationInstances      IntegrationInstance[]       @relation("IntegrationInstanceOwnerActor")
+  createdIntegrationInstances    IntegrationInstance[]       @relation("IntegrationInstanceCreatedByActor")
   ownedIntegrationInstanceGroups IntegrationInstanceGroup[]  @relation("IntegrationInstanceGroupOwnerActor")
   ownedSessionTemplates          SessionTemplate[]           @relation("SessionTemplateOwnerActor")
   ownedSessions                  Session[]                   @relation("SessionOwnerActor")

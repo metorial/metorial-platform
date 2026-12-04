@@ -471,6 +471,20 @@ enum ProviderAuthConfigSource {
   public_mcp
 }
 
+enum ProviderAuthConfigProfileStatus {
+  pending
+  resolved
+  unsupported
+  failed
+}
+
+enum ProviderAuthConfigProfileSource {
+  slates
+  userinfo
+  id_token
+  access_token
+}
+
 enum ProviderAuthConfigStatus {
   active
   archived
@@ -503,6 +517,16 @@ model ProviderAuthConfig {
 
   /// [ToolFilter]
   toolFilter Json @default("{\"type\":\"v1.allow_all\"}")
+
+  profileStatus ProviderAuthConfigProfileStatus?
+  profileSource ProviderAuthConfigProfileSource?
+
+  profileUid      String?
+  profileEmail    String?
+  profileName     String?
+  profileImageUrl String?
+
+  profileUpdatedAt DateTime?
 
   providerOid BigInt
   provider    Provider @relation(fields: [providerOid], references: [oid], onDelete: Cascade)
@@ -587,6 +611,8 @@ model ProviderAuthConfig {
   @@index([instanceOid, providerOid, status])
   @@index([ownerActorOid])
   @@index([ownerPublicMcpServerOid])
+  @@index([providerOid, profileUid])
+  @@index([profileStatus])
 }
 
 model ProviderAuthConfigVersion {
@@ -4146,6 +4172,7 @@ model IdentityActor {
   magicMcpServerBackings         MagicMcpServerBacking[]     @relation("MagicMcpServerBackingActor")
   ephemeralManagedSessions       EphemeralManagedSession[]   @relation("EphemeralManagedSessionActor")
   ownedIntegrationInstances      IntegrationInstance[]       @relation("IntegrationInstanceOwnerActor")
+  createdIntegrationInstances    IntegrationInstance[]       @relation("IntegrationInstanceCreatedByActor")
   ownedIntegrationInstanceGroups IntegrationInstanceGroup[]  @relation("IntegrationInstanceGroupOwnerActor")
   ownedSessionTemplates          SessionTemplate[]           @relation("SessionTemplateOwnerActor")
   ownedSessions                  Session[]                   @relation("SessionOwnerActor")
@@ -4714,6 +4741,7 @@ model MagicMcpServerBacking {
   createdAt DateTime @default(now())
 
   endpoints               MagicMcpEndpointServerBacking[]
+  endpointMembers         MagicMcpEndpointBackingMember[]
   magicMcpServerProviders MagicMcpServerProvider[]
 
   @@index([integrationInstanceOid, ownerType])
@@ -4772,6 +4800,7 @@ model MagicMcpEndpointBacking {
   ownerActor    IdentityActor? @relation("MagicMcpEndpointBackingOwnerActor", fields: [ownerActorOid], references: [oid], onDelete: SetNull)
 
   servers MagicMcpEndpointServerBacking[]
+  members MagicMcpEndpointBackingMember[]
 }
 
 model MagicMcpEndpointServerBacking {
@@ -4792,6 +4821,38 @@ model MagicMcpEndpointServerBacking {
   @@index([magicMcpServerBackingOid])
 }
 
+enum MagicMcpEndpointBackingMemberType {
+  magic_mcp_server_backing
+  integration_instance_provider
+}
+
+model MagicMcpEndpointBackingMember {
+  oid BigInt @id
+  id  String @unique
+
+  type MagicMcpEndpointBackingMemberType
+
+  /// [ToolFilter]
+  toolFilters  Json?
+  nameTemplate String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  magicMcpEndpointBackingOid BigInt
+  magicMcpEndpointBacking    MagicMcpEndpointBacking @relation(fields: [magicMcpEndpointBackingOid], references: [oid], onDelete: Cascade)
+
+  magicMcpServerBackingOid BigInt?
+  magicMcpServerBacking    MagicMcpServerBacking? @relation(fields: [magicMcpServerBackingOid], references: [oid], onDelete: Cascade)
+
+  integrationInstanceProviderOid BigInt?
+  integrationInstanceProvider    IntegrationInstanceProvider? @relation(fields: [integrationInstanceProviderOid], references: [oid], onDelete: Cascade)
+
+  @@index([magicMcpEndpointBackingOid])
+  @@index([magicMcpServerBackingOid])
+  @@index([integrationInstanceProviderOid])
+}
+
 model ProviderTemplateBacking {
   oid BigInt @id
   id  String @unique
@@ -4802,6 +4863,22 @@ model ProviderTemplateBacking {
   createdAt DateTime @default(now())
 
   magicMcpServers MagicMcpServerBacking[]
+}
+
+enum IntegrationInstancePurpose {
+  standard
+  consumer_connection
+  service_account
+  magic_mcp_backing
+  adapter_backing
+}
+
+enum IntegrationInstanceOrigin {
+  dashboard
+  api
+  portal
+  magic_mcp
+  system
 }
 
 enum IntegrationInstanceStatus {
@@ -4822,6 +4899,11 @@ model IntegrationInstance {
 
   isMagicMcpBacking Boolean @default(false)
   isAdapterBacking  Boolean @default(false)
+
+  purpose IntegrationInstancePurpose @default(standard)
+
+  origin         IntegrationInstanceOrigin?
+  originPortalId String?
 
   name            String
   description     String?
@@ -4861,10 +4943,14 @@ model IntegrationInstance {
   ownerActorOid BigInt?
   ownerActor    IdentityActor? @relation("IntegrationInstanceOwnerActor", fields: [ownerActorOid], references: [oid], onDelete: SetNull)
 
+  createdByActorOid BigInt?
+  createdByActor    IdentityActor? @relation("IntegrationInstanceCreatedByActor", fields: [createdByActorOid], references: [oid], onDelete: SetNull)
+
   defaultSessionTemplate SessionTemplate? @relation("defaultSessionTemplateForIntegrationInstance")
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @default(now()) @updatedAt
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @default(now()) @updatedAt
 
   integrationInstanceProviders        IntegrationInstanceProvider[]
   integrationSetupSessions            IntegrationSetupSession[]
@@ -4884,6 +4970,8 @@ model IntegrationInstance {
   @@index([integrationOid, status])
   @@index([status, isHiddenDraft, archivedAt])
   @@index([ownerActorOid])
+  @@index([createdByActorOid])
+  @@index([purpose, status])
   @@index([projectOid])
   @@index([instanceOid])
 }
@@ -4948,6 +5036,7 @@ model IntegrationInstanceProvider {
   integrationInstanceGroupProviders   IntegrationInstanceGroupProvider[]
   integrationSetupSessionProviders    IntegrationSetupSessionProvider[]
   magicMcpServerProviders             MagicMcpServerProvider[]
+  magicMcpEndpointBackingMembers      MagicMcpEndpointBackingMember[]
   adapterIntegrationInstanceProviders AdapterIntegrationInstanceProvider[]
   callbackInstances                   CallbackInstance[]
 
@@ -5150,6 +5239,8 @@ model IntegrationInstanceGroupProvider {
   toolFilter Json?
 
   isOverrideToolFilter Boolean @default(false)
+
+  preferredNameTemplate String?
 
   tenantOid BigInt
   tenant    Tenant @relation(fields: [tenantOid], references: [oid])
@@ -9162,6 +9253,8 @@ model SessionTemplateProvider {
 
   /// [ToolFilterChain]
   toolFilter Json
+
+  preferredNameTemplate String?
 
   sessionTemplateOid BigInt
   sessionTemplate    SessionTemplate @relation(fields: [sessionTemplateOid], references: [oid])

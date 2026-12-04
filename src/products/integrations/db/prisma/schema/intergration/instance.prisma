@@ -1,3 +1,19 @@
+enum IntegrationInstancePurpose {
+  standard
+  consumer_connection
+  service_account
+  magic_mcp_backing
+  adapter_backing
+}
+
+enum IntegrationInstanceOrigin {
+  dashboard
+  api
+  portal
+  magic_mcp
+  system
+}
+
 enum IntegrationInstanceStatus {
   draft
   active
@@ -16,6 +32,11 @@ model IntegrationInstance {
 
   isMagicMcpBacking Boolean @default(false)
   isAdapterBacking  Boolean @default(false)
+
+  purpose IntegrationInstancePurpose @default(standard)
+
+  origin         IntegrationInstanceOrigin?
+  originPortalId String?
 
   name            String
   description     String?
@@ -55,10 +76,14 @@ model IntegrationInstance {
   ownerActorOid BigInt?
   ownerActor    IdentityActor? @relation("IntegrationInstanceOwnerActor", fields: [ownerActorOid], references: [oid], onDelete: SetNull)
 
+  createdByActorOid BigInt?
+  createdByActor    IdentityActor? @relation("IntegrationInstanceCreatedByActor", fields: [createdByActorOid], references: [oid], onDelete: SetNull)
+
   defaultSessionTemplate SessionTemplate? @relation("defaultSessionTemplateForIntegrationInstance")
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @default(now()) @updatedAt
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @default(now()) @updatedAt
 
   integrationInstanceProviders        IntegrationInstanceProvider[]
   integrationSetupSessions            IntegrationSetupSession[]
@@ -78,6 +103,8 @@ model IntegrationInstance {
   @@index([integrationOid, status])
   @@index([status, isHiddenDraft, archivedAt])
   @@index([ownerActorOid])
+  @@index([createdByActorOid])
+  @@index([purpose, status])
   @@index([projectOid])
   @@index([instanceOid])
 }
@@ -142,6 +169,7 @@ model IntegrationInstanceProvider {
   integrationInstanceGroupProviders   IntegrationInstanceGroupProvider[]
   integrationSetupSessionProviders    IntegrationSetupSessionProvider[]
   magicMcpServerProviders             MagicMcpServerProvider[]
+  magicMcpEndpointBackingMembers      MagicMcpEndpointBackingMember[]
   adapterIntegrationInstanceProviders AdapterIntegrationInstanceProvider[]
   callbackInstances                   CallbackInstance[]
 

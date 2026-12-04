@@ -169,6 +169,7 @@ export let ID = createIdGenerator({
 
   magicMcpServer: idType.sorted('mgsr'),
   magicMcpEndpoint: idType.sorted('mgep'),
+  magicMcpEndpointMember: idType.sorted('mgepm'),
   magicMcpEndpointSkillSelection: idType.sorted('mgsks'),
   magicMcpServerSubspaceSession: idType.sorted('mgss'),
   magicMcpSession: idType.sorted('mgsn'),
@@ -220,6 +221,9 @@ export let ID = createIdGenerator({
   consumer: idType.sorted('cng'),
   instanceConsumer: idType.sorted('cns'),
   consumerProfile: idType.sorted('cop'),
+  consumerConnection: idType.sorted('cocn'),
+  consumerConnectionAccount: idType.sorted('coca'),
+  consumerConnectionAccountSource: idType.sorted('cocas'),
   consumerInvite: idType.sorted('coi'),
   consumerSession: idType.sorted('csn'),
   consumerSurfaceAuthFactor: idType.sorted('csaf'),
@@ -298,6 +302,8 @@ export let ID = createIdGenerator({
   skillGroupItem: idType.sorted('skgi'),
   skillGroupPlugin: idType.sorted('skgp'),
   providerTemplate: idType.sorted('ptm'),
+  providerTemplateServiceAccount: idType.sorted('ptsa'),
+  providerTemplateServiceAccountGrant: idType.sorted('ptsag'),
 
   portal: idType.sorted('ptl'),
   consumerAuthClient: idType.sorted('coac'),
