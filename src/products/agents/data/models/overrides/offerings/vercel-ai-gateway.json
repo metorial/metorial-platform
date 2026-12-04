@@ -27,6 +27,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "alibaba/qwen4-35b-a3b": {
+    "decision": "defer",
+    "until": "2027-01-03",
+    "reason": "Qwen4-35B-A3B is a new Alibaba open-weight Qwen 4 checkpoint (35B MoE, 3B active, 1M context); the model index has no qwen4-35b-a3b entry (only qwen4-max), so defer until models.dev adds it.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
   "alibaba/qwen4-max": {
     "decision": "defer",
     "until": "2026-12-11",
