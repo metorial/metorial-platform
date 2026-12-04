@@ -12,7 +12,7 @@ import {
 import { Button, Flex, Text } from '@metorial/ui';
 import { SideBox } from '@metorial/ui-product';
 import { RiCodeSSlashLine, RiKey2Line } from '@remixicon/react';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useInstanceContext } from '../../../lib/dataList';
 import { AttentionCallouts } from '../common/attentionCallouts';
@@ -320,7 +320,7 @@ let RecentFailures = ({ instanceId, query }: { instanceId: string; query: Metric
   return (
     <GatewayCard
       title="Recent Failures"
-      description="Failed and rejected requests, newest first"
+      description="Failed and rejected requests"
       actions={
         <Link to={links.requestsFor({ status: [...failedStatuses] }, query)}>
           <Button as="span" size="1" variant="outline">

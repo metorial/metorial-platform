@@ -47,7 +47,7 @@ let TableCell = styled.td`
 `;
 
 let TableHeader = styled.th<{ $transparent?: boolean }>`
-  background: ${({ $transparent }) => ($transparent ? 'transparent' : theme.colors.gray100)};
+  /* background: ${({ $transparent }) => ($transparent ? 'transparent' : theme.colors.gray100)}; */
   border-bottom: 1px solid ${theme.colors.gray300};
   text-align: left;
 `;
