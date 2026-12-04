@@ -12,5 +12,12 @@
     "reason": "Search results (OrcaRouter blog, SAVRN model card, Ollama listing) show this is an abliterated/refusal-removed rebuild of Qwen3.8-27B by OrcaRouter, not the stock Alibaba model; a post-training derivative, which also explains the far-below-median price.",
     "by": "agent",
     "at": "2026-11-30"
+  },
+  "zai-org/GLM-5.2-TEE-H200": {
+    "decision": "link",
+    "model": "zhipu/glm-5.2",
+    "reason": "Chutes serves zai-org/GLM-5.2-TEE-H200 as the standard GLM-5.2 checkpoint inside a Trusted Execution Environment on H200 (NVFP4 precision). A confidential-compute/quantized serving of a model is still that model; the index has zhipu/glm-5.2 (GLM-5.2, released 2026-06-13).",
+    "by": "agent",
+    "at": "2026-12-04"
   }
 }
