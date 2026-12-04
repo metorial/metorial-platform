@@ -7,20 +7,14 @@ export let projectAuthConfigConfigurationLoader = createLoader({
   name: 'projectAuthConfigConfiguration',
   parents: [projectLoader],
   fetch: (i: { organizationId: string; projectId: string }) =>
-    withAuth(sdk =>
-      sdk.projects.configureAuthConfig.get(i.organizationId, i.projectId)
-    ),
+    withAuth(sdk => sdk.projects.configureAuthConfig.get(i.organizationId, i.projectId)),
   mutators: {
     update: (
       i: DashboardProjectsConfigureAuthConfigUpdateBody,
       { input }: { input: { organizationId: string; projectId: string } }
     ) =>
       withAuth(sdk =>
-        sdk.projects.configureAuthConfig.update(
-          input.organizationId,
-          input.projectId,
-          i
-        )
+        sdk.projects.configureAuthConfig.update(input.organizationId, input.projectId, i)
       )
   }
 });

@@ -1,6 +1,4 @@
-import type {
-  DashboardOrganizationsProjectsBrandingUpdateBody
-} from '@metorial/dashboard-sdk';
+import type { DashboardOrganizationsProjectsBrandingUpdateBody } from '@metorial/dashboard-sdk';
 import { createLoader } from '@metorial/data-hooks';
 import { withAuth } from '../../user';
 
@@ -9,10 +7,7 @@ export let projectBrandLoader = createLoader({
   fetch: async (i: { organizationId: string; projectId: string }) =>
     await withAuth(sdk => sdk.projects.branding.get(i.organizationId, i.projectId)),
   mutators: {
-    update: async (
-      i: DashboardOrganizationsProjectsBrandingUpdateBody,
-      { input }
-    ) =>
+    update: async (i: DashboardOrganizationsProjectsBrandingUpdateBody, { input }) =>
       await withAuth(sdk =>
         sdk.projects.branding.update(input.organizationId, input.projectId, {
           name: i.name,

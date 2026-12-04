@@ -7,20 +7,14 @@ export let projectRetentionLoader = createLoader({
   name: 'projectRetention',
   parents: [projectLoader],
   fetch: (i: { organizationId: string; projectId: string }) =>
-    withAuth(sdk =>
-      sdk.projects.configureRetention.get(i.organizationId, i.projectId)
-    ),
+    withAuth(sdk => sdk.projects.configureRetention.get(i.organizationId, i.projectId)),
   mutators: {
     update: (
       i: DashboardProjectsConfigureRetentionUpdateBody,
       { input }: { input: { organizationId: string; projectId: string } }
     ) =>
       withAuth(sdk =>
-        sdk.projects.configureRetention.update(
-          input.organizationId,
-          input.projectId,
-          i
-        )
+        sdk.projects.configureRetention.update(input.organizationId, input.projectId, i)
       )
   }
 });
