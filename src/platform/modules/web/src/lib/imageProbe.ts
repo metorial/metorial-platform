@@ -44,20 +44,11 @@ export let sniffImageFormat = (bytes: Uint8Array): ImageFormat | null => {
   return null;
 };
 
-export let probeImage = async (
-  url: string,
-  budget: FetchBudget
-): Promise<ImageProbeResult> => {
-  let response = await guardedFetch(url, {
-    budget,
-    accept: 'image/*,*/*;q=0.5',
-    maxBytes: MAX_IMAGE_BYTES
-  });
-
-  let format = sniffImageFormat(response.bytes);
+export let probeImageBytes = (bytes: Uint8Array): ImageProbeResult => {
+  let format = sniffImageFormat(bytes);
   if (!format) throw new ImageRejectedError('not_an_image');
 
-  if (format == 'svg' && response.bytes.length > MAX_SVG_BYTES) {
+  if (format == 'svg' && bytes.length > MAX_SVG_BYTES) {
     throw new ImageRejectedError('svg_too_large');
   }
 
@@ -65,7 +56,7 @@ export let probeImage = async (
   let height: number | null = null;
 
   try {
-    let size = imageSize(response.bytes);
+    let size = imageSize(bytes);
     width = size.width ?? null;
     height = size.height ?? null;
   } catch {
@@ -80,5 +71,18 @@ export let probeImage = async (
     throw new ImageRejectedError('invalid_dimensions');
   }
 
-  return { format, width, height, bytes: response.bytes.length };
+  return { format, width, height, bytes: bytes.length };
+};
+
+export let probeImage = async (
+  url: string,
+  budget: FetchBudget
+): Promise<ImageProbeResult> => {
+  let response = await guardedFetch(url, {
+    budget,
+    accept: 'image/*,*/*;q=0.5',
+    maxBytes: MAX_IMAGE_BYTES
+  });
+
+  return probeImageBytes(response.bytes);
 };
