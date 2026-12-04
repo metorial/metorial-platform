@@ -85,6 +85,7 @@
     "ts-proto": "^2.18.4"
   },
   "overrides": {
+    "node-liblzma": "file:./stubs/node-liblzma",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "@types/react": "19.3.0",
