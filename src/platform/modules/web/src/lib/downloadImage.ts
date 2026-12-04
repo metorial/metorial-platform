@@ -1,12 +1,7 @@
 import { createFetchBudget, guardedFetch } from './fetch';
-import { ImageRejectedError, probeImageBytes, type ImageProbeResult } from './imageProbe';
+import { probeImageBytes, sniffImageFormat, type ImageProbeResult } from './imageProbe';
 import { DISCOVERY_DEADLINE_MS, MAX_IMAGE_BYTES } from './limits';
-
-export type DownloadedWebImage = Omit<ImageProbeResult, 'bytes'> & {
-  bytes: Uint8Array;
-  contentType: string;
-  finalUrl: string;
-};
+import { normalizeStaticSvg } from './staticSvg';
 
 let contentTypes: Record<string, string> = {
   png: 'image/png',
@@ -17,8 +12,11 @@ let contentTypes: Record<string, string> = {
   svg: 'image/svg+xml'
 };
 
-let unsafeSvgPattern =
-  /<script|<foreignObject|<iframe|<embed|<object|\son[a-z]+\s*=|javascript:|<!ENTITY/i;
+export type DownloadedWebImage = Omit<ImageProbeResult, 'bytes'> & {
+  bytes: Uint8Array;
+  contentType: string;
+  finalUrl: string;
+};
 
 export let downloadWebImage = async (url: string): Promise<DownloadedWebImage> => {
   let response = await guardedFetch(url, {
@@ -27,19 +25,17 @@ export let downloadWebImage = async (url: string): Promise<DownloadedWebImage> =
     maxBytes: MAX_IMAGE_BYTES
   });
 
-  let probe = probeImageBytes(response.bytes);
-  if (
-    probe.format == 'svg' &&
-    unsafeSvgPattern.test(new TextDecoder().decode(response.bytes))
-  ) {
-    throw new ImageRejectedError('not_an_image');
-  }
+  let bytes =
+    sniffImageFormat(response.bytes) == 'svg'
+      ? normalizeStaticSvg(response.bytes)
+      : response.bytes;
+  let probe = probeImageBytes(bytes);
 
   return {
     format: probe.format,
     width: probe.width,
     height: probe.height,
-    bytes: response.bytes,
+    bytes,
     contentType: contentTypes[probe.format]!,
     finalUrl: response.finalUrl
   };

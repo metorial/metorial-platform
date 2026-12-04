@@ -38,18 +38,57 @@ describe('downloadWebImage', () => {
     expect(image.width).toBe(64);
   });
 
-  it('returns clean svg images', async () => {
+  it('preserves static SVG artwork, presentation attributes and local references', async () => {
     mocks.guardedFetch.mockResolvedValue({
       bytes: new TextEncoder().encode(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"></svg>'
+        `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">
+          <title>Logo with onboarding=enabled</title>
+          <defs>
+            <marker id="arrow" orient="auto" markerWidth="4" markerHeight="4">
+              <path d="M0 0 L4 2 L0 4 Z"/>
+            </marker>
+            <linearGradient id="gradient"><stop offset="0" stop-color="#fff"/></linearGradient>
+            <path id="mark" d="M0 0 L8 8" marker-end="url(#arrow)"/>
+          </defs>
+          <use href="&#35;mark" opacity="0.5" fill="url(#gradient)"/>
+        </svg>`
       ),
       finalUrl: 'https://lumon.com/icon.svg'
     });
 
     let image = await downloadWebImage('https://lumon.com/icon.svg');
+    let markup = new TextDecoder().decode(image.bytes);
 
-    expect(image.format).toBe('svg');
-    expect(image.contentType).toBe('image/svg+xml');
+    expect(image).toMatchObject({
+      format: 'svg',
+      contentType: 'image/svg+xml',
+      width: 32,
+      height: 32
+    });
+    expect(markup).toContain('<title>Logo with onboarding=enabled</title>');
+    expect(markup).toContain('orient="auto"');
+    expect(markup).toContain('href="#mark" opacity="0.5" fill="url(#gradient)"');
+  });
+
+  it.each([
+    ['event attributes', '<rect width="32" height="32" onclick=""/>'],
+    ['animation elements', '<animate attributeName="opacity" from="0" to="1"/>'],
+    [
+      'nonlocal references encoded as XML character references',
+      '<use href="&#47;logo.svg#mark"/>'
+    ],
+    ['nonlocal paint resources', '<path fill="url(/logo.svg#gradient)"/>'],
+    ['malformed XML', '<path>']
+  ])('rejects SVG with %s', async (_label, markup) => {
+    let url = 'https://lumon.com/icon.svg';
+    mocks.guardedFetch.mockResolvedValue({
+      bytes: new TextEncoder().encode(
+        `<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`
+      ),
+      finalUrl: url
+    });
+
+    await expect(downloadWebImage(url)).rejects.toMatchObject({ reason: 'not_an_image' });
   });
 
   it('rejects scripted svg and non-image responses', async () => {

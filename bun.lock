@@ -2361,6 +2361,7 @@
         "@metorial/settings": "workspace:*",
         "htmlparser2": "^8.0.2",
         "image-size": "^2.1.0",
+        "saxes": "^6.0.0",
         "tldts": "^7.4.19",
       },
       "devDependencies": {
