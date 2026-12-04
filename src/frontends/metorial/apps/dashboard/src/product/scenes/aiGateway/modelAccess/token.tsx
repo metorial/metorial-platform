@@ -3,9 +3,7 @@ import { DetailsSettingsLayout } from '@metorial/details-layout';
 import { Paths } from '@metorial/frontend-config';
 import { useAiGatewayModelAccessPolicy } from '@metorial/state';
 import { Button, Spacer, Text, theme } from '@metorial/ui';
-import { Box } from '@metorial/ui-product';
 import { RiArrowRightLine } from '@remixicon/react';
-import React from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { useInstanceContext } from '../../../lib/dataList';
@@ -13,7 +11,6 @@ import type { GatewayToken } from '../tokens/shared';
 import { ModelAccessDefaults } from './defaults';
 import type { ModelAccessOwner, ModelAccessPolicy } from './lib';
 import { ModelAccessRuleList } from './ruleList';
-import { ModelAccessTester } from './tester';
 
 let Inherited = styled.div`
   display: flex;
@@ -74,44 +71,30 @@ export let TokenModelAccess = ({
     >
       {renderWithLoader({ instancePolicy, tokenPolicy })(({ instancePolicy, tokenPolicy }) => (
         <>
-          <InheritedPolicy policy={instancePolicy.data} />
+          <ModelAccessDefaults
+            instanceId={instanceId}
+            owner={owner}
+            policy={tokenPolicy.data}
+            canWrite={canWrite}
+          />
 
           <Spacer size={20} />
 
-          <Box
-            title="Token Defaults"
-            description="Switch to allow listed only to give this token a short list of models or providers."
-          >
-            <ModelAccessDefaults
-              instanceId={instanceId}
-              owner={owner}
-              policy={tokenPolicy.data}
-              canWrite={canWrite}
-            />
-          </Box>
+          <ModelAccessRuleList
+            instanceId={instanceId}
+            owner={owner}
+            policy={tokenPolicy.data}
+            canWrite={canWrite}
+          />
 
-          <Spacer size={20} />
-
-          <Box
-            title="Token Rules"
-            description="Checked after the instance rules. A model must pass both to be used."
-          >
-            <ModelAccessRuleList
-              instanceId={instanceId}
-              owner={owner}
-              policy={tokenPolicy.data}
-              canWrite={canWrite}
-            />
-          </Box>
-
-          <Spacer size={20} />
+          {/* <Spacer size={20} />
 
           <Box
             title="Test Access"
             description="Check whether a model can be used with this token, and through which providers."
           >
             <ModelAccessTester instanceId={instanceId} tokenId={token.id} />
-          </Box>
+          </Box> */}
         </>
       ))}
     </DetailsSettingsLayout>
