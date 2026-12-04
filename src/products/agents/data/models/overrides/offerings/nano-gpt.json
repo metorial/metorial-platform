@@ -503,6 +503,20 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "arnict/sillying-beta": {
+    "decision": "defer",
+    "until": "2027-01-03",
+    "reason": "No 'sillying' or 'arnict' entry in the model index; web search returns only generic Arnict site pages with no info on who makes Sillying Beta. Likely a real model the catalog does not know yet.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
+  "arnict/sillying-beta:thinking": {
+    "decision": "defer",
+    "until": "2027-01-03",
+    "reason": "Thinking serving of the same unknown Sillying Beta model; index has no 'sillying' entry and the name-similarity candidates (Kimi, Qwen, Gemini) are unrelated. Defer until the catalog adds it.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
   "baidu/ernie-light-dt-1.0-intl": {
     "decision": "defer",
     "until": "2026-12-12",
