@@ -25,6 +25,7 @@ import {
 } from '@metorial-subspace/db';
 import {
   checkProviderMatch,
+  getProviderAuthConfigProfileData,
   providerDeploymentInternalService
 } from '@metorial-subspace/module-provider-internal';
 import {
@@ -383,6 +384,10 @@ class providerAuthConfigInternalServiceImpl {
       kind: 'Auth Config'
     });
 
+    let profile =
+      d.backendProviderAuthConfig.profile ??
+      (d.backend.type === 'native' ? { status: 'unsupported' as const } : undefined);
+
     return withTransaction(async db => {
       let providerAuthConfig = await db.providerAuthConfig.create({
         data: {
@@ -415,7 +420,9 @@ class providerAuthConfigInternalServiceImpl {
           ownerActorOid: d.isSystemOwned ? null : d.ownerActorOid,
           isOwnerLocked: !!d.isOwnerLocked,
           isOwnerOnlyVisible: !!d.isOwnerOnlyVisible && !!d.ownerActorOid && !d.isSystemOwned,
-          isSystemOwned: !!d.isSystemOwned
+          isSystemOwned: !!d.isSystemOwned,
+
+          ...getProviderAuthConfigProfileData(profile)
         },
         include: providerAuthConfigInclude
       });

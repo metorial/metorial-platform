@@ -47,7 +47,7 @@ export let hydrateResourceOwners = async <T>(resources: T): Promise<T> => {
       if (jsonFields.has(key)) continue;
 
       if (
-        (key === 'ownerActor' || key === 'identityActor') &&
+        (key === 'ownerActor' || key === 'identityActor' || key === 'createdByActor') &&
         child &&
         typeof child === 'object' &&
         'id' in child &&

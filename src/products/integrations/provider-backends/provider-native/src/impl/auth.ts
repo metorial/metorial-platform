@@ -11,6 +11,8 @@ import {
   type ProviderAuthConfigCreateRes,
   type ProviderAuthConfigDeleteParam,
   type ProviderAuthConfigDeleteRes,
+  type ProviderAuthConfigProfilesParam,
+  type ProviderAuthConfigProfilesRes,
   type ProviderAuthCredentialsCreateParam,
   type ProviderAuthCredentialsCreateRes,
   type ProviderAuthCredentialsDeleteParam,
@@ -89,5 +91,18 @@ export class ProviderAuth extends IProviderAuth {
     _data: GetProviderAuthConfigScopesParam
   ): Promise<GetProviderAuthConfigScopesRes> {
     return { scopes: [] };
+  }
+
+  override async getManyProviderAuthConfigProfiles(
+    data: ProviderAuthConfigProfilesParam
+  ): Promise<ProviderAuthConfigProfilesRes> {
+    return {
+      profiles: new Map(
+        data.authConfigs.map(({ authConfig }) => [
+          authConfig.id,
+          { status: 'unsupported' as const }
+        ])
+      )
+    };
   }
 }

@@ -775,6 +775,7 @@ export let ensureAdapterInstance = async (d: {
           environment: d.environment,
           integration: adapterIntegration.integration,
           isAdapterBacking: true,
+          provenance: { purpose: 'adapter_backing', origin: 'system' },
           input: {
             name: input.name?.trim() || adapterIntegration.integration.name,
             identityActorId: input.identity?.identityActorId,

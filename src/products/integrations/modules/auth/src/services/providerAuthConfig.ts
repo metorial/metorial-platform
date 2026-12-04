@@ -41,7 +41,8 @@ import {
 import {
   assertAuthMethodAllowedForTenant,
   checkProviderMatch,
-  normalizeToolFilters
+  normalizeToolFilters,
+  providerAuthConfigProfileService
 } from '@metorial-subspace/module-provider-internal';
 import { voyager, voyagerIndex, voyagerSource } from '@metorial-subspace/module-search';
 import {
@@ -781,6 +782,14 @@ class providerAuthConfigServiceImpl {
         },
         include
       });
+
+      let profile = backendRes?.backendProviderAuthConfig.profile;
+      if (profile) {
+        config = {
+          ...config,
+          ...(await providerAuthConfigProfileService.applyProfile({ authConfig: config, profile }))
+        };
+      }
 
       let authImport: ProviderAuthImport | undefined;
 

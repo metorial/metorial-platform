@@ -14,6 +14,8 @@ import {
   getId,
   type Integration,
   type IntegrationInstance,
+  type IntegrationInstanceOrigin,
+  type IntegrationInstancePurpose,
   type IntegrationSetupSession,
   type IntegrationSetupSessionStatus,
   type ProviderSetupSession,
@@ -47,12 +49,14 @@ import {
   type RedactableOwnedResource,
   redactClientSecretsForCaller,
   resolveOwnerActorOid,
+  findOwnerActorOid,
   toProviderEventBase,
   resolveMetorialFacing
 } from '@metorial-subspace/module-tenant';
 import { addMinutes } from 'date-fns';
 import { normalizeIntegrationProviderToolFilter } from '../lib/versions';
 import { integrationProviderVersionInclude } from '../lib/integrationIncludes';
+import { getIntegrationInstanceOriginForActor } from '../lib/instancePurpose';
 import { getIntegrationToolFilterCapabilities } from './integration';
 import {
   integrationInstanceInclude,
@@ -181,6 +185,12 @@ export type CreateIntegrationSetupSessionParams = {
   };
   internal?: {
     skipConfirmation?: boolean;
+  };
+  provenance?: {
+    purpose?: IntegrationInstancePurpose;
+    origin?: IntegrationInstanceOrigin;
+    originPortalId?: string | null;
+    createdByActorId?: string | null;
   };
 };
 
@@ -412,13 +422,15 @@ class integrationSetupSessionServiceImpl {
   async createIntegrationSetupSession(d: MetorialFacing<CreateIntegrationSetupSessionParams>) {
     let { instance, organizationActor, ...rest } = d;
     let scope = await resolveMetorialFacing(d);
+    let ownershipAccessor = await getOwnershipAccessor({
+      tenant: scope.tenant,
+      organizationActor
+    });
 
     if (d.integrationInstance) {
-      await assertCanUseOwnedResource(
-        await getOwnershipAccessor({ tenant: scope.tenant, organizationActor }),
-        d.integrationInstance,
-        { resource: 'integration instance' }
-      );
+      await assertCanUseOwnedResource(ownershipAccessor, d.integrationInstance, {
+        resource: 'integration instance'
+      });
     }
 
     let eventBase = toProviderEventBase(d);
@@ -427,7 +439,12 @@ class integrationSetupSessionServiceImpl {
     let setupSession = await this.createIntegrationSetupSessionInternal({
       ...rest,
       tenant: scope.tenant,
-      environment: scope.environment
+      environment: scope.environment,
+      provenance: {
+        origin: getIntegrationInstanceOriginForActor(organizationActor),
+        createdByActorId: ownershipAccessor.ownActorIds[0] ?? null,
+        ...d.provenance
+      }
     });
 
     await Fabric.fire('provider.integration_setup_session.created:after', {
@@ -508,6 +525,12 @@ class integrationSetupSessionServiceImpl {
       );
     }
 
+    let createdByActorOid = await findOwnerActorOid({
+      tenant: d.tenant,
+      environment: d.environment,
+      ownerActorId: d.provenance?.createdByActorId
+    });
+
     let integrationInstance =
       d.integrationInstance ??
       (await integrationInstanceService.createIntegrationInstanceInternal({
@@ -515,6 +538,12 @@ class integrationSetupSessionServiceImpl {
         environment: d.environment,
         integration,
         isHiddenDraft: true,
+        provenance: {
+          purpose: d.provenance?.purpose,
+          origin: d.provenance?.origin,
+          originPortalId: d.provenance?.originPortalId,
+          createdByActorOid
+        },
         input: {
           name: d.input.name,
           description: d.input.description,

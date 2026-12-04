@@ -3,6 +3,7 @@ import { Presenter } from '@metorial/presenter';
 import { presentOwnerActor, presentResourceSource, resourceAccessSchema } from '../../_shared';
 import { providerAuthConfigType } from '../../../types';
 import { toolFilterPresenter } from '../../_shared/toolFilter';
+import { presentProviderAuthConfigProfile, providerAuthConfigProfileSchema } from './authConfigProfile';
 import { v1ProviderAuthCredentialsPresenter } from './authCredentials';
 import { v1ProviderAuthMethodPresenter } from './authMethod';
 import { v1ProviderDeploymentPreviewPresenter } from '../config/deploymentPreview';
@@ -25,6 +26,8 @@ export let v1ProviderAuthConfigPresenter = Presenter.create(providerAuthConfigTy
     description: authConfig.description,
     metadata: authConfig.metadata,
     tool_filter: toolFilterPresenter(authConfig.toolFilter),
+
+    profile: presentProviderAuthConfigProfile(authConfig),
 
     deployment: authConfig.deployment
       ? await v1ProviderDeploymentPreviewPresenter
@@ -128,6 +131,7 @@ export let v1ProviderAuthConfigPresenter = Presenter.create(providerAuthConfigTy
         })
       ),
       tool_filter: toolFilterPresenter.schema,
+      profile: providerAuthConfigProfileSchema,
       deployment: v.nullable(v1ProviderDeploymentPreviewPresenter.schema),
       credentials: v.nullable(v1ProviderAuthCredentialsPresenter.schema),
       auth_method: v1ProviderAuthMethodPresenter.schema,

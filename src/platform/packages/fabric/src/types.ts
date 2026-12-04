@@ -1727,6 +1727,7 @@ export interface FabricEvents {
   'provider.auth_config.updated:after': ProviderEventBase & { authConfig: AuditSubspaceProviderAuthConfig; previousAuthConfig: AuditSubspaceProviderAuthConfig };
   'provider.auth_config.deleted:before': ProviderEventBase;
   'provider.auth_config.deleted:after': ProviderEventBase & { authConfig: AuditSubspaceProviderAuthConfig };
+  'provider.auth_config.profile_updated:after': { authConfigId: string; integrationInstanceProviderIds: string[]; previousProfileUid: string | null; profileUid: string | null };
 
   'provider.auth_credentials.created:before': ProviderEventBase;
   'provider.auth_credentials.created:after': ProviderEventBase & { authCredentials: AuditSubspaceProviderAuthCredentials };

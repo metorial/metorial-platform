@@ -58,6 +58,7 @@ import {
   lockIntegrationInstanceOwner,
   setIntegrationInstanceOwnerOnlyVisibility
 } from '../lib/ownerLock';
+import { backingInstancesWhere } from '../lib/instancePurpose';
 import { notifyIntegrationTransaction } from '../listeners';
 import {
   enqueueIntegrationInstanceProviderSet,
@@ -286,8 +287,7 @@ class integrationInstanceProviderServiceImpl {
               environmentOid: d.environment.oid,
               integrationInstance: {
                 isHiddenDraft: false,
-                isMagicMcpBacking: d.includeMagicMcpBackings ? undefined : false,
-                isAdapterBacking: d.includeAdapterBackings ? undefined : false
+                ...backingInstancesWhere(d)
               },
 
               ...normalizeStatusForList(d).hasParent,

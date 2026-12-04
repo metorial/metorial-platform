@@ -1,6 +1,11 @@
 import { v } from '@lowerdeck/validation';
 import { Presenter } from '@metorial/presenter';
-import { presentOwnerActor, presentResourceSource, resourceAccessSchema } from '../../_shared';
+import {
+  ownerActorSchema,
+  presentOwnerActor,
+  presentResourceSource,
+  resourceAccessSchema
+} from '../../_shared';
 import { integrationInstanceType } from '../../../types';
 import {
   dashboardIntegrationInstanceProviderPresenter,
@@ -16,6 +21,9 @@ export let v1IntegrationInstancePresenter = Presenter.create(integrationInstance
     description: integrationInstance.description,
     metadata: integrationInstance.metadata,
     integration_id: integrationInstance.integration.id,
+    purpose: integrationInstance.purpose,
+    origin: integrationInstance.origin,
+    created_by: presentOwnerActor(integrationInstance.createdByActor),
     identity_actor_id: integrationInstance.identityActor?.id ?? null,
     identity_id: integrationInstance.identity?.id ?? null,
     access: {
@@ -45,7 +53,8 @@ export let v1IntegrationInstancePresenter = Presenter.create(integrationInstance
     ),
     created_at: integrationInstance.createdAt,
     updated_at: integrationInstance.updatedAt,
-    archived_at: integrationInstance.archivedAt
+    archived_at: integrationInstance.archivedAt,
+    last_used_at: integrationInstance.lastUsedAt
   }))
   .schema(
     v.object({
@@ -75,6 +84,29 @@ export let v1IntegrationInstancePresenter = Presenter.create(integrationInstance
       integration_id: v.string({
         description: 'Integration this instance belongs to.',
         examples: ['int_2bCdEfGhJkLmNpQr']
+      }),
+      purpose: v.enumOf(
+        [
+          'standard',
+          'consumer_connection',
+          'service_account',
+          'magic_mcp_backing',
+          'adapter_backing'
+        ],
+        {
+          description:
+            'What the instance is used for. `standard` for instances you create. `consumer_connection` for a portal user’s own connection. `service_account` for a shared account that portal users connect through. `magic_mcp_backing` and `adapter_backing` for hidden instances behind a magic MCP server or an adapter.'
+        }
+      ),
+      origin: v.nullable(
+        v.enumOf(['dashboard', 'api', 'portal', 'magic_mcp', 'system'], {
+          description:
+            'Where the instance was created. `null` for instances created before this was recorded.'
+        })
+      ),
+      created_by: v.nullable(ownerActorSchema, {
+        description:
+          'Who set up the instance. `null` when it was created with an API key or by the system.'
       }),
       identity_actor_id: v.nullable(
         v.string({
@@ -112,6 +144,12 @@ export let v1IntegrationInstancePresenter = Presenter.create(integrationInstance
       archived_at: v.nullable(
         v.date({
           description: 'When this was archived. `null` while active.'
+        })
+      ),
+      last_used_at: v.nullable(
+        v.date({
+          description:
+            'When a session last sent a message through the instance, accurate to about 10 minutes. `null` if it has not been used.'
         })
       )
     })

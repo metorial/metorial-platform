@@ -5,6 +5,7 @@ import { deleteQueues } from './queues/delete';
 import { lifecycleFederationQueues, lifecycleSubspaceQueues } from './queues/lifecycle';
 import { env } from './env';
 import {
+  providerAuthConfigProfileBackfill,
   reconcileManagedCredentialProviderBackfill,
   reconcileQueues
 } from './queues/reconcile';
@@ -15,7 +16,7 @@ export * from './queues/reconcile';
 let authBackfillWatchdog = createBackfillWatchdog({
   name: 'sub/auth/backfill/watchdog',
   redisUrl: env.service.REDIS_URL,
-  backfills: [reconcileManagedCredentialProviderBackfill]
+  backfills: [reconcileManagedCredentialProviderBackfill, providerAuthConfigProfileBackfill]
 });
 
 export let authSubspaceQueueProcessor = combineQueueProcessors([

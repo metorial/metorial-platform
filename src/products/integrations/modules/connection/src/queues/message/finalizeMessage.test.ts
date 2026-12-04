@@ -36,6 +36,9 @@ vi.mock('@metorial-subspace/db', () => ({
 }));
 vi.mock('@metorial/fabric', () => ({ Fabric: { fire: mocks.fabricFire } }));
 vi.mock('../../env', () => ({ env: { service: { REDIS_URL: 'redis://localhost:6379' } } }));
+vi.mock('../../shared/integrationInstanceUsage', () => ({
+  touchIntegrationInstanceLastUsed: vi.fn(async () => {})
+}));
 
 import './finalizeMessage';
 

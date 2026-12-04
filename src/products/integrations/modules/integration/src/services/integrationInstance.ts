@@ -10,6 +10,7 @@ import {
   type IdentityActor,
   type Integration,
   type IntegrationInstance,
+  type IntegrationInstancePurpose,
   type IntegrationInstanceStatus,
   type Prisma,
   type Solution,
@@ -71,6 +72,13 @@ import {
   integrationProviderVersionInclude,
   integrationProviderVersionPresentableInclude
 } from '../lib/integrationIncludes';
+import {
+  backingInstancesWhere,
+  getIntegrationInstanceOriginForActor,
+  type IntegrationInstanceProvenance,
+  isAdapterBackingInstance,
+  isMagicMcpBackingInstance
+} from '../lib/instancePurpose';
 import { notifyIntegrationTransaction } from '../listeners';
 import {
   integrationInstanceArchivedQueue,
@@ -138,6 +146,7 @@ export let integrationInstanceInclude = {
     include: { instanceConsumer: { select: { consumer: { select: { id: true } } } } }
   },
   ownerActor: ownerActorSelect,
+  createdByActor: ownerActorSelect,
   identity: true,
   defaultSessionTemplate: true,
   magicMcpServerBackings: {
@@ -273,6 +282,7 @@ export type CreateIntegrationInstanceParams = {
   isHiddenDraft?: boolean;
   isAdapterBacking?: boolean;
   isSystemOwned?: boolean;
+  provenance?: IntegrationInstanceProvenance;
   input: {
     name: string;
     description?: string;
@@ -289,6 +299,7 @@ export type CreateIntegrationInstanceParams = {
 export type UpsertMagicMcpIntegrationInstanceParams = {
   integration: Integration;
   integrationInstance?: IntegrationInstance | null;
+  createdByActorOid?: bigint | null;
   input: {
     name: string;
     description?: string | null;
@@ -356,6 +367,25 @@ export type ArchiveIntegrationInstanceParams = {
 };
 
 class integrationInstanceServiceImpl {
+  private async resolveCreatePurpose(d: {
+    isAdapterBacking?: boolean;
+    provenance?: IntegrationInstanceProvenance;
+    input: { owner?: ResourceOwner };
+  }): Promise<IntegrationInstancePurpose> {
+    if (d.provenance?.purpose) return d.provenance.purpose;
+    if (d.isAdapterBacking) return 'adapter_backing';
+
+    let ownerActorOid = d.input.owner?.ownerActorOid;
+    if (!ownerActorOid) return 'standard';
+
+    let ownerActor = await db.identityActor.findUnique({
+      where: { oid: ownerActorOid },
+      select: { type: true }
+    });
+
+    return ownerActor?.type === 'consumer' ? 'consumer_connection' : 'standard';
+  }
+
   private integrationInstanceCreateData(d: {
     tenant: Tenant;
     solution: Solution;
@@ -363,8 +393,8 @@ class integrationInstanceServiceImpl {
     integration: Integration;
     id: ReturnType<typeof getId>;
     input: IntegrationInstanceWriteInput;
-    isMagicMcpBacking?: boolean;
-    isAdapterBacking?: boolean;
+    purpose: IntegrationInstancePurpose;
+    provenance?: IntegrationInstanceProvenance;
     isHiddenDraft?: boolean;
     isSystemOwned?: boolean;
   }) {
@@ -372,8 +402,12 @@ class integrationInstanceServiceImpl {
       ...d.id,
       status: 'draft' as const,
       isHiddenDraft: d.isHiddenDraft ?? false,
-      isMagicMcpBacking: !!d.isMagicMcpBacking,
-      isAdapterBacking: !!d.isAdapterBacking,
+      purpose: d.purpose,
+      isMagicMcpBacking: d.purpose === 'magic_mcp_backing',
+      isAdapterBacking: d.purpose === 'adapter_backing',
+      origin: d.provenance?.origin ?? null,
+      originPortalId: d.provenance?.originPortalId ?? null,
+      createdByActorOid: d.provenance?.createdByActorOid ?? null,
       name: d.input.name.trim(),
       description: d.input.description?.trim() || null,
       metadata: d.input.metadata,
@@ -404,6 +438,7 @@ class integrationInstanceServiceImpl {
           : ('active' as const)
         : undefined,
       isMagicMcpBacking: d.isMagicMcpBacking,
+      purpose: d.isMagicMcpBacking ? ('magic_mcp_backing' as const) : undefined,
       name: d.input.name.trim(),
       description: d.input.description?.trim() || null,
       metadata: d.input.metadata,
@@ -647,9 +682,11 @@ class integrationInstanceServiceImpl {
               tenantOid: d.tenant.oid,
               solution,
               environmentOid: d.environment.oid,
-              isMagicMcpBacking:
-                d.includeMagicMcpBackings || integrations?.oids.length ? undefined : false,
-              isAdapterBacking: d.includeAdapterBackings ? undefined : false,
+              ...backingInstancesWhere({
+                includeMagicMcpBackings:
+                  d.includeMagicMcpBackings || !!integrations?.oids.length,
+                includeAdapterBackings: d.includeAdapterBackings
+              }),
               isHiddenDraft: false,
               ...(d.includeSystemOwned ? {} : { isSystemOwned: false }),
 
@@ -800,14 +837,21 @@ class integrationInstanceServiceImpl {
     let eventBase = toProviderEventBase(d);
     await Fabric.fire('provider.integration_instance.created:before', eventBase);
 
+    let ownershipAccessor = await getOwnershipAccessor({
+      tenant: scope.tenant,
+      organizationActor
+    });
+
     let integrationInstance = await this.createIntegrationInstanceInternal({
       ...rest,
       tenant: scope.tenant,
       environment: scope.environment,
-      ownershipAccessor: await getOwnershipAccessor({
-        tenant: scope.tenant,
-        organizationActor
-      })
+      ownershipAccessor,
+      provenance: {
+        origin: getIntegrationInstanceOriginForActor(organizationActor),
+        createdByActorOid: ownershipAccessor.ownActorOids[0] ?? null,
+        ...d.provenance
+      }
     });
 
     await Fabric.fire('provider.integration_instance.created:after', {
@@ -832,6 +876,7 @@ class integrationInstanceServiceImpl {
       kind: 'Connection'
     });
     let input = consumerOwnedName ? { ...d.input, name: consumerOwnedName } : d.input;
+    let purpose = await this.resolveCreatePurpose(d);
 
     return await withTransaction(async db => {
       let { automaticInputs: automaticProviders, createdConfigOids } =
@@ -851,8 +896,13 @@ class integrationInstanceServiceImpl {
           integration: d.integration,
           id: newId,
           input,
+          purpose,
+          provenance: {
+            ...d.provenance,
+            origin:
+              d.provenance?.origin ?? (purpose === 'consumer_connection' ? 'portal' : null)
+          },
           isHiddenDraft: d.isHiddenDraft,
-          isAdapterBacking: d.isAdapterBacking,
           isSystemOwned: d.isSystemOwned
         }),
         include: integrationInstanceInclude
@@ -932,7 +982,8 @@ class integrationInstanceServiceImpl {
               integration: d.integration,
               id: newId,
               input: d.input,
-              isMagicMcpBacking: true
+              purpose: 'magic_mcp_backing',
+              provenance: { origin: 'magic_mcp', createdByActorOid: d.createdByActorOid }
             }),
             include: magicMcpBackingIntegrationInstanceInclude
           });
@@ -1315,7 +1366,7 @@ class integrationInstanceServiceImpl {
 
     checkTenant(d, d.integrationInstance);
     checkDeletedEdit(d.integrationInstance, 'archive');
-    if (d.integrationInstance.isMagicMcpBacking && !d._canModifyMagicMcpBacking) {
+    if (isMagicMcpBackingInstance(d.integrationInstance) && !d._canModifyMagicMcpBacking) {
       throw new ServiceError(
         badRequestError({
           message: 'Magic MCP backed integration instances cannot be deleted directly.',
@@ -1323,7 +1374,7 @@ class integrationInstanceServiceImpl {
         })
       );
     }
-    if (d.integrationInstance.isAdapterBacking && !d._canModifyAdapterBacking) {
+    if (isAdapterBackingInstance(d.integrationInstance) && !d._canModifyAdapterBacking) {
       throw new ServiceError(
         badRequestError({
           message: 'Adapter backed integration instances cannot be deleted directly.',

@@ -1,4 +1,5 @@
 import { withTransaction } from '@metorial-subspace/db';
+import { touchIntegrationInstanceLastUsed } from './integrationInstanceUsage';
 
 type MessageActivityTarget = {
   sessionOid: bigint;
@@ -17,8 +18,8 @@ export let recordMessageActivity = async (
     source: string;
   },
   d: { response: { client: number; provider: number } }
-) =>
-  withTransaction(async db => {
+) => {
+  let countCreation = await withTransaction(async db => {
     let claimed = message.activityCountedAt
       ? { count: 0 }
       : await db.sessionMessage.updateMany({
@@ -63,3 +64,14 @@ export let recordMessageActivity = async (
 
     return countCreation;
   });
+
+  if (countCreation && message.sessionProviderOid) {
+    await touchIntegrationInstanceLastUsed({
+      sessionProviderOid: message.sessionProviderOid
+    }).catch(error =>
+      console.error('Failed to update integration instance lastUsedAt', error)
+    );
+  }
+
+  return countCreation;
+};

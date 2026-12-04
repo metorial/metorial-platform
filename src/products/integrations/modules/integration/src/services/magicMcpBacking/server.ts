@@ -303,6 +303,7 @@ class magicMcpServerBackingServiceImpl {
               environment: d.environment,
               integration,
               integrationInstance: existing?.integrationInstance,
+              createdByActorOid: explicitOwner?.ownerActorOid,
               input: {
                 name: d.input.name?.trim() || d.input.id,
                 description: d.input.description,

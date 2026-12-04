@@ -113,7 +113,8 @@ class providerOAuthSetupInternalServiceImpl {
                 backendProviderAuthConfig: {
                   slateAuthConfig: record.slateAuthConfig ?? undefined,
                   shuttleAuthConfig: record.shuttleAuthConfig ?? undefined,
-                  expiresAt: null
+                  expiresAt: null,
+                  profile: record.profile
                 }
               });
 

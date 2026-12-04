@@ -4,6 +4,10 @@ import type { Prisma as SubspacePrisma } from '@metorial-subspace/db';
 import type { integrationInstanceProviderPresentableInclude } from '@metorial-subspace/module-integration';
 import { integrationInstanceProviderType } from '../../../types';
 import { toolFilterPresenter } from '../../_shared/toolFilter';
+import {
+  presentProviderAuthConfigProfile,
+  providerAuthConfigProfileSchema
+} from '../auth/authConfigProfile';
 import { v1ProviderAuthConfigPreviewPresenter } from '../auth/authConfigPreview';
 import { v1ProviderConfigPreviewPresenter } from '../config/configPreview';
 import { v1ProviderPreview } from '../provider';
@@ -88,6 +92,7 @@ export let v1IntegrationInstanceProviderPresenter = Presenter.create(
             )
             .run()
         : null,
+      profile: version.authConfig ? presentProviderAuthConfigProfile(version.authConfig) : null,
       callback_instance_id: integrationInstanceProvider.callbackInstances.at(0)?.id ?? null,
       created_at: integrationInstanceProvider.createdAt,
       updated_at: integrationInstanceProvider.updatedAt,
@@ -135,6 +140,10 @@ export let v1IntegrationInstanceProviderPresenter = Presenter.create(
       integration_provider: v1IntegrationProviderSnapshot.schema,
       config: v.nullable(v1ProviderConfigPreviewPresenter.schema),
       auth_config: v.nullable(v1ProviderAuthConfigPreviewPresenter.schema),
+      profile: v.nullable(providerAuthConfigProfileSchema, {
+        description:
+          'External account the current auth config belongs to. `null` when the entry has no auth config.'
+      }),
       callback_instance_id: v.nullable(
         v.string({
           name: 'callback_instance_id',

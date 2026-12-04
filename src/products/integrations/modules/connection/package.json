@@ -23,6 +23,7 @@
     "@lowerdeck/id": "workspace:2.0.0",
     "@lowerdeck/lock": "workspace:2.0.0",
     "@lowerdeck/once": "workspace:2.0.0",
+    "@lowerdeck/redis": "workspace:2.0.0",
     "@lowerdeck/queue": "workspace:2.0.0",
     "@lowerdeck/sentry": "workspace:2.0.0",
     "@lowerdeck/serialize": "workspace:2.0.0",

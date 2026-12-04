@@ -9,6 +9,7 @@ import {
   enqueueSyncIntegrationInstanceSessionTemplates
 } from '@metorial-subspace/module-session/src/queues/lifecycle/linkedSessionTemplate';
 import { env } from '../../env';
+import { isMagicMcpBackingInstance } from '../../lib/instancePurpose';
 import { syncMagicMcpServerProviderRows } from '../../lib/magicMcpBacking/serverProviderSync';
 import { indexIntegrationInstanceQueue } from '../search/integrationInstance';
 import { enqueueIntegrationInstanceProvidersSet } from './integrationInstanceProvider';
@@ -205,7 +206,7 @@ export let integrationInstanceCreatedQueueProcessor = integrationInstanceCreated
       return;
     }
 
-    if (integrationInstance.isMagicMcpBacking) {
+    if (isMagicMcpBackingInstance(integrationInstance)) {
       await indexIntegrationInstanceQueue.add({
         integrationInstanceId: data.integrationInstanceId
       });
@@ -243,8 +244,8 @@ export let integrationInstanceUpdatedQueueProcessor = integrationInstanceUpdated
     let integrationInstance = await db.integrationInstance.findUnique({
       where: { id: data.integrationInstanceId }
     });
-    if (!integrationInstance || integrationInstance.isMagicMcpBacking) {
-      if (integrationInstance?.isMagicMcpBacking) {
+    if (!integrationInstance || isMagicMcpBackingInstance(integrationInstance)) {
+      if (integrationInstance) {
         await indexIntegrationInstanceQueue.add({
           integrationInstanceId: data.integrationInstanceId
         });

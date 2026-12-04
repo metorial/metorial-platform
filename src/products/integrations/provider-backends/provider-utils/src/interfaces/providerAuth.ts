@@ -71,6 +71,37 @@ export abstract class IProviderAuth extends IProviderFunctionality {
   ): Promise<ProviderAuthCredentialsScopesRes> {
     return { scopes: new Map() };
   }
+
+  async getManyProviderAuthConfigProfiles(
+    data: ProviderAuthConfigProfilesParam
+  ): Promise<ProviderAuthConfigProfilesRes> {
+    return { profiles: new Map() };
+  }
+}
+
+export type ProviderAuthProfileStatus = 'pending' | 'resolved' | 'unsupported' | 'failed';
+
+export type ProviderAuthProfileSource = 'slates' | 'userinfo' | 'id_token' | 'access_token';
+
+export interface ProviderAuthProfile {
+  status: ProviderAuthProfileStatus;
+  source?: ProviderAuthProfileSource;
+  uid?: string;
+  email?: string;
+  name?: string;
+  imageUrl?: string;
+}
+
+export interface ProviderAuthConfigProfilesParam {
+  tenant: Tenant;
+  authConfigs: {
+    authConfig: ProviderAuthConfig;
+    authConfigVersion: ProviderAuthConfigVersion;
+  }[];
+}
+
+export interface ProviderAuthConfigProfilesRes {
+  profiles: Map<string, ProviderAuthProfile>;
 }
 
 export interface ProviderAuthCredentialsScopesParam {
@@ -146,6 +177,7 @@ export interface ProviderAuthConfigCreateRes {
   slateAuthConfig?: SlateAuthConfig;
   shuttleAuthConfig?: ShuttleAuthConfig;
   expiresAt: Date | null;
+  profile?: ProviderAuthProfile;
 }
 
 export interface ProviderAuthConfigVersionCreatedParam {
@@ -207,6 +239,8 @@ export interface ProviderOAuthSetupRetrieveRes {
   } | null;
 
   adminInstructions?: string | null;
+
+  profile?: ProviderAuthProfile;
 }
 
 export interface GetDecryptedAuthConfigParam {
