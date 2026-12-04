@@ -142,6 +142,13 @@ class serverAuthConfigServiceImpl {
     return serverAuthConfig;
   }
 
+  async getManyServerAuthConfigsGlobal(d: { serverAuthConfigIds: string[] }) {
+    return await db.serverAuthConfig.findMany({
+      where: { id: { in: d.serverAuthConfigIds } },
+      include
+    });
+  }
+
   async deleteServerAuthConfig(d: {
     tenant: Tenant;
     serverAuthConfig: {

@@ -71,6 +71,21 @@ export let serverAuthConfigController = app.controller({
       return Paginator.presentLight(list, serverAuthConfigPresenter);
     }),
 
+  getMany: app
+    .handler()
+    .input(
+      v.object({
+        serverAuthConfigIds: v.array(v.string(), { modifiers: [v.maxLength(500)] })
+      })
+    )
+    .do(async ctx => {
+      let serverAuthConfigs = await serverAuthConfigService.getManyServerAuthConfigsGlobal({
+        serverAuthConfigIds: ctx.input.serverAuthConfigIds
+      });
+
+      return { items: serverAuthConfigs.map(serverAuthConfigPresenter) };
+    }),
+
   create: tenantApp
     .handler()
     .input(
