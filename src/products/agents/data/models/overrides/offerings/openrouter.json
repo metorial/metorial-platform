@@ -41,6 +41,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "anthropic/claude-mythos-5.2": {
+    "decision": "link",
+    "model": "anthropic/claude-fable-5.2",
+    "reason": "OpenRouter listing and Anthropic's announcement page state Claude Mythos 5.2 is the same model as Claude Fable 5.2 (a verified-program serving of it). Index entry anthropic/claude-fable-5.2 matches release date 2026-11-09, 1M context, and $8 input price. No mythos-5.2 entry exists in the index.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
   "baai/bge-large-en-v1.5": {
     "decision": "link",
     "model": "baai/bge-large-en-v1.5",
