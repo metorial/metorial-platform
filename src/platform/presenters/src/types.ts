@@ -245,6 +245,11 @@ import type {
   AiGatewayVirtualModelTemplate,
   AiGatewayVirtualModelVersion
 } from '@metorial/module-ai-gateway';
+import type {
+  TelemetryExportDestination,
+  TelemetryExportEvent,
+  TelemetryExportSource
+} from '@metorial/module-telemetry-export';
 import type { DetectionCatalog } from '@metorial/model-catalog/detection';
 import type { AuditLog } from '@metorial/module-audit-log';
 import {
@@ -4291,3 +4296,26 @@ export let skillSecurityReviewRevisionType = PresentableType.create<{
   review: RawSecurityReview;
   revision: RawSecurityReviewRevision;
 }>()('skill.security_review.revision');
+
+export let telemetryExportDestinationType = PresentableType.create<{
+  destination: TelemetryExportDestination;
+  organization: Organization;
+}>()('organization.telemetry_export.destination');
+
+export let telemetryExportDestinationTestType = PresentableType.create<{
+  destination: Pick<TelemetryExportDestination, 'id'>;
+  result: {
+    success: boolean;
+    error?: { code: string; message: string; httpStatusCode: number | null } | null;
+  };
+}>()('organization.telemetry_export.destination_test');
+
+export let telemetryExportSourceType = PresentableType.create<{
+  source: TelemetryExportSource;
+  organization: Organization;
+}>()('organization.telemetry_export.source');
+
+export let telemetryExportEventType = PresentableType.create<{
+  event: TelemetryExportEvent;
+  destination: Pick<TelemetryExportDestination, 'id'>;
+}>()('organization.telemetry_export.event');

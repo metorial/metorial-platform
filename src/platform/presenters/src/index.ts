@@ -383,6 +383,12 @@ import {
   v1AiGatewayVirtualModelVersionPresenter
 } from './implementation/aiGateway';
 import {
+  v1TelemetryExportDestinationPresenter,
+  v1TelemetryExportDestinationTestPresenter,
+  v1TelemetryExportEventPresenter,
+  v1TelemetryExportSourcePresenter
+} from './implementation/telemetryExport';
+import {
   aiGatewayConfigType,
   aiGatewayInferenceLogType,
   aiGatewayLabType,
@@ -712,6 +718,10 @@ import {
   instanceUsageSummaryType,
   instanceUsageTimelineType,
   userType,
+  telemetryExportDestinationTestType,
+  telemetryExportDestinationType,
+  telemetryExportEventType,
+  telemetryExportSourceType,
   webhookEventType
 } from './types';
 
@@ -2602,4 +2612,30 @@ export let aiGatewayInferenceLogPresenter = declarePresenter(aiGatewayInferenceL
 export let aiGatewayUsageTimelinePresenter = declarePresenter(aiGatewayUsageTimelineType, {
   mt_2025_01_01_dashboard: v1AiGatewayUsageTimelinePresenter,
   mt_2026_01_01_magnetar: v1AiGatewayUsageTimelinePresenter
+});
+
+export let telemetryExportDestinationPresenter = declarePresenter(
+  telemetryExportDestinationType,
+  {
+    mt_2025_01_01_dashboard: v1TelemetryExportDestinationPresenter,
+    mt_2026_01_01_magnetar: v1TelemetryExportDestinationPresenter
+  }
+);
+
+export let telemetryExportDestinationTestPresenter = declarePresenter(
+  telemetryExportDestinationTestType,
+  {
+    mt_2025_01_01_dashboard: v1TelemetryExportDestinationTestPresenter,
+    mt_2026_01_01_magnetar: v1TelemetryExportDestinationTestPresenter
+  }
+);
+
+export let telemetryExportSourcePresenter = declarePresenter(telemetryExportSourceType, {
+  mt_2025_01_01_dashboard: v1TelemetryExportSourcePresenter,
+  mt_2026_01_01_magnetar: v1TelemetryExportSourcePresenter
+});
+
+export let telemetryExportEventPresenter = declarePresenter(telemetryExportEventType, {
+  mt_2025_01_01_dashboard: v1TelemetryExportEventPresenter,
+  mt_2026_01_01_magnetar: v1TelemetryExportEventPresenter
 });

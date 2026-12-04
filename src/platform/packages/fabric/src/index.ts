@@ -84,6 +84,8 @@ export type {
   AuditSubspaceSessionTemplate,
   AuditSubspaceSessionTemplateProvider,
   AuditSubspaceWebhookRegistration,
+  AuditTelemetryExportDestination,
+  AuditTelemetryExportSource,
   FabricBillingAccount,
   FabricBillingPlan,
   FabricEvents,

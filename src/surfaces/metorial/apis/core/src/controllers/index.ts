@@ -247,7 +247,9 @@ import {
   projectManagementController,
   sandboxManagementController,
   serviceAccountManagementController,
-  teamManagementController
+  teamManagementController,
+  telemetryExportDestinationController,
+  telemetryExportSourceController
 } from './management';
 import { testHelperConsumerOAuthController } from './test-helpers';
 
@@ -582,6 +584,8 @@ export let magnetarController = Controller.create<any>(
     eventDeliveryManagementController,
     eventDeliveryAttemptManagementController,
     auditLogManagementController,
+    telemetryExportDestinationController,
+    telemetryExportSourceController,
 
     integrationInternetGatewayController,
     integrationEnclaveController,
@@ -772,6 +776,8 @@ export let dashboardController = Controller.create<any>(
     auditLogManagementController,
     auditLogStreamManagementController,
     auditLogStreamEventManagementController,
+    telemetryExportDestinationController,
+    telemetryExportSourceController,
     eventDestinationManagementController,
     eventManagementController,
     eventDeliveryManagementController,

@@ -1,8 +1,9 @@
 import { badRequestError, notFoundError, ServiceError } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { v } from '@lowerdeck/validation';
-import { db } from '@metorial/db';
+import { db, type Organization } from '@metorial/db';
 import { auditLogStreamService } from '@metorial/module-audit-log-stream';
+import { assertUsesLegacyAuditLogStreams } from '@metorial/module-telemetry-export';
 import { auditLogStreamPresenter } from '@metorial/presenters';
 import { Controller } from '@metorial/rest';
 import { checkAccess } from '../../../middleware/checkAccess';
@@ -38,6 +39,11 @@ export let auditLogStreamManagementGroup = organizationGroup.use(async ctx => {
 
   return { auditLogStream };
 });
+
+let legacyAuditLogStreamsOnly = async (ctx: { organization: Organization }) => {
+  assertUsesLegacyAuditLogStreams(ctx.organization);
+  return {};
+};
 
 export let auditLogStreamManagementController = Controller.create(
   {
@@ -95,6 +101,7 @@ export let auditLogStreamManagementController = Controller.create(
       })
       .use(checkAccess({ possibleScopes: ['organization.audit_log_stream:write'] }))
       .use(hasFlags(['paid-audit-log-streams']))
+      .use(legacyAuditLogStreamsOnly)
       .body(
         'default',
         v.object({
@@ -134,6 +141,7 @@ export let auditLogStreamManagementController = Controller.create(
       )
       .use(checkAccess({ possibleScopes: ['organization.audit_log_stream:write'] }))
       .use(hasFlags(['paid-audit-log-streams']))
+      .use(legacyAuditLogStreamsOnly)
       .body(
         'default',
         v.object({
@@ -176,6 +184,7 @@ export let auditLogStreamManagementController = Controller.create(
       )
       .use(checkAccess({ possibleScopes: ['organization.audit_log_stream:write'] }))
       .use(hasFlags(['paid-audit-log-streams']))
+      .use(legacyAuditLogStreamsOnly)
       .output(auditLogStreamPresenter)
       .do(async ctx => {
         let auditLogStream = await auditLogStreamService.resumeAuditLogStream({

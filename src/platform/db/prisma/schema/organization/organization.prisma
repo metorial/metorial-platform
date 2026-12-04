@@ -13,6 +13,11 @@ enum OrganizationAuthVersion {
   v2
 }
 
+enum OrganizationTelemetryExportMode {
+  legacy
+  telemetry_export
+}
+
 model Organization {
   oid BigInt @id @default(autoincrement())
   id  String @unique
@@ -43,6 +48,9 @@ model Organization {
   cargoEnvironmentId String?
 
   agentTrackingLinkedAt DateTime?
+
+  telemetryExportMode          OrganizationTelemetryExportMode @default(telemetry_export)
+  telemetryExportModeChangedAt DateTime?
 
   resourceTenantOid BigInt?         @unique
   resourceTenant    ResourceTenant? @relation(fields: [resourceTenantOid], references: [oid], onDelete: SetNull)
@@ -118,6 +126,7 @@ model Organization {
   events                                 AuditLogEvent[]
   auditLogDirtyTrackers                  AuditLogDirtyTracker[]
   auditLogStreams                        AuditLogStream[]
+  auditLogExportCursor                   AuditLogExportCursor?
   outpostAccesses                        OutpostAccess[]
   outposts                               Outpost[]
   outpostTokenKeyPairs                   OutpostTokenKeyPair[]
