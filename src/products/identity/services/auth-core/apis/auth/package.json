@@ -31,11 +31,12 @@
     "@mtsrc/auth-core-sso-protocol": "workspace:*",
     "@mtsrc/auth-core-test-utils": "workspace:*",
     "cookie": "^2.0.2",
-    "ua-parser-js": "2.0.10"
+    "ua-parser-js": "1.0.41"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/node": "^25.9.9",
+    "@types/ua-parser-js": "^0.7.39",
     "typescript": "5.9.3",
     "vitest": "^5.0.4"
   }

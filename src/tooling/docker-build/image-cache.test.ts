@@ -192,7 +192,7 @@ test('resolves hits to immutable digests and fails on authorization errors', asy
   expect(initialized.text).toContain('hit=false');
 });
 
-test('real Turbo pruning includes transitive sources and dependency resolutions', async () => {
+test('real Turbo pruning includes transitive sources and workspace overrides', async () => {
   let directory = await fixture();
   await Bun.write(
     join(directory, 'package.json'),
@@ -200,7 +200,8 @@ test('real Turbo pruning includes transitive sources and dependency resolutions'
       name: 'fixture',
       packageManager: 'bun@1.2.22',
       private: true,
-      workspaces: ['packages/*']
+      workspaces: ['packages/*', 'stubs/node-liblzma'],
+      overrides: { 'node-liblzma': 'workspace:*' }
     })
   );
   await Bun.write(join(directory, 'bunfig.toml'), '');
@@ -226,9 +227,16 @@ test('real Turbo pruning includes transitive sources and dependency resolutions'
     JSON.stringify({
       name: '@fixture/library',
       scripts: { build: 'echo library', postinstall: 'bun ./install.ts' },
-      dependencies: { 'is-number': '7.0.0' }
+      dependencies: { 'is-number': '7.0.0' },
+      optionalDependencies: { 'node-liblzma': '2.2.0' }
     })
   );
+  await Bun.write(
+    join(directory, 'stubs/node-liblzma/package.json'),
+    JSON.stringify({ name: 'node-liblzma', version: '0.0.0-stub', main: 'index.js' })
+  );
+  let stub = 'throw new Error("xz support is disabled");';
+  await Bun.write(join(directory, 'stubs/node-liblzma/index.js'), stub);
   await Bun.write(join(directory, 'packages/library/src/index.ts'), 'export let library = 1;');
   await Bun.write(join(directory, 'packages/library/install.ts'), 'console.log(1);');
   await Bun.write(
@@ -299,6 +307,10 @@ test('real Turbo pruning includes transitive sources and dependency resolutions'
   let metadataEnvironment = { DOCKER_BUILD_CACHE_DIRECTORY: cache };
   let original = resolveImage(directory, '{}', metadataEnvironment);
   expect(original.code, original.error).toBe(0);
+  expect(existsSync(join(directory, 'out/json/stubs/node-liblzma/package.json'))).toBe(true);
+  expect(await Bun.file(join(directory, 'out/full/stubs/node-liblzma/index.js')).text()).toBe(
+    stub
+  );
   let snapshot = () =>
     [
       ...new Bun.Glob('**/*').scanSync({
@@ -322,6 +334,17 @@ test('real Turbo pruning includes transitive sources and dependency resolutions'
   expect(existsSync(join(directory, 'out'))).toBe(false);
   expect(resolveImage(directory, '{}', warmEnvironment).tag).toBe(original.tag);
   expect(snapshot()).toEqual(coldSnapshot);
+  let stubPath = join(directory, 'stubs/node-liblzma/index.js');
+  await Bun.write(stubPath, stub + '\n');
+  expect(key()).toBe(metadataKey);
+  let changedStub = resolveImage(directory, '{}', warmEnvironment);
+  expect(changedStub.code, changedStub.error).toBe(0);
+  expect(changedStub.tag).not.toBe(original.tag);
+  expect(await Bun.file(join(directory, 'out/full/stubs/node-liblzma/index.js')).text()).toBe(
+    stub + '\n'
+  );
+  await Bun.write(stubPath, stub);
+  expect(resolveImage(directory, '{}', warmEnvironment).tag).toBe(original.tag);
   rmSync(join(directory, 'out'), { recursive: true });
   let plannedMiss = resolveImage(directory, '{}', {
     ...warmEnvironment,

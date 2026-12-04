@@ -10,8 +10,10 @@ vi.mock('@metorial/queue', async () => (await import('./_mocks')).queueModule);
 
 vi.mock('@metorial/db', () => ({
   db: {
-    consumer: { findUnique: vi.fn() },
-    consumerDevice: { findUnique: vi.fn() }
+    consumer: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn() },
+    consumerDevice: { findUnique: vi.fn() },
+    consumerGroup: { findUnique: vi.fn() },
+    consumerProfile: { findMany: vi.fn() }
   }
 }));
 
@@ -36,10 +38,10 @@ import { links, mocks, resetMocks, staleCutoff } from './_mocks';
 mocks.agentTracking = {
   organization: { upsert: vi.fn(async () => ({ id: 'org_1' })) },
   entity: { upsert: vi.fn(), getByRef: vi.fn(), archive: vi.fn() },
-  link: { upsert: vi.fn() }
+  link: { upsert: vi.fn(), replaceSet: vi.fn() }
 };
 
-let run = (data: { type: 'consumer' | 'device'; id: string }) =>
+let run = (data: { type: 'consumer' | 'device' | 'group'; id: string }) =>
   (syncEntityQueueProcessor as any).processors[0].handler(data);
 
 describe('agent-tracking/sync/entity queues', () => {
@@ -317,5 +319,214 @@ describe('agent-tracking/sync/entity', () => {
     await run({ type: 'device', id: 'codv_1' });
 
     expect(mocks.agentTracking.entity.archive).not.toHaveBeenCalled();
+  });
+});
+
+let createGroup = (overrides: Record<string, any> = {}) => ({
+  oid: 30n,
+  id: 'cgrp_1',
+  name: 'Platform',
+  status: 'active',
+  type: 'default',
+  isDefault: false,
+  isDefaultEveryoneGroup: false,
+  ssoGroupIds: ['sso_platform'],
+  surfaceOid: 40n,
+  surface: { status: 'active', organization },
+  ...overrides
+});
+
+describe('agent-tracking/sync/entity groups', () => {
+  beforeEach(() => {
+    resetMocks();
+    vi.mocked(db.consumerGroup.findUnique).mockResolvedValue(createGroup() as any);
+    vi.mocked(db.consumerProfile.findMany).mockResolvedValue([
+      { id: 'cop_1', consumer: { id: 'con_1' } },
+      { id: 'cop_2', consumer: { id: 'con_2' } },
+      { id: 'cop_3', consumer: { id: 'con_1' } }
+    ] as any);
+    mocks.agentTracking.entity.upsert.mockImplementation(async (input: any) => ({
+      id: `gen_${input.kind}_${input.ref}`,
+      ...input
+    }));
+    mocks.agentTracking.entity.getByRef.mockImplementation(async (input: any) => ({
+      id: `gen_${input.kind}_${input.ref}`,
+      status: 'managed'
+    }));
+  });
+
+  it('upserts the team and replaces its members with the users of the group', async () => {
+    await run({ type: 'group', id: 'cgrp_1' });
+
+    expect(mocks.agentTracking.entity.upsert).toHaveBeenCalledTimes(1);
+    expect(mocks.agentTracking.entity.upsert).toHaveBeenCalledWith({
+      organizationId: 'org_1',
+      kind: 'team',
+      source: 'metorial.consumer_group',
+      ref: 'cgrp_1',
+      name: 'Platform',
+      attributes: {},
+      identifiers: []
+    });
+    expect(db.consumerProfile.findMany).toHaveBeenCalledWith({
+      where: {
+        surfaceOid: 40n,
+        status: 'active',
+        OR: [
+          { groups: { some: { groupOid: 30n } } },
+          { ssoGroupIds: { hasSome: ['sso_platform'] } }
+        ],
+        id: undefined
+      },
+      orderBy: { id: 'asc' },
+      take: 500,
+      select: { id: true, consumer: { select: { id: true } } }
+    });
+    expect(mocks.agentTracking.link.replaceSet).toHaveBeenCalledWith({
+      organizationId: 'org_1',
+      toId: 'gen_team_cgrp_1',
+      type: 'member_of',
+      origin: 'sync',
+      from: [{ entityId: 'gen_user_con_1' }, { entityId: 'gen_user_con_2' }],
+      reach: 'from_now'
+    });
+  });
+
+  it('upserts a member the service lacks or holds archived, and follows the result', async () => {
+    mocks.agentTracking.entity.getByRef.mockImplementation(async (input: any) =>
+      input.ref == 'con_1' ? null : { id: 'gen_old', status: 'archived' }
+    );
+    vi.mocked(db.consumer.findUniqueOrThrow).mockImplementation((async ({ where }: any) => ({
+      ...consumer,
+      id: where.id
+    })) as any);
+
+    await run({ type: 'group', id: 'cgrp_1' });
+
+    expect(db.consumer.findUniqueOrThrow).toHaveBeenCalledTimes(2);
+    expect(mocks.agentTracking.entity.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'user', ref: 'con_2' })
+    );
+    expect(mocks.agentTracking.link.replaceSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: [{ entityId: 'gen_user_con_1' }, { entityId: 'gen_user_con_2' }]
+      })
+    );
+  });
+
+  it('reads every member page', async () => {
+    let page = Array.from({ length: 500 }, (_, index) => ({
+      id: `cop_${String(index).padStart(3, '0')}`,
+      consumer: { id: `con_${index}` }
+    }));
+    vi.mocked(db.consumerProfile.findMany)
+      .mockResolvedValueOnce(page as any)
+      .mockResolvedValueOnce([{ id: 'cop_999', consumer: { id: 'con_last' } }] as any);
+
+    await run({ type: 'group', id: 'cgrp_1' });
+
+    expect(db.consumerProfile.findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: expect.objectContaining({ surfaceOid: 40n, id: { gt: 'cop_499' } })
+      })
+    );
+    let [call] = mocks.agentTracking.link.replaceSet.mock.calls;
+    expect(call![0].from).toHaveLength(501);
+  });
+
+  it('takes in the last 30 days of usage on the first sync of a team', async () => {
+    mocks.agentTracking.entity.getByRef.mockImplementation(async (input: any) =>
+      input.kind == 'team' ? null : { id: `gen_${input.kind}_${input.ref}`, status: 'managed' }
+    );
+
+    await run({ type: 'group', id: 'cgrp_1' });
+
+    expect(mocks.agentTracking.entity.getByRef).toHaveBeenCalledWith({
+      organizationId: 'org_1',
+      kind: 'team',
+      source: 'metorial.consumer_group',
+      ref: 'cgrp_1'
+    });
+    expect(mocks.agentTracking.link.replaceSet).toHaveBeenCalledWith(
+      expect.objectContaining({ toId: 'gen_team_cgrp_1', reach: 'past_30_days' })
+    );
+  });
+
+  it('creates no team for a new group without members', async () => {
+    mocks.agentTracking.entity.getByRef.mockResolvedValue(null);
+    vi.mocked(db.consumerProfile.findMany).mockResolvedValue([]);
+
+    await run({ type: 'group', id: 'cgrp_1' });
+
+    expect(mocks.agentTracking.entity.upsert).not.toHaveBeenCalled();
+    expect(mocks.agentTracking.link.replaceSet).not.toHaveBeenCalled();
+  });
+
+  it('archives nothing for a group deleted before its team was ever created', async () => {
+    vi.mocked(db.consumerGroup.findUnique).mockResolvedValue(
+      createGroup({ status: 'archived' }) as any
+    );
+    mocks.agentTracking.entity.getByRef.mockResolvedValue(null);
+
+    await run({ type: 'group', id: 'cgrp_1' });
+
+    expect(mocks.agentTracking.entity.archive).not.toHaveBeenCalled();
+    expect(mocks.agentTracking.entity.upsert).not.toHaveBeenCalled();
+  });
+
+  it('never sends a partial member set when a member cannot be resolved', async () => {
+    mocks.agentTracking.entity.getByRef.mockImplementation(async (input: any) => {
+      if (input.ref == 'con_2') throw new Error('connection reset');
+      return { id: `gen_${input.kind}_${input.ref}`, status: 'managed' };
+    });
+
+    await expect(run({ type: 'group', id: 'cgrp_1' })).rejects.toThrow('connection reset');
+
+    expect(mocks.agentTracking.link.replaceSet).not.toHaveBeenCalled();
+  });
+
+  it('empties the team of a group without members', async () => {
+    vi.mocked(db.consumerProfile.findMany).mockResolvedValue([]);
+
+    await run({ type: 'group', id: 'cgrp_1' });
+
+    expect(mocks.agentTracking.link.replaceSet).toHaveBeenCalledWith(
+      expect.objectContaining({ toId: 'gen_team_cgrp_1', from: [] })
+    );
+  });
+
+  it.each([
+    ['archived', { status: 'archived' }],
+    ['on an archived surface', { surface: { status: 'archived', organization } }],
+    ['a personal group', { type: 'user_access' }],
+    ['a default group', { isDefault: true }],
+    ['the managed everyone group', { isDefault: true, isDefaultEveryoneGroup: true }]
+  ])('archives the team of a group that is %s', async (_, overrides) => {
+    vi.mocked(db.consumerGroup.findUnique).mockResolvedValue(createGroup(overrides) as any);
+
+    await run({ type: 'group', id: 'cgrp_1' });
+
+    expect(mocks.agentTracking.entity.getByRef).toHaveBeenCalledWith({
+      organizationId: 'org_1',
+      kind: 'team',
+      source: 'metorial.consumer_group',
+      ref: 'cgrp_1'
+    });
+    expect(mocks.agentTracking.entity.archive).toHaveBeenCalledWith({
+      organizationId: 'org_1',
+      entityId: 'gen_team_cgrp_1'
+    });
+    expect(mocks.agentTracking.entity.upsert).not.toHaveBeenCalled();
+    expect(mocks.agentTracking.link.replaceSet).not.toHaveBeenCalled();
+  });
+
+  it('leaves a group alone while its organization does not have the flag', async () => {
+    mocks.flagged.value = false;
+
+    await run({ type: 'group', id: 'cgrp_1' });
+
+    expect(mocks.agentTracking.entity.upsert).not.toHaveBeenCalled();
+    expect(mocks.agentTracking.link.replaceSet).not.toHaveBeenCalled();
   });
 });

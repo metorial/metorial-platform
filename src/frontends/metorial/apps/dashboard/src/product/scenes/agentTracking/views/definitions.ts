@@ -12,6 +12,7 @@ export let maxSeatUsageDollars = 1_000_000;
 
 export let teamViewKinds = [
   'recent',
+  'by_team',
   'leaderboard',
   'by_model',
   'practices',
@@ -175,6 +176,16 @@ export let teamViewDefinitions: Record<TeamViewKind, TeamViewDefinition> = {
     include: [],
     fields: ['range'],
     defaults: {},
+    sorts: [],
+    columns: []
+  },
+  by_team: {
+    kind: 'by_team',
+    label: 'By Team',
+    description: 'Cost and usage per team. Teams come from the Access Groups of your portals.',
+    include: [],
+    fields: ['range'],
+    defaults: { range: defaultAgentTrackingRange },
     sorts: [],
     columns: []
   },

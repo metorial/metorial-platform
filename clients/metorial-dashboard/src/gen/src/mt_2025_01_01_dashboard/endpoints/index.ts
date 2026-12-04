@@ -62,6 +62,7 @@ export * from './dashboard_instance_agent-tracking_setup-status';
 export * from './dashboard_instance_agent-tracking_spend';
 export * from './dashboard_instance_agent-tracking_tool-call-sessions';
 export * from './dashboard_instance_agent-tracking_tools';
+export * from './dashboard_instance_agent-tracking_usage-coverage';
 export * from './dashboard_instance_agent-tracking_views';
 export * from './dashboard_instance_agents';
 export * from './dashboard_instance_agents_instances';

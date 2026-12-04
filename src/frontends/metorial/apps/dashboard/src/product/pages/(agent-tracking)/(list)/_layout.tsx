@@ -47,6 +47,7 @@ export let AgentTrackingListLayout = () => {
           { label: 'Team', to: Paths.instance.agentTracking.team(...params) },
           { label: 'Tools', to: Paths.instance.agentTracking.tools(...params) },
           { label: 'Report', to: Paths.instance.agentTracking.report(...params) },
+          { label: 'Coverage', to: Paths.instance.agentTracking.coverage(...params) },
           { label: setupLabel, to: Paths.instance.agentTracking.setup(...params) }
         ]}
       />

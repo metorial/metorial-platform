@@ -96,6 +96,7 @@ let TeamFilterInput = ({
     ...(showsFlaggedFilter(view) ? [flaggedFilter] : []),
     ...(showsInactiveFilter(view) ? [inactiveFilter] : [])
   ];
+  if (!filters.length) return null;
 
   let toState = (state: TeamViewState): TableFilterState[] => {
     let values = state.params[listKey] ?? [];

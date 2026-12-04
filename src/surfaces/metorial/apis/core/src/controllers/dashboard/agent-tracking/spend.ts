@@ -2,7 +2,8 @@ import { v } from '@lowerdeck/validation';
 import {
   agentTrackingSpendService,
   breakdownGroupKeys,
-  growthRateBounds
+  growthRateBounds,
+  teamBreakdownLimit
 } from '@metorial/module-agent-tracking-query';
 import {
   agentTrackingSpendBreakdownPresenter,
@@ -24,22 +25,29 @@ let spendFilterFields = {
     'model_id',
     'Only count usage of these models. unknown selects usage whose model is not matched to the model catalog (Unknown Model).',
     ['claude-sonnet-4-5', 'unknown']
+  ),
+  team_id: idFilter(
+    'team_id',
+    'Only count usage attributed to these teams. `unknown` selects usage without a team (No Team). Refused when the organization hides individual data.',
+    ['aten_0mhNnEqM7XQb3vXq8gD2', 'unknown']
   )
 };
 
 let spendFiltersOf = (query: {
   client_family?: string | string[];
   model_id?: string | string[];
+  team_id?: string | string[];
 }) => ({
   clientFamilies: normalizeArrayParam(query.client_family),
-  modelIds: normalizeArrayParam(query.model_id)
+  modelIds: normalizeArrayParam(query.model_id),
+  teamIds: normalizeArrayParam(query.team_id)
 });
 
 export let dashboardAgentTrackingSpendController = Controller.create(
   {
     name: 'Agent Tracking Spend',
     description:
-      'What AI coding agents cost, over time and by member, model, repository, branch or ticket.',
+      'What AI coding agents cost, over time and by member, model, repository, branch, ticket, team or pull request.',
     hideInDocs: true
   },
   {
@@ -78,8 +86,7 @@ export let dashboardAgentTrackingSpendController = Controller.create(
         ),
         {
           name: 'Get spend breakdown',
-          description:
-            'Returns the cost of the instance over a range by member, model, repository, branch or ticket: the top 10 with their share of the total, then everything else as one item. Results can be up to a minute old.',
+          description: `Returns the cost of the instance over a range by member, model, repository, branch, ticket, team or pull request: the top 10 (${teamBreakdownLimit} teams) with their share of the total, then everything else as one item. Results can be up to a minute old.`,
           hideInDocs: true
         }
       )
@@ -89,7 +96,7 @@ export let dashboardAgentTrackingSpendController = Controller.create(
           group_by: v.enumOf(breakdownGroupKeys, {
             name: 'group_by',
             description:
-              'Group the cost by `member`, `model`, `repository`, `branch` or `ticket`. A session with several repositories or tickets counts fully in each, so those groups are not shares of one total.'
+              'Group the cost by `member`, `model`, `repository`, `branch`, `ticket`, `team` or `pull_request`. A session with several repositories, tickets, teams or pull requests counts fully in each, so those groups are not shares of one total.'
           }),
           ...rangeQueryFields,
           ...spendFilterFields,
@@ -126,7 +133,7 @@ export let dashboardAgentTrackingSpendController = Controller.create(
         {
           name: 'Get spend report',
           description:
-            'Returns the cost of the instance over one calendar year: per month, by model, AI coding agent and member, how far the data reaches, and for the current year a projection to its end and through the next year. Results can be up to a minute old.',
+            'Returns the cost of the instance over one calendar year: per month, by model, AI coding agent, member and team, how far the data reaches, and for the current year a projection to its end and through the next year. Results can be up to a minute old.',
           hideInDocs: true
         }
       )

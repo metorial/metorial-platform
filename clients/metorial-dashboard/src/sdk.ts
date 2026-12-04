@@ -18,6 +18,7 @@ import {
   MetorialDashboardInstanceAgentTrackingSpendEndpoint,
   MetorialDashboardInstanceAgentTrackingToolCallSessionsEndpoint,
   MetorialDashboardInstanceAgentTrackingToolsEndpoint,
+  MetorialDashboardInstanceAgentTrackingUsageCoverageEndpoint,
   MetorialDashboardInstanceAgentTrackingViewsEndpoint,
   MetorialDashboardInstanceAiToolDetectionsEndpoint,
   MetorialDashboardInstanceAiToolsEndpoint,
@@ -1261,6 +1262,7 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
     filterValues: new MetorialDashboardInstanceAgentTrackingFilterValuesEndpoint(manager),
     members: new MetorialDashboardInstanceAgentTrackingMembersEndpoint(manager),
     setupStatus: new MetorialDashboardInstanceAgentTrackingSetupStatusEndpoint(manager),
+    usageCoverage: new MetorialDashboardInstanceAgentTrackingUsageCoverageEndpoint(manager),
     settings: new MetorialDashboardInstanceAgentTrackingSettingsEndpoint(manager),
     views: new MetorialDashboardInstanceAgentTrackingViewsEndpoint(manager)
   },

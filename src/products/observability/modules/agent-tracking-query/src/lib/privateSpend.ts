@@ -21,7 +21,7 @@ let windowDays = { last_7_days: 7, last_30_days: 30 } as const;
 
 export let filtersHiddenError = individualsHiddenError({
   message:
-    'This organization hides individual data in agent usage, so spend cannot be filtered by model or client: a filtered total can single out the few people who use one.'
+    'This organization hides individual data in agent usage, so spend cannot be filtered by model, client or team: a filtered total can single out the few people behind one.'
 });
 
 export let seatValuesHiddenError = individualsHiddenError({
@@ -31,7 +31,7 @@ export let seatValuesHiddenError = individualsHiddenError({
 
 export let breakdownHiddenError = individualsHiddenError({
   message:
-    'This organization hides individual data in agent usage, so spend is not broken down by model or member: a model can be used by too few people on some days.'
+    'This organization hides individual data in agent usage, so spend is not broken down by model, team or member: a model or team can have too few people with usage on some days.'
 });
 
 let rangeHiddenError = individualsHiddenError({
@@ -44,7 +44,11 @@ export let assertPrivateRead = (d: {
   filters: AgentTrackingSpendFilters;
 }) => {
   if (d.filters.memberIds?.length) throw new ServiceError(individualsHiddenError);
-  if (d.filters.clientFamilies?.length || d.filters.modelIds?.length) {
+  if (
+    d.filters.clientFamilies?.length ||
+    d.filters.modelIds?.length ||
+    d.filters.teamIds?.length
+  ) {
     throw new ServiceError(filtersHiddenError);
   }
   if (d.range.from || d.range.to || d.range.preset == 'today') {

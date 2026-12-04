@@ -206,6 +206,7 @@ import type {
 } from '@metorial/fabric';
 import type { AnyAccessTagSelector } from '@metorial/module-access';
 import type {
+  AgentTrackingCoverage,
   AgentTrackingFilterValues,
   AgentTrackingMcpServerUsage,
   AgentTrackingProviderCalls,
@@ -2857,6 +2858,10 @@ export let agentTrackingProviderCallsType = PresentableType.create<{
 export let agentTrackingSetupStatusType = PresentableType.create<{
   setupStatus: AgentTrackingSetupStatus;
 }>()('agent_tracking.setup_status');
+
+export let agentTrackingCoverageType = PresentableType.create<{
+  coverage: AgentTrackingCoverage;
+}>()('agent_tracking.coverage');
 
 export let agentTrackingOrganizationSettingsType = PresentableType.create<{
   settings: AgentTrackingOrganizationSettingsValues;

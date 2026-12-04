@@ -136,6 +136,8 @@ export let buildSessionSlices = (d: {
     repoIds: session.context?.repoIds ?? [],
     ...(session.context?.branch ? { branch: session.context.branch } : {}),
     ticketRefs: session.context?.ticketRefs ?? [],
+    pullRequestKeys:
+      session.summary?.pullRequestRefs?.map(pullRequest => pullRequest.key) ?? [],
     ...attributionFields(d.attribution),
 
     client: session.client,
@@ -172,6 +174,7 @@ export let buildSessionlessSlices = (d: {
     workspaceIds: [],
     repoIds: [],
     ticketRefs: [],
+    pullRequestKeys: [],
     ...attributionFields(attribution),
 
     client: slice.client ?? { family: 'unknown' },

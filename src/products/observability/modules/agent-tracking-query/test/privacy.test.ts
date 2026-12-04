@@ -225,6 +225,10 @@ describe('timeline with individuals hidden', () => {
         range: { preset: 'last_7_days' as const },
         filters: { clientFamilies: ['claude_code'] }
       },
+      {
+        range: { preset: 'last_7_days' as const },
+        filters: { teamIds: ['unknown'] }
+      },
       { range: { preset: 'today' as const } },
       {
         range: { from: new Date('2026-11-01T00:00:00Z'), to: new Date('2026-11-02T00:00:00Z') }
@@ -265,7 +269,15 @@ describe('breakdown with individuals hidden', () => {
   it('is rejected for every grouping before asking the service', async () => {
     hideIndividuals();
 
-    for (let groupBy of ['member', 'model', 'repository', 'branch', 'ticket'] as const) {
+    for (let groupBy of [
+      'member',
+      'model',
+      'repository',
+      'branch',
+      'ticket',
+      'team',
+      'pull_request'
+    ] as const) {
       let error = await rejection(
         agentTrackingSpendService.getBreakdown({
           ...scope,
@@ -354,7 +366,8 @@ describe('reads about individuals with individuals hidden', () => {
       'seat',
       'repository',
       'branch',
-      'ticket'
+      'ticket',
+      'team'
     ] as const) {
       let error = await rejection(
         agentTrackingFilterValueService.listFilterValues({

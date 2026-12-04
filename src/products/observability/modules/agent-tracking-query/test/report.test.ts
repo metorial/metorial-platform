@@ -119,17 +119,24 @@ describe('spend report of the current year', () => {
           { 'client.family': null, ...figures(4), share: 4 / 44 }
         ]
       },
-      user: { rows: [{ user: 'aten_ada', ...figures(44), share: 1 }] }
+      user: { rows: [{ user: 'aten_ada', ...figures(44), share: 1 }] },
+      team: {
+        rows: [
+          { team: 'aten_platform', ...figures(44), share: 1 },
+          { team: null, ...figures(4), share: 4 / 44 }
+        ],
+        labels: { aten_platform: { name: 'Platform' } }
+      }
     }
   });
 
-  it('asks for the year by month, the days since the December before, and the top models, clients and members, 3 at a time', async () => {
+  it('asks for the year by month, the days since the December before, and the top models, clients, members and teams, 3 at a time', async () => {
     answer(sharedAnswers());
 
     await agentTrackingSpendService.getReport({ ...scope, timeZone: 'Europe/Berlin' });
 
     let queries = callsTo('query:run').map(call => call.input.query);
-    expect(queries).toHaveLength(5);
+    expect(queries).toHaveLength(6);
     expect(inFlight.max).toBe(3);
 
     let [daily, monthly, ...lists] = queries;
@@ -148,9 +155,10 @@ describe('spend report of the current year', () => {
     expect(lists.map(query => query.dimensions)).toEqual([
       ['model'],
       ['client.family'],
-      ['user']
+      ['user'],
+      ['team']
     ]);
-    expect(lists.map(query => query.limit)).toEqual([50, 50, 1000]);
+    expect(lists.map(query => query.limit)).toEqual([50, 50, 1000, 50]);
     for (let query of lists) {
       expect(query).toMatchObject({ other: true, totals: true });
       expect(query.range).toEqual(monthly!.range);
@@ -258,7 +266,11 @@ describe('spend report of the current year', () => {
       ['unknown', 'unknown', null]
     ]);
     expect(report.breakdowns.member).toEqual([
-      expect.objectContaining({ kind: 'member', key: 'aten_ada', client: null })
+      expect.objectContaining({ kind: 'member', key: 'aten_ada', client: null, team: null })
+    ]);
+    expect(report.breakdowns.team!.map(item => [item.kind, item.key, item.team])).toEqual([
+      ['team', 'aten_platform', { id: 'aten_platform', name: 'Platform' }],
+      ['unknown', 'unknown', null]
     ]);
   });
 
@@ -336,7 +348,7 @@ describe('spend report of the current year', () => {
     let first = await agentTrackingSpendService.getReport(scope);
     let second = await agentTrackingSpendService.getReport({ ...scope, growthRate: 0.5 });
 
-    expect(callsTo('query:run')).toHaveLength(5);
+    expect(callsTo('query:run')).toHaveLength(6);
     expect(first.projection.growth).toEqual({ rate: 0, source: 'default' });
     expect(second.projection.growth).toEqual({ rate: 0.5, source: 'input' });
     expect(second.months).toEqual(first.months);
@@ -363,7 +375,7 @@ describe('spend report queries', () => {
 
     let dimensions = callsTo('query:run').map(call => call.input.query.dimensions[0]);
     expect(dimensions.sort()).toEqual(
-      ['client.family', 'model', 'model', 'time.day', 'time.month', 'user'].sort()
+      ['client.family', 'model', 'model', 'team', 'time.day', 'time.month', 'user'].sort()
     );
     expect(report.breakdowns.model).toEqual([]);
   });
@@ -493,7 +505,7 @@ describe('spend report with individuals hidden', () => {
       range: { from: '2026-01-01T00:00:00.000Z', to: '2026-11-22T00:00:00.000Z' }
     });
 
-    expect(report.breakdowns).toEqual({ model: null, client: null, member: null });
+    expect(report.breakdowns).toEqual({ model: null, client: null, member: null, team: null });
     expect(report.privacy).toEqual({
       hideIndividuals: true,
       minGroupUsers: 3,

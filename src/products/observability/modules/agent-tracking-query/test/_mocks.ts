@@ -1,4 +1,9 @@
-import { isServiceError, notFoundError, ServiceError } from '@lowerdeck/error';
+import {
+  badRequestError,
+  isServiceError,
+  notFoundError,
+  ServiceError
+} from '@lowerdeck/error';
 import * as clientFamilies from '@metorial/module-agent-tracking-sync/src/definitions/clientFamilies';
 import type { Instance } from '@metorial/db';
 import { vi } from 'vitest';
@@ -10,6 +15,29 @@ export let rpc = {
   handlers: {} as Record<string, Handler>
 };
 
+let personalFields = ['user', 'device', 'session', 'branch', 'pull_request'];
+
+let fieldsOf = (value: unknown): string[] => {
+  if (!value || typeof value != 'object') return [];
+  if (Array.isArray(value)) return value.flatMap(fieldsOf);
+
+  let record = value as Record<string, unknown>;
+  return [
+    ...(typeof record.field == 'string' ? [record.field] : []),
+    ...fieldsOf(record.and),
+    ...fieldsOf(record.or)
+  ];
+};
+
+// Like the real query engine: while individuals are hidden, a personal field may only be counted.
+let personalFieldOf = (query: any) =>
+  [
+    ...(query?.dimensions ?? []).map((dimension: unknown) =>
+      typeof dimension == 'string' ? dimension : (dimension as { field?: string })?.field
+    ),
+    ...fieldsOf(query?.where)
+  ].find(field => personalFields.includes(field));
+
 // Same trap as the real RPC client: every property, `then` included, is a callable path.
 let rpcProxy = (path: string[]): any =>
   new Proxy(() => {}, {
@@ -17,6 +45,19 @@ let rpcProxy = (path: string[]): any =>
     apply: (_, __, [input, opts]) => {
       let name = path.join(':');
       rpc.calls.push({ path: name, input, opts });
+
+      let personal =
+        privacy.hideIndividuals && name == 'query:run' && personalFieldOf(input?.query);
+      if (personal) {
+        return Promise.reject(
+          new ServiceError(
+            badRequestError({
+              code: 'invalid_query',
+              message: `"${personal}" describes individuals, and this organization hides individual data.`
+            })
+          )
+        );
+      }
 
       let handler = rpc.handlers[name];
       if (!handler) return new Promise(() => {});
@@ -119,12 +160,19 @@ export let toolCalls = {
   }))
 };
 
-export let detection = { active: true };
+export let detection = {
+  active: true,
+  pairs: [] as { consumerId: string; toolKey: string; lastSeenAt: Date }[]
+};
 
 export let consumerCoreModule = {
   consumerDeviceSettingsService: {
     isAiToolDetectionActive: vi.fn(async (_d: any) => detection.active)
-  }
+  },
+  consumerDeviceDetectionService: {
+    listDetectedToolsByConsumer: vi.fn(async (_d: any) => detection.pairs)
+  },
+  visibleDetectionWhere: () => ({})
 };
 
 export let sessionModule = { toolCallService: toolCalls, maxClientCallIds: 200 };
@@ -201,6 +249,7 @@ export let dbModule = {
     consumer: consumers,
     instanceConsumer: instanceConsumers,
     consumerDeviceSkill: deviceSkills,
+    consumerDeviceDetection: { findMany: vi.fn(async (_query: any): Promise<any[]> => []) },
     skill: skills
   }
 };
@@ -290,7 +339,9 @@ export let resetMocks = () => {
   desktop.sessionTitles = false;
   links.ticketUrlTemplate = null;
   detection.active = true;
+  detection.pairs = [];
   consumerCoreModule.consumerDeviceSettingsService.isAiToolDetectionActive.mockClear();
+  consumerCoreModule.consumerDeviceDetectionService.listDetectedToolsByConsumer.mockClear();
 };
 
 export let callsTo = (path: string) => rpc.calls.filter(call => call.path == path);
