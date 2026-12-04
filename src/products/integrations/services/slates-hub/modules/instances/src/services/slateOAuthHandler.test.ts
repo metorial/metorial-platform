@@ -84,7 +84,7 @@ let setup = (overrides: Record<string, unknown> = {}) => ({
   oauthCredentialsOid: 40n,
   tenant: { oid: 20n },
   slateVersion: { oid: 30n, slateOid: 31n },
-  authMethod: { oid: 50n, key: 'oauth' },
+  authMethod: { oid: 50n, key: 'oauth', spec: { capabilities: {} } },
   oauthCredentials: { id: 'shoc_1', secretOid: 41n, scopes: ['User.Read'] },
   instanceConfiguration: null,
   ...overrides

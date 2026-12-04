@@ -106,6 +106,25 @@ export let slateAuthConfigController = app.controller({
       return { success: true };
     }),
 
+  resolveProfile: slateAuthConfigApp
+    .handler()
+    .input(
+      v.object({
+        tenantId: v.string(),
+        slateAuthConfigId: v.string(),
+        timeoutMs: v.optional(v.number({ modifiers: [v.positive(), v.integer()] }))
+      })
+    )
+    .do(async ctx => {
+      let slateAuthConfig = await slateAuthConfigService.resolveSlateAuthConfigProfile({
+        tenant: ctx.tenant,
+        slateAuthConfig: ctx.slateAuthConfig,
+        timeoutMs: ctx.input.timeoutMs
+      });
+
+      return slateAuthConfigPresenter(slateAuthConfig);
+    }),
+
   decrypt: slateAuthConfigApp
     .handler()
     .input(

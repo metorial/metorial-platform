@@ -8,7 +8,8 @@ datasource db {
 }
 
 generator json {
-  provider = "prisma-json-types-generator"
+  provider  = "prisma-json-types-generator"
+  namespace = "SlatesHubPrismaJson"
 }
 
 model Adapter {
@@ -564,6 +565,13 @@ enum SlateAuthConfigType {
   oauth_manual
 }
 
+enum SlateAuthConfigProfileStatus {
+  pending
+  resolved
+  unsupported
+  failed
+}
+
 model SlateAuthConfig {
   oid  BigInt              @id
   id   String              @unique
@@ -584,6 +592,9 @@ model SlateAuthConfig {
   profileUid   String?
   profileEmail String?
   profileName  String?
+
+  profileImageUrl String?
+  profileStatus   SlateAuthConfigProfileStatus @default(pending)
 
   /// [TriggerRawEventMatchers]
   routingMatchers Json?
@@ -649,6 +660,7 @@ model SlateAuthConfigUsedForInstance {
 enum SlateAuthConfigEventType {
   oauth_token_refresh_completed
   oauth_token_refresh_failed
+  profile_updated
 }
 
 model SlateAuthConfigEvent {

@@ -42,6 +42,17 @@ export let slateAuthConfigEventPresenter = async (
   authMethodKey: event.config.authMethod.key,
   error: getEventError(event),
 
+  profileStatus: event.config.profileStatus,
+  profile:
+    event.config.profileStatus === 'resolved'
+      ? {
+          id: event.config.profileUid,
+          email: event.config.profileEmail,
+          name: event.config.profileName,
+          imageUrl: event.config.profileImageUrl
+        }
+      : null,
+
   invocation: event.invocation ? await slateInvocationLitePresenter(event.invocation) : null,
 
   createdAt: event.createdAt

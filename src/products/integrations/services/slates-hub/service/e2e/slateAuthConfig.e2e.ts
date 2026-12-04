@@ -116,3 +116,95 @@ describe('slateAuthConfig:getMany E2E', () => {
     expect(result).toMatchObject([{ id: config1.id }, { id: config2.id }]);
   });
 });
+
+describe('slateAuthConfig:resolveProfile E2E', () => {
+  let f = fixtures(testDb);
+
+  it('marks a pending config unsupported when the auth method has no getProfile', async () => {
+    let { config, tenant } = await f.slateAuthConfig.complete();
+
+    let result = await slatesHubClient.slateAuthConfig.resolveProfile({
+      tenantId: tenant.id,
+      slateAuthConfigId: config.id
+    });
+
+    expect(result).toMatchObject({
+      id: config.id,
+      profileStatus: 'unsupported',
+      profile: null
+    });
+
+    let events = await slatesHubClient.slateAuthConfigEvent.list({
+      tenantId: tenant.id,
+      authConfigIds: [config.id],
+      limit: 10
+    });
+
+    expect(events.items).toHaveLength(1);
+    expect(events.items[0]).toMatchObject({
+      type: 'profile_updated',
+      authConfigId: config.id,
+      profileStatus: 'unsupported',
+      profile: null
+    });
+  });
+
+  it('is idempotent and emits no further events', async () => {
+    let { config, tenant } = await f.slateAuthConfig.complete();
+
+    await slatesHubClient.slateAuthConfig.resolveProfile({
+      tenantId: tenant.id,
+      slateAuthConfigId: config.id
+    });
+    let again = await slatesHubClient.slateAuthConfig.resolveProfile({
+      tenantId: tenant.id,
+      slateAuthConfigId: config.id
+    });
+
+    expect(again.profileStatus).toBe('unsupported');
+
+    let events = await slatesHubClient.slateAuthConfigEvent.list({
+      tenantId: tenant.id,
+      authConfigIds: [config.id],
+      limit: 10
+    });
+
+    expect(events.items).toHaveLength(1);
+  });
+
+  it('returns an already resolved profile without refetching', async () => {
+    let { config, tenant } = await f.slateAuthConfig.complete({
+      configOverrides: {
+        profile: { id: 'U1', email: 'user@example.com', name: 'User' },
+        profileUid: 'U1',
+        profileEmail: 'user@example.com',
+        profileName: 'User',
+        profileImageUrl: 'https://example.com/u1.png',
+        profileStatus: 'resolved'
+      }
+    });
+
+    let result = await slatesHubClient.slateAuthConfig.resolveProfile({
+      tenantId: tenant.id,
+      slateAuthConfigId: config.id
+    });
+
+    expect(result).toMatchObject({
+      profileStatus: 'resolved',
+      profile: {
+        id: 'U1',
+        email: 'user@example.com',
+        name: 'User',
+        imageUrl: 'https://example.com/u1.png'
+      }
+    });
+
+    let events = await slatesHubClient.slateAuthConfigEvent.list({
+      tenantId: tenant.id,
+      authConfigIds: [config.id],
+      limit: 10
+    });
+
+    expect(events.items).toHaveLength(0);
+  });
+});

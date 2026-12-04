@@ -32,11 +32,14 @@ export let slateAuthConfigPresenter = (
       }
     : null,
 
+  profileStatus: config.profileStatus,
+
   profile: config.profile
     ? {
         id: config.profileUid,
         email: config.profileEmail,
         name: config.profileName,
+        imageUrl: config.profileImageUrl,
         data: config.profile
       }
     : null,

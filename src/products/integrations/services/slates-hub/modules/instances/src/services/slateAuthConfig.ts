@@ -1,3 +1,4 @@
+import { delay } from '@lowerdeck/delay';
 import { badRequestError, notFoundError, ServiceError } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
@@ -12,7 +13,12 @@ import { ID, snowflake } from '@mtsrc/slates-hub-db/id';
 import { extractExpiresAt } from '../lib/extractExpiresAt';
 import { validateJsonSchema } from '@mtsrc/slates-hub-protocol/validateJsonSchema';
 import { processAuthQueue } from '../queues/instance/processAuth';
+import { updateProfileQueue } from '../queues/instance/updateProfile';
+import { fetchAndStoreAuthProfile, initialProfileStatus } from '../internal/authProfile';
 import { secretService } from '@mtsrc/slates-hub-module-secrets/secret';
+
+let DEFAULT_RESOLVE_PROFILE_TIMEOUT_MS = 3000;
+let MAX_RESOLVE_PROFILE_TIMEOUT_MS = 10000;
 
 let include = {
   slate: true,
@@ -107,6 +113,7 @@ class slateAuthConfigServiceImpl {
         type: method.authMethod.type === 'oauth' ? 'oauth_manual' : 'manual',
         isProcessing: true,
         tokenExpiresAt,
+        profileStatus: initialProfileStatus(method.authMethod),
 
         // instanceOid: d.slateInstance?.oid,
         slateOid: d.slate.oid,
@@ -212,6 +219,37 @@ class slateAuthConfigServiceImpl {
           })
       )
     );
+  }
+
+  async resolveSlateAuthConfigProfile(d: {
+    tenant: Tenant;
+    slateAuthConfig: SlateAuthConfig;
+    timeoutMs?: number;
+  }) {
+    if (
+      d.slateAuthConfig.profileStatus === 'pending' ||
+      d.slateAuthConfig.profileStatus === 'failed'
+    ) {
+      let timeoutMs = Math.min(
+        d.timeoutMs ?? DEFAULT_RESOLVE_PROFILE_TIMEOUT_MS,
+        MAX_RESOLVE_PROFILE_TIMEOUT_MS
+      );
+
+      let fetch = fetchAndStoreAuthProfile({ configId: d.slateAuthConfig.id }).catch(err => {
+        console.error(`PROFILE.resolve.error cfg:${d.slateAuthConfig.id}`, err);
+        return 'error' as const;
+      });
+      let outcome = await Promise.race([
+        fetch,
+        delay(timeoutMs).then(() => 'timeout' as const)
+      ]);
+
+      if (outcome === 'timeout' || outcome === 'error') {
+        await updateProfileQueue.add({ configId: d.slateAuthConfig.id });
+      }
+    }
+
+    return await this.getSlateAuthConfigById({ tenant: d.tenant, id: d.slateAuthConfig.id });
   }
 
   async DANGEROUSLY_decryptAuthConfig(d: {

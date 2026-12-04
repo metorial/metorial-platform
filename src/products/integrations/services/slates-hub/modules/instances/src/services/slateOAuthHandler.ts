@@ -15,6 +15,7 @@ import {
   type CallbackSetupLookup,
   resolveCallbackSetupId
 } from '../lib/resolveCallbackSetupId';
+import { initialProfileStatus } from '../internal/authProfile';
 import { processAuthQueue } from '../queues/instance/processAuth';
 import { secretService } from '@mtsrc/slates-hub-module-secrets/secret';
 import { slateErrorService } from '@mtsrc/slates-hub-module-errors/slateError';
@@ -260,6 +261,7 @@ class slateOAuthHandlerServiceImpl {
         isProcessing: true,
         type: 'oauth_automated',
         tokenExpiresAt,
+        profileStatus: initialProfileStatus(setup.authMethod),
         grantedScopes: res.data.scopes ?? setup.oauthCredentials.scopes,
         routingMatchers: res.data.routingMatchers,
 
