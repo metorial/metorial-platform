@@ -433,6 +433,13 @@
     "by": "agent",
     "at": "2026-11-25"
   },
+  "qwen/qwen4-35b-a3b": {
+    "decision": "defer",
+    "until": "2027-01-03",
+    "reason": "Alibaba's Qwen4-35B-A3B, a brand-new open-weight Qwen4 checkpoint (35B MoE, 3B active, 1M context, Apache 2.0; HF Qwen/Qwen4-35B-A3B created 2026-12-03). The index only has qwen4-max entries; name-similar candidates are older Qwen3.x generations, so defer rather than link the wrong model.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
   "radixark/daisyrose-27b": {
     "decision": "defer",
     "until": "2026-12-17",

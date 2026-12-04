@@ -27,6 +27,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "alibaba/qwen4-35b-a3b": {
+    "decision": "defer",
+    "until": "2027-01-03",
+    "reason": "Qwen4-35B-A3B is a new Alibaba open-weight Qwen 4 checkpoint (35B MoE, 3B active, 1M context); the model index has no qwen4-35b-a3b entry (only qwen4-max), so defer until models.dev adds it.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
   "alibaba/qwen4-max": {
     "decision": "defer",
     "until": "2026-12-11",
@@ -138,6 +145,13 @@
     "reason": "Baseten's joey-1, a 2B open-weights decision model from its in-house Base Labs released 2026-10-29 (per Baseten's announcement and coverage); the index has only elephant-1 and mammoth-1 from the decision family, so defer until models.dev adds it.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "bfl/flux-3.1-image": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "Black Forest Labs' FLUX 3.1 Image is a new generation released after FLUX 3 Image (BFL blog and API docs confirm it); the model index has no flux-3.1 image entry yet, so linking to black-forest-labs/flux-3-image would be wrong.",
+    "by": "agent",
+    "at": "2026-12-03"
   },
   "bfl/flux-pro-1.0-fill": {
     "decision": "exclude",
