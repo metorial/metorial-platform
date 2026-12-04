@@ -110,7 +110,8 @@ describe('audit log stream sync queues', () => {
             auditLogStreams: {
               where: {
                 status: 'active',
-                isPausedDueToError: false
+                isPausedDueToError: false,
+                migratedAt: null
               },
               select: { id: true }
             }

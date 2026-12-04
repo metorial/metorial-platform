@@ -87,6 +87,7 @@ export default project({
       '@mtsrc/email-service',
       '@mtsrc/agent-tracking-service',
       '@mtsrc/ai-gateway-service',
+      '@mtsrc/telemetry-export-service',
       '@metorial-subspace/app-worker'
     ],
     healthTimeout: 300,

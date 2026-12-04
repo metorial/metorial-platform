@@ -255,6 +255,35 @@ class AuditLogService {
     };
   }
 
+  async listAuditLogsForExport(d: {
+    organizationOid: bigint;
+    recordedAtGte: Date;
+    afterOid?: bigint | null;
+    limit: number;
+  }) {
+    let auditLogs = await db.auditLog.findMany({
+      where: {
+        organizationOid: d.organizationOid,
+        recordedAt: { gte: d.recordedAtGte },
+        oid: d.afterOid == null ? undefined : { gt: d.afterOid }
+      },
+      include: {
+        ...auditLogInclude,
+        instance: { include: { project: true } }
+      },
+      orderBy: { oid: 'asc' },
+      take: Math.min(d.limit, 500)
+    });
+
+    let hydrated = await this.hydrateAuditLogs(auditLogs, d.organizationOid);
+
+    return auditLogs.map((auditLog, index) => ({
+      oid: auditLog.oid,
+      instance: auditLog.instance,
+      auditLog: hydrated[index]!
+    }));
+  }
+
   async getAuditLog(d: { organizationId: string; auditLogId: string }) {
     let organization = await this.getOrganization(d.organizationId);
     let auditLog = await db.auditLog.findFirst({

@@ -45,6 +45,11 @@ let scopeResourceMetadata: Record<string, { name: string; description: string }>
     name: 'Organization Audit Log Streams',
     description: 'These endpoints manage external audit log streams for an organization.'
   },
+  'organization.telemetry_export': {
+    name: 'Organization Data Exports',
+    description:
+      'These endpoints manage the destinations and sources that export organization data to external tools such as Datadog and Splunk.'
+  },
   'organization.team': {
     name: 'Organization Teams',
     description: 'These endpoints manage team records and assignments.'
