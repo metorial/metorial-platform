@@ -23,10 +23,7 @@ type ConsumerOwnedMagicMcpTarget =
   | {
       type: 'endpoint';
       target: Pick<MagicMcpEndpoint, 'oid' | 'instanceOid' | 'consumerProfileOid'> & {
-        servers: Array<{
-          magicMcpServerOid: bigint;
-          magicMcpServer: Pick<MagicMcpServer, 'oid' | 'instanceOid'>;
-        }>;
+        memberServers: Pick<MagicMcpServer, 'oid' | 'instanceOid'>[];
       };
     };
 
@@ -366,16 +363,16 @@ class ConsumerIntegrationServiceImpl {
     let seenServerOids = new Set<bigint>();
     let consumerIntegrations: ConsumerIntegrationWithRelations[] = [];
 
-    for (let server of d.magicMcpTarget.target.servers) {
-      if (seenServerOids.has(server.magicMcpServerOid)) {
+    for (let magicMcpServer of d.magicMcpTarget.target.memberServers) {
+      if (seenServerOids.has(magicMcpServer.oid)) {
         continue;
       }
 
-      seenServerOids.add(server.magicMcpServerOid);
+      seenServerOids.add(magicMcpServer.oid);
       consumerIntegrations.push(
         await this.upsertConsumerIntegration({
           consumerProfile: d.consumerProfile,
-          magicMcpServer: server.magicMcpServer,
+          magicMcpServer,
           isManaged: true
         })
       );

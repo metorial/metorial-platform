@@ -1,5 +1,6 @@
 import { v } from '@lowerdeck/validation';
 import { getConfig } from '@metorial/config';
+import type { MagicMcpEndpointMember } from '@metorial/db';
 import { Presenter } from '@metorial/presenter';
 import { presentOwnerActor, presentResourceSource, resourceAccessSchema } from '../../_shared';
 import { magicMcpEndpointType } from '../../../types';
@@ -92,6 +93,61 @@ let endpointServerSchema = v.intersection([
   })
 ]);
 
+let endpointMemberSchema = v.object({
+  object: v.literal('magic_mcp.endpoint.member', {
+    description: 'String representing the object’s type.'
+  }),
+  id: v.string({ description: 'Unique ID.', examples: ['mgepm_0mb6z6c0QlHSbzT4E2QNxf'] }),
+  type: v.enumOf(['magic_mcp_server'], {
+    description: 'What the member routes to. `magic_mcp_server` members route to a magic MCP server.'
+  }),
+  magic_mcp_server: v1MagicMcpServerPreview.schema,
+  tool_filters: v.nullable(
+    v.union([endpointToolFilterSchema, v.array(endpointToolFilterSchema)]),
+    {
+      description:
+        "Limits which of the member's tools the endpoint exposes. `null` exposes all of them."
+    }
+  )
+});
+
+type PresentableEndpointMember = {
+  id: string;
+  type: MagicMcpEndpointMember['type'];
+  toolFilters: MagicMcpEndpointMember['toolFilters'];
+  magicMcpServer: Parameters<typeof v1MagicMcpServerPreview>[0] | null;
+};
+
+type PresentableServerMember = PresentableEndpointMember & {
+  type: 'magic_mcp_server';
+  magicMcpServer: Parameters<typeof v1MagicMcpServerPreview>[0];
+};
+
+// Endpoints created before members existed keep their server links until the members backfill
+// reaches them.
+let getEndpointMembers = (endpoint: {
+  members: PresentableEndpointMember[];
+  servers: {
+    id: string;
+    toolFilters: MagicMcpEndpointMember['toolFilters'];
+    magicMcpServer: Parameters<typeof v1MagicMcpServerPreview>[0];
+  }[];
+}): PresentableServerMember[] => {
+  if (endpoint.members.length) {
+    return endpoint.members.filter(
+      (member): member is PresentableServerMember =>
+        member.type === 'magic_mcp_server' && !!member.magicMcpServer
+    );
+  }
+
+  return endpoint.servers.map(server => ({
+    id: server.id,
+    type: 'magic_mcp_server' as const,
+    toolFilters: server.toolFilters,
+    magicMcpServer: server.magicMcpServer
+  }));
+};
+
 export let v1MagicMcpEndpointPresenter = Presenter.create(magicMcpEndpointType)
   .presenter(async ({ magicMcpEndpoint, portal }) => {
     let portalConnectUrl = portal ? await getCachedPortalConnectUrl(portal) : null;
@@ -104,9 +160,16 @@ export let v1MagicMcpEndpointPresenter = Presenter.create(magicMcpEndpointType)
       url: portalConnectUrl
         ? `${portalConnectUrl}/${magicMcpEndpoint.slug}`
         : `${getConfig().urls.connectUrl}/connect/magic/${magicMcpEndpoint.slug}`,
-      servers: magicMcpEndpoint.servers.map(server => ({
-        ...v1MagicMcpServerPreview(server.magicMcpServer),
-        tool_filters: server.toolFilters ?? null
+      members: getEndpointMembers(magicMcpEndpoint).map(member => ({
+        object: 'magic_mcp.endpoint.member' as const,
+        id: member.id,
+        type: member.type,
+        magic_mcp_server: v1MagicMcpServerPreview(member.magicMcpServer),
+        tool_filters: member.toolFilters ?? null
+      })),
+      servers: getEndpointMembers(magicMcpEndpoint).map(member => ({
+        ...v1MagicMcpServerPreview(member.magicMcpServer),
+        tool_filters: member.toolFilters ?? null
       })),
       name: magicMcpEndpoint.name,
       description: magicMcpEndpoint.description,
@@ -133,15 +196,20 @@ export let v1MagicMcpEndpointPresenter = Presenter.create(magicMcpEndpointType)
       }),
       id: v.string({ description: 'Unique ID.' }),
       status: v.enumOf(['active', 'archived', 'deleted'], {
-        description: '`archived` once you delete the endpoint. Archived endpoints stay listable.'
+        description:
+          '`archived` once you delete the endpoint. Archived endpoints stay listable.'
       }),
       slug: v.string({
         description: 'URL-safe name, unique within the instance.',
         examples: ['my-endpoint']
       }),
       url: v.string({ description: 'Connection URL for the endpoint.' }),
+      members: v.array(endpointMemberSchema, {
+        description: 'What the endpoint routes to, in the order they were added.'
+      }),
       servers: v.array(endpointServerSchema, {
-        description: 'Servers the endpoint routes to.'
+        description:
+          'Servers the endpoint routes to. The `magic_mcp_server` entries of `members`.'
       }),
       name: v.nullable(v.string({ description: 'Display name.' })),
       description: v.nullable(v.string({ description: 'Free-text description.' })),

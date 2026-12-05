@@ -75,15 +75,20 @@ export let serverAuthConfigController = app.controller({
     .handler()
     .input(
       v.object({
-        serverAuthConfigIds: v.array(v.string(), { modifiers: [v.maxLength(500)] })
+        serverAuthConfigIds: v.array(v.string(), { modifiers: [v.maxLength(500)] }),
+        resolveMissingProfiles: v.optional(v.boolean())
       })
     )
     .do(async ctx => {
       let serverAuthConfigs = await serverAuthConfigService.getManyServerAuthConfigsGlobal({
-        serverAuthConfigIds: ctx.input.serverAuthConfigIds
+        serverAuthConfigIds: ctx.input.serverAuthConfigIds,
+        resolveMissingProfiles: ctx.input.resolveMissingProfiles
       });
 
-      return { items: serverAuthConfigs.map(serverAuthConfigPresenter) };
+      return {
+        items: serverAuthConfigs.map(serverAuthConfigPresenter),
+        missingProfilesResolved: !!ctx.input.resolveMissingProfiles
+      };
     }),
 
   create: tenantApp

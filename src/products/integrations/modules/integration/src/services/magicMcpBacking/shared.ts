@@ -198,6 +198,23 @@ export let magicMcpEndpointBackingInclude = {
   sessionTemplate: true,
   ephemeralManagedSession: true,
   actor: true,
+  members: {
+    include: {
+      magicMcpServerBacking: {
+        include: magicMcpServerBackingInclude
+      },
+      integrationInstanceProvider: {
+        include: {
+          integrationInstance: {
+            include: {
+              identityActor: true,
+              identity: true
+            }
+          }
+        }
+      }
+    }
+  },
   servers: {
     include: {
       magicMcpServerBacking: {
@@ -206,6 +223,36 @@ export let magicMcpEndpointBackingInclude = {
     }
   }
 } as const;
+
+type MagicMcpEndpointBackingMemberSource = {
+  members: {
+    magicMcpServerBacking: { integrationInstance: MemberIntegrationInstance } | null;
+    integrationInstanceProvider: { integrationInstance: MemberIntegrationInstance } | null;
+  }[];
+  servers: { magicMcpServerBacking: { integrationInstance: MemberIntegrationInstance } }[];
+};
+
+type MemberIntegrationInstance = {
+  identityActor: { id: string } | null;
+  identity: { id: string } | null;
+};
+
+// Backings written before members existed only have server rows until their next upsert.
+export let getMagicMcpEndpointBackingMemberIntegrationInstances = (
+  backing: MagicMcpEndpointBackingMemberSource
+) => {
+  if (!backing.members.length) {
+    return backing.servers.map(server => server.magicMcpServerBacking.integrationInstance);
+  }
+
+  return backing.members.flatMap(member => {
+    let integrationInstance =
+      member.magicMcpServerBacking?.integrationInstance ??
+      member.integrationInstanceProvider?.integrationInstance;
+
+    return integrationInstance ? [integrationInstance] : [];
+  });
+};
 
 export let resolveActorOid = async (d: {
   tenant: Tenant;

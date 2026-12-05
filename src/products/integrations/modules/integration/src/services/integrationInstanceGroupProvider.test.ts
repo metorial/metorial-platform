@@ -307,7 +307,8 @@ describe('integrationInstanceGroupProviderService.setIntegrationInstanceGroupPro
     integrationInstanceProviderOid: sourceProvider.oid,
     integrationProviderOid: sourceProvider.integrationProviderOid,
     toolFilter: null,
-    isOverrideToolFilter: false
+    isOverrideToolFilter: false,
+    preferredNameTemplate: null
   };
 
   it('skips writes when the source, group provider and group are already up to date', async () => {

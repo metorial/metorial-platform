@@ -10,6 +10,8 @@ import type {
   GetProviderAuthCredentialsScopesRes,
   ProviderAuthConfigCreateParam,
   ProviderAuthConfigCreateRes,
+  ProviderAuthConfigProfilesParam,
+  ProviderAuthConfigProfilesRes,
   ProviderAuthConfigDeleteParam,
   ProviderAuthConfigDeleteRes,
   ProviderAuthCredentialsCreateParam,
@@ -21,10 +23,14 @@ import type {
   ProviderOAuthSetupCreateParam,
   ProviderOAuthSetupCreateRes,
   ProviderOAuthSetupRetrieveParam,
+  ProviderAuthProfile,
   ProviderOAuthSetupRetrieveRes
 } from '@metorial-subspace/provider-utils';
 import { IProviderAuth } from '@metorial-subspace/provider-utils';
 import { getTenantForShuttle, shuttle } from '../client';
+import { mapShuttleAuthConfigProfile } from '../lib/authConfigProfile';
+
+let SHUTTLE_GET_MANY_LIMIT = 500;
 
 export class ProviderAuth extends IProviderAuth {
   override async createProviderAuthCredentials(
@@ -220,7 +226,8 @@ export class ProviderAuth extends IProviderAuth {
 
     return {
       shuttleAuthConfig,
-      expiresAt: validatedAuthConfig.value.expiresAt ?? null
+      expiresAt: validatedAuthConfig.value.expiresAt ?? null,
+      profile: mapShuttleAuthConfigProfile(config)
     };
   }
 
@@ -295,8 +302,70 @@ export class ProviderAuth extends IProviderAuth {
               code: lastFailedEvent?.type ?? 'oauth_setup_failed',
               message: lastFailedEvent?.message ?? 'OAuth setup failed'
             }
-          : null
+          : null,
+      profile: record.authConfig ? mapShuttleAuthConfigProfile(record.authConfig) : undefined
     };
+  }
+
+  override async getManyProviderAuthConfigProfiles(
+    data: ProviderAuthConfigProfilesParam
+  ): Promise<ProviderAuthConfigProfilesRes> {
+    let profiles = new Map<string, ProviderAuthProfile>();
+
+    let shuttleAuthConfigOids = [
+      ...new Set(
+        data.authConfigs
+          .map(({ authConfigVersion }) => authConfigVersion.shuttleAuthConfigOid)
+          .filter((oid): oid is bigint => oid != null)
+      )
+    ];
+
+    let shuttleAuthConfigs = shuttleAuthConfigOids.length
+      ? await db.shuttleAuthConfig.findMany({
+          where: { oid: { in: shuttleAuthConfigOids } },
+          select: { oid: true, id: true }
+        })
+      : [];
+    let shuttleIdByOid = new Map(shuttleAuthConfigs.map(config => [config.oid, config.id]));
+
+    let shuttleIds = [...new Set(shuttleIdByOid.values())];
+    let shuttleProfiles = new Map<string, ProviderAuthProfile>();
+
+    for (let i = 0; i < shuttleIds.length; i += SHUTTLE_GET_MANY_LIMIT) {
+      let { items, missingProfilesResolved } = await shuttle.serverAuthConfig.getMany({
+        serverAuthConfigIds: shuttleIds.slice(i, i + SHUTTLE_GET_MANY_LIMIT),
+        resolveMissingProfiles: true
+      });
+
+      // An older Shuttle ignores the option and reports unresolved id_tokens as unsupported,
+      // which would stick. Failing lets the caller retry once Shuttle is updated.
+      if (!missingProfilesResolved) {
+        throw new Error('Shuttle cannot resolve missing auth config profiles yet');
+      }
+
+      for (let item of items) {
+        let profile = mapShuttleAuthConfigProfile(item);
+        if (profile) shuttleProfiles.set(item.id, profile);
+      }
+    }
+
+    for (let { authConfig, authConfigVersion } of data.authConfigs) {
+      let profile: ProviderAuthProfile | undefined;
+
+      if (authConfigVersion.shuttleAuthConfigOid == null) {
+        profile = { status: 'unsupported' };
+      } else {
+        let shuttleId = shuttleIdByOid.get(authConfigVersion.shuttleAuthConfigOid);
+        profile = shuttleId ? shuttleProfiles.get(shuttleId) : undefined;
+      }
+
+      // Missing from Shuttle stays pending so a later run can pick it up.
+      if (!profile) continue;
+
+      profiles.set(authConfig.id, profile);
+    }
+
+    return { profiles };
   }
 
   override async getDecryptedAuthConfig(

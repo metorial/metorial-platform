@@ -9,15 +9,23 @@ let enqueueMemberEndpointSyncs = async (integrationInstanceOid: bigint) =>
       where: { integrationInstanceOid },
       select: { oid: true }
     });
-    if (!serverBackings.length) return;
+    let serverBackingOids = serverBackings.map(backing => backing.oid);
 
     let endpointBackings = await db.magicMcpEndpointBacking.findMany({
       where: {
-        servers: {
-          some: {
-            magicMcpServerBackingOid: { in: serverBackings.map(backing => backing.oid) }
-          }
-        },
+        OR: [
+          {
+            members: {
+              some: {
+                OR: [
+                  { magicMcpServerBackingOid: { in: serverBackingOids } },
+                  { integrationInstanceProvider: { integrationInstanceOid } }
+                ]
+              }
+            }
+          },
+          { servers: { some: { magicMcpServerBackingOid: { in: serverBackingOids } } } }
+        ],
         sessionTemplate: { status: 'active' }
       },
       select: {

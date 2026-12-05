@@ -12,8 +12,10 @@ import {
   sortedIds
 } from './_fixtures';
 
-let linkedServerIds = (endpoint: { servers: { magicMcpServer: { id: string } }[] }) =>
-  endpoint.servers.map(link => link.magicMcpServer.id).sort();
+let linkedServerIds = (endpoint: { members: { magicMcpServer: { id: string } | null }[] }) =>
+  endpoint.members
+    .flatMap(member => (member.magicMcpServer ? [member.magicMcpServer.id] : []))
+    .sort();
 
 let listEndpointIds = async (
   fixture: OrganizationFixture,
@@ -56,7 +58,7 @@ describe('module-magic endpoints', () => {
     expect(endpoint.subspaceEphemeralManagedSessionId).toEqual(expect.any(String));
     expect(linkedServerIds(endpoint)).toEqual(sortedIds([first, second]));
     expect(
-      await db.magicMcpEndpointServer.count({ where: { magicMcpEndpointOid: endpoint.oid } })
+      await db.magicMcpEndpointMember.count({ where: { magicMcpEndpointOid: endpoint.oid } })
     ).toBe(2);
 
     let bySlug = await magicMcpEndpointService.getMagicMcpEndpointByIdOrSlug({
@@ -109,7 +111,7 @@ describe('module-magic endpoints', () => {
       auditScope: fixture.auditScope
     });
     expect(linkedServerIds(refiltered)).toEqual([first.id]);
-    expect(refiltered.servers[0]!.toolFilters).toEqual({ type: 'tool_keys', keys: ['echo'] });
+    expect(refiltered.members[0]!.toolFilters).toEqual({ type: 'tool_keys', keys: ['echo'] });
     expect(await isReconciled(session)).toBe(true);
 
     let added = await magicMcpEndpointService.addServersToEndpoint({
@@ -142,6 +144,64 @@ describe('module-magic endpoints', () => {
     expect(await isReconciled(session)).toBe(false);
   });
 
+  it('sets and removes members by id', async () => {
+    let fixture = await loadOrganizationFixture(org.ids);
+    let first = await createServer(fixture);
+    let second = await createServer(fixture);
+    let endpoint = await createEndpoint(fixture, [first]);
+
+    let set = await magicMcpEndpointService.setMembers({
+      endpoint,
+      members: [{ type: 'magic_mcp_server', magicMcpServerId: second.id }],
+      auditScope: fixture.auditScope
+    });
+    expect(linkedServerIds(set)).toEqual([second.id]);
+
+    let removed = await magicMcpEndpointService.removeMembers({
+      endpoint,
+      magicMcpEndpointMemberIds: [set.members[0]!.id],
+      auditScope: fixture.auditScope
+    });
+    expect(removed.members).toEqual([]);
+  });
+
+  it('copies legacy server links into members on the next change and keeps them mirrored', async () => {
+    let fixture = await loadOrganizationFixture(org.ids);
+    let first = await createServer(fixture);
+    let second = await createServer(fixture);
+    let endpoint = await createEndpoint(fixture, []);
+
+    let legacyLink = await db.magicMcpEndpointServer.create({
+      data: {
+        id: uniqueId('mgep'),
+        magicMcpEndpointOid: endpoint.oid,
+        magicMcpServerOid: first.oid,
+        toolFilters: { type: 'tool_keys', keys: ['echo'] }
+      }
+    });
+
+    let listed = await listEndpointIds(fixture, { magicMcpServerIds: [first.id] });
+    expect(listed).toEqual([endpoint.id]);
+
+    let added = await magicMcpEndpointService.addMembers({
+      endpoint,
+      members: [{ type: 'magic_mcp_server', magicMcpServerId: second.id }],
+      auditScope: fixture.auditScope
+    });
+    expect(linkedServerIds(added)).toEqual(sortedIds([first, second]));
+
+    let migrated = await db.magicMcpEndpointMember.findFirstOrThrow({
+      where: { magicMcpEndpointOid: endpoint.oid, magicMcpServerOid: first.oid }
+    });
+    expect(migrated).toMatchObject({
+      legacyEndpointServerId: legacyLink.id,
+      toolFilters: { type: 'tool_keys', keys: ['echo'] }
+    });
+    expect(
+      await db.magicMcpEndpointServer.count({ where: { magicMcpEndpointOid: endpoint.oid } })
+    ).toBe(2);
+  });
+
   it('only links active servers of its own instance', async () => {
     let fixture = await loadOrganizationFixture(org.ids);
     let other = await loadOrganizationFixture(otherOrg.ids);
@@ -170,7 +230,7 @@ describe('module-magic endpoints', () => {
       );
     }
     expect(
-      await db.magicMcpEndpointServer.count({ where: { magicMcpEndpointOid: endpoint.oid } })
+      await db.magicMcpEndpointMember.count({ where: { magicMcpEndpointOid: endpoint.oid } })
     ).toBe(1);
 
     let name = uniqueId('Rejected Endpoint');

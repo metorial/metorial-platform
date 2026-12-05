@@ -113,6 +113,7 @@ import {
   ConsumerIntegrationEndpoint,
   ConsumerIntegrationSession,
   ConsumerInvite,
+  ConsumerConnectionAccount,
   ConsumerProfile,
   ConsumerProfileGroup,
   ConsumerSession,
@@ -133,6 +134,7 @@ import {
   InstanceConsumer,
   MachineAccess,
   MagicMcpEndpoint,
+  MagicMcpEndpointMember,
   MagicMcpEndpointServer,
   MagicMcpGroup,
   MagicMcpGroupToken,
@@ -164,6 +166,7 @@ import {
   Profile,
   Project,
   ProviderTemplate,
+  ProviderTemplateServiceAccount,
   Sandbox,
   Secret,
   SecretType,
@@ -2488,6 +2491,19 @@ export let magicMcpEndpointType = PresentableType.create<{
       consumer: Consumer;
       consumerProfile: ConsumerProfile;
     })[];
+    members: (MagicMcpEndpointMember & {
+      magicMcpServer:
+        | (MagicMcpServer & {
+            aliases: MagicMcpServerAlias[];
+            ownerActor: MagicMcpServerOwnerActor;
+          })
+        | null;
+      connectionAccount:
+        | (ConsumerConnectionAccount & {
+            serviceAccount?: Pick<ProviderTemplateServiceAccount, 'name'> | null;
+          })
+        | null;
+    })[];
     servers: (MagicMcpEndpointServer & {
       magicMcpServer: MagicMcpServer & {
         aliases: MagicMcpServerAlias[];
@@ -2521,6 +2537,23 @@ export let magicMcpSessionType = PresentableType.create<{
           consumerIntegrationEndpoints: (ConsumerIntegrationEndpoint & {
             consumer: Consumer;
             consumerProfile: ConsumerProfile;
+          })[];
+          members: (MagicMcpEndpointMember & {
+            magicMcpServer:
+              | (MagicMcpServer & {
+                  aliases: MagicMcpServerAlias[];
+                  ownerActor: MagicMcpServerOwnerActor;
+                  consumerIntegrations: (ConsumerIntegration & {
+                    consumer: Consumer;
+                    consumerProfile: ConsumerProfile;
+                  })[];
+                })
+              | null;
+            connectionAccount:
+              | (ConsumerConnectionAccount & {
+                  serviceAccount?: Pick<ProviderTemplateServiceAccount, 'name'> | null;
+                })
+              | null;
           })[];
           servers: (MagicMcpEndpointServer & {
             magicMcpServer: MagicMcpServer & {
@@ -2558,6 +2591,7 @@ export let magicMcpTokenType = PresentableType.create<{
     magicMcpServer: MagicMcpServer | null;
     magicMcpEndpoint:
       | (MagicMcpEndpoint & {
+          members: MagicMcpEndpointMember[];
           servers: MagicMcpEndpointServer[];
         })
       | null;
@@ -4291,3 +4325,4 @@ export let skillSecurityReviewRevisionType = PresentableType.create<{
   review: RawSecurityReview;
   revision: RawSecurityReviewRevision;
 }>()('skill.security_review.revision');
+

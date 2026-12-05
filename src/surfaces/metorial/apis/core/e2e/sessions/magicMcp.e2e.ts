@@ -326,6 +326,34 @@ describe('api-core sessions: magic MCP', () => {
         })
       );
       expect(ids(removed.servers)).toEqual([second.id]);
+      expect(removed.members).toEqual([
+        expect.objectContaining({
+          object: 'magic_mcp.endpoint.member',
+          type: 'magic_mcp_server',
+          magic_mcp_server: expect.objectContaining({ id: second.id }),
+          tool_filters: { type: 'tool_keys', keys: ['add'] }
+        })
+      ]);
+
+      let withMember = expectOk(
+        await api().post(`/magic-mcp-endpoints/${endpoint.id}/add-members`, {
+          members: [{ type: 'magic_mcp_server', magic_mcp_server_id: first.id }]
+        })
+      );
+      let firstMember = withMember.members.find(
+        (member: any) => member.magic_mcp_server?.id === first.id
+      );
+      expect(firstMember).toBeTruthy();
+      expect(ids(withMember.servers).sort()).toEqual([first.id, second.id].sort());
+
+      let withoutMember = expectOk(
+        await api().post(`/magic-mcp-endpoints/${endpoint.id}/remove-members`, {
+          member_ids: [firstMember.id]
+        })
+      );
+      expect(withoutMember.members.map((member: any) => member.magic_mcp_server.id)).toEqual([
+        second.id
+      ]);
 
       let updated = expectOk(
         await api().patch(`/magic-mcp-endpoints/${endpoint.id}`, { name: 'Renamed endpoint' })

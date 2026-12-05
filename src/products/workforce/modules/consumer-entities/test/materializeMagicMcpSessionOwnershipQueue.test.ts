@@ -42,6 +42,13 @@ vi.mock('@metorial/db', () => ({
   }
 }));
 
+vi.mock('@metorial/module-magic', () => ({
+  getEndpointMemberServers: (endpoint: any) =>
+    endpoint.members.length
+      ? endpoint.members.map((member: any) => member.magicMcpServer)
+      : endpoint.servers.map((server: any) => server.magicMcpServer)
+}));
+
 vi.mock('../src/services', () => ({
   consumerIntegrationService: {
     materializeMagicMcpSessionOwnership: vi.fn(),

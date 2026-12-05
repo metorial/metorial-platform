@@ -110,6 +110,59 @@ export let syncMagicMcpServerBacking = async (d: {
   }
 };
 
+let serverBackingProvidersInclude = {
+  integrationInstance: {
+    include: {
+      integrationInstanceProviders: {
+        where: { status: 'active' as const, isParentDeleted: false },
+        include: { currentVersion: true }
+      }
+    }
+  }
+};
+
+type SyncInstanceProvider = {
+  id: string;
+  status: string;
+  isParentDeleted: boolean;
+  currentVersion: { configOid: bigint | null } | null;
+};
+
+type MagicMcpEndpointBackingSyncMember = {
+  toolFilters: unknown;
+  nameTemplate: string | null;
+  magicMcpServerBacking: {
+    integrationInstance: { integrationInstanceProviders: SyncInstanceProvider[] };
+  } | null;
+  integrationInstanceProvider: SyncInstanceProvider | null;
+};
+
+let isSyncableInstanceProvider = (provider: SyncInstanceProvider) =>
+  provider.status === 'active' &&
+  !provider.isParentDeleted &&
+  !!provider.currentVersion?.configOid;
+
+export let getMagicMcpEndpointBackingGroupProviderInput = (
+  members: MagicMcpEndpointBackingSyncMember[]
+) =>
+  members.flatMap(member => {
+    let toolFilters = member.toolFilters as PrismaJson.ToolFilter | null;
+
+    // Server members follow the server backing's current instance providers, so relinking a
+    // standalone magic server reaches every endpoint containing it.
+    let providers = member.magicMcpServerBacking
+      ? member.magicMcpServerBacking.integrationInstance.integrationInstanceProviders
+      : member.integrationInstanceProvider
+        ? [member.integrationInstanceProvider]
+        : [];
+
+    return providers.filter(isSyncableInstanceProvider).map(provider => ({
+      integrationInstanceProviderId: provider.id,
+      toolFilters,
+      nameTemplate: member.nameTemplate
+    }));
+  });
+
 export let syncMagicMcpEndpointBacking = async (d: {
   tenant: Tenant;
   solution: Solution;
@@ -129,20 +182,16 @@ export let syncMagicMcpEndpointBacking = async (d: {
       integrationGroup: true,
       sessionTemplate: true,
       ephemeralManagedSession: true,
+      members: {
+        include: {
+          magicMcpServerBacking: { include: serverBackingProvidersInclude },
+          integrationInstanceProvider: { include: { currentVersion: true } }
+        },
+        orderBy: { oid: 'asc' }
+      },
       servers: {
         include: {
-          magicMcpServerBacking: {
-            include: {
-              integrationInstance: {
-                include: {
-                  integrationInstanceProviders: {
-                    where: { status: 'active', isParentDeleted: false },
-                    include: { currentVersion: true }
-                  }
-                }
-              }
-            }
-          }
+          magicMcpServerBacking: { include: serverBackingProvidersInclude }
         }
       }
     }
@@ -150,13 +199,19 @@ export let syncMagicMcpEndpointBacking = async (d: {
   if (!backing) throw new QueueRetryError();
 
   try {
-    let input = backing.servers.flatMap(serverBacking => {
-      return serverBacking.magicMcpServerBacking.integrationInstance.integrationInstanceProviders
-        .filter(provider => provider.currentVersion?.configOid)
-        .map(provider => ({
-          integrationInstanceProviderId: provider.id,
-          toolFilters: serverBacking.toolFilters as PrismaJson.ToolFilter | null
+    let members: MagicMcpEndpointBackingSyncMember[] = backing.members.length
+      ? backing.members
+      : backing.servers.map(server => ({
+          ...server,
+          integrationInstanceProvider: null,
+          nameTemplate: null
         }));
+
+    let seenInstanceProviderIds = new Set<string>();
+    let input = getMagicMcpEndpointBackingGroupProviderInput(members).filter(provider => {
+      if (seenInstanceProviderIds.has(provider.integrationInstanceProviderId)) return false;
+      seenInstanceProviderIds.add(provider.integrationInstanceProviderId);
+      return true;
     });
 
     await integrationInstanceGroupProviderService.syncMagicMcpIntegrationInstanceGroupProvidersInternal(

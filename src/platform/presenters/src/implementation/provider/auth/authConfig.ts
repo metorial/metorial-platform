@@ -3,7 +3,10 @@ import { Presenter } from '@metorial/presenter';
 import { presentOwnerActor, presentResourceSource, resourceAccessSchema } from '../../_shared';
 import { providerAuthConfigType } from '../../../types';
 import { toolFilterPresenter } from '../../_shared/toolFilter';
-import { presentProviderAuthConfigProfile, providerAuthConfigProfileSchema } from './authConfigProfile';
+import {
+  presentProviderAuthConfigProfile,
+  providerAuthConfigProfileSchema
+} from './authConfigProfile';
 import { v1ProviderAuthCredentialsPresenter } from './authCredentials';
 import { v1ProviderAuthMethodPresenter } from './authMethod';
 import { v1ProviderDeploymentPreviewPresenter } from '../config/deploymentPreview';

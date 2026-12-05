@@ -1,5 +1,6 @@
 import { db } from '@metorial/db';
 import { createQueue, QueueRetryError } from '@metorial/queue';
+import { getEndpointMemberServers } from '@metorial/module-magic';
 import { consumerIntegrationService } from '../services';
 
 type MaterializeMagicMcpSessionOwnershipInput = {
@@ -85,26 +86,33 @@ export let materializeMagicMcpSessionOwnershipQueueProcessor =
         oid: true,
         instanceOid: true,
         consumerProfileOid: true,
+        members: {
+          select: {
+            id: true,
+            type: true,
+            toolFilters: true,
+            magicMcpServer: { select: { oid: true, instanceOid: true } }
+          },
+          orderBy: { oid: 'asc' }
+        },
         servers: {
           select: {
-            magicMcpServerOid: true,
-            magicMcpServer: {
-              select: {
-                oid: true,
-                instanceOid: true
-              }
-            }
+            id: true,
+            toolFilters: true,
+            magicMcpServer: { select: { oid: true, instanceOid: true } }
           }
         }
       }
     });
     if (!magicMcpEndpoint) throw new QueueRetryError();
 
+    let memberServers = getEndpointMemberServers(magicMcpEndpoint);
+
     await consumerIntegrationService.materializeMagicMcpSessionOwnership({
       consumerProfile,
       magicMcpTarget: {
         type: 'endpoint',
-        target: magicMcpEndpoint
+        target: { ...magicMcpEndpoint, memberServers }
       },
       magicMcpSession
     });
@@ -112,7 +120,7 @@ export let materializeMagicMcpSessionOwnershipQueueProcessor =
     await consumerIntegrationService.markMagicMcpResourcesConsumerReconciled({
       magicMcpToken,
       magicMcpEndpoint,
-      magicMcpServers: magicMcpEndpoint.servers.map(server => server.magicMcpServer),
+      magicMcpServers: memberServers,
       magicMcpSession
     });
   });

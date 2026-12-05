@@ -108,6 +108,10 @@ describe('magic MCP target resolution', () => {
         consumerProfile: true,
         instance: true,
         servers: { include: { magicMcpServer: true } },
+        members: {
+          include: { magicMcpServer: true, connectionAccount: true },
+          orderBy: { oid: 'asc' }
+        },
         subspaceSession: true
       },
       relationLoadStrategy: 'query'

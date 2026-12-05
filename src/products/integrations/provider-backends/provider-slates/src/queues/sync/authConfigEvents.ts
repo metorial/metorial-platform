@@ -3,6 +3,7 @@ import { createLock } from '@lowerdeck/lock';
 import { Hash } from '@lowerdeck/hash';
 import { createQueue, QueueRetryError } from '@lowerdeck/queue';
 import { db, getId } from '@metorial-subspace/db';
+import { providerAuthConfigProfileService } from '@metorial-subspace/module-provider-internal';
 import { providerIssueRecorderService } from '@metorial-subspace/module-provider-issue';
 import {
   recordProviderAuthErrorUsage,
@@ -15,8 +16,9 @@ import {
   redactSensitiveKeys
 } from '@metorial-subspace/provider-utils';
 import { backend as slatesBackend } from '../../backend';
-import { slates } from '../../client';
+import { getTenantForSlates, slates } from '../../client';
 import { env } from '../../env';
+import { shouldApplyProfile, toProviderAuthProfile } from '../../impl/profileMapping';
 
 type SlateAuthConfigEventItem = Awaited<
   ReturnType<typeof slates.slateAuthConfigEvent.listSync>
@@ -103,6 +105,11 @@ let lock = createLock({
   redisUrl: env.service.REDIS_URL
 });
 
+let profileLock = createLock({
+  name: 'sub/slt/authEvt/profile/lock',
+  redisUrl: env.service.REDIS_URL
+});
+
 export let syncAuthConfigEventsQueueProcessor = syncAuthConfigEventsQueue.process(async () =>
   lock.usingLock(slatesBackend.id, async () => {
     let backend = await db.backend.findFirst({
@@ -186,6 +193,35 @@ export let syncAuthConfigEventQueueProcessor = syncAuthConfigEventQueue.process(
     });
 
     await recordProviderAuthEventUsage(authConfigEvent);
+  }
+
+  if (data.event.type === 'profile_updated') {
+    // Events carry the hub's values at listing time and run concurrently, so read the
+    // current profile under a lock instead: the last writer always stores the newest state.
+    await profileLock.usingLock(authConfigVersion.authConfig.id, async () => {
+      let authConfig = await db.providerAuthConfig.findUniqueOrThrow({
+        where: { oid: authConfigVersion.authConfigOid }
+      });
+      if (
+        authConfig.currentVersionOid &&
+        authConfig.currentVersionOid !== authConfigVersion.oid
+      ) {
+        return;
+      }
+
+      let tenant = await getTenantForSlates(authConfigVersion.authConfig.tenant);
+      let config = await slates.slateAuthConfig.get({
+        tenantId: tenant.id,
+        slateAuthConfigId: slateAuthConfig.id
+      });
+
+      let profile = toProviderAuthProfile(config);
+      if (!shouldApplyProfile(authConfig, profile)) return;
+
+      await providerAuthConfigProfileService.applyProfile({ authConfig, profile });
+    });
+
+    return;
   }
 
   if (data.event.type !== 'oauth_token_refresh_failed') return;

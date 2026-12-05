@@ -46,7 +46,8 @@ vi.mock('@metorial-subspace/module-integration', () => ({
     upsertMagicMcpServerBacking: vi.fn()
   },
   magicMcpEndpointBackingService: {
-    upsertMagicMcpEndpointBacking: vi.fn()
+    upsertMagicMcpEndpointBacking: vi.fn(),
+    getMagicMcpEndpointBackingStatus: vi.fn()
   },
   integrationInstanceService: {}
 }));
@@ -205,6 +206,7 @@ describe('Magic MCP consumer identity backing', () => {
       name: 'Consumer endpoint',
       description: null,
       metadata: {},
+      members: [],
       servers: [
         {
           id: 'mgep_backed',
@@ -251,14 +253,16 @@ describe('Magic MCP consumer identity backing', () => {
           id: 'magic_endpoint',
           identityActorId: 'actor_endpoint',
           identityId: 'identity_endpoint',
-          servers: [
+          members: [
             {
               id: 'mgep_backed',
+              type: 'magic_mcp_server_backing',
               magicMcpServerBackingId: 'backed_server',
               toolFilters: null
             },
             {
               id: 'mgep_unbacked',
+              type: 'magic_mcp_server_backing',
               magicMcpServerBackingId: 'unbacked_server',
               toolFilters: null
             }
@@ -276,6 +280,7 @@ describe('Magic MCP consumer identity backing', () => {
       name: 'Shared endpoint',
       description: null,
       metadata: {},
+      members: [],
       servers: serverOids.map(oid => ({
         id: `mgep_${oid}`,
         toolFilters: null,
@@ -342,5 +347,36 @@ describe('Magic MCP consumer identity backing', () => {
 
     expect(magicMcpServerBackingService.upsertMagicMcpServerBacking).toHaveBeenCalledTimes(3);
     expect(maxInFlight).toBe(1);
+  });
+
+  it('skips the endpoint backing upsert while its configuration and backing are unchanged', async () => {
+    vi.mocked(db.consumerIntegration.findFirst).mockResolvedValue(null);
+    vi.mocked(
+      magicMcpEndpointBackingService.getMagicMcpEndpointBackingStatus
+    ).mockResolvedValue('healthy' as any);
+    let endpoint = {
+      ...createEndpointWithUnbackedServers([]),
+      hasSubspaceBacking: true,
+      isSubspaceBackingReconciling: false
+    };
+    vi.mocked(db.magicMcpEndpoint.findUniqueOrThrow).mockResolvedValue(endpoint);
+
+    let first = await ensureMagicMcpEndpointBacking({
+      instance: { oid: 10n, projectOid: 11n } as any,
+      endpoint
+    });
+    vi.mocked(db.magicMcpEndpoint.findUniqueOrThrow).mockResolvedValue({
+      ...endpoint,
+      configurationHash: (first as any).configurationHash
+    });
+
+    await ensureMagicMcpEndpointBacking({
+      instance: { oid: 10n, projectOid: 11n } as any,
+      endpoint
+    });
+
+    expect(
+      magicMcpEndpointBackingService.upsertMagicMcpEndpointBacking
+    ).toHaveBeenCalledOnce();
   });
 });

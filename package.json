@@ -14,6 +14,7 @@
     "env": "bun run control env",
     "cleanup": "bun run control cleanup",
     "test": "turbo run --concurrency=1 --ui=stream test",
+    "check:module-boundaries": "bun src/tooling/module-boundaries/check.ts",
     "prisma:generate": "turbo run --ui=stream --concurrency=3 prisma:generate",
     "prisma:push": "turbo run --ui=stream --concurrency=3 prisma:push --",
     "prepare": "echo prepare",

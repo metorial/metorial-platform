@@ -1,22 +1,16 @@
 import type { IQueueProcessor } from '@lowerdeck/queue';
 import { combineQueueProcessors, createQueue, pacedDelay } from '@lowerdeck/queue';
-import { db, withTransaction } from '@mtsrc/mcp-runtime-db';
+import { db } from '@mtsrc/mcp-runtime-db';
 import { env } from '@mtsrc/mcp-runtime-env';
-import { createEgressContext } from '@mtsrc/mcp-runtime-network';
-import { resolveIdTokenIdentity } from '@mtsrc/mcp-runtime-oauth-utils';
-import { remoteOAuthConnectionProfileService } from '../../services/oauth/remote/profile';
+import {
+  linkStoredTokenProfile,
+  storedTokenMissingProfileWhere
+} from '../../services/oauth/remote/storedTokenProfile';
 
 // Bump to run the backfill again; each run is a single cursor pass.
 export let REMOTE_PROFILES_BACKFILL_RUN = 'v1';
 
 let BACKFILL_PAGE_SIZE = 500;
-
-let missingProfileWhere = {
-  source: 'oauth' as const,
-  idToken: { not: null },
-  connectionOid: { not: null },
-  connectionProfileOid: null
-};
 
 // Completed start jobs are kept, so BullMQ ignores a second start of the same run on later boots.
 export let backfillRemoteProfilesStartQueue = createQueue<{ run: string }>({
@@ -44,7 +38,7 @@ export let backfillRemoteProfilesManyQueueProcessor = backfillRemoteProfilesMany
   async data => {
     let tokens = await db.remoteOAuthConnectionAuthToken.findMany({
       where: {
-        ...missingProfileWhere,
+        ...storedTokenMissingProfileWhere,
         id: data.cursor ? { gt: data.cursor } : undefined
       },
       orderBy: { id: 'asc' },
@@ -84,38 +78,11 @@ export let backfillRemoteProfilesSingleQueueProcessor =
   backfillRemoteProfilesSingleQueue.process(async data => {
     let token = await db.remoteOAuthConnectionAuthToken.findUnique({
       where: { id: data.authTokenId },
-      include: { config: true, tenant: true }
+      select: { oid: true }
     });
-    if (!token || token.connectionProfileOid || !token.connectionOid || !token.idToken) return;
+    if (!token) return;
 
-    // Stored id_tokens are long expired, so their signature is checked as of issuance.
-    let identity = await resolveIdTokenIdentity({
-      idToken: token.idToken,
-      jwksUri: token.config.config?.jwks_uri,
-      egress: createEgressContext({ tenant: token.tenant }),
-      currentDate: token.createdAt
-    });
-    if (!identity) return;
-
-    let connectionOid = token.connectionOid;
-
-    await withTransaction(async db => {
-      let profile = await remoteOAuthConnectionProfileService.upsertProfile({
-        connection: { oid: connectionOid, tenantOid: token.tenantOid },
-        identity,
-        keepExisting: true
-      });
-
-      await db.remoteOAuthConnectionAuthToken.updateMany({
-        where: { oid: token.oid, connectionProfileOid: null },
-        data: { connectionProfileOid: profile.oid }
-      });
-
-      await db.remoteOAuthConnectionSetup.updateMany({
-        where: { authTokenOid: token.oid, profileOid: null },
-        data: { profileOid: profile.oid }
-      });
-    });
+    await linkStoredTokenProfile({ authTokenOid: token.oid });
   });
 
 export let startRemoteProfilesBackfill = async (d: { run?: string } = {}) => {

@@ -40,6 +40,13 @@ import {
   ensureMagicMcpEndpointBacking,
   setMagicMcpEndpointBackingOwnerLock
 } from '../lib/backing';
+import {
+  endpointHasServerMemberWhere,
+  getEndpointMemberServers,
+  migrateEndpointServersToMembers,
+  mirrorServerMemberToLink,
+  removeServerLinks
+} from '../lib/endpointMembers';
 import { magicMcpServerOwnerActorSelect } from '../lib/ownerActor';
 import { Fabric } from '@metorial/fabric';
 import { generatePlainId } from '@metorial/id';
@@ -102,6 +109,20 @@ type MagicMcpEndpointServerInput = {
   toolFilters?: MagicMcpEndpointToolFilters;
 };
 
+type MagicMcpEndpointServerMemberInput = {
+  type: 'magic_mcp_server';
+} & MagicMcpEndpointServerInput;
+
+type MagicMcpEndpointAccountMemberInput = {
+  type: 'connection_account';
+  connectionAccountId: string;
+  toolFilters?: MagicMcpEndpointToolFilters;
+};
+
+export type MagicMcpEndpointMemberInput =
+  | MagicMcpEndpointServerMemberInput
+  | MagicMcpEndpointAccountMemberInput;
+
 let toNullableJson = (value: Prisma.InputJsonValue | null | undefined) => {
   if (value === undefined) return undefined;
   if (value === null) return Prisma.JsonNull;
@@ -135,19 +156,50 @@ let buildSkillSelection = async (selection: MagicMcpEndpointSkillSelectionInput 
   return { type: 'selected' as const, rows };
 };
 
-let hasToolFiltersInput = (input: MagicMcpEndpointServerInput | undefined) =>
+let hasToolFiltersInput = (input: MagicMcpEndpointMemberInput | undefined) =>
   !!input && Object.prototype.hasOwnProperty.call(input, 'toolFilters');
 
-let dedupeServerInputs = (servers?: MagicMcpEndpointServerInput[]) => {
-  if (!servers?.length) return [];
+let toServerMemberInputs = (servers?: MagicMcpEndpointServerInput[]) =>
+  (servers ?? []).map(server => ({ ...server, type: 'magic_mcp_server' as const }));
 
-  let entries = new Map<string, MagicMcpEndpointServerInput>();
-  for (let server of servers) {
-    entries.set(server.magicMcpServerId, server);
+let dedupeMemberInputs = <T extends MagicMcpEndpointMemberInput>(
+  members: T[] | undefined,
+  getKey: (member: T) => string
+) => {
+  if (!members?.length) return [];
+
+  let entries = new Map<string, T>();
+  for (let member of members) {
+    entries.set(getKey(member), member);
   }
 
   return Array.from(entries.values());
 };
+
+let splitMemberInputs = (members?: MagicMcpEndpointMemberInput[]) => ({
+  servers: dedupeMemberInputs(
+    (members ?? []).filter(
+      (member): member is MagicMcpEndpointServerMemberInput =>
+        member.type === 'magic_mcp_server'
+    ),
+    member => member.magicMcpServerId
+  ),
+  accounts: dedupeMemberInputs(
+    (members ?? []).filter(
+      (member): member is MagicMcpEndpointAccountMemberInput =>
+        member.type === 'connection_account'
+    ),
+    member => member.connectionAccountId
+  )
+});
+
+let magicMcpEndpointMemberServerInclude = {
+  include: {
+    aliases: true,
+    subspaceSession: true,
+    ownerActor: magicMcpServerOwnerActorSelect
+  }
+} as const;
 
 export let magicMcpEndpointSkillSelectionInclude = {
   include: {
@@ -165,15 +217,16 @@ export let magicMcpEndpointInclude = {
       consumerProfile: true
     }
   },
+  members: {
+    include: {
+      magicMcpServer: magicMcpEndpointMemberServerInclude,
+      connectionAccount: { include: { serviceAccount: true } }
+    },
+    orderBy: { oid: 'asc' }
+  },
   servers: {
     include: {
-      magicMcpServer: {
-        include: {
-          aliases: true,
-          subspaceSession: true,
-          ownerActor: magicMcpServerOwnerActorSelect
-        }
-      }
+      magicMcpServer: magicMcpEndpointMemberServerInclude
     }
   },
   subspaceSession: true,
@@ -378,6 +431,7 @@ class MagicMcpEndpointImpl {
       enableSkillEditing?: boolean;
       enableSkillResources?: boolean;
       skillSelection?: MagicMcpEndpointSkillSelectionInput | null;
+      members?: MagicMcpEndpointMemberInput[];
       servers?: MagicMcpEndpointServerInput[];
       isSystemOwned?: boolean;
     };
@@ -399,7 +453,15 @@ class MagicMcpEndpointImpl {
       instance: d.instance
     });
 
-    let requestedServers = dedupeServerInputs(d.input.servers);
+    let { servers: requestedServers, accounts: requestedAccounts } = splitMemberInputs([
+      ...(d.input.members ?? []),
+      ...toServerMemberInputs(d.input.servers)
+    ]);
+    let accounts = await this.resolveAccountMembers({
+      instance: d.instance,
+      consumerProfileOid: d.input.consumerProfile?.oid ?? null,
+      inputs: requestedAccounts
+    });
     let serverInputsById = new Map(
       requestedServers.map(server => [server.magicMcpServerId, server] as const)
     );
@@ -459,13 +521,20 @@ class MagicMcpEndpointImpl {
 
     let skillSelection = await buildSkillSelection(d.input.skillSelection ?? null);
 
-    let endpointServerRows = await Promise.all(
-      servers.map(async server => ({
-        id: await ID.generateId('magicMcpEndpoint'),
+    let memberRows = await Promise.all([
+      ...servers.map(async server => ({
+        id: await ID.generateId('magicMcpEndpointMember'),
+        type: 'magic_mcp_server' as const,
         magicMcpServerOid: server.oid,
         toolFilters: toNullableJson(serverInputsById.get(server.id)?.toolFilters ?? null)
+      })),
+      ...accounts.map(async ({ account, input }) => ({
+        id: await ID.generateId('magicMcpEndpointMember'),
+        type: 'connection_account' as const,
+        connectionAccountOid: account.oid,
+        toolFilters: toNullableJson(input.toolFilters ?? null)
       }))
-    );
+    ]);
 
     try {
       let magicMcpEndpoint = await withTransaction(
@@ -492,10 +561,16 @@ class MagicMcpEndpointImpl {
                     isOwnerOnlyVisible: inheritedIsOwnerOnlyVisible
                   }
                 : {}),
-              servers: endpointServerRows.length
+              members: memberRows.length ? { createMany: { data: memberRows } } : undefined,
+              servers: servers.length
                 ? {
                     createMany: {
-                      data: endpointServerRows
+                      data: servers.map(server => ({
+                        magicMcpServerOid: server.oid,
+                        toolFilters: toNullableJson(
+                          serverInputsById.get(server.id)?.toolFilters ?? null
+                        )
+                      }))
                     }
                   }
                 : undefined,
@@ -596,6 +671,7 @@ class MagicMcpEndpointImpl {
       source?: 'explorer';
       isOwnerLocked?: boolean;
       isOwnerOnlyVisible?: boolean;
+      members?: MagicMcpEndpointMemberInput[];
     };
   }) {
     if (d.endpoint.status !== 'active') {
@@ -611,7 +687,7 @@ class MagicMcpEndpointImpl {
       d.input.isOwnerLocked !== d.endpoint.isOwnerLocked;
     let nextIsOwnerLocked = isOwnerLockChanged
       ? !!d.input.isOwnerLocked ||
-        d.endpoint.servers.some(server => server.magicMcpServer.isOwnerLocked)
+        getEndpointMemberServers(d.endpoint).some(server => server.isOwnerLocked)
       : d.endpoint.isOwnerLocked;
 
     if (isOwnerLockChanged && d.organizationActor) {
@@ -632,7 +708,7 @@ class MagicMcpEndpointImpl {
       d.input.isOwnerOnlyVisible !== d.endpoint.isOwnerOnlyVisible;
     let nextIsOwnerOnlyVisible = isOwnerOnlyVisibleChanged
       ? !!d.input.isOwnerOnlyVisible ||
-        d.endpoint.servers.some(server => server.magicMcpServer.isOwnerOnlyVisible)
+        getEndpointMemberServers(d.endpoint).some(server => server.isOwnerOnlyVisible)
       : d.endpoint.isOwnerOnlyVisible;
 
     if (isOwnerOnlyVisibleChanged && d.organizationActor) {
@@ -669,6 +745,15 @@ class MagicMcpEndpointImpl {
       d.input.skillSelection === undefined
         ? undefined
         : await buildSkillSelection(d.input.skillSelection);
+
+    let memberChange = d.input.members
+      ? await this.changeMembers({
+          endpoint: d.endpoint,
+          members: d.input.members,
+          replace: true,
+          organizationActor: d.organizationActor
+        })
+      : undefined;
 
     let magicMcpEndpoint = await withTransaction(async db => {
       if (skillSelection) {
@@ -721,6 +806,14 @@ class MagicMcpEndpointImpl {
       auditScope: d.auditScope
     });
 
+    if (memberChange) {
+      await this.fireMemberChange({
+        magicMcpEndpoint,
+        change: memberChange,
+        auditScope: d.auditScope
+      });
+    }
+
     return magicMcpEndpoint;
   }
 
@@ -751,34 +844,88 @@ class MagicMcpEndpointImpl {
     });
   }
 
-  async addServersToEndpoint(d: {
-    endpoint: MagicMcpEndpoint;
-    servers: MagicMcpEndpointServerInput[];
-    auditScope: AuditScope;
-    organizationActor?: OrganizationActor;
+  private async resolveAccountMembers(d: {
+    instance: Pick<Instance, 'oid'>;
+    consumerProfileOid: bigint | null;
+    inputs: MagicMcpEndpointAccountMemberInput[];
   }) {
-    let serverInputs = dedupeServerInputs(d.servers);
-    let serverInputsById = new Map(
-      serverInputs.map(server => [server.magicMcpServerId, server] as const)
-    );
-    let servers = await db.magicMcpServer.findMany({
+    if (!d.inputs.length) return [];
+
+    if (!d.consumerProfileOid) {
+      throw new ServiceError(
+        badRequestError({
+          message: 'Connection accounts can only be added to endpoints owned by a consumer'
+        })
+      );
+    }
+
+    let accounts = await db.consumerConnectionAccount.findMany({
       where: {
-        id: { in: serverInputs.map(server => server.magicMcpServerId) },
-        instanceOid: d.endpoint.instanceOid
-      },
-      select: {
-        id: true,
-        oid: true,
-        name: true,
-        status: true,
-        ownerActorOid: true,
-        isOwnerLocked: true,
-        isOwnerOnlyVisible: true,
-        isSystemOwned: true
+        id: { in: d.inputs.map(input => input.connectionAccountId) },
+        connection: {
+          instanceOid: d.instance.oid,
+          consumerProfileOid: d.consumerProfileOid
+        }
       }
     });
+    if (accounts.length !== d.inputs.length) {
+      throw new ServiceError(notFoundError('consumer.connection.account'));
+    }
 
-    if (servers.length !== serverInputs.length) {
+    if (accounts.some(account => account.status === 'archived')) {
+      throw new ServiceError(
+        preconditionFailedError({
+          message: 'Magic MCP endpoints can only be linked to active connection accounts'
+        })
+      );
+    }
+
+    let accountsById = new Map(accounts.map(account => [account.id, account] as const));
+
+    return d.inputs.map(input => ({
+      input,
+      account: accountsById.get(input.connectionAccountId)!
+    }));
+  }
+
+  private async changeMembers(d: {
+    endpoint: MagicMcpEndpoint;
+    members: MagicMcpEndpointMemberInput[];
+    removeMemberIds?: string[];
+    replace?: boolean;
+    organizationActor?: OrganizationActor;
+  }) {
+    await migrateEndpointServersToMembers({ magicMcpEndpointOid: d.endpoint.oid });
+
+    let { servers: memberInputs, accounts: accountInputs } = splitMemberInputs(d.members);
+    let accounts = await this.resolveAccountMembers({
+      instance: { oid: d.endpoint.instanceOid },
+      consumerProfileOid: d.endpoint.consumerProfileOid,
+      inputs: accountInputs
+    });
+    let memberInputsByServerId = new Map(
+      memberInputs.map(member => [member.magicMcpServerId, member] as const)
+    );
+    let servers = memberInputs.length
+      ? await db.magicMcpServer.findMany({
+          where: {
+            id: { in: memberInputs.map(member => member.magicMcpServerId) },
+            instanceOid: d.endpoint.instanceOid
+          },
+          select: {
+            id: true,
+            oid: true,
+            name: true,
+            status: true,
+            ownerActorOid: true,
+            isOwnerLocked: true,
+            isOwnerOnlyVisible: true,
+            isSystemOwned: true
+          }
+        })
+      : [];
+
+    if (servers.length !== memberInputs.length) {
       throw new ServiceError(notFoundError('magic_mcp.server'));
     }
 
@@ -790,22 +937,17 @@ class MagicMcpEndpointImpl {
       );
     }
 
-    let existingEndpointServers = servers.length
-      ? await db.magicMcpEndpointServer.findMany({
-          where: {
-            magicMcpEndpointOid: d.endpoint.oid,
-            magicMcpServerOid: { in: servers.map(server => server.oid) }
-          },
-          select: {
-            magicMcpServerOid: true
-          }
-        })
-      : [];
+    let existingMembers = await db.magicMcpEndpointMember.findMany({
+      where: { magicMcpEndpointOid: d.endpoint.oid },
+      include: {
+        magicMcpServer: { select: { id: true, name: true } }
+      }
+    });
     let existingServerOids = new Set(
-      existingEndpointServers.map(server => server.magicMcpServerOid)
+      existingMembers.flatMap(member =>
+        member.magicMcpServerOid ? [member.magicMcpServerOid] : []
+      )
     );
-    let hasNewServers = servers.some(server => !existingServerOids.has(server.oid));
-
     let newServers = servers.filter(server => !existingServerOids.has(server.oid));
 
     await this.assertCanUseServers({
@@ -824,70 +966,218 @@ class MagicMcpEndpointImpl {
       { resource: 'magic MCP server' }
     );
 
-    let magicMcpEndpoint = await withTransaction(async db => {
-      if (servers.length) {
-        await Promise.all(
-          servers.map(async server => {
-            let serverInput = serverInputsById.get(server.id);
-            let toolFiltersUpdate = hasToolFiltersInput(serverInput)
-              ? { toolFilters: toNullableJson(serverInput?.toolFilters) }
-              : {};
+    let existingAccountOids = new Set(
+      existingMembers.flatMap(member =>
+        member.connectionAccountOid ? [member.connectionAccountOid] : []
+      )
+    );
+    let newAccounts = accounts.filter(({ account }) => !existingAccountOids.has(account.oid));
 
-            return db.magicMcpEndpointServer.upsert({
-              where: {
-                magicMcpEndpointOid_magicMcpServerOid: {
-                  magicMcpEndpointOid: d.endpoint.oid,
-                  magicMcpServerOid: server.oid
-                }
-              },
-              create: {
-                id: await ID.generateId('magicMcpEndpoint'),
-                magicMcpEndpointOid: d.endpoint.oid,
-                magicMcpServerOid: server.oid,
-                toolFilters: toNullableJson(serverInput?.toolFilters ?? null)
-              },
-              update: toolFiltersUpdate
-            });
-          })
-        );
-      }
+    let requestedServerOids = new Set(servers.map(server => server.oid));
+    let requestedAccountOids = new Set(accounts.map(({ account }) => account.oid));
+    let removeMemberIds = new Set(d.removeMemberIds ?? []);
+    let isRequested = (member: (typeof existingMembers)[number]) =>
+      member.magicMcpServerOid
+        ? requestedServerOids.has(member.magicMcpServerOid)
+        : !!member.connectionAccountOid && requestedAccountOids.has(member.connectionAccountOid);
+    let removedMembers = existingMembers.filter(member =>
+      d.replace ? !isRequested(member) : removeMemberIds.has(member.id)
+    );
 
-      if (hasNewServers) {
-        await db.magicMcpSession.updateMany({
+    await withTransaction(async db => {
+      for (let server of servers) {
+        let memberInput = memberInputsByServerId.get(server.id);
+        let toolFiltersUpdate = hasToolFiltersInput(memberInput)
+          ? { toolFilters: toNullableJson(memberInput?.toolFilters) }
+          : {};
+
+        await db.magicMcpEndpointMember.upsert({
           where: {
-            magicMcpEndpointOid: d.endpoint.oid
+            magicMcpEndpointOid_magicMcpServerOid: {
+              magicMcpEndpointOid: d.endpoint.oid,
+              magicMcpServerOid: server.oid
+            }
           },
-          data: {
-            isConsumerReconciled: false
-          }
+          create: {
+            id: await ID.generateId('magicMcpEndpointMember'),
+            type: 'magic_mcp_server',
+            magicMcpEndpointOid: d.endpoint.oid,
+            magicMcpServerOid: server.oid,
+            toolFilters: toNullableJson(memberInput?.toolFilters ?? null)
+          },
+          update: toolFiltersUpdate
+        });
+
+        await mirrorServerMemberToLink({
+          magicMcpEndpointOid: d.endpoint.oid,
+          magicMcpServerOid: server.oid,
+          toolFilters: !existingServerOids.has(server.oid)
+            ? toNullableJson(memberInput?.toolFilters ?? null)
+            : 'toolFilters' in toolFiltersUpdate
+              ? toolFiltersUpdate.toolFilters
+              : undefined
         });
       }
 
-      return await db.magicMcpEndpoint.findUniqueOrThrow({
-        where: {
-          id: d.endpoint.id
-        },
-        include: magicMcpEndpointInclude
-      });
+      for (let { account, input } of accounts) {
+        let toolFiltersUpdate = hasToolFiltersInput(input)
+          ? { toolFilters: toNullableJson(input.toolFilters) }
+          : {};
+
+        await db.magicMcpEndpointMember.upsert({
+          where: {
+            magicMcpEndpointOid_connectionAccountOid: {
+              magicMcpEndpointOid: d.endpoint.oid,
+              connectionAccountOid: account.oid
+            }
+          },
+          create: {
+            id: await ID.generateId('magicMcpEndpointMember'),
+            type: 'connection_account',
+            magicMcpEndpointOid: d.endpoint.oid,
+            connectionAccountOid: account.oid,
+            toolFilters: toNullableJson(input.toolFilters ?? null)
+          },
+          update: toolFiltersUpdate
+        });
+      }
+
+      if (removedMembers.length) {
+        await db.magicMcpEndpointMember.deleteMany({
+          where: { oid: { in: removedMembers.map(member => member.oid) } }
+        });
+
+        await removeServerLinks({
+          magicMcpEndpointOid: d.endpoint.oid,
+          magicMcpServerOids: removedMembers.flatMap(member =>
+            member.magicMcpServerOid ? [member.magicMcpServerOid] : []
+          )
+        });
+      }
+
+      if (newServers.length || newAccounts.length || removedMembers.length) {
+        await db.magicMcpSession.updateMany({
+          where: { magicMcpEndpointOid: d.endpoint.oid },
+          data: { isConsumerReconciled: false }
+        });
+      }
     });
 
-    magicMcpEndpoint = await applyEndpointBacking({
+    return {
+      addedServers: newServers.map(server => ({ id: server.id, name: server.name })),
+      removedServers: removedMembers.flatMap(member =>
+        member.magicMcpServer
+          ? [{ id: member.magicMcpServer.id, name: member.magicMcpServer.name }]
+          : []
+      )
+    };
+  }
+
+  private async fireMemberChange(d: {
+    magicMcpEndpoint: MagicMcpEndpointWithRelations;
+    change: Awaited<ReturnType<MagicMcpEndpointImpl['changeMembers']>>;
+    auditScope: AuditScope;
+  }) {
+    if (d.change.addedServers.length) {
+      await Fabric.fire('magic_mcp.endpoint.servers.modified:after', {
+        magicMcpEndpoint: d.magicMcpEndpoint,
+        operation: 'add',
+        servers: d.change.addedServers,
+        auditScope: d.auditScope
+      });
+    }
+
+    if (d.change.removedServers.length) {
+      await Fabric.fire('magic_mcp.endpoint.servers.modified:after', {
+        magicMcpEndpoint: d.magicMcpEndpoint,
+        operation: 'remove',
+        servers: d.change.removedServers,
+        auditScope: d.auditScope
+      });
+    }
+  }
+
+  private async applyMemberChange(d: {
+    endpoint: MagicMcpEndpoint;
+    change: Awaited<ReturnType<MagicMcpEndpointImpl['changeMembers']>>;
+    auditScope: AuditScope;
+  }) {
+    let magicMcpEndpoint = await applyEndpointBacking({
       instance: await db.instance.findUniqueOrThrow({
         where: { oid: d.endpoint.instanceOid }
       }),
-      endpoint: magicMcpEndpoint
+      endpoint: await db.magicMcpEndpoint.findUniqueOrThrow({
+        where: { oid: d.endpoint.oid },
+        include: magicMcpEndpointInclude
+      })
     });
 
-    await Fabric.fire('magic_mcp.endpoint.servers.modified:after', {
+    await this.fireMemberChange({
       magicMcpEndpoint,
-      operation: 'add',
-      servers: servers
-        .filter(server => !existingServerOids.has(server.oid))
-        .map(server => ({ id: server.id, name: server.name })),
+      change: d.change,
       auditScope: d.auditScope
     });
 
     return magicMcpEndpoint;
+  }
+
+  async addMembers(d: {
+    endpoint: MagicMcpEndpoint;
+    members: MagicMcpEndpointMemberInput[];
+    auditScope: AuditScope;
+    organizationActor?: OrganizationActor;
+  }) {
+    let change = await this.changeMembers(d);
+
+    return await this.applyMemberChange({ ...d, change });
+  }
+
+  async setMembers(d: {
+    endpoint: MagicMcpEndpoint;
+    members: MagicMcpEndpointMemberInput[];
+    auditScope: AuditScope;
+    organizationActor?: OrganizationActor;
+  }) {
+    let change = await this.changeMembers({ ...d, replace: true });
+
+    return await this.applyMemberChange({ ...d, change });
+  }
+
+  async removeMembers(d: {
+    endpoint: MagicMcpEndpoint;
+    magicMcpEndpointMemberIds?: string[];
+    magicMcpServerIds?: string[];
+    auditScope: AuditScope;
+  }) {
+    await migrateEndpointServersToMembers({ magicMcpEndpointOid: d.endpoint.oid });
+
+    let members = await db.magicMcpEndpointMember.findMany({
+      where: {
+        magicMcpEndpointOid: d.endpoint.oid,
+        OR: [
+          { id: { in: d.magicMcpEndpointMemberIds ?? [] } },
+          { magicMcpServer: { id: { in: d.magicMcpServerIds ?? [] } } }
+        ]
+      },
+      select: { id: true }
+    });
+
+    let change = await this.changeMembers({
+      endpoint: d.endpoint,
+      members: [],
+      removeMemberIds: members.map(member => member.id)
+    });
+
+    return await this.applyMemberChange({ ...d, change });
+  }
+
+  async addServersToEndpoint(d: {
+    endpoint: MagicMcpEndpoint;
+    servers: MagicMcpEndpointServerInput[];
+    auditScope: AuditScope;
+    organizationActor?: OrganizationActor;
+  }) {
+    return await this.addMembers({ ...d, members: toServerMemberInputs(d.servers) });
   }
 
   async removeServersFromEndpoint(d: {
@@ -895,73 +1185,7 @@ class MagicMcpEndpointImpl {
     magicMcpServerIds: string[];
     auditScope: AuditScope;
   }) {
-    let servers = await db.magicMcpServer.findMany({
-      where: {
-        id: { in: d.magicMcpServerIds },
-        instanceOid: d.endpoint.instanceOid
-      }
-    });
-
-    let removedServerOids = servers.length
-      ? new Set(
-          (
-            await db.magicMcpEndpointServer.findMany({
-              where: {
-                magicMcpEndpointOid: d.endpoint.oid,
-                magicMcpServerOid: { in: servers.map(server => server.oid) }
-              },
-              select: { magicMcpServerOid: true }
-            })
-          ).map(link => link.magicMcpServerOid)
-        )
-      : new Set<bigint>();
-
-    let magicMcpEndpoint = await withTransaction(async db => {
-      if (servers.length) {
-        let result = await db.magicMcpEndpointServer.deleteMany({
-          where: {
-            magicMcpEndpointOid: d.endpoint.oid,
-            magicMcpServerOid: { in: servers.map(server => server.oid) }
-          }
-        });
-
-        if (result.count > 0) {
-          await db.magicMcpSession.updateMany({
-            where: {
-              magicMcpEndpointOid: d.endpoint.oid
-            },
-            data: {
-              isConsumerReconciled: false
-            }
-          });
-        }
-      }
-
-      return await db.magicMcpEndpoint.findUniqueOrThrow({
-        where: {
-          id: d.endpoint.id
-        },
-        include: magicMcpEndpointInclude
-      });
-    });
-
-    magicMcpEndpoint = await applyEndpointBacking({
-      instance: await db.instance.findUniqueOrThrow({
-        where: { oid: d.endpoint.instanceOid }
-      }),
-      endpoint: magicMcpEndpoint
-    });
-
-    await Fabric.fire('magic_mcp.endpoint.servers.modified:after', {
-      magicMcpEndpoint,
-      operation: 'remove',
-      servers: servers
-        .filter(server => removedServerOids.has(server.oid))
-        .map(server => ({ id: server.id, name: server.name })),
-      auditScope: d.auditScope
-    });
-
-    return magicMcpEndpoint;
+    return await this.removeMembers(d);
   }
 
   async listMagicMcpEndpoints(d: {
@@ -1012,14 +1236,12 @@ class MagicMcpEndpointImpl {
             instanceOid: d.instance.oid,
             status: statusFilter ? { in: statusFilter } : { not: 'archived' as const },
             accessTagEntities: accessTagFilter,
-            AND: [ownershipWhere],
-            servers: serverOids
-              ? {
-                  some: {
-                    magicMcpServerOid: { in: serverOids }
-                  }
-                }
-              : undefined,
+            AND: [
+              ownershipWhere,
+              ...(serverOids
+                ? [endpointHasServerMemberWhere({ oid: { in: serverOids } })]
+                : [])
+            ],
             OR: normalizedSearch
               ? [
                   { id: { contains: normalizedSearch, mode: 'insensitive' } },

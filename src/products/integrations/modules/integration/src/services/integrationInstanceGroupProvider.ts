@@ -50,6 +50,7 @@ import { integrationInstanceGroupProviderInclude } from './integrationInstanceGr
 export type SetIntegrationInstanceGroupProviderInput = {
   integrationInstanceProviderId: string;
   toolFilters?: PrismaJson.ToolFilter | null;
+  nameTemplate?: string | null;
 };
 
 let stripToolFilterOverrideFlag = (
@@ -109,9 +110,11 @@ let groupProviderMatches = (
     | 'integrationInstanceProviderOid'
     | 'integrationProviderOid'
     | 'isOverrideToolFilter'
+    | 'preferredNameTemplate'
   > & { toolFilter: PrismaJson.ToolFilter | null | undefined }
 ) =>
   existing.name === desired.name &&
+  existing.preferredNameTemplate === desired.preferredNameTemplate &&
   existing.description === desired.description &&
   existing.integrationInstanceGroupSourceOid === desired.integrationInstanceGroupSourceOid &&
   existing.integrationOid === desired.integrationOid &&
@@ -536,7 +539,11 @@ class integrationInstanceGroupProviderServiceImpl {
           integrationInstanceProviderOid: sourceProvider.oid,
           integrationProviderOid: sourceProvider.integrationProviderOid,
           toolFilter,
-          isOverrideToolFilter
+          isOverrideToolFilter,
+          preferredNameTemplate:
+            input.nameTemplate === undefined
+              ? (existing?.preferredNameTemplate ?? null)
+              : input.nameTemplate
         };
 
         if (existing && isLiveRow(existing) && groupProviderMatches(existing, desired)) {
@@ -566,6 +573,7 @@ class integrationInstanceGroupProviderServiceImpl {
             integrationProviderOid: sourceProvider.integrationProviderOid,
             toolFilter: toolFilter ?? Prisma.JsonNull,
             isOverrideToolFilter,
+            preferredNameTemplate: desired.preferredNameTemplate,
             tenantOid: d.tenant.oid,
             projectOid: d.tenant.projectOid,
             solutionOid: solution.oid,
@@ -586,7 +594,8 @@ class integrationInstanceGroupProviderServiceImpl {
             integrationInstanceProviderOid: sourceProvider.oid,
             integrationProviderOid: sourceProvider.integrationProviderOid,
             toolFilter: toolFilter ?? Prisma.JsonNull,
-            isOverrideToolFilter
+            isOverrideToolFilter,
+            preferredNameTemplate: desired.preferredNameTemplate
           }
         });
 

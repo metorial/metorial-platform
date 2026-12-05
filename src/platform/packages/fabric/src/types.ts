@@ -1037,6 +1037,7 @@ export type AuditConsumerAccessRequest = ConsumerAccessRequest & {
 export type AuditMagicMcpEndpoint = MagicMcpEndpoint & {
   consumerProfile: { id: string } | null;
   skillPlugin: { id: string } | null;
+  members: { type: string; magicMcpServer: { id: string; name: string | null } | null }[];
   servers: { magicMcpServer: { id: string; name: string | null } }[];
   skillSelections: { skill: { id: string } | null; skillGroup: { id: string } | null }[];
 };

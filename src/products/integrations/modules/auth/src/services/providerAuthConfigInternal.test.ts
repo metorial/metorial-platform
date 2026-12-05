@@ -53,6 +53,7 @@ vi.mock('@metorial-subspace/db', () => {
 
 vi.mock('@metorial-subspace/module-provider-internal', () => ({
   checkProviderMatch: vi.fn(),
+  getProviderAuthConfigProfileData: vi.fn(() => ({})),
   providerDeploymentInternalService: {
     getCurrentVersionOptional: mocks.getCurrentVersionOptional
   }

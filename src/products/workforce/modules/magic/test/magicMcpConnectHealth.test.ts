@@ -1,12 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-let magicMcpEndpointServerCount = vi.hoisted(() => vi.fn());
 let listServerProviders = vi.hoisted(() => vi.fn());
 
 vi.mock('@metorial/db', () => ({
   db: {
-    magicMcpEndpointServer: {
-      count: magicMcpEndpointServerCount,
+    magicMcpServer: {
       findMany: vi.fn()
     }
   }
@@ -30,38 +28,48 @@ describe('magicMcpConnectHealth', () => {
     vi.clearAllMocks();
   });
 
-  it('rejects inactive servers on endpoints', async () => {
-    magicMcpEndpointServerCount.mockResolvedValue(1);
-
+  it('rejects inactive member servers on endpoints', async () => {
     await expect(
       assertMagicMcpTargetLinkedResourcesActive({
         type: 'endpoint',
         target: {
           oid: 1n,
           status: 'active',
-          instance: { id: 'ins_1' }
-        } as any
-      })
+          members: [
+            { id: 'mgepm_1', type: 'magic_mcp_server', magicMcpServer: { status: 'archived' } }
+          ],
+          servers: []
+        }
+      } as any)
     ).rejects.toThrow('no longer active');
   });
 
-  it('uses loaded endpoint server statuses without counting again', async () => {
+  it('falls back to legacy server links while an endpoint has no members', async () => {
+    await expect(
+      assertMagicMcpTargetLinkedResourcesActive({
+        type: 'endpoint',
+        target: {
+          oid: 10n,
+          status: 'active',
+          members: [],
+          servers: [{ id: 'mgep_1', magicMcpServer: { status: 'archived' } }]
+        }
+      } as any)
+    ).rejects.toThrow('no longer active');
+  });
+
+  it('accepts endpoints whose member servers are all active', async () => {
     await assertMagicMcpTargetLinkedResourcesActive({
       type: 'endpoint',
       target: {
         oid: 10n,
         status: 'active',
-        servers: [
-          {
-            magicMcpServer: {
-              status: 'active'
-            }
-          }
-        ]
+        members: [
+          { id: 'mgepm_1', type: 'magic_mcp_server', magicMcpServer: { status: 'active' } }
+        ],
+        servers: [{ id: 'mgep_1', magicMcpServer: { status: 'archived' } }]
       }
     } as any);
-
-    expect(magicMcpEndpointServerCount).not.toHaveBeenCalled();
   });
 
   it('rejects servers without active subspace providers', async () => {

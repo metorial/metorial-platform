@@ -34,7 +34,9 @@ let magicMcpEndpointPayload = (
   selectedSkillGroupIds: magicMcpEndpoint.skillSelections.flatMap(selection =>
     selection.skillGroup ? [selection.skillGroup.id] : []
   ),
-  serverCount: magicMcpEndpoint.servers.length
+  serverCount: magicMcpEndpoint.members.length
+    ? magicMcpEndpoint.members.filter(member => member.magicMcpServer).length
+    : magicMcpEndpoint.servers.length
 });
 
 let magicMcpGroupPayload = (

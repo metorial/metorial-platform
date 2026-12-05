@@ -787,7 +787,10 @@ class providerAuthConfigServiceImpl {
       if (profile) {
         config = {
           ...config,
-          ...(await providerAuthConfigProfileService.applyProfile({ authConfig: config, profile }))
+          ...(await providerAuthConfigProfileService.applyProfile({
+            authConfig: config,
+            profile
+          }))
         };
       }
 

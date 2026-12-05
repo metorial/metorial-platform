@@ -92,7 +92,9 @@ export let v1IntegrationInstanceProviderPresenter = Presenter.create(
             )
             .run()
         : null,
-      profile: version.authConfig ? presentProviderAuthConfigProfile(version.authConfig) : null,
+      profile: version.authConfig
+        ? presentProviderAuthConfigProfile(version.authConfig)
+        : null,
       callback_instance_id: integrationInstanceProvider.callbackInstances.at(0)?.id ?? null,
       created_at: integrationInstanceProvider.createdAt,
       updated_at: integrationInstanceProvider.updatedAt,

@@ -4,7 +4,8 @@ let mocks = vi.hoisted(() => ({
   db: {
     magicMcpServer: { findMany: vi.fn() },
     magicMcpEndpoint: { findFirst: vi.fn(), create: vi.fn() },
-    magicMcpEndpointServer: { findMany: vi.fn() },
+    magicMcpEndpointServer: { findMany: vi.fn(), deleteMany: vi.fn() },
+    magicMcpEndpointMember: { findMany: vi.fn() },
     instance: { findUniqueOrThrow: vi.fn() }
   },
   ensureMagicMcpEndpointBacking: vi.fn(),
@@ -94,6 +95,7 @@ describe('magic MCP endpoint ownership', () => {
     mocks.db.magicMcpEndpoint.findFirst.mockResolvedValue(endpoint);
     mocks.db.magicMcpEndpoint.create.mockResolvedValue(endpoint);
     mocks.db.magicMcpEndpointServer.findMany.mockResolvedValue([]);
+    mocks.db.magicMcpEndpointMember.findMany.mockResolvedValue([]);
     mocks.db.instance.findUniqueOrThrow.mockResolvedValue(instance);
     mocks.ensureMagicMcpEndpointBacking.mockResolvedValue({
       hasSubspaceBacking: true,
@@ -303,8 +305,8 @@ describe('magic MCP endpoint ownership', () => {
 
     it('does not re-check servers that are already attached', async () => {
       mocks.db.magicMcpServer.findMany.mockResolvedValue([ownedServer]);
-      mocks.db.magicMcpEndpointServer.findMany.mockResolvedValue([
-        { magicMcpServerOid: ownedServer.oid }
+      mocks.db.magicMcpEndpointMember.findMany.mockResolvedValue([
+        { oid: 1n, id: 'mgepm_1', magicMcpServerOid: ownedServer.oid }
       ]);
       mocks.db.magicMcpEndpoint.findFirst.mockResolvedValue(endpoint);
 

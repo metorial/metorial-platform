@@ -81,6 +81,30 @@ jobs:
         if: always()
         run: sh ./src/tooling/warp-cache/report.sh
 
+  check-module-boundaries:
+    name: 'Check module boundaries'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.2'
+
+      - name: Check module boundaries
+        run: |-
+          set -o pipefail
+          bun src/tooling/module-boundaries/check.ts --summary 2>&1 | tee "$RUNNER_TEMP/module-boundaries.log"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: module-boundaries-log
+          path: ${{ runner.temp }}/module-boundaries.log
+          retention-days: 7
+
   check-object-storage:
     name: 'Check object storage'
     runs-on: ubuntu-latest

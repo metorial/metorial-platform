@@ -6,6 +6,10 @@ import {
   magicMcpEndpointBackingBackfill,
   magicMcpServerBackingBackfill
 } from './backingBackfill';
+import {
+  magicEndpointMembersQueueProcessor,
+  magicMcpEndpointMembersBackfill
+} from './endpointMembers';
 import { magicLifecycleQueueProcessor } from './lifecycle';
 import {
   magicMcpEndpointOwnerActorBackfill,
@@ -25,7 +29,8 @@ let magicBackfillWatchdog = createBackfillWatchdog({
     magicMcpServerBackingBackfill,
     magicMcpEndpointBackingBackfill,
     magicMcpServerOwnerActorBackfill,
-    magicMcpEndpointOwnerActorBackfill
+    magicMcpEndpointOwnerActorBackfill,
+    magicMcpEndpointMembersBackfill
   ]
 });
 
@@ -35,5 +40,6 @@ export let magicQueues = combineQueueProcessors([
   magicOwnerActorQueueProcessor,
   magicOwnerIdentityQueueProcessor,
   magicBackingBackfillQueueProcessor,
+  magicEndpointMembersQueueProcessor,
   magicBackfillWatchdog
 ]);

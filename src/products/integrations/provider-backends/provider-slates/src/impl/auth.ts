@@ -11,6 +11,8 @@ import type {
   ProviderAuthConfigCreateRes,
   ProviderAuthConfigDeleteParam,
   ProviderAuthConfigDeleteRes,
+  ProviderAuthConfigProfilesParam,
+  ProviderAuthConfigProfilesRes,
   ProviderAuthConfigVersionCreatedParam,
   ProviderAuthConfigVersionCreatedRes,
   ProviderAuthCredentialsCreateParam,
@@ -29,6 +31,8 @@ import type {
 import { IProviderAuth } from '@metorial-subspace/provider-utils';
 import { getTenantForSlates, slates } from '../client';
 import { enqueueAuthConfigProcessingSync } from '../queues/sync/authConfigProcessing';
+import { getManySlateAuthConfigProfiles } from './profile';
+import { toStoredProviderAuthProfile } from './profileMapping';
 import { resolveSlateAuthConfigScopes } from './scopes';
 
 export class ProviderAuth extends IProviderAuth {
@@ -281,9 +285,12 @@ export class ProviderAuth extends IProviderAuth {
       }
     });
 
+    let profile = toStoredProviderAuthProfile(config);
+
     return {
       slateAuthConfig,
-      expiresAt: config.tokenExpiresAt
+      expiresAt: config.tokenExpiresAt,
+      profile
     };
   }
 
@@ -339,6 +346,11 @@ export class ProviderAuth extends IProviderAuth {
         })
       : null;
 
+    let profile =
+      record.authConfig && record.status === 'completed' && !data.setup.authConfigOid
+        ? toStoredProviderAuthProfile(record.authConfig)
+        : undefined;
+
     return {
       slateOAuthSetup: setup,
       slateAuthConfig,
@@ -350,8 +362,15 @@ export class ProviderAuth extends IProviderAuth {
       }[record.status],
       url: record.url,
       error: record.error,
-      adminInstructions: record.adminInstructions
+      adminInstructions: record.adminInstructions,
+      profile
     };
+  }
+
+  override async getManyProviderAuthConfigProfiles(
+    data: ProviderAuthConfigProfilesParam
+  ): Promise<ProviderAuthConfigProfilesRes> {
+    return await getManySlateAuthConfigProfiles(data);
   }
 
   override async getDecryptedAuthConfig(

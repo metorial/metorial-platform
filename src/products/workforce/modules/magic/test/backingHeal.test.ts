@@ -56,6 +56,7 @@ let endpoint = {
   metadata: {},
   hasSubspaceBacking: true,
   subspaceEphemeralManagedSessionId: 'ems_endpoint_old',
+  members: [],
   servers: [{ id: 'join_1', toolFilters: null, magicMcpServer: server }]
 } as any;
 

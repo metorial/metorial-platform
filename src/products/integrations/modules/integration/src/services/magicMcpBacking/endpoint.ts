@@ -28,13 +28,24 @@ import {
   withMagicMcpBackingLock
 } from './shared';
 
-type UpsertMagicMcpEndpointBackingParams = {
-  input: MagicMcpBackingInputBase & {
-    servers: {
+export type MagicMcpEndpointBackingMemberInput =
+  | {
       id: string;
+      type: 'magic_mcp_server_backing';
       magicMcpServerBackingId: string;
       toolFilters?: PrismaJson.ToolFilter | null;
-    }[];
+    }
+  | {
+      id: string;
+      type: 'integration_instance_provider';
+      integrationInstanceProviderId: string;
+      toolFilters?: PrismaJson.ToolFilter | null;
+      nameTemplate?: string | null;
+    };
+
+type UpsertMagicMcpEndpointBackingParams = {
+  input: MagicMcpBackingInputBase & {
+    members: MagicMcpEndpointBackingMemberInput[];
     isReconciliation?: boolean;
   };
 };
@@ -49,9 +60,8 @@ type ArchiveMagicMcpEndpointBackingParams = {
   magicMcpEndpointBackingId: string;
 };
 
-let hasToolFiltersInput = (
-  input: UpsertMagicMcpEndpointBackingParams['input']['servers'][number] | undefined
-) => !!input && Object.prototype.hasOwnProperty.call(input, 'toolFilters');
+let hasToolFiltersInput = (input: MagicMcpEndpointBackingMemberInput | undefined) =>
+  !!input && Object.prototype.hasOwnProperty.call(input, 'toolFilters');
 
 class magicMcpEndpointBackingServiceImpl {
   async upsertMagicMcpEndpointBacking(d: MetorialFacing<UpsertMagicMcpEndpointBackingParams>) {
@@ -87,32 +97,80 @@ class magicMcpEndpointBackingServiceImpl {
       [`endpoint:${d.input.id}`],
       async () =>
         await withTransaction(async db => {
-          let serverBackings = await db.magicMcpServerBacking.findMany({
-            where: {
-              id: { in: d.input.servers.map(server => server.magicMcpServerBackingId) },
-              integrationInstance: {
-                tenantOid: d.tenant.oid,
-                solutionOid: solution.oid,
-                environmentOid: d.environment.oid
-              }
-            },
-            include: {
-              integrationInstance: {
+          let serverBackingIds = d.input.members.flatMap(member =>
+            member.type === 'magic_mcp_server_backing' ? [member.magicMcpServerBackingId] : []
+          );
+          let instanceProviderIds = d.input.members.flatMap(member =>
+            member.type === 'integration_instance_provider'
+              ? [member.integrationInstanceProviderId]
+              : []
+          );
+
+          let serverBackings = serverBackingIds.length
+            ? await db.magicMcpServerBacking.findMany({
+                where: {
+                  id: { in: serverBackingIds },
+                  integrationInstance: {
+                    tenantOid: d.tenant.oid,
+                    solutionOid: solution.oid,
+                    environmentOid: d.environment.oid
+                  }
+                },
                 include: {
-                  identityActor: true,
-                  identity: true
+                  integrationInstance: {
+                    include: {
+                      identityActor: true,
+                      identity: true
+                    }
+                  }
                 }
-              }
-            }
-          });
+              })
+            : [];
           let serverBackingsById = new Map(
             serverBackings.map(backing => [backing.id, backing])
           );
 
-          for (let input of d.input.servers) {
-            if (!serverBackingsById.has(input.magicMcpServerBackingId)) {
+          let instanceProviders = instanceProviderIds.length
+            ? await db.integrationInstanceProvider.findMany({
+                where: {
+                  id: { in: instanceProviderIds },
+                  tenantOid: d.tenant.oid,
+                  solutionOid: solution.oid,
+                  environmentOid: d.environment.oid
+                },
+                include: {
+                  integrationInstance: {
+                    include: {
+                      identityActor: true,
+                      identity: true
+                    }
+                  }
+                }
+              })
+            : [];
+          let instanceProvidersById = new Map(
+            instanceProviders.map(provider => [provider.id, provider])
+          );
+
+          for (let input of d.input.members) {
+            if (
+              input.type === 'magic_mcp_server_backing' &&
+              !serverBackingsById.has(input.magicMcpServerBackingId)
+            ) {
               throw new ServiceError(
                 notFoundError('magic_mcp.server_backing', input.magicMcpServerBackingId)
+              );
+            }
+
+            if (
+              input.type === 'integration_instance_provider' &&
+              !instanceProvidersById.has(input.integrationInstanceProviderId)
+            ) {
+              throw new ServiceError(
+                notFoundError(
+                  'integration.instance.provider',
+                  input.integrationInstanceProviderId
+                )
               );
             }
           }
@@ -149,9 +207,10 @@ class magicMcpEndpointBackingServiceImpl {
                   privateMetadata: d.input.privateMetadata,
                   identityActorId: d.input.identityActorId,
                   identityId: d.input.identityId,
-                  identitySourceIntegrationInstances: serverBackings.map(
-                    backing => backing.integrationInstance
-                  ),
+                  identitySourceIntegrationInstances: [
+                    ...serverBackings.map(backing => backing.integrationInstance),
+                    ...instanceProviders.map(provider => provider.integrationInstance)
+                  ],
                   owner
                 }
               }
@@ -212,40 +271,60 @@ class magicMcpEndpointBackingServiceImpl {
             }
           });
 
-          let persistedBacking = backing;
-          let requestedJoinIds = new Set(d.input.servers.map(server => server.id));
           await db.magicMcpEndpointServerBacking.deleteMany({
+            where: { magicMcpEndpointBackingOid: backing.oid }
+          });
+          await db.magicMcpEndpointBackingMember.deleteMany({
             where: {
-              magicMcpEndpointBackingOid: persistedBacking.oid,
-              id: { notIn: Array.from(requestedJoinIds) }
+              magicMcpEndpointBackingOid: backing.oid,
+              id: { notIn: d.input.members.map(member => member.id) }
             }
           });
 
-          let servers = [];
-          for (let serverInput of d.input.servers) {
-            let serverBacking = serverBackingsById.get(serverInput.magicMcpServerBackingId)!;
-            let toolFiltersUpdate = hasToolFiltersInput(serverInput)
-              ? { toolFilters: serverInput.toolFilters ?? Prisma.JsonNull }
+          let members = [];
+          for (let memberInput of d.input.members) {
+            let target =
+              memberInput.type === 'magic_mcp_server_backing'
+                ? {
+                    type: memberInput.type,
+                    magicMcpServerBackingOid: serverBackingsById.get(
+                      memberInput.magicMcpServerBackingId
+                    )!.oid,
+                    integrationInstanceProviderOid: null,
+                    nameTemplate: null
+                  }
+                : {
+                    type: memberInput.type,
+                    magicMcpServerBackingOid: null,
+                    integrationInstanceProviderOid: instanceProvidersById.get(
+                      memberInput.integrationInstanceProviderId
+                    )!.oid,
+                    nameTemplate: memberInput.nameTemplate ?? null
+                  };
+            let toolFiltersUpdate = hasToolFiltersInput(memberInput)
+              ? { toolFilters: memberInput.toolFilters ?? Prisma.JsonNull }
               : {};
-            let server = await db.magicMcpEndpointServerBacking.upsert({
-              where: { id: serverInput.id },
-              create: {
-                oid: snowflake.nextId(),
-                id: serverInput.id,
-                magicMcpEndpointBackingOid: persistedBacking.oid,
-                magicMcpServerBackingOid: serverBacking.oid,
-                toolFilters: serverInput.toolFilters ?? Prisma.JsonNull
-              },
-              update: {
-                magicMcpEndpointBackingOid: persistedBacking.oid,
-                magicMcpServerBackingOid: serverBacking.oid,
-                ...toolFiltersUpdate
-              }
-            });
-            servers.push({ ...server, magicMcpServerBacking: serverBacking });
+
+            members.push(
+              await db.magicMcpEndpointBackingMember.upsert({
+                where: { id: memberInput.id },
+                create: {
+                  oid: snowflake.nextId(),
+                  id: memberInput.id,
+                  magicMcpEndpointBackingOid: backing.oid,
+                  toolFilters: memberInput.toolFilters ?? Prisma.JsonNull,
+                  ...target
+                },
+                update: {
+                  magicMcpEndpointBackingOid: backing.oid,
+                  ...target,
+                  ...toolFiltersUpdate
+                }
+              })
+            );
           }
 
-          return { backing, group, sessionTemplate, ephemeralManagedSession, servers };
+          return { backing, group, sessionTemplate, ephemeralManagedSession, members };
         })
     );
 
@@ -262,7 +341,7 @@ class magicMcpEndpointBackingServiceImpl {
       sessionTemplate: syncTarget.sessionTemplate,
       ephemeralManagedSession: syncTarget.ephemeralManagedSession,
       actor: null,
-      servers: syncTarget.servers
+      members: syncTarget.members
     };
   }
 

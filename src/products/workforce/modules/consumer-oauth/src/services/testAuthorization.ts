@@ -135,6 +135,7 @@ class ConsumerOAuthTestAuthorizationService {
         instanceOid: d.instance.oid
       },
       include: {
+        members: true,
         servers: true,
         skillPlugin: true
       }
@@ -152,7 +153,8 @@ class ConsumerOAuthTestAuthorizationService {
     }
 
     if (
-      magicMcpEndpoint.servers.length == 0 &&
+      !magicMcpEndpoint.members.length &&
+      !magicMcpEndpoint.servers.length &&
       !magicMcpEndpoint.enableSkillResources &&
       !magicMcpEndpoint.enableSkillEditing
     ) {

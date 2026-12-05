@@ -26,7 +26,8 @@ export let getIntegrationInstanceOriginForActor = (
 // purpose backfill hasn't reached yet classified correctly.
 export let isMagicMcpBackingInstance = (
   integrationInstance: Pick<IntegrationInstance, 'purpose' | 'isMagicMcpBacking'>
-) => integrationInstance.purpose === 'magic_mcp_backing' || integrationInstance.isMagicMcpBacking;
+) =>
+  integrationInstance.purpose === 'magic_mcp_backing' || integrationInstance.isMagicMcpBacking;
 
 export let isAdapterBackingInstance = (
   integrationInstance: Pick<IntegrationInstance, 'purpose' | 'isAdapterBacking'>

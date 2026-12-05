@@ -1,16 +1,27 @@
+import { canonicalize } from '@lowerdeck/canonicalize';
 import { preconditionFailedError, ServiceError } from '@lowerdeck/error';
+import { Hash } from '@lowerdeck/hash';
 import { db, Instance, MagicMcpEndpoint, MagicMcpServer, Prisma } from '@metorial/db';
 import {
   integrationInstanceService,
   magicMcpEndpointBackingService,
-  magicMcpServerBackingService
+  magicMcpServerBackingService,
+  type MagicMcpEndpointBackingMemberInput
 } from '@metorial-subspace/module-integration';
+import { getEndpointMemberServers, getEndpointServerMembers } from './endpointMembers';
 import { isIntegrationInstanceUnavailableError } from './integrationInstanceUnavailable';
 import { magicMcpBackingProvidersUnavailableError } from './magicMcpConnectHealth';
 import { resolveOwnerActorOid } from './ownerActor';
 
 let magicMcpEndpointBackingInclude = {
   consumerProfile: true,
+  members: {
+    include: {
+      magicMcpServer: true,
+      connectionAccount: true
+    },
+    orderBy: { oid: 'asc' }
+  },
   servers: {
     include: {
       magicMcpServer: true
@@ -299,9 +310,7 @@ export let healMagicMcpEndpointBacking = async (d: {
 }) => {
   if (!d.endpoint.hasSubspaceBacking) return d.endpoint;
 
-  let servers = d.endpoint.servers
-    .map(server => server.magicMcpServer)
-    .filter(isHealableServer);
+  let servers = getEndpointMemberServers(d.endpoint).filter(isHealableServer);
 
   let [serverStatuses, endpointStatus] = await Promise.all([
     magicMcpServerBackingService.getMagicMcpServerBackingStatuses({
@@ -337,6 +346,92 @@ export let healMagicMcpEndpointBacking = async (d: {
   });
 };
 
+// Member servers keep their own owner. A server can sit in endpoints of many consumers, so the
+// endpoint's consumer identity only goes onto the endpoint's own backing. Servers are shared
+// across endpoints and backed concurrently elsewhere, so they are backed one at a time from a
+// fresh read to avoid piling up on the same backing locks.
+export let resolveMagicMcpEndpointProjection = async (d: {
+  instance: Instance;
+  endpoint: MagicMcpEndpointWithBackingRelations;
+  isReconciliation?: boolean;
+  maxSessionDurationInMinutes: number;
+}): Promise<MagicMcpEndpointBackingMemberInput[]> => {
+  let members = getEndpointServerMembers(d.endpoint);
+
+  for (let { magicMcpServer } of members) {
+    if (magicMcpServer.hasSubspaceBacking) continue;
+
+    let server = await db.magicMcpServer.findUniqueOrThrow({
+      where: { oid: magicMcpServer.oid }
+    });
+    if (server.hasSubspaceBacking) continue;
+
+    await ensureMagicMcpServerBacking({
+      instance: d.instance,
+      server,
+      isReconciliation: d.isReconciliation,
+      maxSessionDurationInMinutes: d.maxSessionDurationInMinutes
+    });
+  }
+
+  let serverInputs = new Map<string, MagicMcpEndpointBackingMemberInput>(
+    members.map(member => [
+      member.id,
+      {
+        id: member.backingMemberId,
+        type: 'magic_mcp_server_backing' as const,
+        magicMcpServerBackingId: member.magicMcpServer.id,
+        toolFilters: toBackingToolFilter(member.toolFilters)
+      }
+    ])
+  );
+  if (!d.endpoint.members.length) return [...serverInputs.values()];
+
+  return d.endpoint.members.flatMap((member): MagicMcpEndpointBackingMemberInput[] => {
+    let serverInput = serverInputs.get(member.id);
+    if (serverInput) return [serverInput];
+
+    let account = member.type === 'connection_account' ? member.connectionAccount : null;
+    if (
+      !account ||
+      account.status === 'archived' ||
+      !account.currentSubspaceIntegrationInstanceProviderId
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        id: member.id,
+        type: 'integration_instance_provider' as const,
+        integrationInstanceProviderId: account.currentSubspaceIntegrationInstanceProviderId,
+        toolFilters: toBackingToolFilter(member.toolFilters)
+      }
+    ];
+  });
+};
+
+let isEndpointBackingCurrent = async (d: {
+  instance: Instance;
+  endpoint: MagicMcpEndpoint;
+  configurationHash: string;
+}) => {
+  if (
+    !d.endpoint.hasSubspaceBacking ||
+    d.endpoint.isSubspaceBackingReconciling ||
+    d.endpoint.configurationHash !== d.configurationHash
+  ) {
+    return false;
+  }
+
+  let status = await magicMcpEndpointBackingService.getMagicMcpEndpointBackingStatus({
+    instance: d.instance,
+    magicMcpEndpointBackingId: d.endpoint.id
+  });
+
+  return status === 'healthy';
+};
+
 export let ensureMagicMcpEndpointBacking = async (d: {
   instance: Instance;
   endpoint: Pick<MagicMcpEndpoint, 'oid'>;
@@ -357,25 +452,12 @@ export let ensureMagicMcpEndpointBacking = async (d: {
     getMagicMcpSessionDuration(d.instance)
   ]);
 
-  // Member servers keep their own owner. A server can sit in endpoints of many consumers,
-  // so the endpoint's consumer identity only goes onto the endpoint's own backing.
-  // Servers are shared across endpoints and backed concurrently elsewhere, so they are backed
-  // one at a time from a fresh read to avoid piling up on the same backing locks.
-  for (let { magicMcpServer } of endpoint.servers) {
-    if (magicMcpServer.hasSubspaceBacking) continue;
-
-    let server = await db.magicMcpServer.findUniqueOrThrow({
-      where: { oid: magicMcpServer.oid }
-    });
-    if (server.hasSubspaceBacking) continue;
-
-    await ensureMagicMcpServerBacking({
-      instance: d.instance,
-      server,
-      isReconciliation: d.isReconciliation,
-      maxSessionDurationInMinutes
-    });
-  }
+  let members = await resolveMagicMcpEndpointProjection({
+    instance: d.instance,
+    endpoint,
+    isReconciliation: d.isReconciliation,
+    maxSessionDurationInMinutes
+  });
 
   let ownerActorOid =
     endpoint.ownerActorOid ??
@@ -386,24 +468,37 @@ export let ensureMagicMcpEndpointBacking = async (d: {
       })
     ));
 
+  let input = {
+    id: endpoint.id,
+    name: endpoint.name,
+    description: endpoint.description,
+    metadata: endpoint.metadata as Record<string, any>,
+    maxSessionDurationInMinutes,
+    ...owner,
+    ownerActorId: await getOwnerActorId(ownerActorOid),
+    isOwnerLocked: endpoint.isOwnerLocked,
+    isOwnerOnlyVisible: endpoint.isOwnerOnlyVisible,
+    members
+  };
+  // Relinking a member server keeps its backing id but changes what the backing expands to.
+  let configurationHash = await Hash.sha256(
+    canonicalize({
+      ...input,
+      memberIntegrationInstanceIds: getEndpointMemberServers(endpoint).map(
+        server => server.subspaceIntegrationInstanceId
+      )
+    })
+  );
+
+  if (await isEndpointBackingCurrent({ instance: d.instance, endpoint, configurationHash })) {
+    return endpoint;
+  }
+
   let backing = await magicMcpEndpointBackingService.upsertMagicMcpEndpointBacking({
     instance: d.instance,
     input: {
-      id: endpoint.id,
-      name: endpoint.name,
-      description: endpoint.description,
-      metadata: endpoint.metadata as Record<string, any>,
-      maxSessionDurationInMinutes,
-      isReconciliation: d.isReconciliation,
-      ...owner,
-      ownerActorId: await getOwnerActorId(ownerActorOid),
-      isOwnerLocked: endpoint.isOwnerLocked,
-      ...{ isOwnerOnlyVisible: endpoint.isOwnerOnlyVisible },
-      servers: endpoint.servers.map(server => ({
-        id: server.id,
-        magicMcpServerBackingId: server.magicMcpServer.id,
-        toolFilters: toBackingToolFilter(server.toolFilters)
-      }))
+      ...input,
+      isReconciliation: d.isReconciliation
     }
   });
 
@@ -413,6 +508,7 @@ export let ensureMagicMcpEndpointBacking = async (d: {
       hasSubspaceBacking: true,
       subspaceEphemeralManagedSessionId: backing.ephemeralManagedSession.id,
       isSubspaceBackingReconciling: false,
+      configurationHash,
       ...(ownerActorOid ? { ownerActorOid } : {}),
       ...(backing.isOwnerLocked ? { isOwnerLocked: true } : {}),
       ...((backing as { isOwnerOnlyVisible?: boolean }).isOwnerOnlyVisible

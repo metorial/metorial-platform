@@ -11,6 +11,7 @@ import { skillGroupService } from '@metorial/module-skill-groups';
 import {
   magicMcpEndpointService,
   magicMcpServerService,
+  type MagicMcpEndpointMemberInput,
   type MagicMcpEndpointToolFilters
 } from '@metorial/module-magic';
 import { Controller } from '@metorial/rest';
@@ -130,6 +131,60 @@ let magicMcpEndpointServerValidator = v.object({
   tool_filters: toolFiltersValidator
 });
 
+let magicMcpEndpointMemberValidator = v.object({
+  type: v.literal('magic_mcp_server', {
+    description: 'Routes to a magic MCP server.'
+  }),
+  magic_mcp_server_id: v.string({ description: 'Server to route to.' }),
+  tool_filters: toolFiltersValidator
+});
+
+type MagicMcpEndpointMemberBody = {
+  type: 'magic_mcp_server';
+  magic_mcp_server_id: string;
+  tool_filters?: MagicMcpEndpointToolFilters;
+};
+
+let resolveMagicMcpEndpointMembers = (d: {
+  members?: MagicMcpEndpointMemberBody[];
+  servers?: { magicMcpServerId: string; toolFilters?: MagicMcpEndpointToolFilters }[];
+}): MagicMcpEndpointMemberInput[] | undefined => {
+  if (!d.members && !d.servers) return undefined;
+
+  return [
+    ...(d.members ?? []).map(
+      (member): MagicMcpEndpointMemberInput => ({
+        type: 'magic_mcp_server',
+        magicMcpServerId: member.magic_mcp_server_id,
+        toolFilters: member.tool_filters
+      })
+    ),
+    ...(d.servers ?? []).map(server => ({ type: 'magic_mcp_server' as const, ...server }))
+  ];
+};
+
+let assertCanUseMemberServers = async (
+  d: Omit<
+    Parameters<typeof magicMcpServerService.getMagicMcpServerById>[0],
+    'magicMcpServerId'
+  > & {
+    members: MagicMcpEndpointMemberInput[] | undefined;
+  }
+) => {
+  await Promise.all(
+    (d.members ?? []).flatMap(member =>
+      member.type !== 'magic_mcp_server'
+        ? []
+        : magicMcpServerService.getMagicMcpServerById({
+            instance: d.instance,
+            organizationActor: d.organizationActor,
+            magicMcpServerId: member.magicMcpServerId,
+            accessTags: d.accessTags
+          })
+    )
+  );
+};
+
 let resolveMagicMcpEndpointServers = (d: {
   magicMcpServer?: {
     magic_mcp_server_id: string;
@@ -157,6 +212,13 @@ let resolveMagicMcpEndpointServers = (d: {
   return undefined;
 };
 
+let membersUpdateValidator = v.optional(
+  v.array(magicMcpEndpointMemberValidator, {
+    description:
+      'What the endpoint routes to. Replaces all current members. Omit to keep the current members.'
+  })
+);
+
 let requireConsumerOwnedEndpoint = (d: {
   consumerProfile?: { oid: bigint };
   magicMcpEndpoint: { consumerProfileOid: bigint | null };
@@ -170,7 +232,7 @@ export let magicMcpEndpointController = Controller.create(
   {
     name: 'Magic MCP Endpoints',
     description:
-      'A magic MCP endpoint is one connection target that routes to multiple magic MCP servers.',
+      'A magic MCP endpoint is one connection URL that routes to several members, each a magic MCP server the endpoint exposes tools from.',
     hideInDocs: true
   },
   {
@@ -204,10 +266,9 @@ export let magicMcpEndpointController = Controller.create(
               ]),
               { description: 'Only return endpoints with one of these statuses.' }
             ),
-            magic_mcp_server_id: v.optional(
-              v.union([v.string(), v.array(v.string())]),
-              { description: 'Only return endpoints routing to one of these servers.' }
-            ),
+            magic_mcp_server_id: v.optional(v.union([v.string(), v.array(v.string())]), {
+              description: 'Only return endpoints routing to one of these servers.'
+            }),
             search: v.optional(v.string({ description: 'Search by name or description.' }))
           })
         )
@@ -290,9 +351,15 @@ export let magicMcpEndpointController = Controller.create(
           enable_skill_editing: enableSkillEditingValidator,
           enable_skill_resources: enableSkillResourcesValidator,
           skill_selection: skillSelectionValidator,
+          members: v.optional(
+            v.array(magicMcpEndpointMemberValidator, {
+              description: 'What the endpoint routes to.'
+            })
+          ),
           magic_mcp_servers: v.optional(
             v.array(magicMcpEndpointServerValidator, {
-              description: 'Servers the endpoint routes to.'
+              description:
+                'Servers the endpoint routes to, added as `magic_mcp_server` members.'
             })
           )
         })
@@ -330,21 +397,20 @@ export let magicMcpEndpointController = Controller.create(
             })
           : undefined;
         let skillSelection = await resolveSkillSelection(ctx, ctx.body.skill_selection);
-        let servers = resolveMagicMcpEndpointServers({
-          magicMcpServer: ctx.body.magic_mcp_servers
+        let members = resolveMagicMcpEndpointMembers({
+          members: ctx.body.members,
+          servers: resolveMagicMcpEndpointServers({
+            magicMcpServer: ctx.body.magic_mcp_servers
+          })
         });
 
-        if ((skillPlugin || ctx.consumerProfile) && servers?.length) {
-          await Promise.all(
-            servers.map(server =>
-              magicMcpServerService.getMagicMcpServerById({
-                instance: ctx.instance,
-                organizationActor: getOwnershipActor(ctx),
-                magicMcpServerId: server.magicMcpServerId,
-                accessTags: ctx.accessTags
-              })
-            )
-          );
+        if (skillPlugin || ctx.consumerProfile) {
+          await assertCanUseMemberServers({
+            instance: ctx.instance,
+            organizationActor: getOwnershipActor(ctx),
+            accessTags: ctx.accessTags,
+            members
+          });
         }
 
         let magicMcpEndpoint = await magicMcpEndpointService.createMagicMcpEndpoint({
@@ -360,7 +426,7 @@ export let magicMcpEndpointController = Controller.create(
             enableSkillEditing: ctx.body.enable_skill_editing,
             enableSkillResources: ctx.body.enable_skill_resources,
             skillSelection,
-            servers
+            members
           }
         });
 
@@ -451,7 +517,8 @@ export let magicMcpEndpointController = Controller.create(
           ),
           enable_skill_editing: enableSkillEditingValidator,
           enable_skill_resources: enableSkillResourcesValidator,
-          skill_selection: skillSelectionValidator
+          skill_selection: skillSelectionValidator,
+          members: membersUpdateValidator
         }),
         v => v
       )
@@ -469,6 +536,7 @@ export let magicMcpEndpointController = Controller.create(
           enable_skill_editing: enableSkillEditingValidator,
           enable_skill_resources: enableSkillResourcesValidator,
           skill_selection: skillSelectionValidator,
+          members: membersUpdateValidator,
           source: v.optional(v.enumOf(['explorer']), {
             description:
               'Mark this resource as originating from the dashboard explorer and enable its owner lock and owner-only visibility.'
@@ -485,11 +553,28 @@ export let magicMcpEndpointController = Controller.create(
           accessTags: ctx.accessTags
         });
 
+        let members = resolveMagicMcpEndpointMembers({ members: ctx.body.members });
+        if (members) {
+          requireConsumerOwnedEndpoint({
+            consumerProfile: ctx.consumerProfile,
+            magicMcpEndpoint: ctx.magicMcpEndpoint
+          });
+          if (ctx.consumerProfile) {
+            await assertCanUseMemberServers({
+              instance: ctx.instance,
+              organizationActor: getOwnershipActor(ctx),
+              accessTags: ctx.accessTags,
+              members
+            });
+          }
+        }
+
         let magicMcpEndpoint = await magicMcpEndpointService.updateMagicMcpEndpoint({
           auditScope: ctx.auditScope,
           endpoint: ctx.magicMcpEndpoint,
           organizationActor: getOwnershipActor(ctx),
           input: {
+            members,
             name: ctx.body.name,
             description: ctx.body.description,
             metadata: ctx.body.metadata,
@@ -500,6 +585,132 @@ export let magicMcpEndpointController = Controller.create(
             isOwnerLocked: ctx.body.source === 'explorer' ? true : undefined,
             isOwnerOnlyVisible: ctx.body.source === 'explorer' ? true : undefined
           }
+        });
+
+        return magicMcpEndpointPresenter.present(
+          await hydrateResourceOwners({
+            magicMcpEndpoint,
+            portal: ctx.portal
+          })
+        );
+      }),
+
+    addMembers: magicMcpEndpointGroup
+      .post(
+        instancePath(
+          'magic-mcp-endpoints/:magicMcpEndpointId/add-members',
+          'magicMcpEndpoints.addMembers'
+        ),
+        {
+          name: 'Add magic MCP endpoint members',
+          description:
+            'Adds members to a magic MCP endpoint. Members already on the endpoint keep their place and take the new tool filters.'
+        }
+      )
+      .use(
+        checkAccess({
+          possibleScopes: [
+            'instance.provider.session:write',
+            'consumer#instance.magic_mcp:write'
+          ],
+          fineGrainedPolicy: 'deny'
+        })
+      )
+      .body(
+        'default',
+        v.object({
+          members: v.array(magicMcpEndpointMemberValidator, {
+            description: 'Members to add to the endpoint.',
+            modifiers: [v.minLength(1)]
+          })
+        })
+      )
+      .output(magicMcpEndpointPresenter)
+      .use(hasFlags(['magic-mcp-enabled']))
+      .use(requireConsumerTokenForPublishableKey())
+      .do(async ctx => {
+        requireConsumerOwnedEndpoint({
+          consumerProfile: ctx.consumerProfile,
+          magicMcpEndpoint: ctx.magicMcpEndpoint
+        });
+        await magicMcpEndpointService.checkWriteAccess({
+          endpoint: ctx.magicMcpEndpoint,
+          instance: ctx.instance,
+          accessTags: ctx.accessTags
+        });
+
+        let members = resolveMagicMcpEndpointMembers({ members: ctx.body.members }) ?? [];
+        if (ctx.consumerProfile) {
+          await assertCanUseMemberServers({
+            instance: ctx.instance,
+            organizationActor: getOwnershipActor(ctx),
+            accessTags: ctx.accessTags,
+            members
+          });
+        }
+
+        let magicMcpEndpoint = await magicMcpEndpointService.addMembers({
+          organizationActor: getOwnershipActor(ctx),
+          auditScope: ctx.auditScope,
+          endpoint: ctx.magicMcpEndpoint,
+          members
+        });
+
+        return magicMcpEndpointPresenter.present(
+          await hydrateResourceOwners({
+            magicMcpEndpoint,
+            portal: ctx.portal
+          })
+        );
+      }),
+
+    removeMembers: magicMcpEndpointGroup
+      .post(
+        instancePath(
+          'magic-mcp-endpoints/:magicMcpEndpointId/remove-members',
+          'magicMcpEndpoints.removeMembers'
+        ),
+        {
+          name: 'Remove magic MCP endpoint members',
+          description:
+            'Removes members from a magic MCP endpoint. IDs that are not members of the endpoint are ignored.'
+        }
+      )
+      .use(
+        checkAccess({
+          possibleScopes: [
+            'instance.provider.session:write',
+            'consumer#instance.magic_mcp:write'
+          ],
+          fineGrainedPolicy: 'deny'
+        })
+      )
+      .body(
+        'default',
+        v.object({
+          member_ids: v.array(v.string(), {
+            description: 'IDs of the members to remove.'
+          })
+        })
+      )
+      .output(magicMcpEndpointPresenter)
+      .use(hasFlags(['magic-mcp-enabled']))
+      .use(requireConsumerTokenForPublishableKey())
+      .do(async ctx => {
+        requireConsumerOwnedEndpoint({
+          consumerProfile: ctx.consumerProfile,
+          magicMcpEndpoint: ctx.magicMcpEndpoint
+        });
+        await magicMcpEndpointService.checkWriteAccess({
+          endpoint: ctx.magicMcpEndpoint,
+          instance: ctx.instance,
+          accessTags: ctx.accessTags
+        });
+
+        let magicMcpEndpoint = await magicMcpEndpointService.removeMembers({
+          auditScope: ctx.auditScope,
+          endpoint: ctx.magicMcpEndpoint,
+          magicMcpEndpointMemberIds: ctx.body.member_ids
         });
 
         return magicMcpEndpointPresenter.present(
