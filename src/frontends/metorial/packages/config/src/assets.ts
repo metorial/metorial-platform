@@ -8,7 +8,7 @@ let imageHosts = new Set([
   new URL(faviconOrigin).hostname,
   'cdn.metorial.com'
 ]);
-let directHosts = new Set(['provider-logos.metorial-cdn.com']);
+let directHosts = new Set(['provider-logos.metorial-cdn.com', 'provider-logos.metorial.com']);
 let metorialLogo =
   'data:image/svg+xml,' +
   encodeURIComponent(

@@ -22,6 +22,7 @@ export default project({
       PORTAL_REDIRECT_DOMAINS: '{{HOSTNAME}}',
       REDIS_URL: 'redis://localhost:{{CONTROL_PORT_REDIS}}/0',
       AI_GATEWAY_API_URL: services.aiGateway.url('/metorial-ai-gateway'),
+      AI_GATEWAY_PUBLIC_INFERENCE_URL: services.aiGatewayInference.url(),
       PROVIDER_OAUTH_TICKET_SECRET: 'provider-oauth-ticket-secret',
       AUTH_TICKET_SECRET: 'auth-ticket-secret',
       ENCRYPTION_SECRET: 'encryption-secret',

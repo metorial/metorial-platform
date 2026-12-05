@@ -152,6 +152,29 @@ describe('consumerProfileService.getConsumersForUser', () => {
     );
   });
 
+  it('hides consumers and portals of deleted organizations, projects and instances', async () => {
+    mocks.consumerFindMany.mockResolvedValue([]);
+
+    await consumerProfileService.getConsumersForUser({ user });
+
+    expect(mocks.consumerFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ organization: { status: 'active' } }),
+        include: expect.objectContaining({
+          profiles: expect.objectContaining({
+            where: expect.objectContaining({
+              instance: {
+                status: 'active',
+                project: { status: 'active' },
+                organization: { status: 'active' }
+              }
+            })
+          })
+        })
+      })
+    );
+  });
+
   it('claims a consumer invited under a different casing', async () => {
     mocks.consumerFindMany
       .mockResolvedValueOnce([invitedConsumer])

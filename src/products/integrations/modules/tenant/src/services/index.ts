@@ -1,5 +1,6 @@
 export * from './actor';
 export * from './brand';
+export * from './deletion';
 export * from './environment';
 export * from './metorialResource';
 export * from './ownershipAccess';

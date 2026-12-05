@@ -30,7 +30,8 @@ vi.mock('@metorial/db', () => ({
       create: vi.fn(),
       update: vi.fn(),
       findFirst: vi.fn(),
-      findMany: vi.fn()
+      findMany: vi.fn(),
+      count: vi.fn().mockResolvedValue(2)
     },
     organizationMember: {
       update: vi.fn()
@@ -108,12 +109,22 @@ vi.mock('@metorial-subspace/module-tenant', () => ({
     syncOrganization: vi.fn(),
     syncProject: vi.fn(),
     syncInstance: vi.fn()
-  }
+  },
+  terminateTenantScope: vi.fn()
+}));
+
+vi.mock('../src/internal/resourceDeletionLedger', () => ({
+  scheduleResourceDeletion: vi.fn(),
+  cancelResourceDeletion: vi.fn()
 }));
 
 import { addAwaitedAfterTransactionHook, db, ID, withTransaction } from '@metorial/db';
 import { Fabric } from '@metorial/fabric';
-import { metorialResourceService } from '@metorial-subspace/module-tenant';
+import {
+  metorialResourceService,
+  terminateTenantScope
+} from '@metorial-subspace/module-tenant';
+import { scheduleResourceDeletion } from '../src/internal/resourceDeletionLedger';
 import { differenceInMinutes } from 'date-fns';
 import { instanceService } from '../src/services/instance';
 
@@ -636,28 +647,170 @@ describe('InstanceService', () => {
   });
 
   describe('deleteInstance', () => {
-    it('should throw not implemented error', async () => {
+    let mockOrganization = { id: 'org-1', oid: 1 } as any;
+    let mockProject = { id: 'proj-1', oid: 3 };
+
+    let setupDeleteTransaction = (updateCount: number) => {
+      let pendingInstance = {
+        id: 'inst-1',
+        oid: 1,
+        name: 'Test Instance',
+        status: 'pending_deletion',
+        sandbox: null
+      };
+      let updateMany = vi.fn().mockResolvedValue({ count: updateCount });
+      let findUniqueOrThrow = vi.fn().mockResolvedValue(pendingInstance);
+      vi.mocked(withTransaction).mockImplementation(async callback =>
+        callback({ instance: { updateMany, findUniqueOrThrow } } as any)
+      );
+      return { pendingInstance, updateMany, findUniqueOrThrow };
+    };
+
+    it('should refuse to delete the last active instance of a project from the dashboard', async () => {
+      vi.mocked(db.instance.count).mockResolvedValueOnce(1);
+      let mockInstance = { id: 'inst-1', oid: 1, status: 'active', project: mockProject };
+
+      await expect(
+        instanceService.deleteInstance({
+          instance: mockInstance as any,
+          organization: mockOrganization,
+          auditScope
+        })
+      ).rejects.toThrow('last instance');
+      expect(scheduleResourceDeletion).not.toHaveBeenCalled();
+    });
+
+    it('should schedule a grace-period deletion for an active instance', async () => {
+      let mockInstance = { id: 'inst-1', oid: 1, status: 'active', project: mockProject };
+      let { pendingInstance, updateMany, findUniqueOrThrow } = setupDeleteTransaction(1);
+      vi.mocked(scheduleResourceDeletion).mockResolvedValue({ oid: 99n } as any);
+
+      let verification = {
+        token: 'tok_1',
+        dashboardSession: { type: 'user' as const, userId: 'usr_1', sessionId: 'ses_1' }
+      };
+      let result = await instanceService.deleteInstance({
+        instance: mockInstance as any,
+        organization: mockOrganization,
+        auditScope,
+        verification
+      });
+
+      expect(result).toEqual({
+        ...pendingInstance,
+        project: mockProject,
+        organization: mockOrganization
+      });
+      expect(Fabric.fire).toHaveBeenCalledWith(
+        'organization.project.instance.deleted:before',
+        {
+          organization: mockOrganization,
+          project: mockProject,
+          instance: mockInstance,
+          source: 'dashboard',
+          verification,
+          auditScope
+        }
+      );
+      expect(updateMany).toHaveBeenCalledWith({
+        where: { oid: 1, status: 'active' },
+        data: { status: 'pending_deletion', deletedAt: expect.any(Date) }
+      });
+      expect(findUniqueOrThrow).toHaveBeenCalledWith({
+        where: { oid: 1 },
+        include: { sandbox: true }
+      });
+      expect(scheduleResourceDeletion).toHaveBeenCalledWith({
+        resourceType: 'instance',
+        resourceId: 'inst-1',
+        nameSnapshot: 'Test Instance',
+        organizationOid: 1,
+        projectOid: 3,
+        instanceOid: 1,
+        source: 'dashboard',
+        reason: undefined,
+        immediate: undefined,
+        requestedByActorOid: 1,
+        requestedByAdminId: undefined
+      });
+      expect(terminateTenantScope).toHaveBeenCalledWith({ instanceId: 'inst-1' });
+      expect(Fabric.fire).toHaveBeenCalledWith('organization.project.instance.deleted:after', {
+        organization: mockOrganization,
+        project: mockProject,
+        instance: {
+          ...pendingInstance,
+          organization: mockOrganization,
+          project: mockProject
+        },
+        auditScope
+      });
+      expect(metorialResourceService.syncInstance).toHaveBeenCalledWith(pendingInstance);
+    });
+
+    it('should pass through source, reason and requester overrides', async () => {
+      let mockInstance = { id: 'inst-1', oid: 1, status: 'active', project: mockProject };
+      setupDeleteTransaction(1);
+      vi.mocked(scheduleResourceDeletion).mockResolvedValue({ oid: 99n } as any);
+
+      await instanceService.deleteInstance({
+        instance: mockInstance as any,
+        organization: mockOrganization,
+        auditScope,
+        source: 'admin',
+        reason: 'cleanup',
+        immediate: true,
+        requestedByActorOid: 8n,
+        requestedByAdminId: 'admin-1'
+      } as any);
+
+      expect(Fabric.fire).toHaveBeenCalledWith(
+        'organization.project.instance.deleted:before',
+        expect.objectContaining({ source: 'admin' })
+      );
+      expect(scheduleResourceDeletion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          source: 'admin',
+          reason: 'cleanup',
+          immediate: true,
+          requestedByActorOid: 8n,
+          requestedByAdminId: 'admin-1'
+        })
+      );
+    });
+
+    it('should reject an instance that is not active', async () => {
       let mockInstance = {
         id: 'inst-1',
         oid: 1,
-        status: 'active',
-        project: { id: 'proj-1', oid: 1 }
+        status: 'pending_deletion',
+        project: mockProject
       };
 
       await expect(
         instanceService.deleteInstance({
           instance: mockInstance as any,
-          organization: { id: 'org-1', oid: 1 } as any,
+          organization: mockOrganization,
           auditScope
         })
-      ).rejects.toThrow(ServiceError);
+      ).rejects.toThrow('Cannot perform this action on a deleted instance');
+      expect(Fabric.fire).not.toHaveBeenCalled();
+      expect(scheduleResourceDeletion).not.toHaveBeenCalled();
+    });
+
+    it('should throw a conflict when the compare-and-set update matches no row', async () => {
+      let mockInstance = { id: 'inst-1', oid: 1, status: 'active', project: mockProject };
+      setupDeleteTransaction(0);
+
       await expect(
         instanceService.deleteInstance({
           instance: mockInstance as any,
-          organization: { id: 'org-1', oid: 1 } as any,
+          organization: mockOrganization,
           auditScope
         })
-      ).rejects.toThrow('Instance deletion is not supported yet');
+      ).rejects.toThrow('changed concurrently');
+      expect(scheduleResourceDeletion).not.toHaveBeenCalled();
+      expect(terminateTenantScope).not.toHaveBeenCalled();
+      expect(metorialResourceService.syncInstance).not.toHaveBeenCalled();
     });
 
     it('should throw forbidden error for already deleted instance', async () => {
@@ -702,7 +855,10 @@ describe('InstanceService', () => {
       expect(db.instance.findFirst).toHaveBeenCalledWith({
         where: {
           OR: [{ id: 'inst-1' }, { slug: 'inst-1' }, { previousSlugs: { has: 'inst-1' } }],
-          organizationOid: 1
+          organizationOid: 1,
+          status: 'active',
+          project: { status: 'active' },
+          organization: { status: 'active' }
         },
         include: {
           organization: true,
@@ -842,7 +998,10 @@ describe('InstanceService', () => {
             { slug: { in: ['inst-1', 'inst-2'] } },
             { previousSlugs: { hasSome: ['inst-1', 'inst-2'] } }
           ],
-          organizationOid: 1
+          organizationOid: 1,
+          status: 'active',
+          project: { status: 'active' },
+          organization: { status: 'active' }
         },
         include: {
           organization: true,

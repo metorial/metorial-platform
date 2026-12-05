@@ -93,7 +93,15 @@ let gatewayPricing = {
   image: null,
   audio: null,
   video: null,
-  contextTiers: [{ minInputTokens: 200000, input: 5, output: 15, cacheRead: null }],
+  contextTiers: [
+    {
+      minInputTokens: 200000,
+      input: 5,
+      output: 15,
+      cacheRead: null,
+      cacheWrite: [{ ttl: '1h', price: 9 }]
+    }
+  ],
   units: [{ modality: 'image', direction: 'output', unit: 'image', price: 0.04 }],
   webSearchPer1k: 10
 };
@@ -111,10 +119,10 @@ let connection = {
   features: { zdr: true },
   pricingOverride: { multiplier: 0.8, models: { 'openai/gpt-5': gatewayPricing } },
   credentialHint: '…abcd',
+  modelCount: 42,
   status: 'valid',
-  statusMessage: null,
   consecutiveFailures: 0,
-  lastCheckedAt: new Date('2026-11-20T10:00:00Z'),
+  lastCheck: { status: 'valid', message: null, checkedAt: new Date('2026-11-20T10:00:00Z') },
   lastValidAt: new Date('2026-11-20T10:00:00Z'),
   nextCheckAt: new Date('2026-11-21T10:00:00Z'),
   archivedAt: null,
@@ -134,7 +142,15 @@ let publicPricing = {
   image: null,
   audio: null,
   video: null,
-  context_tiers: [{ min_input_tokens: 200000, input: 5, output: 15, cache_read: null }],
+  context_tiers: [
+    {
+      min_input_tokens: 200000,
+      input: 5,
+      output: 15,
+      cache_read: null,
+      cache_write: [{ ttl: '1h', price: 9 }]
+    }
+  ],
   units: [{ modality: 'image', direction: 'output', unit: 'image', price: 0.04 }],
   web_search_per_1k: 10
 };
@@ -182,7 +198,10 @@ describe('ai gateway provider connections', () => {
           priority: 10,
           credentials: { apiKey: 'sk-secret-abcd' },
           features: { zdr: true },
-          pricing_override: { multiplier: 0.8, models: { 'openai/gpt-5': publicPricing } }
+          pricing_override: {
+            multiplier: 0.8,
+            models: [{ model: 'openai/gpt-5', pricing: publicPricing }]
+          }
         }
       }),
       context
@@ -212,7 +231,12 @@ describe('ai gateway provider connections', () => {
       request({
         body: {
           pricing_override: {
-            models: { 'openai/gpt-5': { currency: 'USD', text: { input: 1, output: 4 } } }
+            models: [
+              {
+                model: 'openai/gpt-5',
+                pricing: { currency: 'USD', text: { input: 1, output: 4 } }
+              }
+            ]
           }
         }
       }),
@@ -234,6 +258,24 @@ describe('ai gateway provider connections', () => {
         }
       }
     });
+  });
+
+  it.each([
+    ['the same model twice', ['openai/gpt-5', 'openai/gpt-5']],
+    ['a record keyed by model', { 'openai/gpt-5': publicPricing }]
+  ])('rejects a pricing override that lists %s', async (_, models) => {
+    let body = {
+      pricing_override: {
+        models: Array.isArray(models)
+          ? models.map(model => ({ model, pricing: publicPricing }))
+          : models
+      }
+    };
+
+    await expect(
+      connectionHandler('update').run(request({ body }), context)
+    ).rejects.toMatchObject({ data: { status: 400 } });
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it('removes the pricing override with null and leaves omitted fields unchanged', async () => {
@@ -274,13 +316,17 @@ describe('ai gateway provider connections', () => {
       features: { zdr: true },
       pricing_override: {
         multiplier: 0.8,
-        models: { 'openai/gpt-5': { ...publicPricing, conditions: [] } }
+        models: [{ model: 'openai/gpt-5', pricing: { ...publicPricing, conditions: [] } }]
       },
       credential_hint: '…abcd',
+      model_count: 42,
       status: 'valid',
-      status_message: null,
       consecutive_failures: 0,
-      last_checked_at: connection.lastCheckedAt,
+      last_check: {
+        status: 'valid',
+        message: null,
+        checked_at: connection.lastCheck.checkedAt
+      },
       last_valid_at: connection.lastValidAt,
       next_check_at: connection.nextCheckAt,
       deleted_at: null,
@@ -309,14 +355,36 @@ describe('ai gateway provider connections', () => {
 
     expect(mocks.list).toHaveBeenNthCalledWith(1, {
       instance,
-      providerSlug: 'openai',
+      ids: undefined,
+      providerSlugs: ['openai'],
       statuses: ['invalid']
     });
     expect(mocks.list).toHaveBeenNthCalledWith(2, {
       instance,
-      providerSlug: undefined,
+      ids: undefined,
+      providerSlugs: undefined,
       statuses: ['valid', 'pending']
     });
+  });
+
+  it('filters the list by one or many ids and providers', async () => {
+    await connectionHandler('list').run(request({ query: { id: 'apc_1' } }), context);
+    await connectionHandler('list').run(
+      request({ query: { id: ['apc_1', 'apc_2'], provider: ['openai', 'anthropic'] } }),
+      context
+    );
+
+    expect(mocks.list).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ ids: ['apc_1'], providerSlugs: undefined })
+    );
+    expect(mocks.list).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        ids: ['apc_1', 'apc_2'],
+        providerSlugs: ['openai', 'anthropic']
+      })
+    );
   });
 
   it('rejects an unknown status filter', async () => {

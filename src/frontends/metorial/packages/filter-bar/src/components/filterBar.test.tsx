@@ -429,3 +429,55 @@ describe('FilterPanel', () => {
     expect(renderPanel('full').querySelector('nav[aria-label="Filters"]')).not.toBeNull();
   });
 });
+
+describe('FilterToolbar sort', () => {
+  it('shows the current sort and reports a new choice', () => {
+    let onChange = vi.fn();
+    let container = render(
+      <FilterToolbar
+        filters={[plainStatusFilter]}
+        filterState={[[], () => {}]}
+        sort={{
+          options: [
+            { id: 'name', label: 'Name' },
+            { id: 'price', label: 'Price' }
+          ],
+          value: 'price',
+          defaultValue: 'name',
+          onChange
+        }}
+      />
+    );
+
+    let trigger = container.querySelector('[aria-label="Sort by Price"]') as HTMLElement;
+    expect(trigger).not.toBeNull();
+
+    act(() => trigger.click());
+
+    let option = Array.from(document.querySelectorAll('[role="radio"]')).find(
+      el => el.textContent == 'Name'
+    ) as HTMLElement;
+    expect(document.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toBe(
+      'Price'
+    );
+
+    act(() => option.click());
+    expect(onChange).toHaveBeenCalledWith('name');
+  });
+
+  it('renders option icons in highlighted pills', () => {
+    let container = render(
+      <FilterHighlightRow
+        filter={
+          {
+            ...statusFilter,
+            options: [{ id: 'active', label: 'Active', icon: <i data-testid="icon" /> }]
+          } as ListFilter
+        }
+        filterState={[[], () => {}]}
+      />
+    );
+
+    expect(container.querySelector('button [data-testid="icon"]')).not.toBeNull();
+  });
+});

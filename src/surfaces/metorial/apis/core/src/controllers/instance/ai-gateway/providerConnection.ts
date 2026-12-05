@@ -16,6 +16,7 @@ import {
   pricingOverrideValidator,
   toGatewayPricingOverride
 } from './providerConnectionPricing';
+import { idFilter } from './_filters';
 
 let connectionStatuses = ['pending', 'valid', 'invalid', 'disabled'] as const;
 
@@ -101,10 +102,9 @@ export let aiGatewayProviderConnectionController = Controller.create(
         'default',
         Paginator.validate(
           v.object({
-            provider: v.optional(
-              v.string({
-                description: 'Only connections to the provider with this slug, e.g. openai'
-              })
+            id: idFilter('Only connections with one of these IDs.'),
+            provider: idFilter(
+              'Only connections to one of the providers with these slugs, for example `openai`.'
             ),
             status: v.optional(
               v.union([v.enumOf(connectionStatuses), v.array(v.enumOf(connectionStatuses))]),
@@ -116,7 +116,8 @@ export let aiGatewayProviderConnectionController = Controller.create(
       .do(async ctx => {
         let paginator = aiGatewayProviderConnectionService.list({
           instance: ctx.instance,
-          providerSlug: ctx.query.provider,
+          ids: normalizeArrayParam(ctx.query.id),
+          providerSlugs: normalizeArrayParam(ctx.query.provider),
           statuses: normalizeArrayParam(ctx.query.status)
         });
         let list = await paginator.run(ctx.query);
@@ -163,7 +164,10 @@ export let aiGatewayProviderConnectionController = Controller.create(
           provider: v.string({
             description: 'The slug of the provider to connect, e.g. openai or anthropic'
           }),
-          name: nameValidator,
+          name: v.optional(nameValidator, {
+            description:
+              "A name for the connection. Defaults to the provider's name, with a number added when another connection already uses it."
+          }),
           description: v.optional(descriptionValidator),
           priority: v.optional(priorityValidator),
           credentials: credentialsValidator,

@@ -90,6 +90,7 @@ describe('createNebulaClient', () => {
       tenantId: 'tenant-1',
       secretId: 'secret-1',
       proof: {},
+      note: 'test',
       consumerToken: 'fresh-token'
     });
   });
@@ -148,6 +149,7 @@ describe('createNebulaClient', () => {
       tenantId: 'tenant-1',
       secretId: 'secret-1',
       proof: {},
+      note: 'test',
       consumerToken: 'refreshed-token'
     });
   });
@@ -195,6 +197,7 @@ describe('createNebulaClient', () => {
       tenantId: 'tenant-1',
       secretId: 'secret-1',
       proof: {},
+      note: 'test',
       consumerToken: 'refreshed-token'
     });
   });

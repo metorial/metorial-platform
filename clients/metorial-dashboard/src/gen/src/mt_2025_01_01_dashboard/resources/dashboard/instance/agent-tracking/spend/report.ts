@@ -296,13 +296,23 @@ export let mapDashboardInstanceAgentTrackingSpendReportOutput =
         ]
       ],
       'starts_before_retention',
-      ['privacy', 0, [1, ['hide_individuals', 'min_group_users', 'hidden_groups']]],
+      [
+        'privacy',
+        0,
+        [1, ['hide_individuals', 'min_group_users', 'hidden_groups']]
+      ],
       [
         'coverage',
         0,
         [
           1,
-          ['first_day', 'days_with_data', 'hidden_days', 'starts_before_year', 'last_full_day']
+          [
+            'first_day',
+            'days_with_data',
+            'hidden_days',
+            'starts_before_year',
+            'last_full_day'
+          ]
         ]
       ],
       [
@@ -539,7 +549,17 @@ export let mapDashboardInstanceAgentTrackingSpendReportOutput =
                         [
                           'months',
                           0,
-                          [2, [1, ['actual_micros', 'projected_micros', 'total_micros']]]
+                          [
+                            2,
+                            [
+                              1,
+                              [
+                                'actual_micros',
+                                'projected_micros',
+                                'total_micros'
+                              ]
+                            ]
+                          ]
                         ]
                       ]
                     ]
@@ -556,7 +576,17 @@ export let mapDashboardInstanceAgentTrackingSpendReportOutput =
                         [
                           'months',
                           0,
-                          [2, [1, ['actual_micros', 'projected_micros', 'total_micros']]]
+                          [
+                            2,
+                            [
+                              1,
+                              [
+                                'actual_micros',
+                                'projected_micros',
+                                'total_micros'
+                              ]
+                            ]
+                          ]
                         ]
                       ]
                     ]

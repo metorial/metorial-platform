@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type AiGatewayVirtualModelsListOutput = {
+  object: 'list';
   items: {
     object: 'ai_gateway.virtual_model';
     id: string;
@@ -58,12 +59,22 @@ export type AiGatewayVirtualModelsListOutput = {
       targetModels: string[];
       createdAt: Date;
     } | null;
-    warnings: string[];
+    warnings: {
+      code: 'slug_shadows_model' | 'model_unavailable';
+      message: string;
+      parameter: string | null;
+      model: string | null;
+    }[];
     createdAt: Date;
     updatedAt: Date;
     deletedAt: Date | null;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapAiGatewayVirtualModelsListOutput =
@@ -165,7 +176,7 @@ export type AiGatewayVirtualModelsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & {};
+} & { id?: string | string[] | undefined };
 
 export let mapAiGatewayVirtualModelsListQuery =
   /* @__PURE__ */ createMapper<AiGatewayVirtualModelsListQuery>(0);

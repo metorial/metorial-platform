@@ -73,9 +73,18 @@ export let classifySession = async (d: {
 
   let [organization, instance] = await Promise.all([
     db.organization.findUnique({ where: { id: session.organizationId } }),
-    db.instance.findUnique({ where: { id: session.instanceId } })
+    db.instance.findUnique({
+      where: { id: session.instanceId },
+      include: { project: true }
+    })
   ]);
-  if (!organization || organization.archivedAt || !instance || instance.archivedAt) {
+  if (
+    !organization ||
+    organization.archivedAt ||
+    !instance ||
+    instance.archivedAt ||
+    instance.project.archivedAt
+  ) {
     return { status: 'missing', clefCalled: false };
   }
 

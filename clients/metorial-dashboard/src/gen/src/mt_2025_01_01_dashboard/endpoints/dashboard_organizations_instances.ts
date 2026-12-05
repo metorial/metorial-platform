@@ -108,7 +108,7 @@ export class MetorialDashboardOrganizationsInstancesEndpoint {
 
   /**
    * @name Delete organization instance
-   * @description Remove an organization instance
+   * @description Schedule an instance for deletion. The last instance of a project cannot be deleted; delete the project instead. Metorial support can restore it until the grace period ends.
    *
    * @param `organizationId` - string
    * @param `instanceId` - string

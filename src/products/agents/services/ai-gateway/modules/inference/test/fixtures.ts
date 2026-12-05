@@ -4,14 +4,17 @@ import type {
   LanguageModelV4StreamPart
 } from '@ai-sdk/provider';
 import type { Dialect, SseEvent } from '@mtsrc/ai-gateway-dialects';
+import { providerPromptCaching } from '@mtsrc/ai-gateway-providers';
 import type {
   GatewayRoute,
   GatewayRouteCandidate
 } from '@mtsrc/ai-gateway-module-virtual-models';
-import type {
-  GatewayPrincipal,
-  Pricing,
-  ResolvedInstanceSettings
+import {
+  emptyEffectiveRules,
+  type EffectiveRules,
+  type GatewayPrincipal,
+  type GuardrailPolicy,
+  type Pricing
 } from '@mtsrc/ai-gateway-spec';
 import { vi } from 'vitest';
 import { unlimitedLimiter, type InferenceLimiter } from '../src/lib/limiter';
@@ -47,16 +50,25 @@ export let providerPricing: Pricing = {
   text: { ...pricing.text!, input: 1, output: 5 }
 };
 
-export let principalWith = (
-  settings: Partial<ResolvedInstanceSettings> = {}
-): GatewayPrincipal => ({
+export type TestPrincipalSettings = {
+  contentLogging?: { enabled: boolean; retentionDays: number };
+  metorialModelsEnabled?: boolean;
+  fallbacksEnabled?: boolean;
+  zdrRequired?: boolean;
+  caching?: EffectiveRules['responseCache'];
+  promptCaching?: EffectiveRules['promptCaching'];
+  guardrails?: GuardrailPolicy | null;
+};
+
+export let principalWith = (settings: TestPrincipalSettings = {}): GatewayPrincipal => ({
   token: {
     id: 'agtk_1',
+    kind: 'standard',
     consumerRef: 'consumer_1',
-    allowedModels: [],
-    limits: [],
-    metadata: {}
+    metadata: {},
+    playground: null
   },
+  consumer: { ref: 'consumer_1' },
   organization: { id: 'agor_1', ref: 'org' },
   project: {
     id: 'agpr_1',
@@ -69,15 +81,23 @@ export let principalWith = (
     id: 'agin_1',
     ref: 'instance',
     logRetentionDays: 30,
-    limits: [],
     settings: {
-      contentLogging: { enabled: false, retentionDays: 7 },
-      metorialProviderEnabled: true,
-      fallbacksEnabled: true,
-      zdrRequired: false,
-      ...settings
+      contentLogging: { retentionDays: settings.contentLogging?.retentionDays ?? 7 },
+      metorialModelsEnabled: settings.metorialModelsEnabled ?? true,
+      fallbacksEnabled: settings.fallbacksEnabled ?? true
     }
-  }
+  },
+  rules: emptyEffectiveRules({
+    ...(settings.caching ? { responseCache: settings.caching } : {}),
+    ...(settings.promptCaching ? { promptCaching: settings.promptCaching } : {}),
+    guardrails: settings.guardrails
+      ? { key: JSON.stringify(settings.guardrails), policy: settings.guardrails }
+      : null,
+    data: {
+      zdrRequired: settings.zdrRequired ?? false,
+      contentLogging: settings.contentLogging?.enabled ?? false
+    }
+  })
 });
 
 export let customerCandidate = (
@@ -255,8 +275,10 @@ export let setupRunner = (d: {
   countTokens?: InferenceRunnerDependencies['countTokens'];
   resolveConnection?: InferenceRunnerDependencies['resolveConnection'];
   prepareOptions?: InferenceRunnerDependencies['prepareOptions'];
+  promptCaching?: InferenceRunnerDependencies['promptCaching'];
   maxAttempts?: number;
   recordLog?: InferenceRunnerDependencies['recordLog'];
+  cache?: InferenceRunnerDependencies['cache'];
 }) => {
   let logs: InferenceLogRecord[] = [];
   let time = 1_700_000_000_000;
@@ -277,6 +299,7 @@ export let setupRunner = (d: {
       return typeof model == 'function' ? model() : model;
     }),
     prepareOptions: vi.fn(d.prepareOptions ?? (({ options }) => options)),
+    promptCaching: vi.fn(d.promptCaching ?? providerPromptCaching),
     countTokens: vi.fn(d.countTokens ?? (async () => null)),
     reportAuthFailure: vi.fn(),
     recordLog: vi.fn(d.recordLog ?? ((record: InferenceLogRecord) => void logs.push(record))),
@@ -284,7 +307,8 @@ export let setupRunner = (d: {
     limiter: d.limiter ?? unlimitedLimiter,
     chargeBilledUsage: vi.fn(),
     now: () => new Date((time += 5)),
-    maxAttempts: d.maxAttempts
+    maxAttempts: d.maxAttempts,
+    cache: d.cache
   } satisfies InferenceRunnerDependencies;
 
   let runner = createInferenceRunner(deps);

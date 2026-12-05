@@ -11,7 +11,7 @@ import { createTogetherAI } from '@ai-sdk/togetherai';
 import { createXai } from '@ai-sdk/xai';
 import { v } from '@lowerdeck/validation';
 import type { ProviderFeature } from '@mtsrc/ai-gateway-spec';
-import { defineProvider, lastFourHint } from '../lib/definition';
+import { defineProvider, lastFourHint, type ProviderPromptCaching } from '../lib/definition';
 import { checkModelList } from '../lib/modelList';
 
 let apiKeyCredentials = v.object({ apiKey: v.string({ modifiers: [v.minLength(1)] }) });
@@ -32,6 +32,7 @@ let openaiCompatibleProvider = (d: {
   model: ModelFactory;
   providerOptionsKey: string;
   enforcedProviderOptions?: SharedV4ProviderOptions;
+  promptCaching?: ProviderPromptCaching;
 }) =>
   defineProvider({
     slug: d.slug,
@@ -50,8 +51,15 @@ let openaiCompatibleProvider = (d: {
     languageModel: ctx =>
       d.model({ apiKey: ctx.credentials.apiKey, fetch: ctx.fetch })(ctx.modelId),
     providerOptionsKey: d.providerOptionsKey,
-    enforcedProviderOptions: d.enforcedProviderOptions
+    enforcedProviderOptions: d.enforcedProviderOptions,
+    promptCaching: d.promptCaching
   });
+
+// OpenAI's discounts vary by model, so cache rates come from the catalog only.
+export let openaiPromptCaching: ProviderPromptCaching = {
+  pricing: { defaultWriteTtl: '30m' },
+  automatic: 'openai_prompt_cache_key'
+};
 
 export let openaiProvider = openaiCompatibleProvider({
   slug: 'openai',
@@ -60,7 +68,8 @@ export let openaiProvider = openaiCompatibleProvider({
   features: ['zdr'],
   model: d => modelId => createOpenAI(d).responses(modelId),
   providerOptionsKey: 'openai',
-  enforcedProviderOptions: { openai: { store: false } }
+  enforcedProviderOptions: { openai: { store: false } },
+  promptCaching: openaiPromptCaching
 });
 
 export let xaiProvider = openaiCompatibleProvider({

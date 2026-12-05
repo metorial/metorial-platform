@@ -11,9 +11,9 @@ export type DashboardInstanceAiGatewayProviderConnectionsUpdateOutput = {
   features: { zdr: boolean };
   pricingOverride: {
     multiplier: number | null;
-    models: Record<
-      string,
-      {
+    models: {
+      model: string;
+      pricing: {
         currency: 'USD';
         text: {
           input: number | null;
@@ -48,6 +48,7 @@ export type DashboardInstanceAiGatewayProviderConnectionsUpdateOutput = {
           input: number | null;
           output: number | null;
           cacheRead: number | null;
+          cacheWrite: { ttl: string | null; price: number }[];
         }[];
         units: {
           modality: 'text' | 'image' | 'audio' | 'video';
@@ -68,14 +69,18 @@ export type DashboardInstanceAiGatewayProviderConnectionsUpdateOutput = {
             reasoning: number | null;
           };
         }[];
-      }
-    >;
+      };
+    }[];
   } | null;
   credentialHint: string | null;
+  modelCount: number;
   status: 'pending' | 'valid' | 'invalid' | 'disabled';
-  statusMessage: string | null;
   consecutiveFailures: number;
-  lastCheckedAt: Date | null;
+  lastCheck: {
+    status: 'valid' | 'invalid' | 'unreachable';
+    message: string | null;
+    checkedAt: Date;
+  } | null;
   lastValidAt: Date | null;
   nextCheckAt: Date | null;
   deletedAt: Date | null;
@@ -86,11 +91,77 @@ export type DashboardInstanceAiGatewayProviderConnectionsUpdateOutput = {
 export let mapDashboardInstanceAiGatewayProviderConnectionsUpdateOutput =
   /* @__PURE__ */ mapObject<DashboardInstanceAiGatewayProviderConnectionsUpdateOutput>(
     [
-      'pricing_override',
+      [
+        'pricing_override',
+        1,
+        [
+          1,
+          [
+            [
+              'models',
+              0,
+              [
+                2,
+                [
+                  1,
+                  [
+                    [
+                      'pricing',
+                      0,
+                      [
+                        1,
+                        [
+                          ['text', 0, [1, ['cache_read', 'cache_write']]],
+                          ['image', 0, [1, ['cache_read', 'cache_write']]],
+                          ['audio', 0, [1, ['cache_read', 'cache_write']]],
+                          ['video', 0, [1, ['cache_read', 'cache_write']]],
+                          [
+                            'context_tiers',
+                            1,
+                            [
+                              2,
+                              [
+                                1,
+                                [
+                                  'min_input_tokens',
+                                  'cache_read',
+                                  'cache_write'
+                                ]
+                              ]
+                            ]
+                          ],
+                          ['web_search_per_1k', 'webSearchPer1K'],
+                          [
+                            'conditions',
+                            0,
+                            [
+                              2,
+                              [
+                                1,
+                                [
+                                  [
+                                    'rates',
+                                    0,
+                                    [1, ['cache_read', 'cache_write']]
+                                  ]
+                                ]
+                              ]
+                            ]
+                          ]
+                        ]
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ]
+      ],
       'credential_hint',
-      'status_message',
+      'model_count',
       'consecutive_failures',
-      'last_checked_at',
+      ['last_check', 1, [1, ['checked_at']]],
       'last_valid_at',
       'next_check_at',
       'deleted_at',
@@ -111,9 +182,9 @@ export type DashboardInstanceAiGatewayProviderConnectionsUpdateBody = {
     | {
         multiplier?: number | undefined;
         models?:
-          | Record<
-              string,
-              {
+          | {
+              model: string;
+              pricing: {
                 currency: 'USD';
                 text?:
                   | {
@@ -169,6 +240,9 @@ export type DashboardInstanceAiGatewayProviderConnectionsUpdateBody = {
                       input?: number | null | undefined;
                       output?: number | null | undefined;
                       cacheRead?: number | null | undefined;
+                      cacheWrite?:
+                        | { ttl?: string | null | undefined; price: number }[]
+                        | undefined;
                     }[]
                   | undefined;
                 units?:
@@ -180,8 +254,8 @@ export type DashboardInstanceAiGatewayProviderConnectionsUpdateBody = {
                     }[]
                   | undefined;
                 webSearchPer1K?: number | null | undefined;
-              }
-            >
+              };
+            }[]
           | undefined;
       }
     | null
@@ -190,5 +264,56 @@ export type DashboardInstanceAiGatewayProviderConnectionsUpdateBody = {
 
 export let mapDashboardInstanceAiGatewayProviderConnectionsUpdateBody =
   /* @__PURE__ */ mapObject<DashboardInstanceAiGatewayProviderConnectionsUpdateBody>(
-    ['pricing_override']
+    [
+      [
+        'pricing_override',
+        1,
+        [
+          1,
+          [
+            [
+              'models',
+              0,
+              [
+                2,
+                [
+                  1,
+                  [
+                    [
+                      'pricing',
+                      0,
+                      [
+                        1,
+                        [
+                          ['text', 0, [1, ['cache_read', 'cache_write']]],
+                          ['image', 0, [1, ['cache_read', 'cache_write']]],
+                          ['audio', 0, [1, ['cache_read', 'cache_write']]],
+                          ['video', 0, [1, ['cache_read', 'cache_write']]],
+                          [
+                            'context_tiers',
+                            1,
+                            [
+                              2,
+                              [
+                                1,
+                                [
+                                  'min_input_tokens',
+                                  'cache_read',
+                                  'cache_write'
+                                ]
+                              ]
+                            ]
+                          ],
+                          ['web_search_per_1k', 'webSearchPer1K']
+                        ]
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ]
+      ]
+    ]
   );

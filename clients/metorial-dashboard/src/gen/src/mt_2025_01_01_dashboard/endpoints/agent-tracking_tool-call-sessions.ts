@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceAgentTrackingToolCallSessionsListOutput,
@@ -54,7 +57,9 @@ export class MetorialAgentTrackingToolCallSessionsEndpoint {
       path,
 
       query: query
-        ? mapDashboardInstanceAgentTrackingToolCallSessionsListQuery.transformTo(query)
+        ? mapDashboardInstanceAgentTrackingToolCallSessionsListQuery.transformTo(
+            query
+          )
         : undefined,
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;

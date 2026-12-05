@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 let mocks = vi.hoisted(() => ({
   create: vi.fn(),
   findMany: vi.fn(),
+  findUnique: vi.fn(),
   updateMany: vi.fn(),
   generateId: vi.fn(),
   enqueue: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock('@lowerdeck/service', () => ({
 vi.mock('@metorial/db', () => ({
   addAfterTransactionHook: async (callback: () => Promise<void>) => await callback(),
   db: {
+    organizationNotification: { findUnique: mocks.findUnique },
     organizationNotificationDestination: {
       findMany: mocks.findMany,
       updateMany: mocks.updateMany
@@ -52,6 +54,7 @@ describe('notificationService', () => {
     vi.clearAllMocks();
     mocks.generateId.mockResolvedValue('onf_1');
     mocks.create.mockResolvedValue({ id: 'onf_1' });
+    mocks.findUnique.mockResolvedValue(null);
   });
 
   it('resolves the persisted type and enqueues fanout after creation', async () => {
@@ -98,6 +101,73 @@ describe('notificationService', () => {
     expect(mocks.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ suppressEmail: true }),
       include: { type: true }
+    });
+  });
+
+  describe('dedupe keys', () => {
+    let input = { kind: 'ai_gateway.limit_alert', title: 'Alert', message: 'Alert' };
+
+    it('stores the key on the notification', async () => {
+      let { notificationService } = await import('./notification');
+
+      await notificationService.createNotification({
+        organization: { oid: 1n } as any,
+        type: 'organization_notification',
+        dedupeKey: 'trigger_1',
+        input
+      });
+
+      expect(mocks.findUnique).toHaveBeenCalledWith({
+        where: { organizationOid_dedupeKey: { organizationOid: 1n, dedupeKey: 'trigger_1' } },
+        include: { type: true }
+      });
+      expect(mocks.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ dedupeKey: 'trigger_1' }),
+        include: { type: true }
+      });
+    });
+
+    it('returns the existing notification without creating or enqueueing again', async () => {
+      let { notificationService } = await import('./notification');
+      mocks.findUnique.mockResolvedValue({ id: 'onf_existing' });
+
+      let result = await notificationService.createNotification({
+        organization: { oid: 1n } as any,
+        type: 'organization_notification',
+        dedupeKey: 'trigger_1',
+        input
+      });
+
+      expect(result).toEqual({ id: 'onf_existing' });
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(mocks.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('returns the winner of a concurrent insert', async () => {
+      let { notificationService } = await import('./notification');
+      mocks.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'onf_winner' });
+      mocks.create.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }));
+
+      let result = await notificationService.createNotification({
+        organization: { oid: 1n } as any,
+        type: 'organization_notification',
+        dedupeKey: 'trigger_1',
+        input
+      });
+
+      expect(result).toEqual({ id: 'onf_winner' });
+    });
+
+    it('skips the lookup without a key', async () => {
+      let { notificationService } = await import('./notification');
+
+      await notificationService.createNotification({
+        organization: { oid: 1n } as any,
+        type: 'organization_notification',
+        input
+      });
+
+      expect(mocks.findUnique).not.toHaveBeenCalled();
     });
   });
 

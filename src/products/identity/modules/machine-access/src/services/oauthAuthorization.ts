@@ -36,6 +36,7 @@ import {
   GlobalOAuthAuthorizationRequestWithRelations,
   oauthGlobalRepository
 } from '@metorial/multi-region';
+import { accessibleInstanceWhere } from '@metorial/tenant-access';
 import { addMinutes, addSeconds, differenceInSeconds } from 'date-fns';
 import {
   ensureAuthorizationGrantable,
@@ -189,7 +190,7 @@ class OAuthAuthorizationService {
     }
 
     let consumerProfile = await db.consumerProfile.findFirst({
-      where: { id: d.consumerProfileId },
+      where: { id: d.consumerProfileId, instance: accessibleInstanceWhere },
       include: authorizationConsumerProfileInclude
     });
     if (
@@ -1685,6 +1686,7 @@ class OAuthAuthorizationService {
           status: 'active',
           portal: { status: 'active' }
         },
+        instance: accessibleInstanceWhere,
         organizationOid:
           oauthApplication.accessLevel == 'organization'
             ? oauthApplication.organizationOid!

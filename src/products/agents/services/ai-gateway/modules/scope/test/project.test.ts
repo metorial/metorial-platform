@@ -185,3 +185,39 @@ describe('syncPlatformLimits', () => {
     expect(fire).not.toHaveBeenCalled();
   });
 });
+
+describe('erasure', () => {
+  it('refuses to upsert a project that is being erased', async () => {
+    db.project.findUnique.mockResolvedValue(project({ erasingAt: new Date() }));
+
+    await expect(
+      projectService.upsertProject({
+        organization: project().organization,
+        input: { ref: 'prj_1', name: 'Production' }
+      })
+    ).rejects.toMatchObject({ data: { code: 'project_deleted' } });
+    expect(db.project.upsert).not.toHaveBeenCalled();
+  });
+
+  it('archives and marks a project as erasing', async () => {
+    await projectService.markProjectErasing({
+      organization: project().organization,
+      project: project({ archivedAt: null })
+    });
+
+    expect(updateData()).toEqual({
+      archivedAt: expect.any(Date),
+      erasingAt: expect.any(Date)
+    });
+    expect(changes()).toEqual(['archived']);
+  });
+
+  it('leaves a project already being erased untouched', async () => {
+    await projectService.markProjectErasing({
+      organization: project().organization,
+      project: project({ erasingAt: new Date() })
+    });
+
+    expect(db.project.update).not.toHaveBeenCalled();
+  });
+});

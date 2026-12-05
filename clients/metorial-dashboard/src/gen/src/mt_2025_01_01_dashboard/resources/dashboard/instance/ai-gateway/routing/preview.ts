@@ -47,6 +47,7 @@ export type DashboardInstanceAiGatewayRoutingPreviewOutput = {
             input: number | null;
             output: number | null;
             cacheRead: number | null;
+            cacheWrite: { ttl: string | null; price: number }[];
           }[];
           units: {
             modality: 'text' | 'image' | 'audio' | 'video';
@@ -109,6 +110,7 @@ export type DashboardInstanceAiGatewayRoutingPreviewOutput = {
             input: number | null;
             output: number | null;
             cacheRead: number | null;
+            cacheWrite: { ttl: string | null; price: number }[];
           }[];
           units: {
             modality: 'text' | 'image' | 'audio' | 'video';
@@ -166,7 +168,13 @@ export let mapDashboardInstanceAiGatewayRoutingPreviewOutput =
                         [
                           'context_tiers',
                           1,
-                          [2, [1, ['min_input_tokens', 'cache_read']]]
+                          [
+                            2,
+                            [
+                              1,
+                              ['min_input_tokens', 'cache_read', 'cache_write']
+                            ]
+                          ]
                         ],
                         ['web_search_per_1k', 'webSearchPer1K'],
                         [

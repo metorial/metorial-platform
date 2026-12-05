@@ -30,6 +30,8 @@ export type ScriptUsage = {
   output: number;
   cacheRead?: number;
   cacheWrite?: number;
+  // Splits `cacheWrite` by cache lifetime ('5m', '1h', '30m', '12h') the way providers report it.
+  cacheWriteTtls?: Record<string, number>;
   reasoning?: number;
 };
 
@@ -52,6 +54,7 @@ export let defaultUsage: Required<ScriptUsage> = {
   output: 7,
   cacheRead: 0,
   cacheWrite: 0,
+  cacheWriteTtls: {},
   reasoning: 0
 };
 

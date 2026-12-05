@@ -1,10 +1,16 @@
 export type * from '@metorial/dashboard-sdk';
 export type { MetorialEnterpriseWindow } from './types/metorialEnterpriseWindow';
 
-export { setConsumerSetup, withDashboardSDK, requireConsumerSetup } from './sdk';
+export {
+  ensureDashboardSDKForApi,
+  requireConsumerSetup,
+  setConsumerSetup,
+  withDashboardSDK
+} from './sdk';
 
 export * from './agent';
 export * from './agent-tracking';
+export * from './ai-gateway';
 export * from './assistant';
 export * from './chat';
 export * from './config';

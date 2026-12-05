@@ -51,6 +51,9 @@ export let sessionKeyOf = (sessionId: string) => {
   return sessionId.slice(sessionIdPrefix.length);
 };
 
+export let sessionKeysOf = (sessionId: string) =>
+  sessionId.startsWith(sessionIdPrefix) ? [sessionId.slice(sessionIdPrefix.length)] : [];
+
 export let unknownModelNamesOf = (session: Pick<RemoteSession, 'summary'>) =>
   unique(
     (session.summary?.models ?? [])

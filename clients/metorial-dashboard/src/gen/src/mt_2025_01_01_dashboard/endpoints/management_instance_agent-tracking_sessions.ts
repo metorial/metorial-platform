@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceAgentTrackingSessionsGetOutput,
@@ -52,7 +55,7 @@ export class MetorialManagementInstanceAgentTrackingSessionsEndpoint {
     query?: DashboardInstanceAgentTrackingSessionsListQuery,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingSessionsListOutput> {
-    let path = `instances/${instanceId}/agent-tracking/sessions`;
+    let path = `instances/${encodeURIComponent(instanceId)}/agent-tracking/sessions`;
 
     let request = {
       path,
@@ -63,12 +66,14 @@ export class MetorialManagementInstanceAgentTrackingSessionsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceAgentTrackingSessionsListOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceAgentTrackingSessionsListOutput
+    );
   }
 
   /**
    * @name Get agent session
-   * @description Returns one session of the instance with its requests, tokens and cost per model. Results can be up to 30 seconds old.
+   * @description Returns one session of the instance with its requests, tokens and cost per model and its commits. Results can be up to 30 seconds old.
    *
    * @param `instanceId` - string
    * @param `sessionId` - string
@@ -82,7 +87,7 @@ export class MetorialManagementInstanceAgentTrackingSessionsEndpoint {
     sessionId: string,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingSessionsGetOutput> {
-    let path = `instances/${instanceId}/agent-tracking/sessions/${sessionId}`;
+    let path = `instances/${encodeURIComponent(instanceId)}/agent-tracking/sessions/${encodeURIComponent(sessionId)}`;
 
     let request = {
       path,
@@ -90,6 +95,8 @@ export class MetorialManagementInstanceAgentTrackingSessionsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceAgentTrackingSessionsGetOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceAgentTrackingSessionsGetOutput
+    );
   }
 }

@@ -76,7 +76,7 @@ let lastUpdateData = () => db.authDeviceUserSession.update.mock.calls.at(-1)![0]
 describe('sessionService.applyOwnerState', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    db.app.findUnique.mockResolvedValue({ oid: APP_OID, slug: SLUG });
+    db.app.findUnique.mockResolvedValue({ oid: APP_OID, slug: SLUG, status: 'active' });
     db.authDeviceUserSession.update.mockResolvedValue({});
   });
 

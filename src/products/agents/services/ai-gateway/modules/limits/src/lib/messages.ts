@@ -10,12 +10,16 @@ export type RateSnapshot = {
 
 let subjects: Record<LimitRule['scope'], string> = {
   token: 'This API key',
+  consumer: 'This consumer',
+  assignment: 'This group',
   instance: 'This gateway instance',
   project: "This project's plan"
 };
 
 let objects: Record<LimitRule['scope'], string> = {
   token: 'this API key',
+  consumer: 'this consumer',
+  assignment: 'this group',
   instance: 'this gateway instance',
   project: "this project's plan"
 };

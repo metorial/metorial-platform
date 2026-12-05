@@ -79,7 +79,7 @@ it('keeps Google modality prices separate and respects exclusive context thresho
     today
   ).data[0]!;
   expect(contextual.contextTiers).toEqual([
-    { minInputTokens: 200001, input: 2, output: 4, cacheRead: 0.2 }
+    { minInputTokens: 200001, input: 2, output: 4, cacheRead: 0.2, cacheWrite: [] }
   ]);
   expect(() => parseGoogle(replace('$1 per request', '$2', '$0.1'), today)).toThrow(
     'unrecognized billing unit'

@@ -1,4 +1,7 @@
-import { createMapper, mapObject } from '@metorial/util-resource-mapper/compact';
+import {
+  createMapper,
+  mapObject
+} from '@metorial/util-resource-mapper/compact';
 
 export type ManagementInstanceAgentTrackingToolCallSessionsListOutput = {
   object: 'list';
@@ -157,6 +160,6 @@ export type ManagementInstanceAgentTrackingToolCallSessionsListQuery = {
 };
 
 export let mapManagementInstanceAgentTrackingToolCallSessionsListQuery =
-  /* @__PURE__ */ mapObject<ManagementInstanceAgentTrackingToolCallSessionsListQuery>([
-    'tool_call_id'
-  ]);
+  /* @__PURE__ */ mapObject<ManagementInstanceAgentTrackingToolCallSessionsListQuery>(
+    ['tool_call_id']
+  );

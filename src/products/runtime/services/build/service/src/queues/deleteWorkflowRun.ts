@@ -1,18 +1,24 @@
-import { combineQueueProcessors, createQueue, type IQueue, type IQueueProcessor } from '@lowerdeck/queue';
+import {
+  combineQueueProcessors,
+  createQueue,
+  type IQueue,
+  type IQueueProcessor
+} from '@lowerdeck/queue';
 import { db } from '../db';
 import { env } from '../env';
 import { storage } from '../storage';
 
-export let deleteWorkflowRunsQueue: IQueue<{ cursor?: string; workflowId: string }, any> = createQueue<{
-  cursor?: string;
-  workflowId: string;
-}>({
-  redisUrl: env.service.REDIS_URL,
-  name: 'forge/del-runs',
-  workerOpts: {
-    concurrency: 1
-  }
-});
+export let deleteWorkflowRunsQueue: IQueue<{ cursor?: string; workflowId: string }, any> =
+  createQueue<{
+    cursor?: string;
+    workflowId: string;
+  }>({
+    redisUrl: env.service.REDIS_URL,
+    name: 'forge/del-runs',
+    workerOpts: {
+      concurrency: 1
+    }
+  });
 
 let deleteWorkflowRunsQueueProcessor = deleteWorkflowRunsQueue.process(async data => {
   let currentSet = await db.workflowRun.findMany({
@@ -56,7 +62,7 @@ let deleteWorkflowRunQueueProcessor = deleteWorkflowRunQueue.process(async data 
     where: { run: { id: data.runId } }
   });
 
-  await db.workflowRun.delete({ where: { id: data.runId } });
+  await db.workflowRun.deleteMany({ where: { id: data.runId } });
 
   for (let step of steps) {
     if (step.outputBucket && step.outputStorageKey) {
@@ -68,10 +74,13 @@ let deleteWorkflowRunQueueProcessor = deleteWorkflowRunQueue.process(async data 
   }
 });
 
-export let deleteWorkflowRunStorageQueue: IQueue<{
-  storageKey: string;
-  bucket: string;
-}, any> = createQueue<{
+export let deleteWorkflowRunStorageQueue: IQueue<
+  {
+    storageKey: string;
+    bucket: string;
+  },
+  any
+> = createQueue<{
   storageKey: string;
   bucket: string;
 }>({

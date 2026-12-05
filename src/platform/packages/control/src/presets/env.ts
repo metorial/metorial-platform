@@ -12,6 +12,7 @@ export let baseDevEnv = (kind: 'oss' | 'enterprise'): EnvInput => ({
 export let platformEnv = (): EnvInput => ({
   AI_GATEWAY_API_KEY: inherit(),
   AI_GATEWAY_API_URL: services.aiGateway.url('/metorial-ai-gateway'),
+  AI_GATEWAY_PUBLIC_INFERENCE_URL: services.aiGatewayInference.url(),
   TELEMETRY_EXPORT_API_URL: services.telemetryExport.url('/metorial-telemetry-export'),
   API_URL: services.coreApi.url(),
   APP_URL: services.dashboard.url(),

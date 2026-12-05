@@ -5,3 +5,4 @@ export * from './lib/retry';
 export * from './lib/url';
 export * from './queues';
 export * from './services';
+export { getDeliveryPayloadsBucketName } from './storage';

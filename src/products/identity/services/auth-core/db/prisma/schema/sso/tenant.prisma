@@ -40,6 +40,9 @@ model SsoTenant {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
+  deletedAt      DateTime?
+  purgeStartedAt DateTime?
+
   connections      SsoConnection[]
   connectionSetups SsoConnectionSetup[]
   users            SsoUser[]

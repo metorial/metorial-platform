@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ManagementInstanceAiGatewayModelOfferingsListOutput = {
+  object: 'list';
   items: {
     object: 'ai_gateway.model.offering';
     id: string;
@@ -46,6 +47,7 @@ export type ManagementInstanceAiGatewayModelOfferingsListOutput = {
         input: number | null;
         output: number | null;
         cacheRead: number | null;
+        cacheWrite: { ttl: string | null; price: number }[];
       }[];
       units: {
         modality: 'text' | 'image' | 'audio' | 'video';
@@ -91,7 +93,12 @@ export type ManagementInstanceAiGatewayModelOfferingsListOutput = {
       region: string | null;
     };
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapManagementInstanceAiGatewayModelOfferingsListOutput =
@@ -117,7 +124,7 @@ export let mapManagementInstanceAiGatewayModelOfferingsListOutput =
                 [
                   'context_tiers',
                   1,
-                  [2, [1, ['min_input_tokens', 'cache_read']]]
+                  [2, [1, ['min_input_tokens', 'cache_read', 'cache_write']]]
                 ],
                 ['web_search_per_1k', 'webSearchPer1K'],
                 [
@@ -146,7 +153,10 @@ export type ManagementInstanceAiGatewayModelOfferingsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & { modelId?: string | undefined; provider?: string | undefined };
+} & {
+  modelId?: string | string[] | undefined;
+  provider?: string | string[] | undefined;
+};
 
 export let mapManagementInstanceAiGatewayModelOfferingsListQuery =
   /* @__PURE__ */ createMapper<ManagementInstanceAiGatewayModelOfferingsListQuery>(

@@ -5,6 +5,7 @@ enum InstanceType {
 
 enum InstanceStatus {
   active
+  pending_deletion
   deleted
 }
 

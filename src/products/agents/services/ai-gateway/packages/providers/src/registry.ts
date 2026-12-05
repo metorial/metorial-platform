@@ -12,6 +12,7 @@ import {
 } from '@mtsrc/ai-gateway-spec';
 import { anthropicProvider } from './definitions/anthropic';
 import { azureProvider } from './definitions/azure';
+import { cloudflareGatewayProvider } from './definitions/cloudflareGateway';
 import { cloudflareDecisionsProvider, typesafeProvider } from './definitions/decision';
 import {
   cerebrasProvider,
@@ -46,6 +47,7 @@ export let providerDefinitions: ProviderDefinition[] = [
   fireworksProvider,
   deepinfraProvider,
   cohereProvider,
+  cloudflareGatewayProvider,
   cloudflareDecisionsProvider,
   typesafeProvider
 ];
@@ -81,8 +83,14 @@ export let getProviderDefinition = (slug: string) => {
   return definition;
 };
 
-let validationMessage = (errors: { message: string; path?: string[] }[]) =>
+type FieldError = { message: string; path?: string[] };
+
+let validationMessage = (errors: FieldError[]) =>
   errors.map(error => (error.path?.length ? `${error.path.join('.')}: ` : '') + error.message);
+
+let invalidFields = (prefix: string, errors: FieldError[]) => [
+  ...new Set(errors.map(error => [prefix, ...(error.path ?? [])].join('.')))
+];
 
 export let parseProviderInput = (d: {
   providerSlug: string;
@@ -95,7 +103,8 @@ export let parseProviderInput = (d: {
   if (!config.success) {
     throw new ServiceError(
       badRequestError({
-        message: `Invalid ${definition.name} connection config: ${validationMessage(config.errors).join(', ')}`
+        message: `Invalid ${definition.name} connection config: ${validationMessage(config.errors).join(', ')}`,
+        details: { fields: invalidFields('config', config.errors) }
       })
     );
   }
@@ -106,7 +115,8 @@ export let parseProviderInput = (d: {
   if (!credentials.success) {
     throw new ServiceError(
       badRequestError({
-        message: `Invalid ${definition.name} credentials: ${validationMessage(credentials.errors).join(', ')}`
+        message: `Invalid ${definition.name} credentials: ${validationMessage(credentials.errors).join(', ')}`,
+        details: { fields: invalidFields('credentials', credentials.errors) }
       })
     );
   }
@@ -175,6 +185,27 @@ export let createProviderLanguageModel = (d: {
 
 export let providerCountsTokens = (providerSlug: string) =>
   !!getProviderDefinition(providerSlug).countTokens;
+
+export let relayProviderDefinitions = providerDefinitions.flatMap(definition =>
+  definition.upstreams?.length ? [{ ...definition, upstreams: definition.upstreams }] : []
+);
+
+let upstreamDefinitionOf = (definition: ProviderDefinition, vendorModelId: string) => {
+  let path = vendorModelId.split('/')[0];
+  let upstream = definition.upstreams?.find(entry => entry.path == path);
+
+  return upstream ? bySlug.get(upstream.vendorSlug) : undefined;
+};
+
+// A relay caches the way its upstream does, so the rules come from the upstream the model id
+// names rather than from the relay itself.
+export let providerPromptCaching = (providerSlug: string, vendorModelId?: string) => {
+  let definition = bySlug.get(providerSlug);
+  if (!definition?.upstreams) return definition?.promptCaching ?? null;
+  if (!vendorModelId) return null;
+
+  return upstreamDefinitionOf(definition, vendorModelId)?.promptCaching ?? null;
+};
 
 export let countProviderTokens = async (d: {
   providerSlug: string;

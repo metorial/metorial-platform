@@ -2,6 +2,7 @@ import { forbiddenError, ServiceError, unauthorizedError } from '@lowerdeck/erro
 import type { Instance, OrganizationActor } from '@metorial/db';
 import { AuthInfo } from '@metorial/module-access';
 import { Authenticator } from '@metorial/rest';
+import { assertInstanceAccessible } from './integrationRuntime';
 
 export type McpSessionInfo = {
   instance: Instance;
@@ -9,7 +10,7 @@ export type McpSessionInfo = {
   organizationActor?: OrganizationActor;
 };
 
-export let authenticateAndResolveInstance = async (
+let resolveInstanceFromAuth = async (
   request: Request,
   url: URL,
   authenticate: Authenticator<AuthInfo>
@@ -71,6 +72,16 @@ export let authenticateAndResolveInstance = async (
         'MCP gateway connections require an API key. Use a Bearer token with your API key.'
     })
   );
+};
+
+export let authenticateAndResolveInstance = async (
+  request: Request,
+  url: URL,
+  authenticate: Authenticator<AuthInfo>
+): Promise<McpSessionInfo> => {
+  let info = await resolveInstanceFromAuth(request, url, authenticate);
+  await assertInstanceAccessible(info.instance);
+  return info;
 };
 
 export let authenticateSessionConnection = async (

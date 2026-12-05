@@ -45,7 +45,12 @@ describe('syncSubspaceTenant queue', () => {
   });
 
   it('ensures the project tenant and each instance scope directly', async () => {
-    let project = { id: 'proj-1', oid: 1 };
+    let project = {
+      id: 'proj-1',
+      oid: 1,
+      status: 'active',
+      organization: { status: 'active' }
+    };
     let instances = [{ id: 'inst-1' }, { id: 'inst-2' }];
     vi.mocked(db.project.findUnique).mockResolvedValue(project as any);
     vi.mocked(db.instance.findMany).mockResolvedValue(instances as any);
@@ -55,5 +60,19 @@ describe('syncSubspaceTenant queue', () => {
     expect(subspaceScopeService.ensureForProject).toHaveBeenCalledWith(project);
     expect(subspaceScopeService.ensureForInstance).toHaveBeenNthCalledWith(1, instances[0]);
     expect(subspaceScopeService.ensureForInstance).toHaveBeenNthCalledWith(2, instances[1]);
+  });
+
+  it('skips projects whose tenant chain is no longer accessible', async () => {
+    vi.mocked(db.project.findUnique).mockResolvedValue({
+      id: 'proj-1',
+      oid: 1,
+      status: 'pending_deletion',
+      organization: { status: 'active' }
+    } as any);
+
+    await (syncSubspaceTenantQueueProcessor as any).handler({ projectId: 'proj-1' });
+
+    expect(subspaceScopeService.ensureForProject).not.toHaveBeenCalled();
+    expect(db.instance.findMany).not.toHaveBeenCalled();
   });
 });

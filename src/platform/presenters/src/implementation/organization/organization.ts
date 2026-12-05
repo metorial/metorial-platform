@@ -9,6 +9,7 @@ export let v1OrganizationPresenter = Presenter.create(organizationType)
 
     id: organization.id,
     type: organization.type,
+    status: organization.status,
     slug: organization.slug,
     name: organization.name,
     image_url: await getImageUrl(organization),
@@ -30,6 +31,11 @@ export let v1OrganizationPresenter = Presenter.create(organizationType)
       type: v.enumOf(['default'], {
         name: 'type',
         description: 'Always `default`.'
+      }),
+      status: v.enumOf(['active', 'pending_deletion', 'deleted', 'banned'], {
+        name: 'status',
+        description:
+          'Whether the organization is active or has been deleted or banned. A deleted organization can still be restored by Metorial support until its grace period ends.'
       }),
       slug: v.string({
         name: 'slug',

@@ -20,6 +20,7 @@ import {
 } from '../trigger/_state';
 import { enqueueTriggerRawEventMapping } from '../events/rawEventMapping';
 import { enqueueTriggerWebhookExpansions } from '../targets/webhookExpand';
+import { callbacksEnabledTenantWhere } from '../../lib/tenantCallbacks';
 
 export let triggerPollQueue = createQueue<{ scheduleId: string }>({
   name: 'shub/trg/poll/2',
@@ -45,7 +46,7 @@ export let triggerPollQueueProcessor = triggerPollQueue.process(async data => {
         nextRunAt: { equals: schedule.nextRunAt, lte: now },
         OR: [{ claimedUntil: null }, { claimedUntil: { lte: now } }],
         triggerRegistrationInstance: {
-          triggerRegistration: { status: 'active', tenant: { disableCallbacks: false } }
+          triggerRegistration: { status: 'active', tenant: callbacksEnabledTenantWhere }
         }
       },
       data: { claimToken: token, claimedUntil: new Date(now.getTime() + triggerStateLeaseMs) }

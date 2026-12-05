@@ -23,6 +23,7 @@ export let ID = createIdGenerator({
   organizationLayoutType: idType.sorted('olt'),
   organizationLayout: idType.sorted('oly'),
   account: idType.sorted('acc'),
+  resourceDeletion: idType.sorted('rdel'),
 
   outpost: idType.sorted('otp_'),
   outpostCredential: idType.sorted('otc_'),

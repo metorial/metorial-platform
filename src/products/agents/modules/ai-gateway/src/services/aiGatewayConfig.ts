@@ -1,13 +1,28 @@
 import { Service } from '@lowerdeck/service';
 import type { AuditScope } from '@metorial/audit-scope';
 import { Fabric } from '@metorial/fabric';
+import { aiGatewaySettings } from '../env';
 import { toAuditConfig } from '../lib/audit';
 import type { AiGateway, AiGatewayInput } from '../lib/client';
 import type { ScopedInstance } from '../lib/scope';
+import { aiGatewayLimitUsageService } from './aiGatewayLimitUsage';
 import { aiGatewayTenantService } from './aiGatewayTenant';
 
 class AiGatewayConfigServiceImpl {
   async get(d: { instance: ScopedInstance }) {
+    let [config, limitUsage] = await Promise.all([
+      this.load(d),
+      aiGatewayLimitUsageService.read(d)
+    ]);
+
+    return {
+      ...config,
+      limitUsage,
+      inferenceUrl: aiGatewaySettings.publicInferenceUrl ?? null
+    };
+  }
+
+  private async load(d: { instance: ScopedInstance }) {
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
     let [instance, project] = await Promise.all([
@@ -26,20 +41,19 @@ class AiGatewayConfigServiceImpl {
     auditScope: AuditScope;
     input: Pick<
       AiGatewayInput<AiGateway['instance']['upsert']>,
-      'logRetentionDays' | 'settings' | 'limits'
+      'logRetentionDays' | 'settings'
     >;
   }) {
     let { gateway, scope } = await aiGatewayTenantService.ensure(d);
 
-    let { instance: previous, project } = await this.get(d);
+    let { instance: previous, project } = await this.load(d);
     let instance = await gateway.instance.upsert({
       organizationId: scope.organizationId,
       projectId: d.instance.project.id,
       ref: d.instance.id,
       name: d.instance.name,
       logRetentionDays: d.input.logRetentionDays,
-      settings: d.input.settings,
-      limits: d.input.limits
+      settings: d.input.settings
     });
 
     await Fabric.fire('ai_gateway.config.updated:after', {
@@ -49,7 +63,14 @@ class AiGatewayConfigServiceImpl {
       previousConfig: toAuditConfig(previous)
     });
 
-    return { instance, project };
+    let limitUsage = await aiGatewayLimitUsageService.read(d);
+
+    return {
+      instance,
+      project,
+      limitUsage,
+      inferenceUrl: aiGatewaySettings.publicInferenceUrl ?? null
+    };
   }
 }
 

@@ -31,7 +31,7 @@ export let authAttemptController = publicApp.controller({
       let app = await db.app.findUnique({
         where: { oid: authIntent.appOid }
       });
-      if (!app) throw new ServiceError(notFoundError('app'));
+      if (!app || app.status !== 'active') throw new ServiceError(notFoundError('app'));
 
       let authAttempt = await authService.completeAuthIntent({
         authIntent,

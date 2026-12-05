@@ -53,6 +53,17 @@ export let platformConnections = {
     config: { resourceName: env.platform.azureResourceName }
   }),
 
+  cloudflareGateway: platformConnection({
+    slug: 'cloudflare-ai-gateway',
+    provider: 'cloudflare-ai-gateway',
+    name: 'Cloudflare AI Gateway',
+    credentials: { apiKey: env.platform.cloudflareApiToken },
+    config: {
+      accountId: env.platform.cloudflareAccountId,
+      gatewayId: env.platform.cloudflareGatewayId
+    }
+  }),
+
   cloudflareDecisions: platformConnection({
     slug: decisionProviderSlugs.cloudflare,
     provider: decisionProviderSlugs.cloudflare,

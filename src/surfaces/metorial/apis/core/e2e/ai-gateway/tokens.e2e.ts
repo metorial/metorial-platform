@@ -21,6 +21,14 @@ describe('api-core ai-gateway: tokens', () => {
   let createToken = async (body: Record<string, unknown> = {}) =>
     expectOk(await api().post('/ai-gateway/tokens', { name: uniqueId('token'), ...body }));
 
+  let createRuleset = async () =>
+    expectOk(await api().post('/ai-gateway/rulesets', { name: uniqueId('ruleset') }));
+
+  let assignmentsFor = (tokenId: string) =>
+    listAll(api(), '/ai-gateway/ruleset-assignments', {
+      query: { subject_kind: 'token', subject_id: tokenId }
+    });
+
   let createConsumer = async () =>
     expectOk(
       await api().post('/consumers', {
@@ -61,26 +69,30 @@ describe('api-core ai-gateway: tokens', () => {
   });
 
   it('creates a token whose secret is shown once', async () => {
+    let ruleset = await createRuleset();
     let created = await createToken({
       name: 'Support bot',
-      allowed_models: ['anthropic/claude-haiku-5'],
-      limits: [{ metric: 'requests', amount: 100, interval: '1h' }],
+      ruleset_ids: [ruleset.id],
       metadata: { team: 'support', tier: 'free' }
     });
 
     expectPresented(created, 'ai_gateway.token');
     expect(created).toMatchObject({
       name: 'Support bot',
-      allowed_models: ['anthropic/claude-haiku-5'],
-      limits: [{ metric: 'requests', amount: 100, interval: '1h' }],
       metadata: { team: 'support', tier: 'free' },
       consumer: null,
       expires_at: null,
       revoked_at: null,
       last_used_at: null
     });
+    expect(created.limits).toBeUndefined();
+    expect(created.limit_count).toBeUndefined();
     expect(created.secret).toEqual(expect.any(String));
     expect(created.secret).toContain(`_${created.prefix}_`);
+
+    expect(await assignmentsFor(created.id)).toMatchObject([
+      { ruleset: { id: ruleset.id }, subject: { kind: 'token', id: created.id } }
+    ]);
 
     let fetched = expectOk(await api().get(`/ai-gateway/tokens/${created.id}`));
     expect(fetched).toMatchObject({ id: created.id, name: 'Support bot', secret: null });
@@ -90,15 +102,15 @@ describe('api-core ai-gateway: tokens', () => {
     expect(JSON.stringify([fetched, listed])).not.toContain(created.secret);
   });
 
-  it('creates unrestricted tokens with sensible defaults', async () => {
+  it('creates a token with default metadata and no ruleset assignments', async () => {
     let created = await createToken();
 
     expect(created).toMatchObject({
-      allowed_models: [],
-      limits: [],
       metadata: {},
-      consumer: null
+      consumer: null,
+      expires_at: null
     });
+    expect(await assignmentsFor(created.id)).toEqual([]);
   });
 
   it('stores an expiry and lets it be cleared', async () => {
@@ -112,26 +124,22 @@ describe('api-core ai-gateway: tokens', () => {
     expect(cleared.expires_at).toBeNull();
   });
 
-  it('updates a token and replaces lists and metadata', async () => {
+  it('updates a token and replaces metadata while retaining its ruleset assignments', async () => {
+    let ruleset = await createRuleset();
     let created = await createToken({
-      allowed_models: ['openai/gpt-6'],
-      limits: [{ metric: 'tokens', amount: 5000, interval: '1d' }],
-      metadata: { team: 'support' }
+      ruleset_ids: [ruleset.id],
+      metadata: { team: 'support', tier: 'free' }
     });
 
     let updated = expectOk(
       await api().patch(`/ai-gateway/tokens/${created.id}`, {
         name: 'Renamed',
-        allowed_models: [],
-        limits: [{ metric: 'spend_usd', amount: 20, interval: '1mo' }],
         metadata: { team: 'billing' }
       })
     );
     expect(updated).toMatchObject({
       id: created.id,
       name: 'Renamed',
-      allowed_models: [],
-      limits: [{ metric: 'spend_usd', amount: 20, interval: '1mo' }],
       metadata: { team: 'billing' },
       secret: null
     });
@@ -139,11 +147,9 @@ describe('api-core ai-gateway: tokens', () => {
     let untouched = expectOk(
       await api().patch(`/ai-gateway/tokens/${created.id}`, { name: 'Only the name' })
     );
-    expect(untouched).toMatchObject({
-      name: 'Only the name',
-      limits: [{ metric: 'spend_usd', amount: 20, interval: '1mo' }],
-      metadata: { team: 'billing' }
-    });
+    expect(untouched).toMatchObject({ name: 'Only the name', metadata: { team: 'billing' } });
+
+    expect(await assignmentsFor(created.id)).toMatchObject([{ ruleset: { id: ruleset.id } }]);
   });
 
   it('revokes a token and keeps listing it', async () => {
@@ -253,19 +259,8 @@ describe('api-core ai-gateway: tokens', () => {
         {},
         { name: '' },
         { name: 'x'.repeat(201) },
-        { name: uniqueId('token'), allowed_models: [''] },
-        {
-          name: uniqueId('token'),
-          limits: [{ metric: 'bananas', amount: 1, interval: '1h' }]
-        },
-        {
-          name: uniqueId('token'),
-          limits: [{ metric: 'requests', amount: 0, interval: '1h' }]
-        },
-        {
-          name: uniqueId('token'),
-          limits: [{ metric: 'requests', amount: 1, interval: '1y' }]
-        },
+        { name: uniqueId('token'), ruleset_ids: [1] },
+        { name: uniqueId('token'), ruleset_ids: Array(51).fill('agrs_invalid') },
         { name: uniqueId('token'), metadata: { team: 5 } },
         { name: uniqueId('token'), expires_at: 'tomorrow' }
       ];
@@ -280,7 +275,7 @@ describe('api-core ai-gateway: tokens', () => {
 
       for (let body of [
         { name: '' },
-        { limits: [{ metric: 'requests', amount: -1, interval: '1h' }] },
+        { expires_at: 'tomorrow' },
         { metadata: { team: ['support'] } }
       ]) {
         expectError(

@@ -52,7 +52,7 @@ beforeEach(async () => {
       triggerRegistration: {
         id: 'registration',
         status: 'active',
-        tenant: { identifier: 'tenant', disableCallbacks: false },
+        tenant: { identifier: 'tenant', disableCallbacks: false, status: 'active' },
         callbackInstance: { id: 'callback-instance', callback: { id: 'callback' } }
       }
     }

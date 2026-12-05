@@ -4,7 +4,9 @@ import type {
   LanguageModelV4FunctionTool,
   SharedV4ProviderOptions
 } from '@ai-sdk/provider';
+import { readCacheControl } from './cacheControl';
 import { invalidParam } from './errors';
+import type { createPromptBuilder } from './prompt';
 import { at, isObject, optional, readBoolean, readObject, readString } from './read';
 
 export type ReasoningEffort = NonNullable<LanguageModelV4CallOptions['reasoning']>;
@@ -111,20 +113,50 @@ export let mergeProviderOptions = (
   return Object.keys(merged).length ? merged : undefined;
 };
 
-export let stringOrTextParts = (value: unknown, path: string, partType = 'text') => {
-  if (typeof value == 'string') return value;
+export type CachedText = { text: string; providerOptions?: SharedV4ProviderOptions };
+
+export let cachedTextParts = (
+  value: unknown,
+  path: string,
+  partType = 'text'
+): CachedText[] => {
+  if (typeof value == 'string') return [{ text: value }];
   if (!Array.isArray(value)) {
     throw invalidParam(path, `"${path}" must be a string or an array of text parts.`);
   }
 
-  return value
-    .map((part, position) => {
-      let partPath = `${path}[${position}]`;
-      if (!isObject(part) || part.type != partType) {
-        throw invalidParam(partPath, `"${partPath}" must be a ${partType} part.`);
-      }
+  return value.map((part, position) => {
+    let partPath = `${path}[${position}]`;
+    if (!isObject(part) || part.type != partType) {
+      throw invalidParam(partPath, `"${partPath}" must be a ${partType} part.`);
+    }
 
-      return readString(part.text, at(partPath, 'text'));
-    })
-    .join('\n\n');
+    return {
+      text: readString(part.text, at(partPath, 'text')),
+      providerOptions: readCacheControl(part, partPath)
+    };
+  });
+};
+
+export let joinTexts = (parts: CachedText[]) => parts.map(part => part.text).join('\n\n');
+
+// Joined text keeps the breakpoint of its last cached part: it covers the whole text either way.
+export let joinedCacheOptions = (parts: CachedText[]) =>
+  [...parts].reverse().find(part => part.providerOptions)?.providerOptions;
+
+export let stringOrTextParts = (value: unknown, path: string, partType = 'text') =>
+  joinTexts(cachedTextParts(value, path, partType));
+
+// System text joined into one message would lose where its breakpoints were, so text with
+// breakpoints stays one system message per part.
+export let addSystemText = (
+  builder: ReturnType<typeof createPromptBuilder>,
+  parts: CachedText[]
+) => {
+  if (!parts.some(part => part.providerOptions)) {
+    builder.system(joinTexts(parts));
+    return;
+  }
+
+  parts.forEach(part => builder.system(part.text, part.providerOptions));
 };

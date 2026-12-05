@@ -31,7 +31,7 @@ export let v1UserPresenter = Presenter.create(userType)
         examples: ['usr_2xKj8mNpQrStUvWy']
       }),
 
-      status: v.enumOf(['active', 'deleted'], {
+      status: v.enumOf(['active', 'deleted', 'banned'], {
         name: 'status',
         description: "The user's status"
       }),

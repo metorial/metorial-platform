@@ -29,6 +29,7 @@ export type TableStateProviderResult<Item extends { id: string }> = {
   items: Item[];
   loadNext: () => void;
   loadPrevious: () => void;
+  refresh?: () => void;
 };
 
 export type DataListVariant = 'page' | 'embedded' | 'preview';
@@ -37,6 +38,7 @@ export type DataListSourceOptions<FilterValues = any, Ctx = any> = {
   filter: Record<string, FilterPayload>;
   filters: FilterValues;
   search?: string;
+  sort?: string;
   ctx: Ctx;
   limit?: number;
   variant: DataListVariant;
@@ -61,6 +63,7 @@ export type PaginatedLoaderResult<Item extends { id: string }> = {
   } | null;
   next: () => void;
   previous: () => void;
+  refetch?: () => void;
 };
 
 export type TableAction<Item, HooksState> = (
@@ -213,4 +216,5 @@ export type DataListCommonProps<Item extends { id: string } = any> = {
   listLimit?: number;
   viewAllHref?: string;
   hideToolbar?: boolean;
+  pollMs?: number;
 } & TableLayoutProps;

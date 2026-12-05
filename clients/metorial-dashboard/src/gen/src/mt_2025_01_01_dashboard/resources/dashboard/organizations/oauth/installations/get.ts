@@ -78,6 +78,7 @@ export type DashboardOrganizationsOauthInstallationsGetOutput = {
     instance: {
       object: 'organization.instance';
       id: string;
+      status: 'active' | 'pending_deletion' | 'deleted';
       slug: string;
       name: string;
       organizationId: string;
@@ -88,7 +89,7 @@ export type DashboardOrganizationsOauthInstallationsGetOutput = {
       project: {
         object: 'organization.project';
         id: string;
-        status: 'active' | 'deleted';
+        status: 'active' | 'pending_deletion' | 'deleted';
         slug: string;
         name: string;
         assistantEnabled: boolean;
@@ -101,6 +102,7 @@ export type DashboardOrganizationsOauthInstallationsGetOutput = {
       object: 'organization';
       id: string;
       type: 'default';
+      status: 'active' | 'pending_deletion' | 'deleted' | 'banned';
       slug: string;
       name: string;
       imageUrl: string;
@@ -111,7 +113,7 @@ export type DashboardOrganizationsOauthInstallationsGetOutput = {
     user: {
       object: 'user';
       id: string;
-      status: 'active' | 'deleted';
+      status: 'active' | 'deleted' | 'banned';
       type: 'user' | 'consumer';
       email: string;
       name: string;

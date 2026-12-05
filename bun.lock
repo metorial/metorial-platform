@@ -2567,6 +2567,15 @@
         "vitest": "^5.0.4",
       },
     },
+    "src/platform/packages/db-purge": {
+      "name": "@metorial/db-purge",
+      "version": "1.0.0",
+      "devDependencies": {
+        "@metorial/tsconfig": "^1.0.0",
+        "typescript": "5.9.3",
+        "vitest": "^5.0.4",
+      },
+    },
     "src/platform/packages/debug": {
       "name": "@metorial/debug",
       "version": "1.0.0",
@@ -2921,6 +2930,19 @@
         "vitest": "^5.0.4",
       },
     },
+    "src/platform/packages/tenant-access": {
+      "name": "@metorial/tenant-access",
+      "version": "1.0.0",
+      "dependencies": {
+        "@lowerdeck/error": "workspace:2.0.0",
+        "@metorial/db": "^1.0.0",
+      },
+      "devDependencies": {
+        "@metorial/tsconfig": "^1.0.0",
+        "typescript": "5.9.3",
+        "vitest": "^5.0.4",
+      },
+    },
     "src/platform/packages/tsconfig": {
       "name": "@metorial/tsconfig",
       "version": "1.0.0",
@@ -3090,6 +3112,7 @@
         "@lowerdeck/pagination": "workspace:2.0.0",
         "@lowerdeck/prisma-pg": "workspace:2.0.0",
         "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/retention-runner": "workspace:2.0.0",
         "@lowerdeck/rpc-client": "workspace:2.0.0",
         "@lowerdeck/rpc-server": "workspace:2.0.0",
         "@lowerdeck/sentry": "workspace:2.0.0",
@@ -3154,6 +3177,7 @@
         "@lowerdeck/pagination": "workspace:2.0.0",
         "@lowerdeck/prisma-pg": "workspace:2.0.0",
         "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/retention-runner": "workspace:2.0.0",
         "@lowerdeck/rpc-client": "workspace:2.0.0",
         "@lowerdeck/rpc-server": "workspace:2.0.0",
         "@lowerdeck/sentry": "workspace:2.0.0",
@@ -3433,9 +3457,15 @@
         "@metorial/db": "^1.0.0",
         "@metorial/fabric": "^1.0.0",
         "@metorial/module-consumer-core": "^1.0.0",
+        "@metorial/module-event-delivery": "^1.0.0",
+        "@metorial/module-file": "^1.0.0",
+        "@metorial/module-flags": "^1.0.0",
+        "@metorial/module-organization": "^1.0.0",
         "@metorial/queue": "^1.0.0",
         "@metorial/settings": "workspace:*",
+        "@metorial/tenant-access": "^1.0.0",
         "@mtsrc/ai-gateway-client-internal": "workspace:*",
+        "@mtsrc/ai-gateway-spec": "workspace:*",
       },
       "devDependencies": {
         "@metorial/tsconfig": "^1.0.0",
@@ -3554,9 +3584,15 @@
         "@lowerdeck/validation": "workspace:2.0.0",
         "@mtsrc/ai-gateway-db": "workspace:*",
         "@mtsrc/ai-gateway-module-access": "workspace:*",
+        "@mtsrc/ai-gateway-module-alerts": "workspace:*",
         "@mtsrc/ai-gateway-module-billing": "workspace:*",
+        "@mtsrc/ai-gateway-module-cache": "workspace:*",
         "@mtsrc/ai-gateway-module-catalog": "workspace:*",
         "@mtsrc/ai-gateway-module-credentials": "workspace:*",
+        "@mtsrc/ai-gateway-module-drains": "workspace:*",
+        "@mtsrc/ai-gateway-module-erasure": "workspace:*",
+        "@mtsrc/ai-gateway-module-exports": "workspace:*",
+        "@mtsrc/ai-gateway-module-guardrails": "workspace:*",
         "@mtsrc/ai-gateway-module-limits": "workspace:*",
         "@mtsrc/ai-gateway-module-logs": "workspace:*",
         "@mtsrc/ai-gateway-module-routing": "workspace:*",
@@ -3598,14 +3634,41 @@
       "dependencies": {
         "@lowerdeck/base62": "workspace:2.0.0",
         "@lowerdeck/cache": "workspace:2.0.0",
+        "@lowerdeck/cron": "workspace:2.0.0",
         "@lowerdeck/error": "workspace:2.0.0",
         "@lowerdeck/hash": "workspace:2.0.0",
         "@lowerdeck/pagination": "workspace:2.0.0",
+        "@lowerdeck/queue": "workspace:2.0.0",
         "@lowerdeck/service": "workspace:2.0.0",
         "@metorial/settings": "workspace:*",
         "@metorial/shared-settings": "workspace:*",
         "@mtsrc/ai-gateway-db": "workspace:*",
         "@mtsrc/ai-gateway-events": "workspace:*",
+        "@mtsrc/ai-gateway-module-cache": "workspace:*",
+        "@mtsrc/ai-gateway-module-guardrails": "workspace:*",
+        "@mtsrc/ai-gateway-module-rules": "workspace:*",
+        "@mtsrc/ai-gateway-spec": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^5.9.3",
+        "vitest": "^5.0.4",
+      },
+    },
+    "src/products/agents/services/ai-gateway/modules/alerts": {
+      "name": "@mtsrc/ai-gateway-module-alerts",
+      "version": "1.0.0",
+      "dependencies": {
+        "@lowerdeck/cron": "workspace:2.0.0",
+        "@lowerdeck/error": "workspace:2.0.0",
+        "@lowerdeck/pagination": "workspace:2.0.0",
+        "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/service": "workspace:2.0.0",
+        "@metorial/settings": "workspace:*",
+        "@metorial/shared-settings": "workspace:*",
+        "@mtsrc/ai-gateway-db": "workspace:*",
+        "@mtsrc/ai-gateway-events": "workspace:*",
+        "@mtsrc/ai-gateway-module-limits": "workspace:*",
         "@mtsrc/ai-gateway-spec": "workspace:*",
       },
       "devDependencies": {
@@ -3634,10 +3697,33 @@
         "vitest": "^5.0.4",
       },
     },
+    "src/products/agents/services/ai-gateway/modules/cache": {
+      "name": "@mtsrc/ai-gateway-module-cache",
+      "version": "1.0.0",
+      "dependencies": {
+        "@ai-sdk/provider": "4.0.38",
+        "@lowerdeck/cron": "workspace:2.0.0",
+        "@lowerdeck/error": "workspace:2.0.0",
+        "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/service": "workspace:2.0.0",
+        "@lowerdeck/validation": "workspace:2.0.0",
+        "@metorial/settings": "workspace:*",
+        "@metorial/shared-settings": "workspace:*",
+        "@mtsrc/ai-gateway-db": "workspace:*",
+        "@mtsrc/ai-gateway-spec": "workspace:*",
+        "object-storage-client": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^5.9.3",
+        "vitest": "^5.0.4",
+      },
+    },
     "src/products/agents/services/ai-gateway/modules/catalog": {
       "name": "@mtsrc/ai-gateway-module-catalog",
       "version": "1.0.0",
       "dependencies": {
+        "@lowerdeck/cache": "workspace:2.0.0",
         "@lowerdeck/cron": "workspace:2.0.0",
         "@lowerdeck/error": "workspace:2.0.0",
         "@lowerdeck/pagination": "workspace:2.0.0",
@@ -3672,10 +3758,95 @@
         "@metorial/shared-settings": "workspace:*",
         "@mtsrc/ai-gateway-db": "workspace:*",
         "@mtsrc/ai-gateway-events": "workspace:*",
+        "@mtsrc/ai-gateway-module-drains": "workspace:*",
         "@mtsrc/ai-gateway-providers": "workspace:*",
         "@mtsrc/ai-gateway-spec": "workspace:*",
         "@mtsrc/ai-gateway-store": "workspace:*",
         "@mtsrc/secret-store-client-internal": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^5.9.3",
+        "vitest": "^5.0.4",
+      },
+    },
+    "src/products/agents/services/ai-gateway/modules/drains": {
+      "name": "@mtsrc/ai-gateway-module-drains",
+      "version": "1.0.0",
+      "dependencies": {
+        "@lowerdeck/base62": "workspace:2.0.0",
+        "@lowerdeck/cron": "workspace:2.0.0",
+        "@lowerdeck/error": "workspace:2.0.0",
+        "@lowerdeck/pagination": "workspace:2.0.0",
+        "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/service": "workspace:2.0.0",
+        "@lowerdeck/validation": "workspace:2.0.0",
+        "@metorial/settings": "workspace:*",
+        "@metorial/shared-settings": "workspace:*",
+        "@mtsrc/ai-gateway-db": "workspace:*",
+        "@mtsrc/ai-gateway-spec": "workspace:*",
+        "@mtsrc/secret-store-client-internal": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^5.9.3",
+        "vitest": "^5.0.4",
+      },
+    },
+    "src/products/agents/services/ai-gateway/modules/erasure": {
+      "name": "@mtsrc/ai-gateway-module-erasure",
+      "version": "1.0.0",
+      "dependencies": {
+        "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/retention-runner": "workspace:2.0.0",
+        "@lowerdeck/service": "workspace:2.0.0",
+        "@metorial/settings": "workspace:*",
+        "@metorial/shared-settings": "workspace:*",
+        "@mtsrc/ai-gateway-db": "workspace:*",
+        "@mtsrc/ai-gateway-module-access": "workspace:*",
+        "@mtsrc/ai-gateway-module-credentials": "workspace:*",
+        "@mtsrc/ai-gateway-module-scope": "workspace:*",
+        "@mtsrc/ai-gateway-store": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^5.9.3",
+        "vitest": "^5.0.4",
+      },
+    },
+    "src/products/agents/services/ai-gateway/modules/exports": {
+      "name": "@mtsrc/ai-gateway-module-exports",
+      "version": "1.0.0",
+      "dependencies": {
+        "@lowerdeck/cron": "workspace:2.0.0",
+        "@lowerdeck/error": "workspace:2.0.0",
+        "@lowerdeck/pagination": "workspace:2.0.0",
+        "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/service": "workspace:2.0.0",
+        "@lowerdeck/validation": "workspace:2.0.0",
+        "@metorial/settings": "workspace:*",
+        "@metorial/shared-settings": "workspace:*",
+        "@mtsrc/ai-gateway-db": "workspace:*",
+        "@mtsrc/ai-gateway-module-logs": "workspace:*",
+        "@mtsrc/ai-gateway-spec": "workspace:*",
+        "object-storage-client": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^5.9.3",
+        "vitest": "^5.0.4",
+      },
+    },
+    "src/products/agents/services/ai-gateway/modules/guardrails": {
+      "name": "@mtsrc/ai-gateway-module-guardrails",
+      "version": "1.0.0",
+      "dependencies": {
+        "@lowerdeck/error": "workspace:2.0.0",
+        "@lowerdeck/service": "workspace:2.0.0",
+        "@metorial/settings": "workspace:*",
+        "@mtsrc/ai-gateway-dialects": "workspace:*",
+        "@mtsrc/ai-gateway-guardrails": "workspace:*",
+        "@mtsrc/ai-gateway-spec": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
@@ -3694,8 +3865,11 @@
         "@mtsrc/ai-gateway-db": "workspace:*",
         "@mtsrc/ai-gateway-dialects": "workspace:*",
         "@mtsrc/ai-gateway-module-billing": "workspace:*",
+        "@mtsrc/ai-gateway-module-cache": "workspace:*",
         "@mtsrc/ai-gateway-module-credentials": "workspace:*",
+        "@mtsrc/ai-gateway-module-guardrails": "workspace:*",
         "@mtsrc/ai-gateway-module-logs": "workspace:*",
+        "@mtsrc/ai-gateway-module-routing": "workspace:*",
         "@mtsrc/ai-gateway-module-virtual-models": "workspace:*",
         "@mtsrc/ai-gateway-providers": "workspace:*",
         "@mtsrc/ai-gateway-request-features": "workspace:*",
@@ -3716,7 +3890,9 @@
         "@lowerdeck/service": "workspace:2.0.0",
         "@metorial/settings": "workspace:*",
         "@metorial/shared-settings": "workspace:*",
+        "@mtsrc/ai-gateway-db": "workspace:*",
         "@mtsrc/ai-gateway-dialects": "workspace:*",
+        "@mtsrc/ai-gateway-module-drains": "workspace:*",
         "@mtsrc/ai-gateway-module-inference": "workspace:*",
         "@mtsrc/ai-gateway-spec": "workspace:*",
       },
@@ -3730,8 +3906,12 @@
       "name": "@mtsrc/ai-gateway-module-logs",
       "version": "1.0.0",
       "dependencies": {
+        "@lowerdeck/cron": "workspace:2.0.0",
         "@lowerdeck/error": "workspace:2.0.0",
+        "@lowerdeck/queue": "workspace:2.0.0",
         "@lowerdeck/service": "workspace:2.0.0",
+        "@metorial/settings": "workspace:*",
+        "@metorial/shared-settings": "workspace:*",
         "@mtsrc/ai-gateway-db": "workspace:*",
         "@mtsrc/ai-gateway-spec": "workspace:*",
         "@mtsrc/ai-gateway-store": "workspace:*",
@@ -3751,9 +3931,23 @@
         "@metorial/model-catalog": "workspace:*",
         "@mtsrc/ai-gateway-cost": "workspace:*",
         "@mtsrc/ai-gateway-db": "workspace:*",
+        "@mtsrc/ai-gateway-module-access": "workspace:*",
         "@mtsrc/ai-gateway-module-catalog": "workspace:*",
         "@mtsrc/ai-gateway-module-credentials": "workspace:*",
         "@mtsrc/ai-gateway-providers": "workspace:*",
+        "@mtsrc/ai-gateway-spec": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^5.9.3",
+        "vitest": "^5.0.4",
+      },
+    },
+    "src/products/agents/services/ai-gateway/modules/rules": {
+      "name": "@mtsrc/ai-gateway-module-rules",
+      "version": "1.0.0",
+      "dependencies": {
+        "@mtsrc/ai-gateway-guardrails": "workspace:*",
         "@mtsrc/ai-gateway-spec": "workspace:*",
       },
       "devDependencies": {
@@ -3771,6 +3965,8 @@
         "@lowerdeck/service": "workspace:2.0.0",
         "@mtsrc/ai-gateway-db": "workspace:*",
         "@mtsrc/ai-gateway-events": "workspace:*",
+        "@mtsrc/ai-gateway-module-cache": "workspace:*",
+        "@mtsrc/ai-gateway-module-guardrails": "workspace:*",
         "@mtsrc/ai-gateway-spec": "workspace:*",
       },
       "devDependencies": {
@@ -3787,6 +3983,7 @@
         "@lowerdeck/error": "workspace:2.0.0",
         "@lowerdeck/pagination": "workspace:2.0.0",
         "@lowerdeck/service": "workspace:2.0.0",
+        "@lowerdeck/slugify": "workspace:2.0.0",
         "@marcbachmann/cel-js": "8.0.0",
         "@metorial/settings": "workspace:*",
         "@metorial/shared-settings": "workspace:*",
@@ -3794,6 +3991,7 @@
         "@mtsrc/ai-gateway-db": "workspace:*",
         "@mtsrc/ai-gateway-decisions": "workspace:*",
         "@mtsrc/ai-gateway-events": "workspace:*",
+        "@mtsrc/ai-gateway-module-access": "workspace:*",
         "@mtsrc/ai-gateway-module-billing": "workspace:*",
         "@mtsrc/ai-gateway-module-credentials": "workspace:*",
         "@mtsrc/ai-gateway-module-routing": "workspace:*",
@@ -3858,6 +4056,18 @@
         "vitest": "^5.0.4",
       },
     },
+    "src/products/agents/services/ai-gateway/packages/guardrails": {
+      "name": "@mtsrc/ai-gateway-guardrails",
+      "version": "1.0.0",
+      "dependencies": {
+        "@mtsrc/ai-gateway-spec": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^5.9.3",
+        "vitest": "^5.0.4",
+      },
+    },
     "src/products/agents/services/ai-gateway/packages/providers": {
       "name": "@mtsrc/ai-gateway-providers",
       "version": "1.0.0",
@@ -3873,6 +4083,7 @@
         "@ai-sdk/groq": "4.0.83",
         "@ai-sdk/mistral": "4.0.86",
         "@ai-sdk/openai": "4.0.117",
+        "@ai-sdk/openai-compatible": "3.0.89",
         "@ai-sdk/provider": "4.0.38",
         "@ai-sdk/togetherai": "3.0.93",
         "@ai-sdk/xai": "5.0.45",
@@ -3937,9 +4148,14 @@
         "@mtsrc/ai-gateway-api-internal": "workspace:*",
         "@mtsrc/ai-gateway-db": "workspace:*",
         "@mtsrc/ai-gateway-module-access": "workspace:*",
+        "@mtsrc/ai-gateway-module-alerts": "workspace:*",
         "@mtsrc/ai-gateway-module-billing": "workspace:*",
+        "@mtsrc/ai-gateway-module-cache": "workspace:*",
         "@mtsrc/ai-gateway-module-catalog": "workspace:*",
         "@mtsrc/ai-gateway-module-credentials": "workspace:*",
+        "@mtsrc/ai-gateway-module-drains": "workspace:*",
+        "@mtsrc/ai-gateway-module-erasure": "workspace:*",
+        "@mtsrc/ai-gateway-module-exports": "workspace:*",
         "@mtsrc/ai-gateway-module-logs": "workspace:*",
         "@mtsrc/ai-gateway-providers": "workspace:*",
         "@sentry/bun": "^11.12.0",
@@ -3963,8 +4179,10 @@
       "dependencies": {
         "@lowerdeck/validation": "workspace:2.0.0",
         "@metorial/settings": "workspace:*",
+        "@metorial/shared-settings": "workspace:*",
         "@mtsrc/ai-gateway-spec": "workspace:*",
         "mongoose": "^9.11.4",
+        "object-storage-client": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
@@ -4075,6 +4293,7 @@
         "@metorial/queue": "^1.0.0",
         "@metorial/settings": "workspace:*",
         "@metorial/shared-settings": "workspace:*",
+        "@metorial/tenant-access": "^1.0.0",
         "object-storage-client": "workspace:*",
       },
       "devDependencies": {
@@ -4383,6 +4602,7 @@
         "@metorial/module-user": "1.0.0",
         "@metorial/queue": "1.0.0",
         "@metorial/settings": "workspace:*",
+        "@metorial/tenant-access": "^1.0.0",
       },
       "devDependencies": {
         "@metorial/e2e": "1.0.0",
@@ -4416,6 +4636,7 @@
         "@metorial/multi-region": "^1.0.0",
         "@metorial/queue": "^1.0.0",
         "@metorial/settings": "workspace:*",
+        "@metorial/tenant-access": "^1.0.0",
         "date-fns": "^4.4.0",
         "ipaddr.js": "^2.5.0",
       },
@@ -4449,6 +4670,7 @@
         "@metorial/context": "^1.0.0",
         "@metorial/cron": "^1.0.0",
         "@metorial/db": "^1.0.0",
+        "@metorial/editions": "^1.0.0",
         "@metorial/fabric": "^1.0.0",
         "@metorial/id": "^1.0.0",
         "@metorial/module-community": "^1.0.0",
@@ -4457,6 +4679,7 @@
         "@metorial/queue": "^1.0.0",
         "@metorial/settings": "workspace:*",
         "@metorial/shared-settings": "workspace:*",
+        "@metorial/tenant-access": "^1.0.0",
         "date-fns": "^4.4.0",
         "react": "19.3.0",
       },
@@ -4476,6 +4699,42 @@
         "@lowerdeck/service": "workspace:2.0.0",
         "@metorial/db": "^1.0.0",
         "@metorial/fabric": "^1.0.0",
+      },
+      "devDependencies": {
+        "@metorial/e2e": "1.0.0",
+        "@metorial/tsconfig": "^1.0.0",
+        "typescript": "5.9.3",
+        "vitest": "^5.0.4",
+      },
+    },
+    "src/products/identity/modules/resource-deletion": {
+      "name": "@metorial/module-resource-deletion",
+      "version": "1.0.0",
+      "dependencies": {
+        "@lowerdeck/error": "workspace:2.0.0",
+        "@lowerdeck/pagination": "workspace:2.0.0",
+        "@lowerdeck/service": "workspace:2.0.0",
+        "@metorial-subspace/connection-utils": "^1.0.0",
+        "@metorial-subspace/db": "^1.0.0",
+        "@metorial-subspace/module-tenant": "^1.0.0",
+        "@metorial/audit-scope": "workspace:*",
+        "@metorial/config": "^1.0.0",
+        "@metorial/consumer-auth": "workspace:*",
+        "@metorial/cron": "^1.0.0",
+        "@metorial/db": "^1.0.0",
+        "@metorial/db-purge": "^1.0.0",
+        "@metorial/editions": "workspace:*",
+        "@metorial/fabric": "^1.0.0",
+        "@metorial/module-agent-tracking-sync": "workspace:*",
+        "@metorial/module-ai-gateway": "workspace:*",
+        "@metorial/module-event-delivery": "^1.0.0",
+        "@metorial/module-event-tracker": "^1.0.0",
+        "@metorial/module-file": "^1.0.0",
+        "@metorial/module-sandbox": "workspace:*",
+        "@metorial/module-search": "workspace:*",
+        "@metorial/module-secrets": "workspace:*",
+        "@metorial/queue": "^1.0.0",
+        "date-fns": "^4.4.0",
       },
       "devDependencies": {
         "@metorial/e2e": "1.0.0",
@@ -4745,6 +5004,7 @@
         "@lowerdeck/id": "workspace:2.0.0",
         "@lowerdeck/pagination": "workspace:2.0.0",
         "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/retention-runner": "workspace:2.0.0",
         "@lowerdeck/service": "workspace:2.0.0",
         "@lowerdeck/validation": "workspace:2.0.0",
         "@metorial/editions": "workspace:*",
@@ -4752,6 +5012,7 @@
         "@metorial/shared-settings": "workspace:*",
         "@mtsrc/auth-core-db": "workspace:*",
         "@mtsrc/auth-core-module-app": "workspace:*",
+        "@mtsrc/auth-core-module-sso": "workspace:*",
         "@mtsrc/auth-core-runtime": "workspace:*",
         "@mtsrc/auth-core-security": "workspace:*",
         "date-fns": "^4.4.0",
@@ -4871,6 +5132,7 @@
         "@lowerdeck/pagination": "workspace:2.0.0",
         "@lowerdeck/queue": "workspace:2.0.0",
         "@lowerdeck/queue-checkpoint": "workspace:2.0.0",
+        "@lowerdeck/retention-runner": "workspace:2.0.0",
         "@lowerdeck/service": "workspace:2.0.0",
         "@lowerdeck/ssrf": "workspace:2.0.0",
         "@lowerdeck/validation": "workspace:2.0.0",
@@ -5179,6 +5441,7 @@
         "@metorial/module-outpost": "^1.0.0",
         "@metorial/rest": "^1.0.0",
         "@metorial/settings": "workspace:*",
+        "@metorial/tenant-access": "^1.0.0",
         "@modelcontextprotocol/sdk": "^1.32.1",
         "hono": "^4.13.16",
         "zod": "^4.6.7",
@@ -6138,9 +6401,11 @@
         "@metorial/audit-scope": "workspace:*",
         "@metorial/branding": "workspace:*",
         "@metorial/db": "^1.0.0",
+        "@metorial/db-purge": "^1.0.0",
         "@metorial/fabric": "^1.0.0",
         "@metorial/settings": "workspace:*",
         "@metorial/shared-settings": "workspace:*",
+        "@metorial/tenant-access": "^1.0.0",
         "lru-cache": "^11.5.3",
       },
       "devDependencies": {
@@ -6759,11 +7024,13 @@
         "@lowerdeck/cron": "workspace:2.0.0",
         "@lowerdeck/error": "workspace:2.0.0",
         "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/retention-runner": "workspace:2.0.0",
         "@lowerdeck/service": "workspace:2.0.0",
         "@mtsrc/mcp-runtime-db": "workspace:*",
         "@mtsrc/mcp-runtime-env": "workspace:*",
         "@mtsrc/mcp-runtime-function-bay": "workspace:*",
         "@mtsrc/mcp-runtime-network": "workspace:*",
+        "@mtsrc/mcp-runtime-storage": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
@@ -7068,6 +7335,7 @@
         "@mtsrc/slates-hub-module-invocations": "workspace:*",
         "@mtsrc/slates-hub-module-secrets": "workspace:*",
         "@mtsrc/slates-hub-module-sessions": "workspace:*",
+        "@mtsrc/slates-hub-module-tenant-purge": "workspace:*",
         "@mtsrc/slates-hub-module-tenants": "workspace:*",
         "@mtsrc/slates-hub-module-triggers": "workspace:*",
         "@mtsrc/slates-hub-presenters": "workspace:*",
@@ -7289,6 +7557,23 @@
         "vitest": "5.0.4",
       },
     },
+    "src/products/integrations/services/slates-hub/modules/tenant-purge": {
+      "name": "@mtsrc/slates-hub-module-tenant-purge",
+      "dependencies": {
+        "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/retention-runner": "workspace:2.0.0",
+        "@lowerdeck/service": "workspace:2.0.0",
+        "@mtsrc/slates-hub-db": "workspace:*",
+        "@mtsrc/slates-hub-env": "workspace:*",
+        "@mtsrc/slates-hub-module-invocations": "workspace:*",
+        "@mtsrc/slates-hub-module-tenants": "workspace:*",
+        "@mtsrc/slates-hub-module-triggers": "workspace:*",
+        "@mtsrc/slates-hub-storage": "workspace:*",
+      },
+      "devDependencies": {
+        "vitest": "5.0.4",
+      },
+    },
     "src/products/integrations/services/slates-hub/modules/tenants": {
       "name": "@mtsrc/slates-hub-module-tenants",
       "dependencies": {
@@ -7463,6 +7748,7 @@
         "@mtsrc/slates-hub-module-instances": "workspace:*",
         "@mtsrc/slates-hub-module-invocations": "workspace:*",
         "@mtsrc/slates-hub-module-retention": "workspace:*",
+        "@mtsrc/slates-hub-module-tenant-purge": "workspace:*",
         "@mtsrc/slates-hub-module-trigger-routing": "workspace:*",
         "@mtsrc/slates-hub-module-triggers": "workspace:*",
         "@mtsrc/slates-hub-network": "workspace:*",
@@ -7951,6 +8237,7 @@
       "dependencies": {
         "@lowerdeck/error": "workspace:2.0.0",
         "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/retention-runner": "workspace:2.0.0",
         "@lowerdeck/service": "workspace:2.0.0",
         "@metorial/settings": "workspace:*",
         "@metorial/shared-settings": "workspace:*",
@@ -7959,7 +8246,9 @@
         "@mtsrc/agent-tracking-module-ingest-access": "workspace:*",
         "@mtsrc/agent-tracking-module-query": "workspace:*",
         "@mtsrc/agent-tracking-module-records": "workspace:*",
+        "@mtsrc/agent-tracking-module-scope": "workspace:*",
         "@mtsrc/agent-tracking-module-usage": "workspace:*",
+        "@mtsrc/agent-tracking-redis": "workspace:*",
         "@mtsrc/agent-tracking-store": "workspace:*",
       },
       "devDependencies": {
@@ -8625,6 +8914,7 @@
         "@metorial/module-outpost": "1.0.0",
         "@metorial/module-portal": "1.0.0",
         "@metorial/module-product-assistant": "1.0.0",
+        "@metorial/module-resource-deletion": "1.0.0",
         "@metorial/module-sandbox": "1.0.0",
         "@metorial/module-skill": "1.0.0",
         "@metorial/module-skill-configurations": "1.0.0",
@@ -9077,6 +9367,7 @@
         "@metorial/module-organization": "^1.0.0",
         "@metorial/queue": "^1.0.0",
         "@metorial/settings": "workspace:*",
+        "@metorial/tenant-access": "^1.0.0",
       },
       "devDependencies": {
         "@metorial/e2e": "1.0.0",
@@ -9221,6 +9512,7 @@
         "@lowerdeck/pagination": "workspace:2.0.0",
         "@lowerdeck/prisma-pg": "workspace:2.0.0",
         "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/retention-runner": "workspace:2.0.0",
         "@lowerdeck/rpc-client": "workspace:2.0.0",
         "@lowerdeck/rpc-server": "workspace:2.0.0",
         "@lowerdeck/sentry": "workspace:2.0.0",
@@ -9382,6 +9674,7 @@
         "@lowerdeck/pagination": "workspace:2.0.0",
         "@lowerdeck/prisma-pg": "workspace:2.0.0",
         "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/retention-runner": "workspace:2.0.0",
         "@lowerdeck/rpc-client": "workspace:2.0.0",
         "@lowerdeck/rpc-server": "workspace:2.0.0",
         "@lowerdeck/sentry": "workspace:2.0.0",
@@ -9456,6 +9749,7 @@
         "@metorial/module-search": "^1.0.0",
         "@metorial/queue": "^1.0.0",
         "@metorial/settings": "workspace:*",
+        "@metorial/tenant-access": "^1.0.0",
       },
       "devDependencies": {
         "@metorial/e2e": "1.0.0",
@@ -9973,6 +10267,7 @@
         "@metorial/queue": "^1.0.0",
         "@metorial/settings": "workspace:*",
         "@metorial/shared-settings": "workspace:*",
+        "@metorial/tenant-access": "^1.0.0",
         "ipaddr.js": "^2.5.0",
         "object-storage-client": "workspace:*",
       },
@@ -10041,6 +10336,7 @@
         "@lowerdeck/once": "workspace:2.0.0",
         "@lowerdeck/pagination": "workspace:2.0.0",
         "@lowerdeck/queue": "workspace:2.0.0",
+        "@lowerdeck/retention-runner": "workspace:2.0.0",
         "@lowerdeck/rpc-client": "workspace:2.0.0",
         "@lowerdeck/rpc-server": "workspace:2.0.0",
         "@lowerdeck/sentry": "workspace:2.0.0",
@@ -10186,6 +10482,7 @@
         "@metorial/module-usage": "^1.0.0",
         "@metorial/portal-url": "1.0.0",
         "@metorial/queue": "1.0.0",
+        "@metorial/tenant-access": "^1.0.0",
         "date-fns": "^4.4.0",
         "react": "19.3.0",
       },
@@ -10267,6 +10564,7 @@
         "@metorial/module-skill": "1.0.0",
         "@metorial/module-web": "1.0.0",
         "@metorial/queue": "1.0.0",
+        "@metorial/tenant-access": "^1.0.0",
         "date-fns": "^4.4.0",
       },
       "devDependencies": {
@@ -10344,6 +10642,7 @@
         "@metorial/module-organization": "1.0.0",
         "@metorial/portal-url": "1.0.0",
         "@metorial/queue": "1.0.0",
+        "@metorial/tenant-access": "^1.0.0",
       },
       "devDependencies": {
         "@metorial/e2e": "1.0.0",
@@ -10363,6 +10662,7 @@
         "@metorial/context": "1.0.0",
         "@metorial/db": "1.0.0",
         "@metorial/module-resource-actor": "^1.0.0",
+        "@metorial/tenant-access": "^1.0.0",
         "@mtsrc/auth-core-client-internal": "workspace:*",
       },
       "devDependencies": {
@@ -10495,6 +10795,7 @@
         "@metorial/presenter": "^1.0.0",
         "@metorial/presenters": "^1.0.0",
         "@metorial/rest": "^1.0.0",
+        "@metorial/tenant-access": "^1.0.0",
         "@slates/adapter-chat": "1.0.0-rc.16",
       },
       "devDependencies": {
@@ -11730,6 +12031,8 @@
 
     "@metorial/db": ["@metorial/db@workspace:src/platform/db"],
 
+    "@metorial/db-purge": ["@metorial/db-purge@workspace:src/platform/packages/db-purge"],
+
     "@metorial/debug": ["@metorial/debug@workspace:src/platform/packages/debug"],
 
     "@metorial/details-layout": ["@metorial/details-layout@workspace:src/frontends/metorial/packages/details-layout"],
@@ -11876,6 +12179,8 @@
 
     "@metorial/module-resource-actor": ["@metorial/module-resource-actor@workspace:src/products/identity/modules/resource-actor"],
 
+    "@metorial/module-resource-deletion": ["@metorial/module-resource-deletion@workspace:src/products/identity/modules/resource-deletion"],
+
     "@metorial/module-sandbox": ["@metorial/module-sandbox@workspace:src/products/sandbox/modules/sandbox"],
 
     "@metorial/module-search": ["@metorial/module-search@workspace:src/platform/modules/search"],
@@ -11973,6 +12278,8 @@
     "@metorial/system-email": ["@metorial/system-email@workspace:src/platform/packages/system-email"],
 
     "@metorial/table": ["@metorial/table@workspace:src/frontends/metorial/packages/table"],
+
+    "@metorial/tenant-access": ["@metorial/tenant-access@workspace:src/platform/packages/tenant-access"],
 
     "@metorial/terminal": ["@metorial/terminal@workspace:src/frontends/metorial/packages/terminal"],
 
@@ -12114,13 +12421,27 @@
 
     "@mtsrc/ai-gateway-events": ["@mtsrc/ai-gateway-events@workspace:src/products/agents/services/ai-gateway/packages/events"],
 
+    "@mtsrc/ai-gateway-guardrails": ["@mtsrc/ai-gateway-guardrails@workspace:src/products/agents/services/ai-gateway/packages/guardrails"],
+
     "@mtsrc/ai-gateway-module-access": ["@mtsrc/ai-gateway-module-access@workspace:src/products/agents/services/ai-gateway/modules/access"],
 
+    "@mtsrc/ai-gateway-module-alerts": ["@mtsrc/ai-gateway-module-alerts@workspace:src/products/agents/services/ai-gateway/modules/alerts"],
+
     "@mtsrc/ai-gateway-module-billing": ["@mtsrc/ai-gateway-module-billing@workspace:src/products/agents/services/ai-gateway/modules/billing"],
+
+    "@mtsrc/ai-gateway-module-cache": ["@mtsrc/ai-gateway-module-cache@workspace:src/products/agents/services/ai-gateway/modules/cache"],
 
     "@mtsrc/ai-gateway-module-catalog": ["@mtsrc/ai-gateway-module-catalog@workspace:src/products/agents/services/ai-gateway/modules/catalog"],
 
     "@mtsrc/ai-gateway-module-credentials": ["@mtsrc/ai-gateway-module-credentials@workspace:src/products/agents/services/ai-gateway/modules/credentials"],
+
+    "@mtsrc/ai-gateway-module-drains": ["@mtsrc/ai-gateway-module-drains@workspace:src/products/agents/services/ai-gateway/modules/drains"],
+
+    "@mtsrc/ai-gateway-module-erasure": ["@mtsrc/ai-gateway-module-erasure@workspace:src/products/agents/services/ai-gateway/modules/erasure"],
+
+    "@mtsrc/ai-gateway-module-exports": ["@mtsrc/ai-gateway-module-exports@workspace:src/products/agents/services/ai-gateway/modules/exports"],
+
+    "@mtsrc/ai-gateway-module-guardrails": ["@mtsrc/ai-gateway-module-guardrails@workspace:src/products/agents/services/ai-gateway/modules/guardrails"],
 
     "@mtsrc/ai-gateway-module-inference": ["@mtsrc/ai-gateway-module-inference@workspace:src/products/agents/services/ai-gateway/modules/inference"],
 
@@ -12129,6 +12450,8 @@
     "@mtsrc/ai-gateway-module-logs": ["@mtsrc/ai-gateway-module-logs@workspace:src/products/agents/services/ai-gateway/modules/logs"],
 
     "@mtsrc/ai-gateway-module-routing": ["@mtsrc/ai-gateway-module-routing@workspace:src/products/agents/services/ai-gateway/modules/routing"],
+
+    "@mtsrc/ai-gateway-module-rules": ["@mtsrc/ai-gateway-module-rules@workspace:src/products/agents/services/ai-gateway/modules/rules"],
 
     "@mtsrc/ai-gateway-module-scope": ["@mtsrc/ai-gateway-module-scope@workspace:src/products/agents/services/ai-gateway/modules/scope"],
 
@@ -12307,6 +12630,8 @@
     "@mtsrc/slates-hub-module-secrets": ["@mtsrc/slates-hub-module-secrets@workspace:src/products/integrations/services/slates-hub/modules/secrets"],
 
     "@mtsrc/slates-hub-module-sessions": ["@mtsrc/slates-hub-module-sessions@workspace:src/products/integrations/services/slates-hub/modules/sessions"],
+
+    "@mtsrc/slates-hub-module-tenant-purge": ["@mtsrc/slates-hub-module-tenant-purge@workspace:src/products/integrations/services/slates-hub/modules/tenant-purge"],
 
     "@mtsrc/slates-hub-module-tenants": ["@mtsrc/slates-hub-module-tenants@workspace:src/products/integrations/services/slates-hub/modules/tenants"],
 
@@ -16490,6 +16815,8 @@
 
     "@mtsrc/ai-gateway-module-credentials/@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
+    "@mtsrc/ai-gateway-module-erasure/@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
+
     "@mtsrc/ai-gateway-module-inference/@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
     "@mtsrc/ai-gateway-module-limits/@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
@@ -16497,6 +16824,8 @@
     "@mtsrc/ai-gateway-module-logs/@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
     "@mtsrc/ai-gateway-module-routing/@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
+
+    "@mtsrc/ai-gateway-module-rules/@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
     "@mtsrc/ai-gateway-module-scope/@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
@@ -18176,6 +18505,8 @@
 
     "@mtsrc/ai-gateway-module-credentials/@types/bun/bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
+    "@mtsrc/ai-gateway-module-erasure/@types/bun/bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
+
     "@mtsrc/ai-gateway-module-inference/@types/bun/bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
     "@mtsrc/ai-gateway-module-limits/@types/bun/bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
@@ -18183,6 +18514,8 @@
     "@mtsrc/ai-gateway-module-logs/@types/bun/bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
     "@mtsrc/ai-gateway-module-routing/@types/bun/bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
+
+    "@mtsrc/ai-gateway-module-rules/@types/bun/bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
     "@mtsrc/ai-gateway-module-scope/@types/bun/bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
@@ -19450,6 +19783,10 @@
 
     "@mtsrc/ai-gateway-module-credentials/@types/bun/bun-types/undici-types": ["undici-types@8.11.2", "", {}, "sha512-iMVNmWZ0leK/goS6eXMizSzmm9CDWtyphwbaCms3DNLqRxDL+mMoNVcZMTyyVgXP0N+Z8neAMzDoUOUJL8veKg=="],
 
+    "@mtsrc/ai-gateway-module-erasure/@types/bun/bun-types/@types/node": ["@types/node@25.9.9", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-b4e2xxj/yMeT2hNlD6x7zNFiQK2Dlmkb9CQ6v3/1G2RezKN4YS2lcEv8lzGm1mhs4f2lM4yNAMI/zUDBZBBt7w=="],
+
+    "@mtsrc/ai-gateway-module-erasure/@types/bun/bun-types/undici-types": ["undici-types@8.11.2", "", {}, "sha512-iMVNmWZ0leK/goS6eXMizSzmm9CDWtyphwbaCms3DNLqRxDL+mMoNVcZMTyyVgXP0N+Z8neAMzDoUOUJL8veKg=="],
+
     "@mtsrc/ai-gateway-module-inference/@types/bun/bun-types/@types/node": ["@types/node@25.9.9", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-b4e2xxj/yMeT2hNlD6x7zNFiQK2Dlmkb9CQ6v3/1G2RezKN4YS2lcEv8lzGm1mhs4f2lM4yNAMI/zUDBZBBt7w=="],
 
     "@mtsrc/ai-gateway-module-inference/@types/bun/bun-types/undici-types": ["undici-types@8.11.2", "", {}, "sha512-iMVNmWZ0leK/goS6eXMizSzmm9CDWtyphwbaCms3DNLqRxDL+mMoNVcZMTyyVgXP0N+Z8neAMzDoUOUJL8veKg=="],
@@ -19465,6 +19802,10 @@
     "@mtsrc/ai-gateway-module-routing/@types/bun/bun-types/@types/node": ["@types/node@25.9.9", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-b4e2xxj/yMeT2hNlD6x7zNFiQK2Dlmkb9CQ6v3/1G2RezKN4YS2lcEv8lzGm1mhs4f2lM4yNAMI/zUDBZBBt7w=="],
 
     "@mtsrc/ai-gateway-module-routing/@types/bun/bun-types/undici-types": ["undici-types@8.11.2", "", {}, "sha512-iMVNmWZ0leK/goS6eXMizSzmm9CDWtyphwbaCms3DNLqRxDL+mMoNVcZMTyyVgXP0N+Z8neAMzDoUOUJL8veKg=="],
+
+    "@mtsrc/ai-gateway-module-rules/@types/bun/bun-types/@types/node": ["@types/node@25.9.9", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-b4e2xxj/yMeT2hNlD6x7zNFiQK2Dlmkb9CQ6v3/1G2RezKN4YS2lcEv8lzGm1mhs4f2lM4yNAMI/zUDBZBBt7w=="],
+
+    "@mtsrc/ai-gateway-module-rules/@types/bun/bun-types/undici-types": ["undici-types@8.11.2", "", {}, "sha512-iMVNmWZ0leK/goS6eXMizSzmm9CDWtyphwbaCms3DNLqRxDL+mMoNVcZMTyyVgXP0N+Z8neAMzDoUOUJL8veKg=="],
 
     "@mtsrc/ai-gateway-module-scope/@types/bun/bun-types/@types/node": ["@types/node@25.9.9", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-b4e2xxj/yMeT2hNlD6x7zNFiQK2Dlmkb9CQ6v3/1G2RezKN4YS2lcEv8lzGm1mhs4f2lM4yNAMI/zUDBZBBt7w=="],
 
@@ -19980,6 +20321,8 @@
 
     "@mtsrc/ai-gateway-module-credentials/@types/bun/bun-types/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
 
+    "@mtsrc/ai-gateway-module-erasure/@types/bun/bun-types/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
+
     "@mtsrc/ai-gateway-module-inference/@types/bun/bun-types/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
 
     "@mtsrc/ai-gateway-module-limits/@types/bun/bun-types/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
@@ -19987,6 +20330,8 @@
     "@mtsrc/ai-gateway-module-logs/@types/bun/bun-types/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
 
     "@mtsrc/ai-gateway-module-routing/@types/bun/bun-types/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
+
+    "@mtsrc/ai-gateway-module-rules/@types/bun/bun-types/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
 
     "@mtsrc/ai-gateway-module-scope/@types/bun/bun-types/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
 

@@ -46,8 +46,9 @@ let TableCell = styled.td`
   }
 `;
 
-let TableHeader = styled.th`
-  border-bottom: 2px solid ${theme.colors.gray300};
+let TableHeader = styled.th<{ $transparent?: boolean }>`
+  /* background: ${({ $transparent }) => ($transparent ? 'transparent' : theme.colors.gray100)}; */
+  border-bottom: 1px solid ${theme.colors.gray300};
   text-align: left;
 `;
 
@@ -94,12 +95,13 @@ let HeaderText = styled.span`
 export type TableProps = {
   headers: React.ReactNode[];
   padding?: { sides: string };
+  transparentHeader?: boolean;
   data: (
     React.ReactNode[] | { data: React.ReactNode[]; href?: string; onClick?: () => void }
   )[];
 };
 
-export let Table = ({ padding, headers, data }: TableProps) => {
+export let Table = ({ padding, headers, data, transparentHeader }: TableProps) => {
   let normalizedData = useMemo(
     () => (data ?? []).map(row => (Array.isArray(row) ? { data: row } : row)),
     [data]
@@ -115,7 +117,7 @@ export let Table = ({ padding, headers, data }: TableProps) => {
               let isLast = i === headers.length - 1;
 
               return (
-                <TableHeader key={`header-${i}`}>
+                <TableHeader key={`header-${i}`} $transparent={transparentHeader}>
                   <CellInner
                     style={{
                       paddingLeft: isFirst ? padding?.sides : 10,

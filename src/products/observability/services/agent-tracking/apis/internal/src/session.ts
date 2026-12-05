@@ -33,6 +33,7 @@ export let sessionRoutes = {
       v.object({
         organizationId: v.string(),
 
+        sessionKeys: idsSchema,
         projectIds: idsSchema,
         instanceIds: idsSchema,
         userIds: v.optional(v.array(v.nullable(v.string()))),
@@ -64,6 +65,7 @@ export let sessionRoutes = {
       let page = await sessionService.listSessions({
         organization: ctx.organization,
         filters: {
+          sessionKeys: ctx.input.sessionKeys,
           projectIds: ctx.input.projectIds,
           instanceIds: ctx.input.instanceIds,
           userIds: ctx.input.userIds,

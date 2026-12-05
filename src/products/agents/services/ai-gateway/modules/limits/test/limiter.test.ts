@@ -317,6 +317,86 @@ describe('spend limits', () => {
   });
 });
 
+describe('monitor limits', () => {
+  it('count requests, tokens and spend but never reject', async () => {
+    let { acquire, settle, store } = setupLimiter();
+    let principal = principalWith({
+      token: [
+        { metric: 'requests', amount: 1, interval: '1m', mode: 'monitor' },
+        { metric: 'tokens', amount: 10, interval: '1m', mode: 'monitor' },
+        { metric: 'spend_usd', amount: 0.01, interval: '1mo', mode: 'monitor' }
+      ]
+    });
+
+    for (let i = 0; i < 3; i++) {
+      expectAllowed(await acquire(principal, { estimate: 500 }));
+      await settle(principal, { input: 20, output: 10, costUsd: 1 });
+    }
+
+    expect(
+      await store.read([
+        `aigw:lim:c:token:agtk_1:requests:1m:${noon}`,
+        `aigw:lim:c:token:agtk_1:tokens:1m:${noon}`,
+        `aigw:lim:c:token:agtk_1:spend:1mo:${Date.UTC(2026, 10, 1)}`
+      ])
+    ).toEqual([3, 90, 3_000_000]);
+  });
+
+  it('send no rate limit headers', async () => {
+    let { acquire } = setupLimiter();
+    let principal = principalWith({
+      token: [{ metric: 'requests', amount: 5, interval: '1m', mode: 'monitor' }]
+    });
+
+    expect(expectAllowed(await acquire(principal)).headers).toEqual({});
+  });
+
+  it('do not weaken an enforced limit on the same counter', async () => {
+    let { acquire } = setupLimiter();
+    let principal = principalWith({
+      token: [
+        { metric: 'requests', amount: 1, interval: '1m', mode: 'monitor' },
+        { metric: 'requests', amount: 2, interval: '1m' }
+      ]
+    });
+
+    expectAllowed(await acquire(principal));
+    expectAllowed(await acquire(principal));
+    expect(expectDenied(await acquire(principal)).error.message).toContain('2 requests');
+  });
+
+  it('roll back with the rest when another limit denies', async () => {
+    let { acquire, store } = setupLimiter();
+    let principal = principalWith({
+      token: [{ metric: 'requests', amount: 1, interval: '1m' }],
+      instance: [{ metric: 'requests', amount: 1, interval: '1m', mode: 'monitor' }]
+    });
+
+    expectAllowed(await acquire(principal));
+    expectDenied(await acquire(principal));
+
+    let [instance] = await store.read([`aigw:lim:c:instance:agin_1:requests:1m:${noon}`]);
+    expect(instance).toBe(1);
+  });
+});
+
+describe('consumer limits', () => {
+  it('are shared by every token of the consumer', async () => {
+    let { acquire } = setupLimiter();
+    let consumer = [{ metric: 'requests' as const, amount: 2, interval: '1d' as const }];
+    let first = principalWith({ tokenId: 'agtk_a', consumer });
+    let second = principalWith({ tokenId: 'agtk_b', consumer });
+    let otherConsumer = principalWith({ tokenId: 'agtk_c', consumerRef: 'csm_2', consumer });
+
+    expectAllowed(await acquire(first));
+    expectAllowed(await acquire(second));
+
+    let denied = expectDenied(await acquire(first));
+    expect(denied.error.message).toContain('This consumer is limited to 2 requests per day');
+    expectAllowed(await acquire(otherConsumer));
+  });
+});
+
 describe('headers', () => {
   it('reports the tightest limit across scopes in the Anthropic format', async () => {
     let { acquire } = setupLimiter();
@@ -551,7 +631,7 @@ describe('settle', () => {
     await limiter.settle({
       principal,
       usage: {
-        input: { total: 5, noCache: 5, cacheRead: 0, cacheWrite: 0 },
+        input: { total: 5, noCache: 5, cacheRead: 0, cacheWrite: { total: 0, byTtl: [] } },
         output: { total: 0, text: 0, reasoning: 0 }
       },
       billedCostUsd: 0,

@@ -2,14 +2,22 @@ import { Paginator } from '@lowerdeck/pagination';
 import { v } from '@lowerdeck/validation';
 import {
   aiGatewayConsumerService,
-  aiGatewayInferenceLogService
+  aiGatewayInferenceLogService,
+  aiGatewayTokenService
 } from '@metorial/module-ai-gateway';
 import { aiGatewayInferenceLogPresenter } from '@metorial/presenters';
 import { Controller } from '@metorial/rest';
 import { requireParam } from '../../../lib/requireParam';
 import { checkAccess } from '../../../middleware/checkAccess';
 import { instancePath } from '../../../middleware/instanceGroup';
-import { aiGatewayInferenceLogReadScopes, aiGatewayInstanceGroup } from './_middleware';
+import {
+  aiGatewayInferenceLogReadScopes,
+  aiGatewayInferenceLogWriteScopes,
+  aiGatewayInstanceGroup
+} from './_middleware';
+import { toAiGatewayUsageFilter, usageFilterQueryFields } from './_usageFilter';
+import { idFilter } from './_filters';
+import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
 
 export let aiGatewayInferenceLogController = Controller.create(
   {
@@ -22,7 +30,7 @@ export let aiGatewayInferenceLogController = Controller.create(
       .get(instancePath('ai-gateway/inference-logs', 'aiGateway.inferenceLogs.list'), {
         name: 'List AI gateway inference logs',
         description:
-          'Returns inference logs, newest first, without request and response content. Pages only go towards older logs: pass the after cursor of the previous page. before cursors are rejected.'
+          'Returns inference logs, newest first, without request and response content. after pages towards older logs and before towards newer ones.'
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayInferenceLogReadScopes] }))
       .outputList(aiGatewayInferenceLogPresenter)
@@ -30,55 +38,57 @@ export let aiGatewayInferenceLogController = Controller.create(
         'default',
         Paginator.validate(
           v.object({
-            token_id: v.optional(
-              v.string({ description: 'Only requests made with this AI gateway token' })
-            ),
-            consumer_id: v.optional(
-              v.string({ description: 'Only requests made with tokens of this consumer' })
-            ),
-            model: v.optional(
-              v.string({
-                description: 'Only requests served by this model, by slug',
-                examples: ['anthropic/claude-sonnet-4']
+            ...usageFilterQueryFields,
+            id: idFilter('Only requests with one of these inference log IDs.'),
+            from: v.optional(
+              v.date({
+                description:
+                  'Only requests received at or after this time. Defaults to the start of log retention.'
               })
             ),
-            virtual_model_id: v.optional(
-              v.string({ description: 'Only requests routed by this virtual model' })
+            to: v.optional(
+              v.date({
+                description: 'Only requests received before this time. Defaults to now.'
+              })
             ),
-            status: v.optional(
-              v.enumOf(['succeeded', 'failed', 'cancelled', 'rejected'], {
-                description: 'Only requests that ended this way'
+            request_id: v.optional(
+              v.string({
+                description:
+                  "The request id the client sent in x-request-id, or an inference log's id. Every other filter is ignored when set.",
+                modifiers: [v.maxLength(200)]
               })
             )
           })
         )
       )
       .do(async ctx => {
-        let consumerRef = ctx.query.consumer_id
-          ? await aiGatewayConsumerService.resolveRef({
-              instance: ctx.instance,
-              consumerId: ctx.query.consumer_id
-            })
-          : undefined;
-
         let paginator = aiGatewayInferenceLogService.list({
           instance: ctx.instance,
-          gatewayTokenId: ctx.query.token_id,
-          consumerRef,
-          modelSlug: ctx.query.model,
-          virtualModelId: ctx.query.virtual_model_id,
-          status: ctx.query.status
+          filter: {
+            ...toAiGatewayUsageFilter(ctx.query),
+            ids: normalizeArrayParam(ctx.query.id),
+            from: ctx.query.from,
+            to: ctx.query.to
+          },
+          requestId: ctx.query.request_id
         });
         let list = await paginator.run(ctx.query);
-        let consumers = await aiGatewayConsumerService.findForRefs({
-          instance: ctx.instance,
-          refs: list.items.map(log => log.consumerRef)
-        });
+        let [consumers, gatewayTokens] = await Promise.all([
+          aiGatewayConsumerService.findForRefs({
+            instance: ctx.instance,
+            refs: list.items.map(log => log.consumerRef)
+          }),
+          aiGatewayTokenService.findForIds({
+            instance: ctx.instance,
+            ids: list.items.map(log => log.token_id)
+          })
+        ]);
 
         return Paginator.present(list, log =>
           aiGatewayInferenceLogPresenter.present({
             log,
-            consumer: consumers.get(log.consumerRef)
+            consumer: consumers.get(log.consumerRef),
+            gatewayToken: gatewayTokens.get(log.token_id)
           })
         );
       }),
@@ -115,14 +125,54 @@ export let aiGatewayInferenceLogController = Controller.create(
           includeContent: ctx.query.include_content ?? false
         });
 
-        let consumers = await aiGatewayConsumerService.findForRefs({
-          instance: ctx.instance,
-          refs: [log.consumerRef]
-        });
+        let [consumers, gatewayTokens] = await Promise.all([
+          aiGatewayConsumerService.findForRefs({
+            instance: ctx.instance,
+            refs: [log.consumerRef]
+          }),
+          aiGatewayTokenService.findForIds({ instance: ctx.instance, ids: [log.token_id] })
+        ]);
 
         return aiGatewayInferenceLogPresenter.present({
           log,
-          consumer: consumers.get(log.consumerRef)
+          consumer: consumers.get(log.consumerRef),
+          gatewayToken: gatewayTokens.get(log.token_id)
+        });
+      }),
+
+    delete: aiGatewayInstanceGroup
+      .delete(
+        instancePath(
+          'ai-gateway/inference-logs/:inferenceLogId',
+          'aiGateway.inferenceLogs.delete'
+        ),
+        {
+          name: 'Delete AI gateway inference log',
+          description:
+            'Permanently deletes an inference log and its stored request and response content. Usage totals computed from the log change accordingly.'
+        }
+      )
+      .use(checkAccess({ possibleScopes: [...aiGatewayInferenceLogWriteScopes] }))
+      .output(aiGatewayInferenceLogPresenter)
+      .do(async ctx => {
+        let log = await aiGatewayInferenceLogService.delete({
+          instance: ctx.instance,
+          inferenceLogId: requireParam(ctx.params, 'inferenceLogId'),
+          auditScope: ctx.auditScope
+        });
+
+        let [consumers, gatewayTokens] = await Promise.all([
+          aiGatewayConsumerService.findForRefs({
+            instance: ctx.instance,
+            refs: [log.consumerRef]
+          }),
+          aiGatewayTokenService.findForIds({ instance: ctx.instance, ids: [log.token_id] })
+        ]);
+
+        return aiGatewayInferenceLogPresenter.present({
+          log,
+          consumer: consumers.get(log.consumerRef),
+          gatewayToken: gatewayTokens.get(log.token_id)
         });
       })
   }

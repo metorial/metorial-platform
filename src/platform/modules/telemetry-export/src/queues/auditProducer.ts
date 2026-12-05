@@ -43,6 +43,7 @@ export let scavengeAuditLogCursorsQueueProcessor = scavengeAuditLogCursorsQueue.
       JOIN "Organization" o ON o.oid = c."organizationOid"
       WHERE c."organizationOid" > ${afterOid}
         AND c."revision" > c."processedRevision"
+        AND o."status" = 'active'
         AND o."telemetryExportMode" = 'telemetry_export'
       ORDER BY c."organizationOid" ASC
       LIMIT ${scavengePageSize}

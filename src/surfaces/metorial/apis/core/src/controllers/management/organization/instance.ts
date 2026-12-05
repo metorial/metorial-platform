@@ -4,6 +4,7 @@ import { accessService } from '@metorial/module-access';
 import { instanceService, projectService } from '@metorial/module-organization';
 import { Controller } from '@metorial/rest';
 import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
+import { getSecretVerification } from '../../../lib/secretVerification';
 import { checkAccess } from '../../../middleware/checkAccess';
 import {
   organizationGroup,
@@ -129,7 +130,8 @@ export let instanceManagementController = Controller.create(
     delete: organizationGroup
       .delete(organizationManagementPath('instances/:instanceId', 'instances.delete'), {
         name: 'Delete organization instance',
-        description: 'Remove an organization instance'
+        description:
+          'Schedule an instance for deletion. The last instance of a project cannot be deleted; delete the project instead. Metorial support can restore it until the grace period ends.'
       })
       .use(checkAccess({ possibleScopes: ['organization.instance:write'] }))
       .output(instancePresenter)
@@ -153,7 +155,8 @@ export let instanceManagementController = Controller.create(
         instance = await instanceService.deleteInstance({
           instance,
           organization: ctx.organization,
-          auditScope: ctx.auditScope
+          auditScope: ctx.auditScope,
+          verification: getSecretVerification(ctx)
         });
 
         return instancePresenter.present({ instance });

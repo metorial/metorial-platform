@@ -175,6 +175,37 @@ let makeIdentityPaths = (...prefix: SubPages) => ({
 
 let instanceIdentityPaths = makeIdentityPaths();
 
+let aiGatewayPage =
+  (...prefix: string[]) =>
+  (
+    organization: EntityParam,
+    project: EntityParam,
+    instance: EntityParam,
+    ...subPages: SubPages
+  ) =>
+    InstancePaths(organization, project, instance, 'ai-gateway', ...prefix, ...subPages);
+
+let aiGatewayEntityPage =
+  (segment: string) =>
+  (
+    organization: EntityParam,
+    project: EntityParam,
+    instance: EntityParam,
+    id?: string | null,
+    ...subPages: SubPages
+  ) => {
+    if (!id) return '#';
+    return InstancePaths(
+      organization,
+      project,
+      instance,
+      'ai-gateway',
+      segment,
+      id,
+      ...subPages
+    );
+  };
+
 let InstancePaths = Object.assign(
   (
     organization: EntityParam,
@@ -1282,6 +1313,31 @@ let InstancePaths = Object.assign(
         instance: EntityParam,
         ...subPages: SubPages
       ) => InstancePaths(organization, project, instance, 'agent-usage', 'setup', ...subPages)
+    },
+
+    aiGateway: {
+      overview: aiGatewayPage(),
+      usage: aiGatewayPage('usage'),
+      requests: aiGatewayPage('requests'),
+      playground: aiGatewayPage('playground'),
+      models: aiGatewayPage('models'),
+      virtualModels: aiGatewayPage('virtual-models'),
+      connections: aiGatewayPage('connections'),
+      tokens: aiGatewayPage('tokens'),
+      rules: aiGatewayPage('rules'),
+      limits: aiGatewayPage('limits'),
+      modelAccess: aiGatewayPage('model-access'),
+      guardrails: aiGatewayPage('guardrails'),
+      caching: aiGatewayPage('caching'),
+      exports: aiGatewayPage('exports'),
+      settings: aiGatewayPage('settings'),
+
+      request: aiGatewayEntityPage('request'),
+      model: aiGatewayEntityPage('model'),
+      virtualModel: aiGatewayEntityPage('virtual-model'),
+      connection: aiGatewayEntityPage('connection'),
+      token: aiGatewayEntityPage('token'),
+      ruleset: aiGatewayEntityPage('ruleset')
     },
 
     identity: instanceIdentityPaths,

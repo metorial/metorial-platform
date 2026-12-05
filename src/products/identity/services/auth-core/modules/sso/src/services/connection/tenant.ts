@@ -4,6 +4,9 @@ import { Service } from '@lowerdeck/service';
 import type { App, SsoTenant } from '@mtsrc/auth-core-db';
 import { db } from '@mtsrc/auth-core-db';
 import { getId, ID } from '@mtsrc/auth-core-db';
+import { purgeDeletedSsoTenantJob } from '../../queues/purgeDeletedSsoTenant';
+
+let purgeRestartAfterMs = 6 * 60 * 60 * 1000;
 
 let tenantInclude = {
   _count: { select: { connections: true } },
@@ -73,14 +76,39 @@ class SsoTenantServiceImpl {
       where: { id: d.tenantId },
       include: tenantInclude
     });
-    if (!tenant) throw new ServiceError(notFoundError('sso.tenant'));
+    if (!tenant || tenant.deletedAt) throw new ServiceError(notFoundError('sso.tenant'));
     return tenant;
   }
 
   async getTenantByClientId(d: { clientId: string }) {
     let tenant = await db.ssoTenant.findUnique({ where: { clientId: d.clientId } });
-    if (!tenant) throw new ServiceError(notFoundError('sso.tenant'));
+    if (!tenant || tenant.deletedAt) throw new ServiceError(notFoundError('sso.tenant'));
     return tenant;
+  }
+
+  async deleteTenant(d: { tenantId: string }) {
+    let tenant = await db.ssoTenant.findUnique({ where: { id: d.tenantId } });
+    if (!tenant) return { status: 'deleted' as const };
+
+    let now = new Date();
+    let shouldStartPurge =
+      !tenant.deletedAt ||
+      !tenant.purgeStartedAt ||
+      now.getTime() - tenant.purgeStartedAt.getTime() > purgeRestartAfterMs;
+    if (!shouldStartPurge) return { status: 'deleting' as const };
+
+    await db.ssoTenant.update({
+      where: { oid: tenant.oid },
+      data: {
+        status: 'disabled',
+        deletedAt: tenant.deletedAt ?? now,
+        purgeStartedAt: now
+      }
+    });
+
+    await purgeDeletedSsoTenantJob.start(tenant.id);
+
+    return { status: 'deleting' as const };
   }
 
   async listTenants(d: { app: App }) {
@@ -89,7 +117,7 @@ class SsoTenantServiceImpl {
         async opts =>
           await db.ssoTenant.findMany({
             ...opts,
-            where: { appOid: d.app.oid },
+            where: { appOid: d.app.oid, deletedAt: null },
             include: tenantInclude
           })
       )

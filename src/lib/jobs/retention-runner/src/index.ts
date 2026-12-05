@@ -1,5 +1,10 @@
 import { createCron } from '@lowerdeck/cron';
-import { combineQueueProcessors, createQueue, dailyPacedDelay } from '@lowerdeck/queue';
+import {
+  combineQueueProcessors,
+  createQueue,
+  dailyPacedDelay,
+  type BullMqQueueOptions
+} from '@lowerdeck/queue';
 import { subDays } from 'date-fns';
 
 export let RETENTION_BATCH_SIZE = 500;
@@ -146,4 +151,67 @@ export let createRetentionRunner = <TenantContext>(d: {
       phaseProcessor
     ])
   };
+};
+
+export interface PhasedJobPhase<Subject> {
+  name: string;
+  run: (subject: Subject, cursor?: string) => Promise<RetentionPhaseResult>;
+}
+
+export let createPhasedJob = <Subject>(d: {
+  name: string;
+  redisUrl: string;
+
+  getSubject: (subjectId: string) => Promise<Subject | null>;
+  phases: PhasedJobPhase<Subject>[];
+  onComplete?: (subject: Subject) => Promise<void>;
+
+  workerOpts?: { concurrency: number; limiter?: { max: number; duration: number } };
+  nextPageDelay?: () => { delay: number };
+}) => {
+  let nextPageDelay = d.nextPageDelay ?? dailyPacedDelay;
+
+  let phaseQueue = createQueue<{ subjectId: string; phaseIndex: number; cursor?: string }>({
+    name: `${d.name}/phase`,
+    redisUrl: d.redisUrl,
+    workerOpts: d.workerOpts ?? { concurrency: 5, limiter: { max: 10, duration: 1000 } }
+  });
+
+  let start = async (
+    subjectId: string,
+    options?: Pick<BullMqQueueOptions, 'deduplication'>
+  ) => {
+    await phaseQueue.add(
+      { subjectId, phaseIndex: 0 },
+      { ...options, id: `${subjectId}:start` }
+    );
+  };
+
+  let processor = phaseQueue.process(async data => {
+    let subject = await d.getSubject(data.subjectId);
+    if (!subject) return;
+
+    let phase = d.phases[data.phaseIndex];
+    if (!phase) {
+      if (d.onComplete) await d.onComplete(subject);
+      return;
+    }
+
+    let { hasMore, cursor } = await phase.run(subject, data.cursor);
+
+    if (hasMore) {
+      await phaseQueue.add(
+        { subjectId: data.subjectId, phaseIndex: data.phaseIndex, cursor },
+        nextPageDelay()
+      );
+      return;
+    }
+
+    await phaseQueue.add(
+      { subjectId: data.subjectId, phaseIndex: data.phaseIndex + 1 },
+      { id: `${data.subjectId}:${data.phaseIndex + 1}` }
+    );
+  });
+
+  return { start, phaseQueue, processor };
 };

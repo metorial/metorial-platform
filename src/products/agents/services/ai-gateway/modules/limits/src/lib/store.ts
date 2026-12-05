@@ -12,6 +12,8 @@ export type BucketUpdate = {
 export type LimitStore = {
   read: (keys: string[]) => Promise<number[]>;
   increment: (increments: CounterIncrement[]) => Promise<number[]>;
+  // Sets the key unless it exists; true for the caller that set it.
+  claim: (d: { key: string; expiresAt: number }) => Promise<boolean>;
 
   updateBucket: (d: {
     index: string;
@@ -79,6 +81,13 @@ export let createMemoryLimitStore = (opts: { now?: () => number } = {}): LimitSt
 
         return entry.value;
       }),
+
+    claim: async ({ key, expiresAt }) => {
+      if (counter(key)) return false;
+
+      counters.set(key, { value: 1, expiresAt });
+      return true;
+    },
 
     updateBucket: async d => {
       let entry = bucket(d.key) ?? {

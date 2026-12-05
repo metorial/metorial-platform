@@ -11,23 +11,31 @@ datasource db {
   provider = "postgresql"
 }
 
+enum GatewayTokenKind {
+  standard
+  playground
+}
+
 model GatewayToken {
   oid BigInt @id
   id  String @unique
 
-  prefix     String @unique
-  secretHash String
+  prefix         String  @unique
+  secretHash     String
+  secretRedacted String?
 
-  name        String
-  consumerRef String?
+  kind         GatewayTokenKind @default(standard)
+  createdByRef String?
 
-  allowedModels String[]
-
-  /// [GatewayLimits]
-  limits Json @default("[]")
+  name String
 
   /// [GatewayTokenMetadata]
   metadata Json @default("{}")
+
+  /// [PlaygroundSession]
+  playground Json?
+
+  lastUsedUserAgent String?
 
   lastUsedAt DateTime?
   expiresAt  DateTime?
@@ -41,8 +49,116 @@ model GatewayToken {
   instanceOid BigInt
   instance    Instance @relation(fields: [instanceOid], references: [oid])
 
+  consumerOid BigInt?
+  consumer    Consumer? @relation(fields: [consumerOid], references: [oid])
+
+  customRuleset      Ruleset?            @relation("CustomRuleset")
+  rulesetAssignments RulesetAssignment[]
+
   @@index([organizationOid])
+  @@index([instanceOid, kind])
+  @@index([kind, expiresAt])
+  @@index([consumerOid])
+}
+
+// A core instance consumer, mirrored when a gateway resource first references it and kept in
+// sync from the core. Deleted consumers stay so logs and exports can still name them.
+model Consumer {
+  oid BigInt @id
+  id  String @unique
+
+  ref       String
+  parentRef String
+
+  name  String
+  email String
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  gatewayTokens      GatewayToken[]
+  customRuleset      Ruleset?              @relation("CustomRuleset")
+  rulesetAssignments RulesetAssignment[]
+  groupMemberships   ConsumerGroupMember[]
+
+  @@unique([instanceOid, ref])
+  @@index([parentRef])
+  @@index([deletedAt, oid])
+}
+
+enum ModelAccessDefault {
+  allow
+  block
+}
+
+enum ModelAccessTargetKind {
+  lab
+  family
+  model
+  provider
+  virtual_model
+}
+
+enum ModelAccessEffect {
+  allow
+  block
+}
+
+// One per ruleset, created on its first rule or default change. A null default means the ruleset
+// has no opinion and a further ruleset decides. `revision` is bumped on every change so compiled
+// copies cached by revision go stale.
+model ModelAccessPolicy {
+  oid BigInt @id
+  id  String @unique
+
+  modelDefault    ModelAccessDefault?
+  providerDefault ModelAccessDefault?
+
+  revision Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  rulesetOid BigInt  @unique
+  ruleset    Ruleset @relation(fields: [rulesetOid], references: [oid], onDelete: Cascade)
+
+  rules ModelAccessRule[]
+
   @@index([instanceOid])
+}
+
+model ModelAccessRule {
+  oid BigInt @id
+  id  String @unique
+
+  targetKind ModelAccessTargetKind
+  targetSlug String
+
+  effect   ModelAccessEffect
+  enforced Boolean           @default(false)
+  note     String?
+
+  createdByRef String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  policyOid BigInt
+  policy    ModelAccessPolicy @relation(fields: [policyOid], references: [oid], onDelete: Cascade)
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@unique([policyOid, targetKind, targetSlug])
+  @@index([policyOid, oid])
+  @@index([instanceOid, oid])
 }
 
 enum BillingWindowStatus {
@@ -71,6 +187,55 @@ model BillingWindow {
   @@unique([projectOid, windowStart])
   @@index([windowStart, id])
   @@index([status, windowEnd])
+}
+
+enum ResponseCacheEntryStatus {
+  pending
+  ready
+}
+
+model ResponseCacheEntry {
+  oid BigInt @id
+  id  String @unique
+
+  keyHash String
+
+  status    ResponseCacheEntryStatus @default(pending)
+  objectKey String
+  sizeBytes Int?
+
+  sourceLogId   String
+  /// [ResponseCacheModel]
+  model         Json
+  /// [GatewayUsage]
+  usage         Json
+  billedCostUsd Float
+
+  hitCount  Int       @default(0)
+  lastHitAt DateTime?
+
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  tokenOid BigInt?
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@unique([instanceOid, keyHash])
+  @@index([instanceOid, tokenOid])
+  @@index([expiresAt])
+  @@index([status, createdAt])
+}
+
+model ResponseCacheGarbage {
+  oid BigInt @id
+
+  objectKey String
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model CatalogSync {
@@ -180,6 +345,8 @@ model Model {
   /// [ModelCapabilities]
   capabilities Json
 
+  defaultRank Int @default(0)
+
   removedAt DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -189,6 +356,7 @@ model Model {
 
   offerings ModelOffering[]
   aliases   ModelAlias[]
+  usage     InstanceModelUsage[]
 
   @@index([labOid])
   @@index([status])
@@ -263,6 +431,12 @@ enum ProviderConnectionStatus {
   disabled
 }
 
+enum ProviderConnectionCheckOutcome {
+  valid
+  invalid
+  unreachable
+}
+
 model ProviderConnection {
   oid BigInt @id
   id  String @unique
@@ -283,9 +457,10 @@ model ProviderConnection {
   nebulaSecretId String
   credentialHint String?
 
-  status              ProviderConnectionStatus @default(pending)
+  status              ProviderConnectionStatus        @default(pending)
   statusMessage       String?
-  consecutiveFailures Int                      @default(0)
+  lastCheckOutcome    ProviderConnectionCheckOutcome?
+  consecutiveFailures Int                             @default(0)
 
   lastCheckedAt DateTime?
   lastValidAt   DateTime?
@@ -309,6 +484,415 @@ model ProviderConnection {
   @@index([nextCheckAt])
 }
 
+enum LogDrainProvider {
+  webhook
+  otlp
+  datadog
+  splunk
+  s3
+}
+
+enum LogDrainStatus {
+  active
+  paused_by_user
+  paused_by_error
+}
+
+model LogDrain {
+  oid BigInt @id
+  id  String @unique
+
+  name     String
+  provider LogDrainProvider
+
+  /// [LogDrainConfig]
+  config Json
+
+  nebulaSecretId String
+  secretHint     String?
+
+  /// [LogDrainFilter]
+  filter         Json    @default("{}")
+  includeContent Boolean @default(false)
+
+  status        LogDrainStatus @default(active)
+  statusMessage String?
+
+  lastDeliveredAt DateTime?
+  lagSeconds      Int?
+
+  // Deleted drains are kept so the drain service sees the deletion through changesSince.
+  deletedAt DateTime?
+  // Set on every change but delivery progress, which the drain service already knows about.
+  changedAt DateTime  @default(now())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  organizationOid BigInt
+  organization    Organization @relation(fields: [organizationOid], references: [oid])
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@index([instanceOid])
+  @@index([status, oid])
+  @@index([changedAt, oid])
+}
+
+// Collected only; nothing consumes these yet and they expire after the cleanup retention.
+model GatewayEventOutbox {
+  oid BigInt @id
+  id  String @unique
+
+  type String
+
+  /// [GatewayEventPayload]
+  payload Json
+
+  createdAt DateTime @default(now())
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@index([createdAt])
+}
+
+enum GatewayExportStatus {
+  queued
+  running
+  completed
+  failed
+  cancelled
+}
+
+model GatewayExport {
+  oid BigInt @id
+  id  String @unique
+
+  status GatewayExportStatus @default(queued)
+  kind   String
+  format String
+
+  rangeFrom DateTime
+  rangeTo   DateTime
+  /// [GatewayExportFilter]
+  filter    Json     @default("{}")
+  groupBy   String?
+  interval  String?
+
+  includeContent Boolean @default(false)
+
+  objectKey    String
+  uploadId     String?
+  /// [GatewayExportParts]
+  parts        Json    @default("[]")
+  cursor       String?
+  /// Encoded bytes past the end of the last part, written at the start of the next one.
+  carry        Bytes?
+  carryKey     String?
+  readComplete Boolean @default(false)
+  rows         BigInt  @default(0)
+  bytes        BigInt  @default(0)
+  truncated    Boolean @default(false)
+
+  leaseOwner     String?
+  leaseExpiresAt DateTime?
+  attempts       Int       @default(0)
+  error          String?
+
+  fileRef String
+
+  /// [GatewayExportActor]
+  createdBy   Json
+  completedAt DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@index([instanceOid, createdAt])
+  @@index([status, leaseExpiresAt])
+  @@index([expiresAt, id])
+}
+
+enum LimitPool {
+  member
+  shared
+}
+
+enum LimitMetric {
+  requests
+  tokens
+  spend_usd
+}
+
+enum LimitInterval {
+  minute
+  hour
+  day
+  month
+}
+
+enum LimitMode {
+  enforce
+  monitor
+}
+
+model Limit {
+  oid BigInt @id
+  id  String @unique
+
+  name String?
+
+  metric   LimitMetric
+  interval LimitInterval
+  mode     LimitMode
+  pool     LimitPool     @default(member)
+  amount   Float
+  enforced Boolean       @default(false)
+
+  createdByRef String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  rulesetOid BigInt
+  ruleset    Ruleset @relation(fields: [rulesetOid], references: [oid], onDelete: Cascade)
+
+  alerts LimitAlert[]
+
+  @@unique([rulesetOid, metric, interval, mode, pool])
+  @@index([instanceOid, oid])
+}
+
+model LimitAlert {
+  oid BigInt @id
+  id  String @unique
+
+  name String?
+
+  thresholds Int[]
+  enabled    Boolean @default(true)
+
+  createdByRef String?
+
+  nextEvaluateAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  limitOid BigInt
+  limit    Limit  @relation(fields: [limitOid], references: [oid], onDelete: Cascade)
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  recipients LimitAlertRecipient[]
+  triggers   LimitAlertTrigger[]
+
+  @@index([limitOid])
+  @@index([instanceOid, oid])
+  @@index([enabled, nextEvaluateAt, oid])
+}
+
+model LimitAlertRecipient {
+  oid BigInt @id
+  id  String @unique
+
+  memberRef String
+
+  createdByRef String?
+
+  createdAt DateTime @default(now())
+
+  alertOid BigInt
+  alert    LimitAlert @relation(fields: [alertOid], references: [oid], onDelete: Cascade)
+
+  @@unique([alertOid, memberRef])
+  @@index([memberRef])
+}
+
+model InstanceAlertRecipient {
+  oid BigInt @id
+  id  String @unique
+
+  memberRef String
+
+  createdByRef String?
+
+  createdAt DateTime @default(now())
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid], onDelete: Cascade)
+
+  @@unique([instanceOid, memberRef])
+  @@index([memberRef])
+}
+
+model LimitAlertTrigger {
+  oid BigInt @id
+  id  String @unique
+
+  metric LimitMetric
+
+  windowStart DateTime
+  windowEnd   DateTime
+  threshold   Int
+
+  used     Float
+  amount   Float
+  enforced Boolean
+
+  // False when a higher threshold crossed in the same evaluation was sent instead.
+  notified       Boolean   @default(false)
+  deliveredAt    DateTime?
+  deliveryError  String?
+  recipientCount Int?
+
+  createdAt DateTime @default(now())
+
+  alertOid BigInt
+  alert    LimitAlert @relation(fields: [alertOid], references: [oid], onDelete: Cascade)
+
+  @@unique([alertOid, windowStart, threshold])
+  @@index([notified, deliveredAt, oid])
+  @@index([windowEnd])
+  @@index([alertOid, createdAt])
+}
+
+enum RulesetKind {
+  global
+  shared
+  custom
+}
+
+enum RulesetSubjectKind {
+  consumer_group
+  consumer
+  token
+}
+
+// A set of gateway rules. Each instance has one global ruleset; shared rulesets are named and
+// assigned to groups, consumers or tokens; a custom ruleset belongs to exactly one token or
+// consumer. `revision` is bumped on every change to the ruleset or anything it owns.
+model Ruleset {
+  oid BigInt @id
+  id  String @unique
+
+  kind RulesetKind
+
+  name        String?
+  description String?
+
+  // Breaks ties between shared rulesets in the same tier. Gapped so a reorder touches one row.
+  priority Int @default(0)
+
+  revision Int @default(0)
+
+  /// [RulesetConfig]
+  config Json @default("{}")
+
+  globalInstanceOid BigInt? @unique
+
+  createdByRef String?
+
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation("InstanceRulesets", fields: [instanceOid], references: [oid])
+
+  ownerTokenOid BigInt?       @unique
+  ownerToken    GatewayToken? @relation("CustomRuleset", fields: [ownerTokenOid], references: [oid], onDelete: Cascade)
+
+  ownerConsumerOid BigInt?   @unique
+  ownerConsumer    Consumer? @relation("CustomRuleset", fields: [ownerConsumerOid], references: [oid], onDelete: Cascade)
+
+  modelAccessPolicy ModelAccessPolicy?
+  limits            Limit[]
+  assignments       RulesetAssignment[]
+
+  @@index([instanceOid, kind, archivedAt, priority])
+}
+
+model RulesetAssignment {
+  oid BigInt @id
+  id  String @unique
+
+  subjectKind RulesetSubjectKind
+
+  createdByRef String?
+  createdAt    DateTime @default(now())
+
+  rulesetOid BigInt
+  ruleset    Ruleset @relation(fields: [rulesetOid], references: [oid], onDelete: Cascade)
+
+  consumerGroupOid BigInt?
+  consumerGroup    ConsumerGroup? @relation(fields: [consumerGroupOid], references: [oid], onDelete: Cascade)
+
+  consumerOid BigInt?
+  consumer    Consumer? @relation(fields: [consumerOid], references: [oid], onDelete: Cascade)
+
+  tokenOid BigInt?
+  token    GatewayToken? @relation(fields: [tokenOid], references: [oid], onDelete: Cascade)
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@unique([rulesetOid, consumerGroupOid])
+  @@unique([rulesetOid, consumerOid])
+  @@unique([rulesetOid, tokenOid])
+  @@index([consumerGroupOid])
+  @@index([consumerOid])
+  @@index([tokenOid])
+  @@index([instanceOid])
+}
+
+// A core consumer group, mirrored when it is first assigned a ruleset. Its members are pushed from
+// the core while it is mirrored, and a reconciler heals missed membership events.
+model ConsumerGroup {
+  oid BigInt @id
+  id  String @unique
+
+  ref        String
+  name       String
+  ssoManaged Boolean @default(false)
+
+  membersSyncedAt DateTime?
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  members     ConsumerGroupMember[]
+  assignments RulesetAssignment[]
+
+  @@unique([instanceOid, ref])
+  @@index([deletedAt, membersSyncedAt, oid])
+}
+
+model ConsumerGroupMember {
+  createdAt DateTime @default(now())
+
+  groupOid BigInt
+  group    ConsumerGroup @relation(fields: [groupOid], references: [oid], onDelete: Cascade)
+
+  consumerOid BigInt
+  consumer    Consumer @relation(fields: [consumerOid], references: [oid], onDelete: Cascade)
+
+  @@id([groupOid, consumerOid])
+  @@index([consumerOid])
+}
+
 model Organization {
   oid BigInt @id
   id  String @unique
@@ -319,6 +903,7 @@ model Organization {
   nebulaTenantId String?
 
   archivedAt DateTime?
+  erasingAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -327,6 +912,7 @@ model Organization {
   gatewayTokens       GatewayToken[]
   providerConnections ProviderConnection[]
   virtualModels       VirtualModel[]
+  logDrains           LogDrain[]
 }
 
 model Project {
@@ -347,6 +933,7 @@ model Project {
   billingRestrictionReason String?
 
   archivedAt DateTime?
+  erasingAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -368,13 +955,13 @@ model Instance {
 
   logRetentionDays Int @default(90)
 
+  modelUsageDirtyAt DateTime?
+
   /// [GatewayInstanceSettings]
   settings Json @default("{}")
 
-  /// [GatewayLimits]
-  limits Json @default("[]")
-
   archivedAt DateTime?
+  erasingAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -384,12 +971,42 @@ model Instance {
   projectOid BigInt
   project    Project @relation(fields: [projectOid], references: [oid])
 
-  gatewayTokens       GatewayToken[]
-  providerConnections ProviderConnection[]
-  virtualModels       VirtualModel[]
+  gatewayTokens        GatewayToken[]
+  providerConnections  ProviderConnection[]
+  virtualModels        VirtualModel[]
+  consumers            Consumer[]
+  limits               Limit[]
+  limitAlerts          LimitAlert[]
+  alertRecipients      InstanceAlertRecipient[]
+  responseCacheEntries ResponseCacheEntry[]
+  logDrains            LogDrain[]
+  gatewayEvents        GatewayEventOutbox[]
+  exports              GatewayExport[]
+  modelUsage           InstanceModelUsage[]
+  modelAccessPolicies  ModelAccessPolicy[]
+  modelAccessRules     ModelAccessRule[]
+  rulesets             Ruleset[]                @relation("InstanceRulesets")
+  rulesetAssignments   RulesetAssignment[]
+  consumerGroups       ConsumerGroup[]
 
   @@index([organizationOid])
   @@index([projectOid])
+  @@index([modelUsageDirtyAt])
+}
+
+model InstanceModelUsage {
+  requests   Int
+  lastUsedAt DateTime
+  updatedAt  DateTime @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid], onDelete: Cascade)
+
+  modelOid BigInt
+  model    Model  @relation(fields: [modelOid], references: [oid], onDelete: Cascade)
+
+  @@id([instanceOid, modelOid])
+  @@index([modelOid])
 }
 
 model VirtualModel {

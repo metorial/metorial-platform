@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type DashboardOrganizationsServiceAccountsCredentialsListOutput = {
+  object: 'list';
   items: {
     object: 'machine_access.service_account_credential';
     id: string;
@@ -49,6 +50,7 @@ export type DashboardOrganizationsServiceAccountsCredentialsListOutput = {
       instance: {
         object: 'organization.instance';
         id: string;
+        status: 'active' | 'pending_deletion' | 'deleted';
         slug: string;
         name: string;
         organizationId: string;
@@ -59,7 +61,7 @@ export type DashboardOrganizationsServiceAccountsCredentialsListOutput = {
         project: {
           object: 'organization.project';
           id: string;
-          status: 'active' | 'deleted';
+          status: 'active' | 'pending_deletion' | 'deleted';
           slug: string;
           name: string;
           assistantEnabled: boolean;
@@ -72,6 +74,7 @@ export type DashboardOrganizationsServiceAccountsCredentialsListOutput = {
         object: 'organization';
         id: string;
         type: 'default';
+        status: 'active' | 'pending_deletion' | 'deleted' | 'banned';
         slug: string;
         name: string;
         imageUrl: string;
@@ -82,7 +85,7 @@ export type DashboardOrganizationsServiceAccountsCredentialsListOutput = {
       user: {
         object: 'user';
         id: string;
-        status: 'active' | 'deleted';
+        status: 'active' | 'deleted' | 'banned';
         type: 'user' | 'consumer';
         email: string;
         name: string;
@@ -98,7 +101,12 @@ export type DashboardOrganizationsServiceAccountsCredentialsListOutput = {
     createdAt: Date;
     updatedAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapDashboardOrganizationsServiceAccountsCredentialsListOutput =

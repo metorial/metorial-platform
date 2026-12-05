@@ -1,15 +1,11 @@
-import {
-  conflictError,
-  forbiddenError,
-  notFoundError,
-  notImplementedError,
-  ServiceError
-} from '@lowerdeck/error';
+import { conflictError, forbiddenError, notFoundError, ServiceError } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import { createSlugGenerator } from '@lowerdeck/slugify';
 import {
   metorialResourceService,
+  setTenantScopeSuspended,
+  terminateTenantScope,
   subspaceScopeService,
   tenantService
 } from '@metorial-subspace/module-tenant';
@@ -23,11 +19,17 @@ import {
   OrganizationActor,
   OrganizationMember,
   Project,
+  ProjectStatus,
   withTransaction
 } from '@metorial/db';
-import { Fabric } from '@metorial/fabric';
+import { Fabric, type FabricEvents } from '@metorial/fabric';
 import { generateCode } from '@metorial/id';
 import { isAiReviewConfigured } from '@metorial/shared-settings';
+import {
+  cancelResourceDeletion,
+  ResourceDeletionRequest,
+  scheduleResourceDeletion
+} from '../internal/resourceDeletionLedger';
 import { syncBrandQueue } from '../queues/syncBrand';
 import { instanceService } from './instance';
 
@@ -240,23 +242,105 @@ class ProjectService {
     });
   }
 
-  async deleteProject(d: {
+  async deleteProject(
+    d: {
+      project: Project;
+      organization: Organization;
+      auditScope: AuditScope;
+      verification?: FabricEvents['organization.project.deleted:before']['verification'];
+    } & Partial<ResourceDeletionRequest>
+  ) {
+    await this.ensureProjectActive(d.project);
+
+    await Fabric.fire('organization.project.deleted:before', {
+      organization: d.organization,
+      project: d.project,
+      source: d.source ?? 'dashboard',
+      verification: d.verification,
+      auditScope: d.auditScope
+    });
+
+    return await withTransaction(async db => {
+      let updated = await db.project.updateMany({
+        where: { oid: d.project.oid, status: 'active' },
+        data: { status: 'pending_deletion', deletedAt: new Date() }
+      });
+      if (!updated.count) {
+        throw new ServiceError(
+          conflictError({ message: 'The project was changed concurrently, try again' })
+        );
+      }
+
+      let project = await db.project.findUniqueOrThrow({ where: { oid: d.project.oid } });
+
+      await scheduleResourceDeletion({
+        resourceType: 'project',
+        resourceId: project.id,
+        nameSnapshot: project.name,
+        organizationOid: d.organization.oid,
+        projectOid: project.oid,
+        source: d.source ?? 'dashboard',
+        reason: d.reason,
+        immediate: d.immediate,
+        requestedByActorOid: d.requestedByActorOid ?? d.auditScope.organizationActorOid,
+        requestedByAdminId: d.requestedByAdminId
+      });
+
+      await addAfterTransactionHook(async () => {
+        await terminateTenantScope({ projectId: project.id });
+        await setTenantScopeSuspended({ projectId: project.id, suspended: true });
+      });
+      await addAfterTransactionHook(() =>
+        Fabric.fire('organization.project.deleted:after', {
+          organization: d.organization,
+          project: { ...project, organization: d.organization },
+          auditScope: d.auditScope
+        })
+      );
+      await addAwaitedAfterTransactionHook(() => metorialResourceService.syncProject(project));
+
+      return { ...project, organization: d.organization };
+    });
+  }
+
+  async restoreProject(d: {
     project: Project;
     organization: Organization;
     auditScope: AuditScope;
   }) {
-    await this.ensureProjectActive(d.project);
+    if (d.project.status !== 'pending_deletion') {
+      throw new ServiceError(
+        forbiddenError({ message: 'Only projects pending deletion can be restored' })
+      );
+    }
+    if (d.organization.status === 'pending_deletion' || d.organization.status === 'deleted') {
+      throw new ServiceError(
+        forbiddenError({ message: 'Restore the organization before restoring this project' })
+      );
+    }
 
-    throw new ServiceError(
-      notImplementedError({
-        message: 'Project deletion is not supported yet'
-      })
-    );
+    return await withTransaction(async db => {
+      await cancelResourceDeletion({ resourceType: 'project', resourceId: d.project.id });
 
-    return {
-      ...d.project,
-      organization: d.organization
-    };
+      let project = await db.project.update({
+        where: { oid: d.project.oid },
+        data: { status: 'active', deletedAt: null }
+      });
+
+      await addAfterTransactionHook(() =>
+        setTenantScopeSuspended({ projectId: project.id, suspended: false })
+      );
+      await addAfterTransactionHook(() =>
+        Fabric.fire('organization.project.restored:after', {
+          organization: d.organization,
+          project,
+          auditScope: d.auditScope
+        })
+      );
+      await addAwaitedAfterTransactionHook(() => metorialResourceService.syncProject(project));
+
+      return { ...project, organization: d.organization };
+    });
   }
 
   async getProjectById(d: {
@@ -264,6 +348,7 @@ class ProjectService {
     projectId: string;
     actor: OrganizationActor;
     member: OrganizationMember | undefined;
+    statuses?: ProjectStatus[];
   }) {
     let project = await db.project.findFirst({
       where: {
@@ -272,7 +357,8 @@ class ProjectService {
           { slug: d.projectId },
           { previousSlugs: { has: d.projectId } }
         ],
-        organizationOid: d.organization.oid
+        organizationOid: d.organization.oid,
+        status: d.statuses ? { in: d.statuses } : 'active'
       },
       include: {
         organization: true
@@ -326,7 +412,7 @@ class ProjectService {
       },
       include: {
         organization: true,
-        instances: true
+        instances: { where: { status: 'active' } }
       }
     });
   }
@@ -335,6 +421,7 @@ class ProjectService {
     let projects = await db.project.findMany({
       where: {
         organizationOid: d.organization.oid,
+        status: 'active',
         OR: [
           { id: { in: d.projectIds } },
           { slug: { in: d.projectIds } },

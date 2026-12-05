@@ -1,7 +1,14 @@
 import { catalogModels } from '@mtsrc/ai-gateway-testing';
 import { describe, expect, it } from 'vitest';
 import { anthropicClient, anthropicHeaders, inferenceRest } from '../support/client';
-import { createToken, drain, useCatalog, useTenant, useUpstream } from '../support/fixtures';
+import {
+  createLimitedToken,
+  createToken,
+  drain,
+  useCatalog,
+  useTenant,
+  useUpstream
+} from '../support/fixtures';
 
 describe('ai-gateway /v1/messages', () => {
   useCatalog();
@@ -133,9 +140,9 @@ describe('ai-gateway /v1/messages', () => {
   });
 
   it('answers rate limit headers in the Anthropic format', async () => {
-    let token = await createToken(tenant, {
-      limits: [{ metric: 'requests', amount: 50, interval: '1d' }]
-    });
+    let token = await createLimitedToken(tenant, [
+      { metric: 'requests', amount: 50, interval: '1d', mode: 'enforce' }
+    ]);
 
     let response = await inferenceRest(token.secret).post('/v1/messages', {
       body: {

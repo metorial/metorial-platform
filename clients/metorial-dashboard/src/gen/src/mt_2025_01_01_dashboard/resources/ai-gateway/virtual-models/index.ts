@@ -1,3 +1,4 @@
+export * from './apply-template';
 export * from './create-from-template';
 export * from './create';
 export * from './delete';
@@ -9,4 +10,5 @@ export * from './rollback';
 export * from './test-draft';
 export * from './test';
 export * from './update';
+export * from './validate';
 export * from './versions';

@@ -26,7 +26,8 @@ import {
   appendRepositorySyncLog,
   logRepositorySyncQueueError,
   logRepositorySyncQueueEvent,
-  markRepositorySyncFailed
+  markRepositorySyncFailed,
+  activeTenantFilter
 } from './_lib';
 import { syncContentsRepositorySyncQueue } from './syncContents';
 
@@ -166,7 +167,7 @@ let waitForLane = async (sync: LaneSync) => {
 let createManifestBranch = withRepositorySyncWriteLock(async (data: { syncId: string }) => {
   try {
     let sync = await db.scmRepositorySync.findFirst({
-      where: { id: data.syncId, status: 'creating_branch' },
+      where: { id: data.syncId, status: 'creating_branch', tenant: activeTenantFilter },
       include: syncInclude
     });
     if (!sync) return;
@@ -291,7 +292,8 @@ export let createBranchRepositorySyncQueueProcessor = createBranchRepositorySync
       let sync = await db.scmRepositorySync.findFirst({
         where: {
           id: data.syncId,
-          status: 'creating_branch'
+          status: 'creating_branch',
+          tenant: activeTenantFilter
         },
         include: {
           repo: {

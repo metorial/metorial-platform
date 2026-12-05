@@ -4,7 +4,7 @@ import {
 } from '@metorial/dashboard-sdk';
 import { createLoader } from '@metorial/data-hooks';
 import { autoPaginate } from '../../lib/autoPaginate';
-import { withAuth } from '../../user';
+import { withAuth, withVerification } from '../../user';
 import { bootLoader } from './boot';
 
 export let projectsLoader = createLoader({
@@ -69,7 +69,7 @@ export let projectLoader = createLoader({
       ),
 
     delete: (_, { output: { id, organizationId } }) =>
-      withAuth(sdk => sdk.projects.delete(organizationId, id))
+      withAuth(sdk => withVerification(opts => sdk.projects.delete(organizationId, id, opts)))
   }
 });
 

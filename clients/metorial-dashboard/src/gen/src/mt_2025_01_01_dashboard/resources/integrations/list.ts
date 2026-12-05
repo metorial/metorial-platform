@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type IntegrationsListOutput = {
+  object: 'list';
   items: {
     object: 'integration';
     id: string;
@@ -167,6 +168,7 @@ export type IntegrationsListOutput = {
         status: 'active' | 'archived' | 'deleted';
         isDefault: boolean;
         isManaged: boolean;
+        managedBy: 'metorial' | 'installation' | null;
         name: string | null;
         description: string | null;
         metadata: Record<string, any> | null;
@@ -180,7 +182,12 @@ export type IntegrationsListOutput = {
     updatedAt: Date;
     archivedAt: Date | null;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapIntegrationsListOutput =
@@ -303,6 +310,7 @@ export let mapIntegrationsListOutput =
                       [
                         'is_default',
                         'is_managed',
+                        'managed_by',
                         'provider_id',
                         'created_at',
                         'updated_at'

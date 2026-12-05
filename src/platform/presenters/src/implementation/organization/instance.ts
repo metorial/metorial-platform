@@ -8,6 +8,7 @@ export let v1InstancePresenter = Presenter.create(instanceType)
     object: 'organization.instance',
 
     id: instance.id,
+    status: instance.status,
     slug: instance.slug,
     name: instance.name,
     organization_id: instance.organization.id,
@@ -30,6 +31,11 @@ export let v1InstancePresenter = Presenter.create(instanceType)
         name: 'id',
         description: 'Unique ID.',
         examples: ['ins_9sTuVwXyZaBcDeFg']
+      }),
+      status: v.enumOf(['active', 'pending_deletion', 'deleted'], {
+        name: 'status',
+        description:
+          'Whether the instance is active or has been deleted. A deleted instance can still be restored by Metorial support until its grace period ends.'
       }),
       slug: v.string({
         name: 'slug',

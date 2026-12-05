@@ -71,7 +71,7 @@ export let f = {
     id: string,
     label: string,
     options: readonly O[],
-    opts: FilterBase = {}
+    opts: FilterBase & { defaultValue?: readonly NoInfer<V>[] } = {}
   ) => {
     let normalized: TableFilterSelectOption[] = options.map(o =>
       typeof o == 'string'
@@ -89,7 +89,8 @@ export let f = {
         type: 'select',
         options: normalized,
         pinned: opts.pinned,
-        highlight: opts.highlight
+        highlight: opts.highlight,
+        defaultValue: opts.defaultValue ? [...opts.defaultValue] : undefined
       },
       payload => {
         let selected = getListFilterValue(payload)?.filter(v => values.includes(v));

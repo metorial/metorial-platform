@@ -16,26 +16,28 @@ export type DashboardOrganizationsConfigureAgentTrackingUpdateOutput = {
 };
 
 export let mapDashboardOrganizationsConfigureAgentTrackingUpdateOutput =
-  /* @__PURE__ */ mapObject<DashboardOrganizationsConfigureAgentTrackingUpdateOutput>([
-    'organization_id',
-    'service_status',
-    ['privacy', 0, [1, ['hide_individuals', 'min_group_users']]],
+  /* @__PURE__ */ mapObject<DashboardOrganizationsConfigureAgentTrackingUpdateOutput>(
     [
-      'desktop',
-      0,
+      'organization_id',
+      'service_status',
+      ['privacy', 0, [1, ['hide_individuals', 'min_group_users']]],
       [
-        1,
+        'desktop',
+        0,
         [
-          'tool_details',
-          'session_context',
-          'session_titles',
-          'history_import',
-          'history_import_days'
+          1,
+          [
+            'tool_details',
+            'session_context',
+            'session_titles',
+            'history_import',
+            'history_import_days'
+          ]
         ]
-      ]
-    ],
-    ['links', 0, [1, ['ticket_url_template']]]
-  ]);
+      ],
+      ['links', 0, [1, ['ticket_url_template']]]
+    ]
+  );
 
 export type DashboardOrganizationsConfigureAgentTrackingUpdateBody = {
   privacy?:
@@ -57,21 +59,23 @@ export type DashboardOrganizationsConfigureAgentTrackingUpdateBody = {
 };
 
 export let mapDashboardOrganizationsConfigureAgentTrackingUpdateBody =
-  /* @__PURE__ */ mapObject<DashboardOrganizationsConfigureAgentTrackingUpdateBody>([
-    ['privacy', 0, [1, ['hide_individuals', 'min_group_users']]],
+  /* @__PURE__ */ mapObject<DashboardOrganizationsConfigureAgentTrackingUpdateBody>(
     [
-      'desktop',
-      0,
+      ['privacy', 0, [1, ['hide_individuals', 'min_group_users']]],
       [
-        1,
+        'desktop',
+        0,
         [
-          'tool_details',
-          'session_context',
-          'session_titles',
-          'history_import',
-          'history_import_days'
+          1,
+          [
+            'tool_details',
+            'session_context',
+            'session_titles',
+            'history_import',
+            'history_import_days'
+          ]
         ]
-      ]
-    ],
-    ['links', 0, [1, ['ticket_url_template']]]
-  ]);
+      ],
+      ['links', 0, [1, ['ticket_url_template']]]
+    ]
+  );

@@ -2,6 +2,7 @@ import { catalogModels, type RecordedRequest } from '@mtsrc/ai-gateway-testing';
 import { describe, expect, it } from 'vitest';
 import { gateway } from '../support/client';
 import {
+  allowOnlyModels,
   chat,
   createTenant,
   createToken,
@@ -146,19 +147,42 @@ describe('ai-gateway inference through virtual models', () => {
     expect(response.status).toBe(404);
   });
 
-  it('checks the token against the virtual model, not its targets', async () => {
+  it('checks access to the virtual model and its targets', async () => {
     let { tenant } = await setup(tiers);
     let long = { messages: [{ role: 'user', content: longPrompt }] };
 
-    let allowed = await createToken(tenant, { allowedModels: ['router'] });
+    let allowed = await createToken(tenant);
+    await allowOnlyModels(
+      tenant,
+      [
+        { kind: 'virtual_model', slug: 'router' },
+        { kind: 'model', slug: catalogModels.sonnet }
+      ],
+      { scope: 'token', tokenId: allowed.id }
+    );
     expect((await chat(allowed.secret, 'router', long)).status).toBe(200);
     expect(modelsOf(upstream)).toEqual(['claude-sonnet-5']);
 
     upstream.reset();
-    let restricted = await createToken(tenant, { allowedModels: [catalogModels.haiku] });
+    let aliasOnly = await createToken(tenant);
+    await allowOnlyModels(tenant, [{ kind: 'virtual_model', slug: 'router' }], {
+      scope: 'token',
+      tokenId: aliasOnly.id
+    });
+    let unavailable = await chat(aliasOnly.secret, 'router', long);
+    expect(unavailable.status).toBe(422);
+    expect(unavailable.body.error.code).toBe('no_compatible_model');
+    expect(upstream.requests).toEqual([]);
+
+    let restricted = await createToken(tenant);
+    await gateway.modelAccess.setRules({
+      ...tenant.scope,
+      owner: { scope: 'token', tokenId: restricted.id },
+      rules: [{ target: { kind: 'virtual_model', slug: 'router' }, effect: 'block' }]
+    });
     let refused = await chat(restricted.secret, 'router');
     expect(refused.status).toBe(403);
-    expect(refused.body.error.code).toBe('model_not_allowed');
+    expect(refused.body.error.code).toBe('model_blocked');
     expect(upstream.requests).toEqual([]);
   });
 });

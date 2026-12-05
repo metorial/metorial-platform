@@ -57,7 +57,12 @@ export type AiGatewayVirtualModelsCreateOutput = {
     targetModels: string[];
     createdAt: Date;
   } | null;
-  warnings: string[];
+  warnings: {
+    code: 'slug_shadows_model' | 'model_unavailable';
+    message: string;
+    parameter: string | null;
+    model: string | null;
+  }[];
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
@@ -151,64 +156,68 @@ export let mapAiGatewayVirtualModelsCreateOutput =
   );
 
 export type AiGatewayVirtualModelsCreateBody = {
-  slug: string;
+  slug?: string | undefined;
   name: string;
   description?: string | null | undefined;
-  definition: {
-    decision?:
-      | {
-          model: 'clef-flash' | 'clef' | 'jev';
-          connectionId?: string | undefined;
-          timeoutMs?: number | undefined;
-          onError?: 'default' | 'fail' | undefined;
-          context?:
+  definition?:
+    | {
+        decision?:
+          | {
+              model: 'clef-flash' | 'clef' | 'jev';
+              connectionId?: string | undefined;
+              timeoutMs?: number | undefined;
+              onError?: 'default' | 'fail' | undefined;
+              context?:
+                | {
+                    priorTurns?: number | undefined;
+                    maxChars?: number | undefined;
+                    includeSystem?: boolean | undefined;
+                    includeToolNames?: boolean | undefined;
+                  }
+                | undefined;
+            }
+          | undefined;
+        signals?:
+          | Record<
+              string,
+              | { type: 'boolean'; instructions: string }
+              | {
+                  type: 'choice';
+                  instructions: string;
+                  options: Record<string, string>;
+                }
+              | { type: 'score'; instructions: string; levels: string[] }
+            >
+          | undefined;
+        rules: {
+          id: string;
+          description?: string | undefined;
+          when: string;
+          models: { model: string; weight?: number | undefined }[];
+          overrides?:
             | {
-                priorTurns?: number | undefined;
-                maxChars?: number | undefined;
-                includeSystem?: boolean | undefined;
-                includeToolNames?: boolean | undefined;
+                reasoningEffort?:
+                  'minimal' | 'low' | 'medium' | 'high' | undefined;
+                maxOutputTokens?: number | undefined;
+                temperature?: number | undefined;
               }
             | undefined;
-        }
-      | undefined;
-    signals?:
-      | Record<
-          string,
-          | { type: 'boolean'; instructions: string }
-          | {
-              type: 'choice';
-              instructions: string;
-              options: Record<string, string>;
-            }
-          | { type: 'score'; instructions: string; levels: string[] }
-        >
-      | undefined;
-    rules: {
-      id: string;
-      description?: string | undefined;
-      when: string;
-      models: { model: string; weight?: number | undefined }[];
-      overrides?:
-        | {
-            reasoningEffort?: 'minimal' | 'low' | 'medium' | 'high' | undefined;
-            maxOutputTokens?: number | undefined;
-            temperature?: number | undefined;
-          }
-        | undefined;
-    }[];
-    default: {
-      models: { model: string; weight?: number | undefined }[];
-      overrides?:
-        | {
-            reasoningEffort?: 'minimal' | 'low' | 'medium' | 'high' | undefined;
-            maxOutputTokens?: number | undefined;
-            temperature?: number | undefined;
-          }
-        | undefined;
-    };
-    stickiness?:
-      { metadataKey: string; ttlSeconds?: number | undefined } | undefined;
-  };
+        }[];
+        default: {
+          models: { model: string; weight?: number | undefined }[];
+          overrides?:
+            | {
+                reasoningEffort?:
+                  'minimal' | 'low' | 'medium' | 'high' | undefined;
+                maxOutputTokens?: number | undefined;
+                temperature?: number | undefined;
+              }
+            | undefined;
+        };
+        stickiness?:
+          { metadataKey: string; ttlSeconds?: number | undefined } | undefined;
+      }
+    | undefined;
 };
 
 export let mapAiGatewayVirtualModelsCreateBody =

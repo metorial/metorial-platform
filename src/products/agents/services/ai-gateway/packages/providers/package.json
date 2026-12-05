@@ -22,6 +22,7 @@
     "@ai-sdk/groq": "4.0.83",
     "@ai-sdk/mistral": "4.0.86",
     "@ai-sdk/openai": "4.0.117",
+    "@ai-sdk/openai-compatible": "3.0.89",
     "@ai-sdk/provider": "4.0.38",
     "@ai-sdk/togetherai": "3.0.93",
     "@ai-sdk/xai": "5.0.45",

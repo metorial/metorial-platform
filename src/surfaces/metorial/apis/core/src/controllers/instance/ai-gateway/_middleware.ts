@@ -7,6 +7,10 @@ export let aiGatewayInferenceLogReadScopes = [
   'instance.ai_gateway.inference_log:read'
 ] as const;
 
+export let aiGatewayInferenceLogWriteScopes = [
+  'instance.ai_gateway.inference_log:write'
+] as const;
+
 export let aiGatewayInstanceGroup = instanceGroup.use(
   hasFlags(['ai-gateway-enabled', 'paid-ai-gateway'])
 );

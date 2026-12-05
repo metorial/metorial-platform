@@ -5,16 +5,33 @@ import { mergeProviderMetadata, openaiEncryptedContentFor } from '../lib/envelop
 import type { GatewayError } from '../lib/errors';
 import { effectiveFinish, toUnixSeconds } from '../lib/finish';
 import type { DialectAdapter, ParsedRequest, ResponseContext, SseEvent } from '../lib/types';
+import { cacheWriteTokensFor, costField } from '../lib/usage';
 
 type Status = 'completed' | 'incomplete' | 'failed';
 
-export let openResponsesUsage = (usage: GatewayUsage) => ({
-  input_tokens: usage.input.total,
-  input_tokens_details: { cached_tokens: usage.input.cacheRead },
-  output_tokens: usage.output.total,
-  output_tokens_details: { reasoning_tokens: usage.output.reasoning },
-  total_tokens: usage.input.total + usage.output.total
-});
+export let openResponsesUsage = (usage: GatewayUsage, context?: ResponseContext) => {
+  let writes = cacheWriteTokensFor(usage, ['30m', '12h']);
+
+  return {
+    input_tokens: usage.input.total,
+    input_tokens_details: {
+      cached_tokens: usage.input.cacheRead,
+      cache_write_tokens: usage.input.cacheWrite.total,
+      ...(writes
+        ? {
+            cache_write_tokens_details: {
+              ttl_30m_tokens: writes['30m'],
+              ttl_12h_tokens: writes['12h']
+            }
+          }
+        : {})
+    },
+    output_tokens: usage.output.total,
+    output_tokens_details: { reasoning_tokens: usage.output.reasoning },
+    total_tokens: usage.input.total + usage.output.total,
+    ...(context ? costField(context, usage) : {})
+  };
+};
 
 export let openResponseId = (context: ResponseContext) => `resp_${context.id}`;
 
@@ -56,7 +73,7 @@ let responseObject = (d: {
     error: d.error ? { code: d.error.code, message: d.error.message } : null,
     model: d.context.model,
     output: d.output,
-    usage: d.usage ? openResponsesUsage(d.usage) : null,
+    usage: d.usage ? openResponsesUsage(d.usage, d.context) : null,
     instructions: echo.instructions ?? null,
     tools: echo.tools ?? [],
     tool_choice: echo.tool_choice ?? 'auto',
@@ -74,6 +91,7 @@ let responseObject = (d: {
     truncation: echo.truncation ?? 'disabled',
     metadata: echo.metadata ?? {},
     prompt_cache_key: echo.prompt_cache_key ?? null,
+    prompt_cache_retention: echo.prompt_cache_retention ?? null,
     safety_identifier: echo.safety_identifier ?? null,
     service_tier: echo.service_tier ?? 'default',
     user: echo.user ?? null,

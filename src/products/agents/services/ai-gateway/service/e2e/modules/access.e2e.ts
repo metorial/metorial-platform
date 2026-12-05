@@ -50,7 +50,7 @@ describe('ai-gateway access module', () => {
       organizationId: tenant.organization.id,
       projectId: tenant.project.id,
       ref: tenant.instance.ref,
-      settings: { metorialProvider: { enabled: false } }
+      settings: { metorialModels: { enabled: false } }
     });
 
     let response = await chat(token.secret, catalogModels.haiku);

@@ -533,6 +533,148 @@ let AgentTrackingSetupPage = dynamicPage(() =>
 let AgentTrackingDefaultTab = dynamicPage(() =>
   import('./pages/(agent-tracking)/(list)/defaultTab').then(c => c.AgentTrackingDefaultTab)
 );
+let AiGatewayLayout = dynamicPage(() =>
+  import('./pages/(ai-gateway)/_layout').then(c => c.AiGatewayLayout)
+);
+let AiGatewayCachingGate = dynamicPage(() =>
+  import('./pages/(ai-gateway)/_layout').then(c => c.AiGatewayCachingGate)
+);
+let AiGatewayGuardrailsGate = dynamicPage(() =>
+  import('./pages/(ai-gateway)/_layout').then(c => c.AiGatewayGuardrailsGate)
+);
+let AiGatewayExportsGate = dynamicPage(() =>
+  import('./pages/(ai-gateway)/_layout').then(c => c.AiGatewayExportsGate)
+);
+let AiGatewayOverviewPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/overview').then(c => c.AiGatewayOverviewPage)
+);
+let AiGatewayUsagePage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/usage').then(c => c.AiGatewayUsagePage)
+);
+let AiGatewayRequestsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/requests').then(c => c.AiGatewayRequestsPage)
+);
+let AiGatewayRequestPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/request').then(c => c.AiGatewayRequestPage)
+);
+let AiGatewayPlaygroundPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/playground').then(c => c.AiGatewayPlaygroundPage)
+);
+let AiGatewayModelsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/models').then(c => c.AiGatewayModelsPage)
+);
+let AiGatewayVirtualModelsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/virtual-models').then(c => c.AiGatewayVirtualModelsPage)
+);
+let AiGatewayConnectionsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/connections').then(c => c.AiGatewayConnectionsPage)
+);
+let AiGatewayTokensPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/tokens').then(c => c.AiGatewayTokensPage)
+);
+let AiGatewayTokenLayout = dynamicPage(() =>
+  import('./pages/(ai-gateway)/token/_layout').then(c => c.AiGatewayTokenLayout)
+);
+let AiGatewayTokenOverviewPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/token/index').then(c => c.AiGatewayTokenOverviewPage)
+);
+let AiGatewayTokenLimitsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/token/limits').then(c => c.AiGatewayTokenLimitsPage)
+);
+let AiGatewayTokenGuardrailsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/token/guardrails').then(c => c.AiGatewayTokenGuardrailsPage)
+);
+let AiGatewayTokenModelAccessPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/token/model-access').then(c => c.AiGatewayTokenModelAccessPage)
+);
+let AiGatewayTokenSettingsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/token/settings').then(c => c.AiGatewayTokenSettingsPage)
+);
+let AiGatewayRulesPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/rules').then(c => c.AiGatewayRulesPage)
+);
+let AiGatewayRulesetPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/ruleset').then(c => c.AiGatewayRulesetPage)
+);
+let AiGatewayLimitsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/limits').then(c => c.AiGatewayLimitsPage)
+);
+let AiGatewayModelAccessPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/model-access').then(c => c.AiGatewayModelAccessPage)
+);
+let AiGatewayGuardrailsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/guardrails').then(c => c.AiGatewayGuardrailsPage)
+);
+let AiGatewayCachingPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/caching').then(c => c.AiGatewayCachingPage)
+);
+let AiGatewayExportsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/exports').then(c => c.AiGatewayExportsPage)
+);
+let AiGatewaySettingsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/settings').then(c => c.AiGatewaySettingsPage)
+);
+let AiGatewayModelLayout = dynamicPage(() =>
+  import('./pages/(ai-gateway)/model/_layout').then(c => c.AiGatewayModelLayout)
+);
+let AiGatewayModelOverviewPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/model/index').then(c => c.AiGatewayModelOverviewPage)
+);
+let AiGatewayModelSubPageRedirect = dynamicPage(() =>
+  import('./pages/(ai-gateway)/model/redirects').then(c => c.AiGatewayModelSubPageRedirect)
+);
+let AiGatewayVirtualModelLayout = dynamicPage(() =>
+  import('./pages/(ai-gateway)/virtual-model/_layout').then(c => c.AiGatewayVirtualModelLayout)
+);
+let AiGatewayVirtualModelInsightsRedirect = dynamicPage(() =>
+  import('./pages/(ai-gateway)/virtual-model/redirects').then(
+    c => c.AiGatewayVirtualModelInsightsRedirect
+  )
+);
+let AiGatewayVirtualModelTestPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/virtual-model/test').then(c => c.AiGatewayVirtualModelTestPage)
+);
+let AiGatewayVirtualModelReplayPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/virtual-model/replay').then(
+    c => c.AiGatewayVirtualModelReplayPage
+  )
+);
+let AiGatewayVirtualModelDefinitionRedirect = dynamicPage(() =>
+  import('./pages/(ai-gateway)/virtual-model/redirects').then(
+    c => c.AiGatewayVirtualModelDefinitionRedirect
+  )
+);
+let AiGatewayVirtualModelVersionsRedirect = dynamicPage(() =>
+  import('./pages/(ai-gateway)/virtual-model/redirects').then(
+    c => c.AiGatewayVirtualModelVersionsRedirect
+  )
+);
+let AiGatewayVirtualModelSettingsRedirect = dynamicPage(() =>
+  import('./pages/(ai-gateway)/virtual-model/redirects').then(
+    c => c.AiGatewayVirtualModelSettingsRedirect
+  )
+);
+let AiGatewayConnectionLayout = dynamicPage(() =>
+  import('./pages/(ai-gateway)/connection/_layout').then(c => c.AiGatewayConnectionLayout)
+);
+let AiGatewayConnectionOverviewPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/connection/index').then(c => c.AiGatewayConnectionOverviewPage)
+);
+let AiGatewayConnectionModelsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/connection/models').then(c => c.AiGatewayConnectionModelsPage)
+);
+let AiGatewayConnectionPricingPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/connection/pricing').then(c => c.AiGatewayConnectionPricingPage)
+);
+let AiGatewayConnectionUsagePage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/connection/usage').then(c => c.AiGatewayConnectionUsagePage)
+);
+let AiGatewayConnectionSettingsPage = dynamicPage(() =>
+  import('./pages/(ai-gateway)/connection/settings').then(
+    c => c.AiGatewayConnectionSettingsPage
+  )
+);
+
 let FlaggedPage = ({ children, flag }: { children: React.ReactNode; flag: string }) => {
   let flags = useDashboardFlags();
 
@@ -667,6 +809,106 @@ export let productAgentTrackingSlice = createSlice([
               },
               { path: 'sessions/:sessionId', element: <AgentTrackingSessionPage /> },
               { path: 'team/:memberId', element: <AgentTrackingMemberPage /> }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]);
+
+export let productAiGatewaySlice = createSlice([
+  {
+    element: <ProductWrapper />,
+
+    children: [
+      {
+        element: <InstanceLayout />,
+
+        children: [
+          {
+            path: 'ai-gateway',
+            element: <AiGatewayLayout />,
+
+            children: [
+              { path: '', element: <AiGatewayOverviewPage /> },
+              { path: 'usage', element: <AiGatewayUsagePage /> },
+              { path: 'requests', element: <AiGatewayRequestsPage /> },
+              { path: 'request/:inferenceLogId', element: <AiGatewayRequestPage /> },
+              { path: 'playground', element: <AiGatewayPlaygroundPage /> },
+              { path: 'models', element: <AiGatewayModelsPage /> },
+              {
+                path: 'model/:lab/:model',
+                element: <AiGatewayModelLayout />,
+                children: [
+                  { path: '', element: <AiGatewayModelOverviewPage /> },
+                  { path: 'providers', element: <AiGatewayModelSubPageRedirect /> },
+                  { path: 'routing', element: <AiGatewayModelSubPageRedirect /> },
+                  { path: 'usage', element: <AiGatewayModelSubPageRedirect /> }
+                ]
+              },
+              { path: 'virtual-models', element: <AiGatewayVirtualModelsPage /> },
+              {
+                path: 'virtual-model/:virtualModelId',
+                element: <AiGatewayVirtualModelLayout />,
+                children: [
+                  { path: '', element: null },
+                  { path: 'insights', element: <AiGatewayVirtualModelInsightsRedirect /> },
+                  { path: 'test', element: <AiGatewayVirtualModelTestPage /> },
+                  { path: 'replay', element: <AiGatewayVirtualModelReplayPage /> },
+                  { path: 'definition', element: <AiGatewayVirtualModelDefinitionRedirect /> },
+                  { path: 'versions', element: <AiGatewayVirtualModelVersionsRedirect /> },
+                  { path: 'settings', element: <AiGatewayVirtualModelSettingsRedirect /> }
+                ]
+              },
+              { path: 'connections', element: <AiGatewayConnectionsPage /> },
+              {
+                path: 'connection/:connectionId',
+                element: <AiGatewayConnectionLayout />,
+                children: [
+                  { path: '', element: <AiGatewayConnectionOverviewPage /> },
+                  { path: 'models', element: <AiGatewayConnectionModelsPage /> },
+                  { path: 'pricing', element: <AiGatewayConnectionPricingPage /> },
+                  { path: 'usage', element: <AiGatewayConnectionUsagePage /> },
+                  { path: 'settings', element: <AiGatewayConnectionSettingsPage /> }
+                ]
+              },
+              { path: 'tokens', element: <AiGatewayTokensPage /> },
+              {
+                path: 'token/:tokenId',
+                element: <AiGatewayTokenLayout />,
+                children: [
+                  { path: '', element: <AiGatewayTokenOverviewPage /> },
+                  { path: 'limits', element: <AiGatewayTokenLimitsPage /> },
+                  { path: 'model-access', element: <AiGatewayTokenModelAccessPage /> },
+                  {
+                    element: <AiGatewayGuardrailsGate />,
+                    children: [
+                      { path: 'guardrails', element: <AiGatewayTokenGuardrailsPage /> }
+                    ]
+                  },
+                  { path: 'settings', element: <AiGatewayTokenSettingsPage /> }
+                ]
+              },
+              { path: 'rules', element: <AiGatewayRulesPage /> },
+              { path: 'ruleset/:rulesetId', element: <AiGatewayRulesetPage /> },
+              { path: 'ruleset/:rulesetId/:tab', element: <AiGatewayRulesetPage /> },
+              { path: 'limits', element: <AiGatewayLimitsPage /> },
+              { path: 'model-access', element: <AiGatewayModelAccessPage /> },
+              { path: 'alerts', element: <Navigate to="../limits" replace /> },
+              {
+                element: <AiGatewayGuardrailsGate />,
+                children: [{ path: 'guardrails', element: <AiGatewayGuardrailsPage /> }]
+              },
+              {
+                element: <AiGatewayCachingGate />,
+                children: [{ path: 'caching', element: <AiGatewayCachingPage /> }]
+              },
+              {
+                element: <AiGatewayExportsGate />,
+                children: [{ path: 'exports', element: <AiGatewayExportsPage /> }]
+              },
+              { path: 'settings', element: <AiGatewaySettingsPage /> }
             ]
           }
         ]
@@ -1016,10 +1258,20 @@ export let productDeveloperSlice = createSlice([
                 element: <ConfigurationsDeploymentNetworkPage />
               }
             ]
-          },
-
-          ...sandboxRoutes
+          }
         ]
+      }
+    ]
+  }
+]);
+
+export let productSandboxSlice = createSlice([
+  {
+    element: <ProductWrapper />,
+    children: [
+      {
+        element: <InstanceLayout />,
+        children: sandboxRoutes
       }
     ]
   }
@@ -1787,6 +2039,7 @@ export let productSlice = createSlice([
     children: [
       ...productLogsSlice.routes,
       ...productAgentTrackingSlice.routes,
+      ...productAiGatewaySlice.routes,
       ...productTraceDetailSlice.routes,
       ...productExplorerSlice.routes,
       ...productDocumentSlice.routes,
@@ -1796,7 +2049,8 @@ export let productSlice = createSlice([
       ...productChatSlice.routes,
       ...productSkillsSlice.routes,
       ...productHomeSlice.routes,
-      ...productDeveloperSlice.routes
+      ...productDeveloperSlice.routes,
+      ...productSandboxSlice.routes
     ]
   },
   {

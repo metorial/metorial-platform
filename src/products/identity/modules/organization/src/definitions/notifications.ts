@@ -13,6 +13,13 @@ export let OrganizationNotificationTypes = {
     name: 'Billing Alert',
     severity: 'alert',
     sendEmail: true
+  })),
+
+  ai_gateway_limit_alert: ensureOrganizationNotificationType(() => ({
+    identifier: 'ai_gateway_limit_alert',
+    name: 'AI Gateway Limit Alert',
+    severity: 'alert',
+    sendEmail: true
   }))
 };
 

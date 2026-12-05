@@ -1,5 +1,6 @@
 import { combineQueueProcessors } from '@lowerdeck/queue';
 import { disableSsoDirectoryUsersProcessor } from './queues/disableSsoDirectoryUsers';
+import { purgeDeletedSsoTenantProcessor } from './queues/purgeDeletedSsoTenant';
 import { reconcileSsoGroupRoleMembershipsProcessor } from './queues/reconcileSsoGroupRoleMemberships';
 import { reconcileSsoUsersProcessor } from './queues/reconcileSsoUsers';
 import { recordSsoUserChangesProcessor } from './queues/recordSsoUserChanges';
@@ -8,6 +9,7 @@ import { ssoCleanupCron } from './cron/cleanup';
 
 export * from './lib/jackson';
 export * from './queues/disableSsoDirectoryUsers';
+export * from './queues/purgeDeletedSsoTenant';
 export * from './queues/reconcileSsoGroupRoleMemberships';
 export * from './queues/reconcileSsoUsers';
 export * from './queues/recordSsoUserChanges';
@@ -26,11 +28,12 @@ export * from './services/identity/utils';
 export * from './services/login/auth';
 export * from './services/login/authRedirect';
 export * from './services/login/authStart';
-export * from './services/login/elevation';
+export { ssoElevationService } from './services/login/elevation';
 export * from './services/login/login';
 
 export let ssoQueueProcessor = combineQueueProcessors([
   disableSsoDirectoryUsersProcessor,
+  purgeDeletedSsoTenantProcessor,
   reconcileSsoGroupRoleMembershipsProcessor,
   reconcileSsoUsersProcessor,
   recordSsoUserChangesProcessor,

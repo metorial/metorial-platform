@@ -393,15 +393,11 @@ describe('planAttribution', () => {
 
   it('skips identifiers that cannot be stored', () => {
     let principal = unitPrincipal();
-    let record = buildDraft(
-      draft({
-        actor: {
-          user: { id: 'x'.repeat(600), email: 'not-an-email' },
-          identity_source: 'client_claim'
-        }
-      }),
-      { principal }
-    );
+    let record = buildDraft(draft(), { principal });
+    record.actor = {
+      user: { id: 'x'.repeat(600), email: 'not-an-email' },
+      identity_source: 'client_claim'
+    };
 
     expect(planAttribution({ principal, records: [record] }).requests).toEqual([
       expect.objectContaining({ kind: 'agent' })

@@ -4,23 +4,21 @@ export type AiGatewayConfigGetOutput = {
   object: 'ai_gateway.config';
   logRetentionDays: number;
   settings: {
-    contentLogging: { enabled: boolean; retentionDays: number };
-    metorialProvider: { enabled: boolean };
+    contentLogging: { retentionDays: number };
+    metorialModels: { enabled: boolean };
     fallbacks: { enabled: boolean };
-    zeroDataRetention: { required: boolean };
   };
-  limits: {
-    metric: 'requests' | 'tokens' | 'spend_usd';
-    amount: number;
-    interval: '1m' | '1h' | '1d' | '1mo';
-  }[];
   planLimits: {
     metric: 'requests' | 'tokens' | 'metorial_spend_usd';
     amount: number;
     intervalSeconds: number;
+    used: number | null;
+    windowStart: Date | null;
+    resetsAt: Date | null;
   }[];
   disabled: { reason: string | null; since: Date } | null;
   billingRestriction: { reason: string | null; since: Date } | null;
+  inferenceUrl: string | null;
   updatedAt: Date;
 };
 
@@ -33,16 +31,17 @@ export let mapAiGatewayConfigGetOutput =
         0,
         [
           1,
-          [
-            ['content_logging', 1, [1, ['retention_days']]],
-            'metorial_provider',
-            'zero_data_retention'
-          ]
+          [['content_logging', 1, [1, ['retention_days']]], 'metorial_models']
         ]
       ],
-      ['plan_limits', 1, [2, [1, ['interval_seconds']]]],
+      [
+        'plan_limits',
+        1,
+        [2, [1, ['interval_seconds', ['window_start', 1, 4], 'resets_at']]]
+      ],
       ['disabled', 0, [1, [['since', 0, 4]]]],
       ['billing_restriction', 1, [1, [['since', 0, 4]]]],
+      'inference_url',
       'updated_at'
     ],
     1

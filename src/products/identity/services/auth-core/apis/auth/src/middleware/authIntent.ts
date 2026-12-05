@@ -22,7 +22,7 @@ export let authIntentApp = publicApp.use(async ctx => {
   let app = await db.app.findUnique({
     where: { oid: authIntent.appOid }
   });
-  if (!app) throw new ServiceError(notFoundError('app'));
+  if (!app || app.status !== 'active') throw new ServiceError(notFoundError('app'));
 
   return {
     authIntent,

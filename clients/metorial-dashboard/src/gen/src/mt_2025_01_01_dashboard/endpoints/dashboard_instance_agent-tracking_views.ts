@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceAgentTrackingViewsCreateBody,
@@ -62,7 +65,7 @@ export class MetorialDashboardInstanceAgentTrackingViewsEndpoint {
     query?: DashboardInstanceAgentTrackingViewsListQuery,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingViewsListOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/views`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/views`;
 
     let request = {
       path,
@@ -73,7 +76,9 @@ export class MetorialDashboardInstanceAgentTrackingViewsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceAgentTrackingViewsListOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceAgentTrackingViewsListOutput
+    );
   }
 
   /**
@@ -92,7 +97,7 @@ export class MetorialDashboardInstanceAgentTrackingViewsEndpoint {
     body: DashboardInstanceAgentTrackingViewsCreateBody,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingViewsCreateOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/views`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/views`;
 
     let request = {
       path,
@@ -101,7 +106,9 @@ export class MetorialDashboardInstanceAgentTrackingViewsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._post(request).transform(mapDashboardInstanceAgentTrackingViewsCreateOutput);
+    return this._post(request).transform(
+      mapDashboardInstanceAgentTrackingViewsCreateOutput
+    );
   }
 
   /**
@@ -120,7 +127,7 @@ export class MetorialDashboardInstanceAgentTrackingViewsEndpoint {
     viewId: string,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingViewsGetOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/views/${viewId}`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/views/${encodeURIComponent(viewId)}`;
 
     let request = {
       path,
@@ -128,7 +135,9 @@ export class MetorialDashboardInstanceAgentTrackingViewsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceAgentTrackingViewsGetOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceAgentTrackingViewsGetOutput
+    );
   }
 
   /**
@@ -149,7 +158,7 @@ export class MetorialDashboardInstanceAgentTrackingViewsEndpoint {
     body: DashboardInstanceAgentTrackingViewsUpdateBody,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingViewsUpdateOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/views/${viewId}`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/views/${encodeURIComponent(viewId)}`;
 
     let request = {
       path,
@@ -158,7 +167,9 @@ export class MetorialDashboardInstanceAgentTrackingViewsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._patch(request).transform(mapDashboardInstanceAgentTrackingViewsUpdateOutput);
+    return this._patch(request).transform(
+      mapDashboardInstanceAgentTrackingViewsUpdateOutput
+    );
   }
 
   /**
@@ -177,7 +188,7 @@ export class MetorialDashboardInstanceAgentTrackingViewsEndpoint {
     viewId: string,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingViewsDeleteOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/views/${viewId}`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/views/${encodeURIComponent(viewId)}`;
 
     let request = {
       path,
@@ -185,6 +196,8 @@ export class MetorialDashboardInstanceAgentTrackingViewsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._delete(request).transform(mapDashboardInstanceAgentTrackingViewsDeleteOutput);
+    return this._delete(request).transform(
+      mapDashboardInstanceAgentTrackingViewsDeleteOutput
+    );
   }
 }

@@ -14,6 +14,7 @@ import {
 import { dialectErrorBody } from '../lib/errors';
 import { effectiveFinish } from '../lib/finish';
 import type { DialectAdapter, ResponseContext, SseEvent } from '../lib/types';
+import { cacheWriteTokensFor, costField } from '../lib/usage';
 
 let passthroughStopReasons = [
   'stop_sequence',
@@ -36,12 +37,25 @@ let stopSequenceOf = (metadata: SharedV4ProviderMetadata | undefined) => {
   return typeof value == 'string' ? value : null;
 };
 
-export let anthropicUsage = (usage: GatewayUsage) => ({
-  input_tokens: usage.input.noCache,
-  output_tokens: usage.output.total,
-  cache_creation_input_tokens: usage.input.cacheWrite,
-  cache_read_input_tokens: usage.input.cacheRead
-});
+export let anthropicUsage = (usage: GatewayUsage, context?: ResponseContext) => {
+  let writes = cacheWriteTokensFor(usage, ['5m', '1h']);
+
+  return {
+    input_tokens: usage.input.noCache,
+    output_tokens: usage.output.total,
+    cache_creation_input_tokens: usage.input.cacheWrite.total,
+    cache_read_input_tokens: usage.input.cacheRead,
+    ...(writes
+      ? {
+          cache_creation: {
+            ephemeral_5m_input_tokens: writes['5m'],
+            ephemeral_1h_input_tokens: writes['1h']
+          }
+        }
+      : {}),
+    ...(context ? costField(context, usage) : {})
+  };
+};
 
 export let anthropicMessageId = (context: ResponseContext) => `msg_${context.id}`;
 
@@ -122,7 +136,7 @@ export let anthropicMessagesEncoding: Pick<
     stop_reason: stopReasonOf(effectiveFinish(collected), collected.finishReason.raw),
     stop_sequence: stopSequenceOf(collected.providerMetadata),
     stop_details: null,
-    usage: anthropicUsage(collected.usage)
+    usage: anthropicUsage(collected.usage, context)
   }),
 
   createStreamEncoder: ({ context }) => {
@@ -302,7 +316,7 @@ export let anthropicMessagesEncoding: Pick<
                 stop_sequence: stopSequenceOf(part.providerMetadata),
                 stop_details: null
               },
-              usage: anthropicUsage(usageFromPart(part))
+              usage: anthropicUsage(usageFromPart(part), context)
             }),
             event('message_stop', {})
           ];

@@ -15,7 +15,22 @@ export let ID = createIdGenerator({
   connectionCheck: idType.sorted('agcc_'),
   virtualModel: idType.sorted('agvm_'),
   virtualModelVersion: idType.sorted('agvv_'),
-  billingWindow: idType.sorted('agbw_')
+  billingWindow: idType.sorted('agbw_'),
+  limit: idType.sorted('aglm_'),
+  limitAlert: idType.sorted('agla_'),
+  limitAlertRecipient: idType.sorted('agar_'),
+  instanceAlertRecipient: idType.sorted('agir_'),
+  limitAlertTrigger: idType.sorted('aglt_'),
+  responseCacheEntry: idType.sorted('agrc_'),
+  logDrain: idType.sorted('agld_'),
+  gatewayEvent: idType.sorted('agev_'),
+  consumer: idType.sorted('agcn_'),
+  gatewayExport: idType.sorted('agex_'),
+  modelAccessPolicy: idType.sorted('agmp_'),
+  modelAccessRule: idType.sorted('agmr_'),
+  ruleset: idType.sorted('agrs_'),
+  rulesetAssignment: idType.sorted('agra_'),
+  consumerGroup: idType.sorted('agcg_')
 });
 
 let workerIdBits = 12;

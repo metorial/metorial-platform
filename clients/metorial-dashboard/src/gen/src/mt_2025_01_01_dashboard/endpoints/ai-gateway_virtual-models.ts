@@ -4,6 +4,8 @@ import {
 } from '@metorial/util-endpoint';
 
 import {
+  mapDashboardInstanceAiGatewayVirtualModelsApplyTemplateBody,
+  mapDashboardInstanceAiGatewayVirtualModelsApplyTemplateOutput,
   mapDashboardInstanceAiGatewayVirtualModelsCreateBody,
   mapDashboardInstanceAiGatewayVirtualModelsCreateFromTemplateBody,
   mapDashboardInstanceAiGatewayVirtualModelsCreateFromTemplateOutput,
@@ -22,6 +24,10 @@ import {
   mapDashboardInstanceAiGatewayVirtualModelsTestOutput,
   mapDashboardInstanceAiGatewayVirtualModelsUpdateBody,
   mapDashboardInstanceAiGatewayVirtualModelsUpdateOutput,
+  mapDashboardInstanceAiGatewayVirtualModelsValidateBody,
+  mapDashboardInstanceAiGatewayVirtualModelsValidateOutput,
+  type DashboardInstanceAiGatewayVirtualModelsApplyTemplateBody,
+  type DashboardInstanceAiGatewayVirtualModelsApplyTemplateOutput,
   type DashboardInstanceAiGatewayVirtualModelsCreateBody,
   type DashboardInstanceAiGatewayVirtualModelsCreateFromTemplateBody,
   type DashboardInstanceAiGatewayVirtualModelsCreateFromTemplateOutput,
@@ -39,7 +45,9 @@ import {
   type DashboardInstanceAiGatewayVirtualModelsTestDraftOutput,
   type DashboardInstanceAiGatewayVirtualModelsTestOutput,
   type DashboardInstanceAiGatewayVirtualModelsUpdateBody,
-  type DashboardInstanceAiGatewayVirtualModelsUpdateOutput
+  type DashboardInstanceAiGatewayVirtualModelsUpdateOutput,
+  type DashboardInstanceAiGatewayVirtualModelsValidateBody,
+  type DashboardInstanceAiGatewayVirtualModelsValidateOutput
 } from '../resources';
 
 /**
@@ -187,6 +195,38 @@ export class MetorialAiGatewayVirtualModelsEndpoint {
   }
 
   /**
+   * @name Apply template to AI gateway virtual model
+   * @description Creates and activates a new version from a template using the instance’s suggested models. Requires the starter version to still be the only version.
+   *
+   * @param `virtualModelId` - string
+   * @param `body` - DashboardInstanceAiGatewayVirtualModelsApplyTemplateBody
+   * @param `opts` - { headers?: Record<string, string> }
+   * @returns DashboardInstanceAiGatewayVirtualModelsApplyTemplateOutput
+   * @see https://metorial.com/api
+   * @see https://metorial.com/docs
+   */
+  applyTemplate(
+    virtualModelId: string,
+    body: DashboardInstanceAiGatewayVirtualModelsApplyTemplateBody,
+    opts?: { headers?: Record<string, string> }
+  ): Promise<DashboardInstanceAiGatewayVirtualModelsApplyTemplateOutput> {
+    let path = `ai-gateway/virtual-models/${encodeURIComponent(virtualModelId)}/apply-template`;
+
+    let request = {
+      path,
+      body: mapDashboardInstanceAiGatewayVirtualModelsApplyTemplateBody.transformTo(
+        body
+      ),
+
+      ...(opts?.headers ? { headers: opts.headers } : {})
+    } as any;
+
+    return this._post(request).transform(
+      mapDashboardInstanceAiGatewayVirtualModelsApplyTemplateOutput
+    );
+  }
+
+  /**
    * @name Test AI gateway virtual model draft
    * @description Routes a request through an unsaved definition and shows which rule and models it picks. Nothing is sent to a provider, but the decision model is called and billed when a rule reads signals.
    *
@@ -213,6 +253,36 @@ export class MetorialAiGatewayVirtualModelsEndpoint {
 
     return this._post(request).transform(
       mapDashboardInstanceAiGatewayVirtualModelsTestDraftOutput
+    );
+  }
+
+  /**
+   * @name Validate AI gateway virtual model definition
+   * @description Checks a definition the same way saving it does and returns every problem instead of the first one. Nothing is saved and no model is called.
+   *
+   * @param `body` - DashboardInstanceAiGatewayVirtualModelsValidateBody
+   * @param `opts` - { headers?: Record<string, string> }
+   * @returns DashboardInstanceAiGatewayVirtualModelsValidateOutput
+   * @see https://metorial.com/api
+   * @see https://metorial.com/docs
+   */
+  validate(
+    body: DashboardInstanceAiGatewayVirtualModelsValidateBody,
+    opts?: { headers?: Record<string, string> }
+  ): Promise<DashboardInstanceAiGatewayVirtualModelsValidateOutput> {
+    let path = 'ai-gateway/virtual-models/validate';
+
+    let request = {
+      path,
+      body: mapDashboardInstanceAiGatewayVirtualModelsValidateBody.transformTo(
+        body
+      ),
+
+      ...(opts?.headers ? { headers: opts.headers } : {})
+    } as any;
+
+    return this._post(request).transform(
+      mapDashboardInstanceAiGatewayVirtualModelsValidateOutput
     );
   }
 
@@ -277,7 +347,7 @@ export class MetorialAiGatewayVirtualModelsEndpoint {
 
   /**
    * @name Roll back AI gateway virtual model
-   * @description Makes an earlier version's definition current again, as a new version. The version history is kept.
+   * @description Makes an earlier version current again without creating a new version. Later versions stay in the history.
    *
    * @param `virtualModelId` - string
    * @param `body` - DashboardInstanceAiGatewayVirtualModelsRollbackBody

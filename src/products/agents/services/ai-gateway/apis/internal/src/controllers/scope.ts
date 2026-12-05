@@ -5,7 +5,8 @@ import {
   organizationService,
   projectService
 } from '@mtsrc/ai-gateway-module-scope';
-import { gatewayLimitsSchema, instanceSettingsSchema } from '@mtsrc/ai-gateway-spec';
+import { scopeErasureService } from '@mtsrc/ai-gateway-module-erasure';
+import { instanceSettingsSchema } from '@mtsrc/ai-gateway-spec';
 import {
   instancePresenter,
   organizationPresenter,
@@ -44,7 +45,12 @@ export let organizationController = app.controller({
       });
 
       return organizationPresenter(organization);
-    })
+    }),
+
+  erase: app
+    .handler()
+    .input(v.object({ organizationId: v.string() }))
+    .do(async ctx => await scopeErasureService.eraseOrganization(ctx.input))
 });
 
 export let projectController = app.controller({
@@ -93,7 +99,12 @@ export let projectController = app.controller({
       });
 
       return projectPresenter(project, ctx.organization);
-    })
+    }),
+
+  erase: app
+    .handler()
+    .input(v.object({ organizationId: v.string(), projectId: v.string() }))
+    .do(async ctx => await scopeErasureService.eraseProject(ctx.input))
 });
 
 export let instanceController = app.controller({
@@ -109,8 +120,7 @@ export let instanceController = app.controller({
         logRetentionDays: v.optional(
           v.number({ modifiers: [v.integer(), v.minValue(1), v.maxValue(400)] })
         ),
-        settings: v.optional(instanceSettingsSchema),
-        limits: v.optional(gatewayLimitsSchema)
+        settings: v.optional(instanceSettingsSchema)
       })
     )
     .do(async ctx => {
@@ -126,8 +136,7 @@ export let instanceController = app.controller({
           ref: ctx.input.ref,
           name: ctx.input.name,
           logRetentionDays: ctx.input.logRetentionDays,
-          settings: ctx.input.settings,
-          limits: ctx.input.limits
+          settings: ctx.input.settings
         }
       });
 
@@ -166,5 +175,10 @@ export let instanceController = app.controller({
       });
 
       return instancePresenter(instance, ctx.organization);
-    })
+    }),
+
+  erase: app
+    .handler()
+    .input(v.object({ organizationId: v.string(), instanceId: v.string() }))
+    .do(async ctx => await scopeErasureService.eraseInstance(ctx.input))
 });

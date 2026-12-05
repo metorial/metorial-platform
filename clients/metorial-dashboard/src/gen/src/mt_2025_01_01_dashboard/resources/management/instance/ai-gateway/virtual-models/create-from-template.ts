@@ -57,7 +57,12 @@ export type ManagementInstanceAiGatewayVirtualModelsCreateFromTemplateOutput = {
     targetModels: string[];
     createdAt: Date;
   } | null;
-  warnings: string[];
+  warnings: {
+    code: 'slug_shadows_model' | 'model_unavailable';
+    message: string;
+    parameter: string | null;
+    model: string | null;
+  }[];
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
@@ -152,10 +157,10 @@ export let mapManagementInstanceAiGatewayVirtualModelsCreateFromTemplateOutput =
 
 export type ManagementInstanceAiGatewayVirtualModelsCreateFromTemplateBody = {
   template: string;
-  slug: string;
+  slug?: string | undefined;
   name: string;
   description?: string | null | undefined;
-  parameters: Record<string, string>;
+  parameters?: Record<string, string> | undefined;
   decisionConnectionId?: string | undefined;
 };
 

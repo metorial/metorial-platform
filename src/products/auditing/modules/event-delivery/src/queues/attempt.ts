@@ -1,6 +1,7 @@
 import { safeFetch, SsrfBlockedError } from '@lowerdeck/ssrf';
 import { db, ID, withTransaction } from '@metorial/db';
 import { createQueue, QueueRetryError } from '@metorial/queue';
+import { isTenantAccessible } from '@metorial/tenant-access';
 import { resolveSystemEventDeliveryPayload } from '../lib/payload';
 import {
   calculateRetryDelaySeconds,
@@ -22,7 +23,7 @@ let eventDeliveryIntentInclude = {
   systemEvent: true,
   eventDestination: { include: { webhookDestination: true } },
   organization: true,
-  instance: true
+  instance: { include: { project: true } }
 } as const;
 
 let buildEventBody = (
@@ -113,6 +114,26 @@ export let attemptDeliveryQueueProcessor = attemptDeliveryQueue.process(async da
         status: 'cancelled',
         errorCode: 'destination_archived',
         errorMessage: 'The event destination was archived before this delivery completed',
+        nextAttemptAt: null,
+        completedAt: new Date()
+      }
+    });
+    return;
+  }
+
+  if (
+    !isTenantAccessible({
+      organization: intent.organization,
+      project: intent.instance?.project,
+      instance: intent.instance
+    })
+  ) {
+    await db.eventDeliveryIntent.update({
+      where: { oid: intent.oid },
+      data: {
+        status: 'cancelled',
+        errorCode: 'tenant_unavailable',
+        errorMessage: 'The tenant is no longer active, so this delivery was skipped',
         nextAttemptAt: null,
         completedAt: new Date()
       }

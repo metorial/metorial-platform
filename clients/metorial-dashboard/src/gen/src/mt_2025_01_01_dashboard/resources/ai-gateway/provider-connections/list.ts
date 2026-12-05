@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type AiGatewayProviderConnectionsListOutput = {
+  object: 'list';
   items: {
     object: 'ai_gateway.provider_connection';
     id: string;
@@ -12,9 +13,9 @@ export type AiGatewayProviderConnectionsListOutput = {
     features: { zdr: boolean };
     pricingOverride: {
       multiplier: number | null;
-      models: Record<
-        string,
-        {
+      models: {
+        model: string;
+        pricing: {
           currency: 'USD';
           text: {
             input: number | null;
@@ -49,6 +50,7 @@ export type AiGatewayProviderConnectionsListOutput = {
             input: number | null;
             output: number | null;
             cacheRead: number | null;
+            cacheWrite: { ttl: string | null; price: number }[];
           }[];
           units: {
             modality: 'text' | 'image' | 'audio' | 'video';
@@ -69,21 +71,30 @@ export type AiGatewayProviderConnectionsListOutput = {
               reasoning: number | null;
             };
           }[];
-        }
-      >;
+        };
+      }[];
     } | null;
     credentialHint: string | null;
+    modelCount: number;
     status: 'pending' | 'valid' | 'invalid' | 'disabled';
-    statusMessage: string | null;
     consecutiveFailures: number;
-    lastCheckedAt: Date | null;
+    lastCheck: {
+      status: 'valid' | 'invalid' | 'unreachable';
+      message: string | null;
+      checkedAt: Date;
+    } | null;
     lastValidAt: Date | null;
     nextCheckAt: Date | null;
     deletedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapAiGatewayProviderConnectionsListOutput =
@@ -93,11 +104,77 @@ export let mapAiGatewayProviderConnectionsListOutput =
       [
         1,
         [
-          'pricing_override',
+          [
+            'pricing_override',
+            1,
+            [
+              1,
+              [
+                [
+                  'models',
+                  0,
+                  [
+                    2,
+                    [
+                      1,
+                      [
+                        [
+                          'pricing',
+                          0,
+                          [
+                            1,
+                            [
+                              ['text', 0, [1, ['cache_read', 'cache_write']]],
+                              ['image', 0, [1, ['cache_read', 'cache_write']]],
+                              ['audio', 0, [1, ['cache_read', 'cache_write']]],
+                              ['video', 0, [1, ['cache_read', 'cache_write']]],
+                              [
+                                'context_tiers',
+                                1,
+                                [
+                                  2,
+                                  [
+                                    1,
+                                    [
+                                      'min_input_tokens',
+                                      'cache_read',
+                                      'cache_write'
+                                    ]
+                                  ]
+                                ]
+                              ],
+                              ['web_search_per_1k', 'webSearchPer1K'],
+                              [
+                                'conditions',
+                                0,
+                                [
+                                  2,
+                                  [
+                                    1,
+                                    [
+                                      [
+                                        'rates',
+                                        0,
+                                        [1, ['cache_read', 'cache_write']]
+                                      ]
+                                    ]
+                                  ]
+                                ]
+                              ]
+                            ]
+                          ]
+                        ]
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ],
           'credential_hint',
-          'status_message',
+          'model_count',
           'consecutive_failures',
-          'last_checked_at',
+          ['last_check', 1, [1, ['checked_at']]],
           'last_valid_at',
           'next_check_at',
           'deleted_at',
@@ -116,7 +193,8 @@ export type AiGatewayProviderConnectionsListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
-  provider?: string | undefined;
+  id?: string | string[] | undefined;
+  provider?: string | string[] | undefined;
   status?:
     | 'pending'
     | 'valid'

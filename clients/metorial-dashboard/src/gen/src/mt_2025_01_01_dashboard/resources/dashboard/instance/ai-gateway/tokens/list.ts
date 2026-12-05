@@ -1,11 +1,13 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type DashboardInstanceAiGatewayTokensListOutput = {
+  object: 'list';
   items: {
     object: 'ai_gateway.token';
     id: string;
     name: string;
     prefix: string;
+    secretRedacted: string;
     secret: string | null;
     consumer: {
       object: 'consumer#preview';
@@ -13,19 +15,19 @@ export type DashboardInstanceAiGatewayTokensListOutput = {
       name: string;
       email: string;
     } | null;
-    allowedModels: string[];
-    limits: {
-      metric: 'requests' | 'tokens' | 'spend_usd';
-      amount: number;
-      interval: '1m' | '1h' | '1d' | '1mo';
-    }[];
     metadata: Record<string, string>;
     lastUsedAt: Date | null;
+    lastUsedUserAgent: string | null;
     expiresAt: Date | null;
     revokedAt: Date | null;
     createdAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapDashboardInstanceAiGatewayTokensListOutput =
@@ -35,8 +37,9 @@ export let mapDashboardInstanceAiGatewayTokensListOutput =
       [
         1,
         [
-          'allowed_models',
+          'secret_redacted',
           'last_used_at',
+          'last_used_user_agent',
           'expires_at',
           'revoked_at',
           'created_at'
@@ -52,10 +55,21 @@ export type DashboardInstanceAiGatewayTokensListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & { consumerId?: string | undefined };
+} & {
+  id?: string | string[] | undefined;
+  consumerId?: string | string[] | undefined;
+  hasConsumer?: boolean | undefined;
+  status?:
+    | 'active'
+    | 'expired'
+    | 'revoked'
+    | ('active' | 'expired' | 'revoked')[]
+    | undefined;
+  search?: string | undefined;
+};
 
 export let mapDashboardInstanceAiGatewayTokensListQuery =
   /* @__PURE__ */ createMapper<DashboardInstanceAiGatewayTokensListQuery>([
     3,
-    [[0, [1, ['consumer_id']]]]
+    [[0, [1, ['consumer_id', 'has_consumer']]]]
   ]);

@@ -6,7 +6,7 @@ export type ModelNameRequest =
   | { kind: 'metorial'; raw: string; name: string }
   | { kind: 'unified'; raw: string; name: string };
 
-export type ModelRef = { slug: string; labSlug: string };
+export type ModelRef = { slug: string; labSlug: string; familySlug?: string | null };
 
 export type AliasRef = { namespace: string; modelSlug: string };
 

@@ -10,6 +10,7 @@ import {
   aiGatewayVirtualModelTemplateType,
   aiGatewayVirtualModelTestType,
   aiGatewayVirtualModelType,
+  aiGatewayVirtualModelValidationType,
   aiGatewayVirtualModelVersionType
 } from '../../types';
 import { aiGatewayRouteCandidateSchema, presentAiGatewayRouteCandidate } from './_shared';
@@ -89,6 +90,7 @@ let presentDecision = (decision: DecisionLog | null) =>
         model: decision.model,
         source: decision.source,
         cached: decision.cached,
+        forced: decision.forced ?? [],
         latency_ms: decision.latencyMs,
         input_tokens: decision.inputTokens,
         cost_usd: decision.costUsd,
@@ -166,6 +168,10 @@ let decisionSchema = v.nullable(
       cached: v.boolean({
         description:
           'Whether earlier answers were reused instead of calling the decision model'
+      }),
+      forced: v.array(v.string(), {
+        description:
+          'Signals whose values came from forced_signals instead of the decision model. The decision model is not called when every signal is forced.'
       }),
       latency_ms: v.number({ description: 'How long the decision took, in milliseconds' }),
       input_tokens: v.number({ description: 'The input tokens the decision model read' }),
@@ -257,7 +263,12 @@ export let v1AiGatewayVirtualModelPresenter = Presenter.create(aiGatewayVirtualM
     current_version: virtualModel.currentVersion
       ? presentVersion(virtualModel.currentVersion)
       : null,
-    warnings: virtualModel.warnings,
+    warnings: virtualModel.warnings.map(warning => ({
+      code: warning.code,
+      message: warning.message,
+      parameter: warning.parameter ?? null,
+      model: warning.model ?? null
+    })),
 
     created_at: virtualModel.createdAt,
     updated_at: virtualModel.updatedAt,
@@ -279,10 +290,28 @@ export let v1AiGatewayVirtualModelPresenter = Presenter.create(aiGatewayVirtualM
       description: v.nullable(v.string({ description: 'What the virtual model is for' })),
 
       current_version: v.nullable(versionSchema),
-      warnings: v.array(v.string(), {
-        description:
-          'Things to check about the definition that did not prevent saving it, e.g. a slug that also names a catalog model. Only returned when the virtual model is created, updated or rolled back.'
-      }),
+      warnings: v.array(
+        v.object({
+          code: v.enumOf(['slug_shadows_model', 'model_unavailable'], {
+            description:
+              'slug_shadows_model: the slug also names a catalog model, which requests for it can no longer reach. model_unavailable: a suggested model was used that the instance cannot route to yet, e.g. because no provider connection serves it.'
+          }),
+          message: v.string({ description: 'A human-readable description of the warning' }),
+          parameter: v.nullable(
+            v.string({
+              description:
+                'The template parameter the warning is about. Null for warnings about the definition.'
+            })
+          ),
+          model: v.nullable(
+            v.string({ description: 'The model the warning is about, by slug' })
+          )
+        }),
+        {
+          description:
+            'Things to check that did not prevent saving, e.g. a slug that also names a catalog model or a model the instance cannot use yet. Only returned when the virtual model is created, updated or rolled back.'
+        }
+      ),
 
       created_at: v.date({ description: 'When the virtual model was created' }),
       updated_at: v.date({ description: 'When the virtual model was last changed' }),
@@ -310,9 +339,14 @@ export let v1AiGatewayVirtualModelTemplatePresenter = Presenter.create(
     parameters: template.parameters.map(parameter => ({
       key: parameter.key,
       name: parameter.name,
-      description: parameter.description
+      description: parameter.description,
+      suggested_model: parameter.suggestedModel,
+      available: parameter.available
     })),
-    uses_decision_model: template.usesDecisionModel
+    uses_decision_model: template.usesDecisionModel,
+    decision_model: template.decision
+      ? { model: template.decision.model, available: template.decision.available }
+      : null
   }))
   .schema(
     v.object({
@@ -333,14 +367,93 @@ export let v1AiGatewayVirtualModelTemplatePresenter = Presenter.create(
             examples: ['cheap']
           }),
           name: v.string({ description: "The parameter's name" }),
-          description: v.string({ description: 'What the model is used for' })
+          description: v.string({ description: 'What the model is used for' }),
+          suggested_model: v.string({
+            description:
+              'The model used when the parameter is left out on creation: the first of the suggested models the instance can route to. When it can route to none of them, the first suggestion that is still in the catalog, or else any model the instance can route to.',
+            examples: ['anthropic/claude-sonnet-5.5']
+          }),
+          available: v.boolean({
+            description:
+              'Whether the instance can route to suggested_model, e.g. through the Metorial provider or one of its provider connections'
+          })
         }),
         { description: 'The models to choose when creating a virtual model from the template' }
       ),
       uses_decision_model: v.boolean({
         description:
           'Whether the template asks a decision model about each request, which is billed per call'
-      })
+      }),
+      decision_model: v.nullable(
+        v.object(
+          {
+            model: v.string({ description: 'The default decision model, by slug' }),
+            available: v.boolean({
+              description:
+                'Whether the instance can use it through the Metorial provider. Pass decision_connection_id on creation to run decisions over your own provider connection instead.'
+            })
+          },
+          { description: 'The decision model the template uses. Null when it uses none.' }
+        )
+      )
+    })
+  )
+  .build();
+
+export let v1AiGatewayVirtualModelValidationPresenter = Presenter.create(
+  aiGatewayVirtualModelValidationType
+)
+  .presenter(async ({ validation }) => ({
+    object: 'ai_gateway.virtual_model.validation' as const,
+
+    valid: validation.valid,
+    errors: validation.errors.map(error => ({ path: error.path, message: error.message })),
+    warnings: validation.warnings.map(warning => ({
+      code: warning.code,
+      message: warning.message,
+      path: warning.path,
+      model: warning.model
+    }))
+  }))
+  .schema(
+    v.object({
+      object: v.literal('ai_gateway.virtual_model.validation', {
+        description: 'String representing the object’s type.'
+      }),
+
+      valid: v.boolean({
+        description: 'Whether saving the definition would succeed, i.e. `errors` is empty.'
+      }),
+      errors: v.array(
+        v.object({
+          path: v.string({
+            description:
+              'Where in the definition the problem is, as dot-separated keys and array indexes, e.g. `rules.0.when`. Empty when it is about the whole definition.',
+            examples: ['rules.0.when']
+          }),
+          message: v.string({ description: 'Human-readable description of the problem.' })
+        }),
+        { description: 'Problems that prevent saving the definition.' }
+      ),
+      warnings: v.array(
+        v.object({
+          code: v.enumOf(['slug_shadows_model', 'model_unavailable'], {
+            description:
+              '`slug_shadows_model`: the slug also names a catalog model, which requests for it can no longer reach. `model_unavailable`: the instance cannot route to the model yet, e.g. because no provider connection serves it.'
+          }),
+          message: v.string({ description: 'Human-readable description of the warning.' }),
+          path: v.nullable(
+            v.string({
+              description:
+                'Where in the definition the warning is, e.g. `default.models.0.model`. `null` when it is about the slug.'
+            })
+          ),
+          model: v.nullable(
+            v.string({ description: 'Slug of the model the warning is about.' })
+          )
+        }),
+        { description: 'Things to check that would not prevent saving.' }
+      )
     })
   )
   .build();

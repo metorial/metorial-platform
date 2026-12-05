@@ -132,7 +132,18 @@ describe('managed skill plugins and exports', () => {
       let skill = await createSkill(fixture);
       let createsBefore = origin.callsTo('codeBucket:create').length;
 
-      await Promise.all([syncManagedPlugin(skill), syncManagedPlugin(skill)]);
+      // Provisioning is driven directly: going through the sync entry point lets the stack
+      // worker provision first, so neither in-process call would get to create a destination.
+      let provisioner = managedSkillPluginService as unknown as {
+        getManagedValues: (skill: unknown) => Promise<unknown>;
+        createManagedSkillPlugin: (skill: unknown, values: unknown) => Promise<unknown>;
+      };
+      let skillRow = await db.skill.findUniqueOrThrow({ where: { oid: skill.oid } });
+      let values = await provisioner.getManagedValues(skillRow);
+      await Promise.all([
+        provisioner.createManagedSkillPlugin(skillRow, values),
+        provisioner.createManagedSkillPlugin(skillRow, values)
+      ]);
 
       let managed = await loadManagedPlugin(skill);
       let createdBuckets = origin

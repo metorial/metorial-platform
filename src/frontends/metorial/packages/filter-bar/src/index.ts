@@ -8,5 +8,6 @@ export * from './components/optionList';
 export * from './components/panel';
 export { FilterPopover, type FilterPopoverProps } from './components/popover';
 export * from './components/searchBar';
+export * from './components/sortButton';
 export { type FilterSuggestion, type FilterSuggestionGroup } from './components/suggestions';
 export * from './components/toolbar';

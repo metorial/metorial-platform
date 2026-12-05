@@ -251,6 +251,7 @@ export let CustomProviderManagedCreateForm = (p: {
   return (
     <Form>
       <Stepper
+        variant="bars"
         currentStep={currentStep}
         setCurrentStep={setCurrentStep}
         steps={[

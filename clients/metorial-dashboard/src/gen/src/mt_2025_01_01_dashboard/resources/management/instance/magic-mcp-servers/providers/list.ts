@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ManagementInstanceMagicMcpServersProvidersListOutput = {
+  object: 'list';
   items: ({
     object: 'magic_mcp.server.provider';
     id: string;
@@ -81,6 +82,7 @@ export type ManagementInstanceMagicMcpServersProvidersListOutput = {
       status: 'active' | 'archived' | 'deleted';
       isDefault: boolean;
       isManaged: boolean;
+      managedBy: 'metorial' | 'installation' | null;
       name: string | null;
       description: string | null;
       metadata: Record<string, any> | null;
@@ -115,7 +117,12 @@ export type ManagementInstanceMagicMcpServersProvidersListOutput = {
     updatedAt: Date;
     archivedAt: Date | null;
   } & { canUpdate: boolean; canDelete: boolean })[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapManagementInstanceMagicMcpServersProvidersListOutput =
@@ -162,6 +169,7 @@ export let mapManagementInstanceMagicMcpServersProvidersListOutput =
                     [
                       'is_default',
                       'is_managed',
+                      'managed_by',
                       'provider_id',
                       'created_at',
                       'updated_at'

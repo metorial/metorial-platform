@@ -1,5 +1,6 @@
 enum ProjectStatus {
   active
+  pending_deletion
   deleted
 }
 

@@ -16,6 +16,7 @@
     "@metorial/model-catalog": "workspace:*",
     "@mtsrc/ai-gateway-cost": "workspace:*",
     "@mtsrc/ai-gateway-db": "workspace:*",
+    "@mtsrc/ai-gateway-module-access": "workspace:*",
     "@mtsrc/ai-gateway-module-catalog": "workspace:*",
     "@mtsrc/ai-gateway-module-credentials": "workspace:*",
     "@mtsrc/ai-gateway-providers": "workspace:*",

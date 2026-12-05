@@ -72,7 +72,8 @@ export let parseNovita = (raw: unknown) =>
             minInputTokens: amount(tier.min_tokens),
             input: r.input,
             output: r.output,
-            cacheRead: r.cacheRead
+            cacheRead: r.cacheRead,
+            cacheWrite: r.cacheWrite
           };
         });
       }

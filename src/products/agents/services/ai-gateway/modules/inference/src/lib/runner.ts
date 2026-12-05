@@ -13,15 +13,22 @@ import {
   type ResponseContext,
   type SseEvent
 } from '@mtsrc/ai-gateway-dialects';
+import { guardrailService } from '@mtsrc/ai-gateway-module-guardrails';
+import type { ProviderPromptCaching } from '@mtsrc/ai-gateway-providers';
 import type {
   GatewayRoute,
   GatewayRouteCandidate
 } from '@mtsrc/ai-gateway-module-virtual-models';
 import { summarizeRequest } from '@mtsrc/ai-gateway-request-features';
 import {
+  emptyUsage,
+  inputOnlyUsage,
   metorialProviderSlug,
+  type CacheControl,
   type GatewayPrincipal,
   type GatewayUsage,
+  type GuardrailLog,
+  type PromptCachingMode,
   type ProviderConnectionConfig,
   type ProviderCredentials,
   type RequestMetadata
@@ -29,6 +36,7 @@ import {
 import type {
   ConnectionRef,
   InferenceAttempt,
+  InferenceCacheLog,
   InferenceError,
   InferenceErrorStage,
   InferenceLogDocument,
@@ -36,10 +44,20 @@ import type {
   InferenceStatus,
   InferenceVirtualModelLog
 } from '@mtsrc/ai-gateway-store';
+import { promptAffinityKey } from './affinity';
+import {
+  cacheHitHeaders,
+  cacheHitLog,
+  commitCacheWrite,
+  openResponseCache,
+  replayCachedResponse,
+  type InferenceResponseCache
+} from './cache';
 import {
   billingRestrictedError,
   classifyUpstreamError,
   connectionUnavailableError,
+  guardrailBlockedError,
   incompleteStreamError,
   isAbortError,
   projectDisabledError,
@@ -47,7 +65,7 @@ import {
   type UpstreamFailure
 } from './errors';
 import type { InferenceLimiter, LimitDecision } from './limiter';
-import { applyOverrides, cacheWriteTtlOf, promptStats } from './options';
+import { applyOverrides, applyPromptCaching, promptStats } from './options';
 
 let defaultMaxAttempts = 4;
 
@@ -57,7 +75,7 @@ export type ResolvedConnection = {
 };
 
 export type InferenceLogRecord = {
-  log: Omit<InferenceLogDocument, 'expiresAt' | 'hasContent'>;
+  log: Omit<InferenceLogDocument, 'expiresAt' | 'hasContent' | 'cost'>;
   retentionDays: number;
   content?: { request: unknown; response?: unknown; retentionDays: number };
 };
@@ -69,6 +87,7 @@ export type InferenceRunnerDependencies = {
     dialect: Dialect;
     body: unknown;
     metadata: RequestMetadata;
+    affinityKey: string | null;
   }) => Promise<GatewayRoute>;
   resolveConnection: (candidate: GatewayRouteCandidate) => Promise<ResolvedConnection>;
   createModel: (d: {
@@ -76,6 +95,10 @@ export type InferenceRunnerDependencies = {
     connection: ResolvedConnection;
   }) => LanguageModelV4;
   prepareOptions: (d: { providerSlug: string; options: CallOptions }) => CallOptions;
+  promptCaching: (
+    providerSlug: string,
+    vendorModelId?: string
+  ) => ProviderPromptCaching | null;
   countTokens: (d: {
     candidate: GatewayRouteCandidate;
     connection: ResolvedConnection;
@@ -87,6 +110,7 @@ export type InferenceRunnerDependencies = {
   newLogId: () => string;
   limiter: InferenceLimiter;
   chargeBilledUsage: (d: { projectId: string; costUsd: number; requests: number }) => void;
+  cache?: InferenceResponseCache;
   now?: () => Date;
   maxAttempts?: number;
 };
@@ -97,6 +121,8 @@ export type InferenceRequest = {
   body: unknown;
   metadata: RequestMetadata;
   countTokens?: boolean;
+  cache?: CacheControl;
+  promptCache?: PromptCachingMode;
   requestId?: string;
   userAgent?: string;
   signal?: AbortSignal;
@@ -284,6 +310,21 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
       instanceId: principal.instance.id,
       tokenId: principal.token.id,
       ...(principal.token.consumerRef ? { consumerRef: principal.token.consumerRef } : {}),
+      source:
+        principal.token.kind == 'playground' ? ('playground' as const) : ('api' as const),
+      ...(principal.token.playground?.actorRef
+        ? { actorRef: principal.token.playground.actorRef }
+        : {}),
+      ...(principal.rules.rulesets.length
+        ? {
+            rulesets: principal.rules.rulesets.map(ruleset => ({
+              id: ruleset.id,
+              kind: ruleset.kind,
+              name: ruleset.name,
+              tier: ruleset.tier
+            }))
+          }
+        : {}),
       dialect: request.dialect,
       operation,
       ...(request.requestId ? { requestId: request.requestId } : {}),
@@ -295,6 +336,8 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
       ...(parsed ? promptStats(parsed.options) : {}),
       ...(request.userAgent ? { userAgent: request.userAgent } : {})
     });
+
+    let guardrailLog: GuardrailLog | undefined;
 
     let record = (d: {
       status: InferenceStatus;
@@ -309,6 +352,8 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
       upstreamStartedAt?: Date;
       firstTokenAt?: Date;
       response?: unknown;
+      model?: InferenceLogDocument['model'];
+      cache?: InferenceCacheLog;
     }) => {
       let completedAt = now();
 
@@ -316,7 +361,10 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
         deps.recordLog({
           log: {
             ...base,
+            ...(d.model ? { model: d.model } : {}),
             ...(d.candidate ? { model: d.candidate.model, route: routeOf(d.candidate) } : {}),
+            ...(d.cache ? { cache: d.cache } : {}),
+            ...(guardrailLog ? { guardrails: guardrailLog } : {}),
             ...(d.route?.virtualModel
               ? { virtualModel: d.route.virtualModel as InferenceVirtualModelLog }
               : {}),
@@ -347,7 +395,7 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
             request: requestStats(d.parsed)
           },
           retentionDays: principal.instance.logRetentionDays,
-          ...(settings.contentLogging.enabled
+          ...(principal.rules.data.contentLogging && !guardrailLog?.blocked
             ? {
                 content: {
                   request: request.body,
@@ -387,20 +435,34 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
       ...(error ? { error } : {})
     });
 
-    let costsOf = (
-      candidate: GatewayRouteCandidate,
-      usage: GatewayUsage,
-      options: CallOptions
-    ) => {
-      let cacheWriteTtl = cacheWriteTtlOf(options);
+    let costsOf = (candidate: GatewayRouteCandidate, usage: GatewayUsage) => {
+      let promptCaching = deps.promptCaching(
+        candidate.providerSlug,
+        candidate.vendorModelId
+      )?.pricing;
 
       return {
         billedCost: {
-          ...computeCost({ pricing: candidate.billedPricing, usage, cacheWriteTtl }),
+          ...computeCost({ pricing: candidate.billedPricing, usage, promptCaching }),
           pricingSource: candidate.billedPricingSource
         },
-        providerCost: computeCost({ pricing: candidate.providerPricing, usage, cacheWriteTtl })
+        providerCost: computeCost({ pricing: candidate.providerPricing, usage, promptCaching })
       };
+    };
+
+    // What the customer pays Metorial for this response, matching the log's `metorialUsd`. Upstream
+    // cost never leaves the gateway, so the margin on Metorial-billed models stays private.
+    let metorialPriceOf = (
+      route: GatewayRoute,
+      candidate: GatewayRouteCandidate,
+      usage: GatewayUsage
+    ) => {
+      let decision = route.virtualModel?.decision;
+      let decisionUsd = decision?.source == 'platform' ? decision.costUsd : 0;
+      if (candidate.connectionOwner != 'platform') return decisionUsd;
+
+      let billed = costsOf(candidate, usage).billedCost;
+      return billed.priced ? billed.totalUsd + decisionUsd : null;
     };
 
     let settle = (
@@ -428,6 +490,23 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
     let { disabled, billingRestriction } = principal.project;
     if (disabled) return reject(projectDisabledError(disabled.reason), 'limits', { parsed });
 
+    // Before limits, so blocked requests never count. Redaction replaces the request for every
+    // later step: routing, the provider, the cache and content logging only see redacted text.
+    let guardrails = guardrailService.checkInput({
+      principal,
+      options: parsed.options,
+      body: request.body
+    });
+    guardrailLog = guardrails?.log;
+    if (guardrails?.blocked) {
+      return reject(guardrailBlockedError(guardrails.blocked), 'request', { parsed });
+    }
+    if (guardrails?.redacted) {
+      parsed = { ...parsed, options: guardrails.redacted.options };
+      request = { ...request, body: guardrails.redacted.body };
+      body = isObject(request.body) ? request.body : {};
+    }
+
     let decision: LimitDecision = { allowed: true, headers: {} };
 
     if (!request.countTokens) {
@@ -447,6 +526,64 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
       if (!decision.allowed) return reject(decision.error, 'limits', { parsed });
     }
 
+    let cache = await openResponseCache({
+      cache: deps.cache,
+      principal,
+      control: request.cache,
+      parsed,
+      operation
+    });
+    if (cache.status != 'off') headers['x-metorial-cache'] = cache.status;
+
+    if (cache.hit) {
+      let hit = cache.hit;
+      let served = await replayCachedResponse({
+        hit,
+        adapter,
+        parsed,
+        context: { id: logId, model: hit.model.slug, createdAt: receivedAt, costOf: () => 0 },
+        clientClosedError,
+        onDone: outcome => {
+          if (outcome.status == 'succeeded') {
+            void deps.limiter
+              .settle({
+                principal,
+                usage: emptyUsage(),
+                billedCostUsd: 0,
+                metorialBilled: false
+              })
+              .catch(error =>
+                console.error('[ai-gateway] Could not settle a cache hit', error)
+              );
+          }
+          record({
+            status: outcome.status,
+            parsed,
+            model: hit.model,
+            usage: emptyUsage(),
+            finishReason: effectiveFinish(outcome.collected),
+            ...(outcome.error ? { error: logError(outcome.error, 'internal') } : {}),
+            response: outcome.response,
+            cache: cacheHitLog(hit, now())
+          });
+        }
+      });
+
+      if (served) {
+        Object.assign(headers, cacheHitHeaders(hit, now()), {
+          'x-metorial-model': hit.model.slug
+        });
+        return { ...served, headers };
+      }
+      headers['x-metorial-cache'] = 'miss';
+    }
+
+    let affinityKey = promptAffinityKey({
+      options: parsed.options,
+      principal,
+      scope: principal.rules.promptCaching.affinity
+    });
+
     let route: GatewayRoute;
     try {
       route = await deps.route({
@@ -454,7 +591,8 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
         model: parsed.model,
         dialect: request.dialect,
         body: request.body,
-        metadata: request.metadata
+        metadata: request.metadata,
+        affinityKey
       });
     } catch (error) {
       let gatewayError = toGatewayError(error);
@@ -519,10 +657,7 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
         parsed,
         route,
         candidate,
-        usage: {
-          input: { total: inputTokens, noCache: inputTokens, cacheRead: 0, cacheWrite: 0 },
-          output: { total: 0, text: 0, reasoning: 0 }
-        },
+        usage: inputOnlyUsage(inputTokens),
         upstreamStartedAt,
         response
       });
@@ -535,10 +670,17 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
     let upstreamStartedAt: Date | undefined;
     let committed: { candidate: GatewayRouteCandidate; success: AttemptSuccess } | null = null;
 
+    let promptCacheMode = request.promptCache ?? principal.rules.promptCaching.mode;
+
     for (let candidate of candidates) {
       let result = await attempt({
         candidate,
-        options,
+        options: applyPromptCaching({
+          options,
+          caching: deps.promptCaching(candidate.providerSlug, candidate.vendorModelId),
+          mode: promptCacheMode,
+          affinityKey
+        }),
         stream: parsed.stream,
         signal: request.signal
       });
@@ -592,16 +734,34 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
     let context: ResponseContext = {
       id: logId,
       model: candidate.model.slug,
-      createdAt: receivedAt
+      createdAt: receivedAt,
+      costOf: usage => metorialPriceOf(route, candidate, usage)
     };
 
     headers['x-metorial-model'] = candidate.model.slug;
     headers['x-metorial-provider'] =
       candidate.connectionOwner == 'platform' ? metorialProviderSlug : candidate.providerSlug;
 
+    let cacheWriter = cache.startWrite?.() ?? null;
+
     let succeed = (collected: CollectedResponse, response: unknown) => {
-      let costs = costsOf(candidate, collected.usage, options);
+      guardrailLog = guardrailService.checkOutput({
+        principal,
+        response: collected,
+        log: guardrailLog
+      });
+
+      let costs = costsOf(candidate, collected.usage);
       settle(candidate, collected.usage, costs.billedCost.totalUsd);
+
+      if (candidate.connectionOwner == 'platform' && !costs.billedCost.priced) {
+        console.warn('[ai-gateway] Metorial-billed request has unpriced usage', {
+          logId,
+          offeringId: candidate.offeringId,
+          routingRuleSlug: candidate.routingRuleSlug,
+          unpricedComponents: costs.billedCost.unpricedComponents ?? []
+        });
+      }
 
       if (candidate.connectionOwner == 'platform') {
         try {
@@ -628,11 +788,21 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
         firstTokenAt: success.firstTokenAt,
         response
       });
+
+      commitCacheWrite(cacheWriter, {
+        collected,
+        sourceLogId: logId,
+        billedCostUsd: costs.billedCost.totalUsd,
+        model: candidate.model
+      });
     };
 
     if (!parsed.stream) {
       let collector = createCollector();
-      success.buffered.forEach(part => collector.push(part));
+      success.buffered.forEach(part => {
+        collector.push(part);
+        cacheWriter?.push(part);
+      });
 
       let collected = collector.result();
       let response = adapter.toResponse({ collected, context, request: parsed });
@@ -652,6 +822,7 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
     ) => {
       if (settled) return;
       settled = true;
+      cacheWriter?.discard();
 
       let logged = logError(error, 'upstream', failure);
       record({
@@ -681,6 +852,7 @@ export let createInferenceRunner = (deps: InferenceRunnerDependencies) => {
       }
 
       collector.push(part);
+      cacheWriter?.push(part);
       encoder.push(part).forEach(emit);
 
       if (part.type == 'finish') {

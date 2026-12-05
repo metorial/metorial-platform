@@ -1,4 +1,4 @@
-import { notFoundError, preconditionFailedError, ServiceError } from '@lowerdeck/error';
+import { preconditionFailedError, ServiceError } from '@lowerdeck/error';
 import { Service } from '@lowerdeck/service';
 import { computeCost } from '@mtsrc/ai-gateway-cost';
 import { db } from '@mtsrc/ai-gateway-db';
@@ -6,8 +6,8 @@ import { routeService } from '@mtsrc/ai-gateway-module-routing';
 import { summarizeRequest, type RequestDialect } from '@mtsrc/ai-gateway-request-features';
 import {
   emptyUsage,
-  resolveInstanceSettings,
-  type GatewayPrincipal,
+  type CacheWriteTokens,
+  type ForcedSignals,
   type Pricing,
   type RequestMetadata,
   type SignalValues,
@@ -16,27 +16,24 @@ import {
 import {
   getStore,
   isStoreConfigured,
+  loadInferenceContents,
   type InferenceContentDocument,
   type InferenceLogDocument
 } from '@mtsrc/ai-gateway-store';
-import { createHash } from 'node:crypto';
-import { allVirtualModelTemplates } from '../definitions/templates';
 import { invalidDefinition, parseDefinition } from '../lib/definition';
 import type { ActiveVirtualModel } from '../lib/lookup';
+import { instancePrincipal } from '../lib/principal';
 import {
   virtualModelService,
   type VirtualModelScope,
   type VirtualModelWithRelations
 } from './virtualModel';
-import { virtualModelRoutingService } from './virtualModelRouting';
+import { draftVersionId, virtualModelRoutingService } from './virtualModelRouting';
 
 let maxReplayLogs = 50;
 let replayConcurrency = 4;
 let maxInsightsDays = 90;
 let dayMs = 24 * 60 * 60 * 1000;
-
-let definitionHash = (definition: VirtualModelDefinition) =>
-  createHash('sha256').update(JSON.stringify(definition)).digest('hex').slice(0, 24);
 
 let activeModelOf = (
   virtualModel: VirtualModelWithRelations | null,
@@ -51,7 +48,7 @@ let activeModelOf = (
     slug: virtualModel?.slug ?? 'draft',
     name: virtualModel?.name ?? 'Draft',
     description: virtualModel?.description ?? null,
-    versionId: definition ? `draft_${definitionHash(definition)}` : current!.id,
+    versionId: definition ? draftVersionId(definition) : current!.id,
     versionNumber: definition ? 0 : current!.number,
     definition: effective,
     createdAt: virtualModel?.createdAt ?? new Date()
@@ -92,49 +89,6 @@ let assertStore = () => {
 };
 
 class VirtualModelToolsServiceImpl {
-  listTemplates() {
-    return allVirtualModelTemplates;
-  }
-
-  async createFromTemplate(d: {
-    scope: VirtualModelScope;
-    input: {
-      templateSlug: string;
-      slug: string;
-      name: string;
-      description?: string | null;
-      models: Record<string, string>;
-      decisionConnectionId?: string;
-    };
-  }) {
-    let template = allVirtualModelTemplates.find(
-      template => template.slug == d.input.templateSlug
-    );
-    if (!template) throw new ServiceError(notFoundError('virtual_model_template'));
-
-    let missing = template.parameters.filter(parameter => !d.input.models[parameter.key]);
-    if (missing.length) {
-      throw invalidDefinition(
-        `The template needs ${missing.map(parameter => parameter.key).join(', ')}.`
-      );
-    }
-
-    let definition = template.build(d.input.models);
-    if (definition.decision && d.input.decisionConnectionId) {
-      definition.decision.connectionId = d.input.decisionConnectionId;
-    }
-
-    return await virtualModelService.createVirtualModel({
-      scope: d.scope,
-      input: {
-        slug: d.input.slug,
-        name: d.input.name,
-        description: d.input.description ?? template.description,
-        definition
-      }
-    });
-  }
-
   // Runs a request through a saved virtual model or a draft definition without sending it to a
   // provider. The decision model is called for real (and billed), but nothing is cached or pinned.
   async testRequest(d: {
@@ -145,6 +99,7 @@ class VirtualModelToolsServiceImpl {
     dialect: RequestDialect;
     body: unknown;
     metadata?: RequestMetadata;
+    forcedSignals?: ForcedSignals;
   }) {
     let definition =
       d.definition === undefined
@@ -158,16 +113,17 @@ class VirtualModelToolsServiceImpl {
 
     let summary = summarizeRequest(d.dialect, d.body);
 
-    let principal = await this.principalFor({ scope: d.scope, tokenId: d.tokenId });
-    // A draft has no slug a token could allow, so only saved virtual models are checked.
-    if (!d.virtualModel) principal.token = { ...principal.token, allowedModels: [] };
+    let principal = await instancePrincipal({ scope: d.scope, tokenId: d.tokenId });
 
     let route = await virtualModelRoutingService.routeVirtual({
       principal,
+      // A draft has no slug a rule could name, so only saved virtual models are checked.
+      skipAccessCheck: !d.virtualModel,
       virtualModel: activeModelOf(d.virtualModel ?? null, definition),
       summary,
       metadata: d.metadata ?? {},
-      useCaches: false
+      useCaches: false,
+      forcedSignals: d.forcedSignals
     });
 
     return { summary, route };
@@ -195,7 +151,7 @@ class VirtualModelToolsServiceImpl {
     }
 
     let active = activeModelOf(d.virtualModel, definition);
-    let principal = await this.principalFor({ scope: d.scope });
+    let principal = await instancePrincipal({ scope: d.scope });
     let limit = Math.min(Math.max(d.limit ?? 20, 1), maxReplayLogs);
 
     let logs = await store.inferenceLogs
@@ -208,12 +164,10 @@ class VirtualModelToolsServiceImpl {
       .limit(limit)
       .lean<InferenceLogDocument[]>();
 
-    let contents = new Map(
-      (
-        await store.inferenceContents
-          .find({ _id: { $in: logs.map(log => log._id) }, instanceId: d.scope.instance.id })
-          .lean<InferenceContentDocument[]>()
-      ).map(content => [content._id, content])
+    let contents = await loadInferenceContents(
+      await store.inferenceContents
+        .find({ _id: { $in: logs.map(log => log._id) }, instanceId: d.scope.instance.id })
+        .lean<InferenceContentDocument[]>()
     );
 
     let versionSignatures = new Map(
@@ -249,7 +203,7 @@ class VirtualModelToolsServiceImpl {
             useCaches: false,
             resolveCandidates: false,
             presetSignals: reusable,
-            random: () => 0.5,
+            draw: () => 0.5,
             now: log.timing.receivedAt
           });
           let replayed = route.virtualModel!;
@@ -315,7 +269,7 @@ class VirtualModelToolsServiceImpl {
       'timing.receivedAt': { $gte: since }
     };
 
-    let [routes, decisions, usage] = await Promise.all([
+    let [routes, decisions, usage, cacheWrites] = await Promise.all([
       store.inferenceLogs.aggregate<{
         _id: { ruleId: string | null; model: string | null };
         requests: number;
@@ -369,7 +323,6 @@ class VirtualModelToolsServiceImpl {
         _id: null;
         noCache: number;
         cacheRead: number;
-        cacheWrite: number;
         text: number;
         reasoning: number;
       }>([
@@ -379,9 +332,19 @@ class VirtualModelToolsServiceImpl {
             _id: null,
             noCache: { $sum: '$usage.input.noCache' },
             cacheRead: { $sum: '$usage.input.cacheRead' },
-            cacheWrite: { $sum: '$usage.input.cacheWrite' },
             text: { $sum: '$usage.output.text' },
             reasoning: { $sum: '$usage.output.reasoning' }
+          }
+        }
+      ]),
+
+      store.inferenceLogs.aggregate<{ _id: string | null; tokens: number }>([
+        { $match: { ...match, status: 'succeeded', usage: { $type: 'object' } } },
+        { $unwind: '$usage.input.cacheWrite.byTtl' },
+        {
+          $group: {
+            _id: '$usage.input.cacheWrite.byTtl.ttl',
+            tokens: { $sum: '$usage.input.cacheWrite.byTtl.tokens' }
           }
         }
       ])
@@ -421,6 +384,7 @@ class VirtualModelToolsServiceImpl {
         ? await this.savingsAgainst({
             baselineModel: d.baselineModel,
             usage: usage[0],
+            cacheWrites: cacheWrites.map(write => ({ ttl: write._id, tokens: write.tokens })),
             spentUsd: billedUsd + decision.costUsd
           })
         : null
@@ -434,10 +398,10 @@ class VirtualModelToolsServiceImpl {
     usage?: {
       noCache: number;
       cacheRead: number;
-      cacheWrite: number;
       text: number;
       reasoning: number;
     };
+    cacheWrites: CacheWriteTokens[];
     spentUsd: number;
   }) {
     let resolved = await routeService.resolveModel({ model: d.baselineModel });
@@ -455,7 +419,10 @@ class VirtualModelToolsServiceImpl {
     let usage = emptyUsage();
     usage.input.noCache = d.usage?.noCache ?? 0;
     usage.input.cacheRead = d.usage?.cacheRead ?? 0;
-    usage.input.cacheWrite = d.usage?.cacheWrite ?? 0;
+    usage.input.cacheWrite = {
+      total: d.cacheWrites.reduce((sum, write) => sum + write.tokens, 0),
+      byTtl: d.cacheWrites
+    };
     usage.output.text = d.usage?.text ?? 0;
     usage.output.reasoning = d.usage?.reasoning ?? 0;
 
@@ -467,52 +434,6 @@ class VirtualModelToolsServiceImpl {
       spentUsd: d.spentUsd,
       savedUsd: baseline.totalUsd - d.spentUsd,
       priced: baseline.priced
-    };
-  }
-
-  private async principalFor(d: {
-    scope: VirtualModelScope;
-    tokenId?: string;
-  }): Promise<GatewayPrincipal> {
-    let instance = await db.instance.findUniqueOrThrow({
-      where: { oid: d.scope.instance.oid },
-      include: { project: true }
-    });
-
-    let token = d.tokenId
-      ? await db.gatewayToken.findFirst({
-          where: { id: d.tokenId, instanceOid: instance.oid }
-        })
-      : null;
-    if (d.tokenId && !token) throw new ServiceError(notFoundError('gateway_token'));
-
-    return {
-      token: token
-        ? {
-            id: token.id,
-            consumerRef: token.consumerRef,
-            allowedModels: token.allowedModels,
-            limits: token.limits,
-            metadata: token.metadata
-          }
-        : { id: 'test', consumerRef: null, allowedModels: [], limits: [], metadata: {} },
-      organization: { id: d.scope.organization.id, ref: d.scope.organization.ref },
-      project: {
-        id: instance.project.id,
-        ref: instance.project.ref,
-        platformLimits: instance.project.platformLimits,
-        disabled: null,
-        billingRestriction: instance.project.billingRestrictedAt
-          ? { reason: instance.project.billingRestrictionReason }
-          : null
-      },
-      instance: {
-        id: instance.id,
-        ref: instance.ref,
-        logRetentionDays: instance.logRetentionDays,
-        settings: resolveInstanceSettings(instance.settings),
-        limits: instance.limits
-      }
     };
   }
 }

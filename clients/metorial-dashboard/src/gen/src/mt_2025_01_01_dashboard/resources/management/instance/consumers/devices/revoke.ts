@@ -27,7 +27,9 @@ export type ManagementInstanceConsumersDevicesRevokeOutput = {
     toolName: string;
     state: 'installed' | 'running';
     confidence: 'high' | 'medium' | 'low';
-    signalKinds: ('config_dir' | 'app' | 'path' | 'ide_extension' | 'process')[];
+    signalKinds: (
+      'config_dir' | 'app' | 'path' | 'ide_extension' | 'process'
+    )[];
     version: string | null;
     stale: boolean;
     firstSeenAt: Date;
@@ -47,12 +49,34 @@ export let mapManagementInstanceConsumersDevicesRevokeOutput =
       [
         'clients',
         0,
-        [2, [1, ['supports_skills', 'excluded_magic_mcp_server_ids', 'excluded_skill_ids']]]
+        [
+          2,
+          [
+            1,
+            [
+              'supports_skills',
+              'excluded_magic_mcp_server_ids',
+              'excluded_skill_ids'
+            ]
+          ]
+        ]
       ],
       [
         'detections',
         0,
-        [2, [1, ['tool_key', 'tool_name', 'signal_kinds', 'first_seen_at', 'last_seen_at']]]
+        [
+          2,
+          [
+            1,
+            [
+              'tool_key',
+              'tool_name',
+              'signal_kinds',
+              'first_seen_at',
+              'last_seen_at'
+            ]
+          ]
+        ]
       ],
       'last_seen_at',
       'revoked_at',

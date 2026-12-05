@@ -100,19 +100,5 @@ export let instanceController = app.controller({
   erase: app
     .handler()
     .input(v.object({ organizationId: v.string(), instanceId: v.string() }))
-    .do(async ctx => {
-      let organization = await organizationService.getOrganizationById({
-        organizationId: ctx.input.organizationId,
-        includeArchived: true
-      });
-      let instance = await instanceService.getInstanceById({
-        organization,
-        instanceId: ctx.input.instanceId,
-        includeArchived: true
-      });
-
-      await scopeErasureService.eraseInstance({ organization, instance });
-
-      return { instanceId: instance.id, erasing: true };
-    })
+    .do(async ctx => await scopeErasureService.eraseInstance(ctx.input))
 });

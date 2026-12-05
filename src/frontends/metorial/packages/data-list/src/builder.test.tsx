@@ -178,3 +178,33 @@ it('keeps an interactive column out of the row link and stretches the row link o
   });
   expect(location.pathname).toBe('/owners/a');
 });
+
+it('applies filter defaults and passes the sort from the URL to the source', async () => {
+  let renderSorted = async (url: string) => {
+    let calls: { kind?: string[]; sort?: string }[] = [];
+    let sorted = createDataList('sorted-list')
+      .filters(() => ({
+        kind: f.select('kind', 'Kind', ['chat', 'embedding'], { defaultValue: ['chat'] })
+      }))
+      .sort([
+        { id: 'name', label: 'Name' },
+        { id: 'price', label: 'Price' }
+      ])
+      .items(({ filters, sort }) => {
+        calls.push({ kind: filters.kind, sort });
+        return { items: rows };
+      })
+      .columns([col.name<Row>()])
+      .build();
+
+    await render(React.createElement(sorted, {}), url);
+    return calls.at(-1);
+  };
+
+  expect(await renderSorted('/')).toEqual({ kind: ['chat'], sort: 'name' });
+  expect(await renderSorted('/?kind=embedding&sort=price')).toEqual({
+    kind: ['embedding'],
+    sort: 'price'
+  });
+  expect((await renderSorted('/?sort=unknown'))?.sort).toBe('name');
+});

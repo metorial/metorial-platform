@@ -76,5 +76,13 @@ export let anthropicProvider = defineProvider({
 
     return count;
   },
-  providerOptionsKey: 'anthropic'
+  providerOptionsKey: 'anthropic',
+  promptCaching: {
+    pricing: {
+      defaultWriteTtl: '5m',
+      readMultiplier: 0.1,
+      writeMultipliers: { '5m': 1.25, '1h': 2 }
+    },
+    automatic: 'anthropic_cache_control'
+  }
 });

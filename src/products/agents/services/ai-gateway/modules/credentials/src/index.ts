@@ -12,5 +12,6 @@ export type {
   PlatformConnectionState,
   PlatformConnectionStatus
 } from './lib/platformRegistry';
+export { deleteOrganizationNebulaTenant, disableConnectionSecret } from './lib/nebula';
 export { connectionCheckProcessor as credentialsQueueProcessor } from './queues/connectionCheck';
 export * from './services';

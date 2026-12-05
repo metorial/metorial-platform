@@ -79,6 +79,16 @@ let reconcileEnclaveInstanceConfigurationManyQueueProcessor =
     let enclaves = await db.integrationEnclave.findMany({
       where: {
         needsEnclaveReconciliation: true,
+        NOT: {
+          environment: {
+            project: {
+              OR: [
+                { status: { not: 'active' } },
+                { organization: { status: { not: 'active' } } }
+              ]
+            }
+          }
+        },
         id: data.cursor ? { gt: data.cursor } : undefined
       },
       orderBy: { id: 'asc' },

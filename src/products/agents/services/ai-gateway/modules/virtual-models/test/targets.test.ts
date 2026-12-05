@@ -29,7 +29,7 @@ describe('orderTargets', () => {
         { model: 'gone' }
       ],
       profiles,
-      random: () => 0.5,
+      draw: () => 0.5,
       summary: summary({
         messages: [
           {
@@ -55,7 +55,7 @@ describe('orderTargets', () => {
     let result = orderTargets({
       targets: [{ model: 'no-tools' }, { model: 'vision' }],
       profiles,
-      random: () => 0.5,
+      draw: () => 0.5,
       summary: summary({
         messages: [{ role: 'user', content: 'hi' }],
         tools: [{ type: 'function', function: { name: 'bash' } }]
@@ -73,7 +73,7 @@ describe('orderTargets', () => {
         { model: 'vision', weight: 1000 }
       ],
       profiles,
-      random: () => draws.shift()!,
+      draw: () => draws.shift()!,
       summary: summary({ messages: [{ role: 'user', content: 'hi' }] })
     });
 

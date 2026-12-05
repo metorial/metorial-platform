@@ -11,6 +11,7 @@ enum UserOwner {
 enum UserStatus {
   active
   deleted
+  banned
 }
 
 enum UserSignupMethod {

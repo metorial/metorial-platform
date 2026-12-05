@@ -24,7 +24,7 @@ export type ManagementOrganizationTeamsCreateOutput = {
     project: {
       object: 'organization.project';
       id: string;
-      status: 'active' | 'deleted';
+      status: 'active' | 'pending_deletion' | 'deleted';
       slug: string;
       name: string;
       assistantEnabled: boolean;

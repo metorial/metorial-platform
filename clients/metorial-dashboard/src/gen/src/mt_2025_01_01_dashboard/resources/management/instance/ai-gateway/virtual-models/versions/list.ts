@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ManagementInstanceAiGatewayVirtualModelsVersionsListOutput = {
+  object: 'list';
   items: {
     object: 'ai_gateway.virtual_model.version';
     id: string;
@@ -52,7 +53,12 @@ export type ManagementInstanceAiGatewayVirtualModelsVersionsListOutput = {
     targetModels: string[];
     createdAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapManagementInstanceAiGatewayVirtualModelsVersionsListOutput =
@@ -142,7 +148,7 @@ export type ManagementInstanceAiGatewayVirtualModelsVersionsListQuery = {
   before?: string | undefined;
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
-} & {};
+} & { id?: string | string[] | undefined };
 
 export let mapManagementInstanceAiGatewayVirtualModelsVersionsListQuery =
   /* @__PURE__ */ createMapper<ManagementInstanceAiGatewayVirtualModelsVersionsListQuery>(

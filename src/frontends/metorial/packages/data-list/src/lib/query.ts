@@ -4,7 +4,8 @@ import {
   TableFilter,
   TableFilterState,
   deserializeFromQuery,
-  serializeToQuery
+  serializeToQuery,
+  toFilterFieldNames
 } from '@metorial/filter-bar';
 
 let emptyFilters: TableFilter<any>[] = [];
@@ -39,9 +40,32 @@ let getManagedQueryString = (searchParams: URLSearchParams, filterKeys: Set<stri
   return managedSearchParams.toString();
 };
 
-export let useInitialFilterState = (filters: TableFilter<any>[]) => {
+export let withFilterDefaults = (state: TableFilterState[], filters: TableFilter<any>[]) => {
+  let defaults = filters
+    .filter(filter => filter.type == 'select' || filter.type == 'entity')
+    .filter(filter => filter.defaultValue?.length && !state.some(s => s.id == filter.id))
+    .map(
+      filter =>
+        ({
+          id: filter.id,
+          fields: toFilterFieldNames(filter.fields),
+          type: filter.type,
+          operation: 'eq',
+          value: filter.defaultValue!
+        }) as TableFilterState
+    );
+
+  return defaults.length ? [...state, ...defaults] : state;
+};
+
+export let useInitialFilterState = (
+  filters: TableFilter<any>[],
+  defaultsFrom: TableFilter<any>[] = filters
+) => {
   let [searchParams] = useSearchParams();
-  return useState(() => deserializeFromQuery(searchParams, filters));
+  return useState(() =>
+    withFilterDefaults(deserializeFromQuery(searchParams, filters), defaultsFrom)
+  );
 };
 
 export let useFilterQuery = ({
@@ -63,6 +87,7 @@ export let useFilterQuery = ({
   latest.current = { searchParams, setSearchParams, search, filterState };
 
   let lastSetQueryRef = useRef<string | undefined>(undefined);
+  let lastManagedQueryRef = useRef<string | undefined>(undefined);
   let pendingHydrationRef = useRef<{
     filters?: TableFilterState[];
     search?: string;
@@ -75,7 +100,14 @@ export let useFilterQuery = ({
       lastSetQueryRef.current = undefined;
       if (isOwnWrite) return;
 
-      let filterValues = deserializeFromQuery(query, currentFilters);
+      let managedQuery = getManagedQueryString(query, filterKeys);
+      if (managedQuery == lastManagedQueryRef.current) return;
+      lastManagedQueryRef.current = managedQuery;
+
+      let filterValues = withFilterDefaults(
+        deserializeFromQuery(query, currentFilters),
+        currentFilters
+      );
       let nextSearch = query.get('search') ?? '';
 
       let filtersChanged =
@@ -93,7 +125,7 @@ export let useFilterQuery = ({
     } catch (e) {
       console.error(e);
     }
-  }, [currentFilters, searchParams, setFilterState, setSearch]);
+  }, [currentFilters, filterKeys, searchParams, setFilterState, setSearch]);
 
   // Only filter/search state changes may write to the URL, and only once state has caught
   // up with the URL. Otherwise stale state gets written on top of an external navigation,
@@ -136,6 +168,7 @@ export let useFilterQuery = ({
       nextSearchParams.delete('after');
 
       lastSetQueryRef.current = nextSearchParams.toString();
+      lastManagedQueryRef.current = nextManagedQuery;
       setSearchParams(nextSearchParams, { replace: true });
     } catch (e) {
       console.error(e);

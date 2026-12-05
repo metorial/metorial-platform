@@ -39,6 +39,7 @@
     "object-storage-client": "workspace:*",
     "@metorial/settings": "workspace:*",
     "@metorial/shared-settings": "workspace:*",
+    "@metorial/tenant-access": "^1.0.0",
     "@metorial/editions": "workspace:*"
   },
   "module": "src/index.ts",

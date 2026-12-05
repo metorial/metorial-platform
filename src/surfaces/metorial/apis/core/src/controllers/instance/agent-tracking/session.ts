@@ -44,6 +44,11 @@ export let agentTrackingSessionController = Controller.create(
         'default',
         Paginator.validate(
           v.object({
+            id: idFilter(
+              'id',
+              'Only return these sessions. IDs that are not session IDs match nothing.',
+              ['atse_0mhNnEqM7XQb3vXq8gD2']
+            ),
             member_id: idFilter(
               'member_id',
               'Only return sessions of these members. unknown selects sessions without a member (Unknown Member).',
@@ -105,6 +110,7 @@ export let agentTrackingSessionController = Controller.create(
           project: ctx.project,
           instance: ctx.instance,
           canReadProviders: await ctx.integrationsAccess.providers(),
+          sessionIds: normalizeArrayParam(ctx.query.id),
           memberIds: normalizeArrayParam(ctx.query.member_id),
           modelIds: normalizeArrayParam(ctx.query.model_id),
           clientFamilies: normalizeArrayParam(ctx.query.client_family),

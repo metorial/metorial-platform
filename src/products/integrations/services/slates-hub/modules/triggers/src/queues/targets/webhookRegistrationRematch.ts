@@ -5,6 +5,7 @@ import { TRIGGER_DELIVERY_CONFIG_MISSING } from '../../internal/triggerDeliveryC
 import { triggerRegistrationInstanceSetupQueue } from '../registration/setup';
 import { triggerWebhookRegisterQueue } from './webhookRegister';
 import { triggerWebhookUnregisterQueue } from './webhookUnregister';
+import { callbacksEnabledTenantWhere } from '../../lib/tenantCallbacks';
 
 let batchSize = 100;
 
@@ -30,7 +31,7 @@ let retryFailedTargets = async (d: {
       id: d.cursor ? { gt: d.cursor } : undefined,
       status: 'failed',
       tenantOid: d.tenantOid,
-      tenant: { disableCallbacks: false },
+      tenant: callbacksEnabledTenantWhere,
       triggerGroup: { slateOid: d.slateOid, key: d.triggerGroupKey }
     },
     orderBy: { id: 'asc' },

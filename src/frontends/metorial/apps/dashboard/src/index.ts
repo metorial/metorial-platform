@@ -9,12 +9,14 @@ export {
 export {
   deploySlice,
   productAgentTrackingSlice,
+  productAiGatewaySlice,
   productCallbacksSlice,
   productChatSlice,
   productDocumentSlice,
   productExplorerSlice,
   productHomeSlice,
   productDeveloperSlice,
+  productSandboxSlice,
   productIntegrationsSlice,
   productLogsSlice,
   productSkillsSlice,
@@ -28,6 +30,7 @@ export {
   useSavedTeamViewsSidebarGroups,
   useTeamViewSidebarChildren
 } from './product/scenes/agentTracking/views/sidebar';
+export { GatewaySpendWidget } from './product/scenes/aiGateway/common/spendWidget';
 export { useSkillsSidebarGroups } from './product/scenes/skills/navigation/sidebarGroups';
 export { useSkillMarketplacesNav } from './product/scenes/skills/navigation/useSkillMarketplacesNav';
 export {
@@ -181,7 +184,10 @@ export { ProviderSessionsTable } from './product/scenes/providerSessions/table';
 export { ProviderAuthErrorsTable } from './product/scenes/providerAuthErrors/table';
 export { ProviderAuthEventsTable } from './product/scenes/providerAuthEvents/table';
 export { DeletedRecordCallout } from './product/scenes/deletedRecordCallout';
-export { DeleteResourceDangerZone } from './product/scenes/deleteResourceDangerZone';
+export {
+  confirmDeleteResource,
+  DeleteResourceDangerZone
+} from './product/scenes/deleteResourceDangerZone';
 export { ProviderDeploymentTabSection } from './product/scenes/providerDeployments/tabSection';
 export {
   OpenExplorerButton,

@@ -1,0 +1,59 @@
+enum GatewayExportStatus {
+  queued
+  running
+  completed
+  failed
+  cancelled
+}
+
+model GatewayExport {
+  oid BigInt @id
+  id  String @unique
+
+  status GatewayExportStatus @default(queued)
+  kind   String
+  format String
+
+  rangeFrom DateTime
+  rangeTo   DateTime
+  /// [GatewayExportFilter]
+  filter    Json     @default("{}")
+  groupBy   String?
+  interval  String?
+
+  includeContent Boolean @default(false)
+
+  objectKey    String
+  uploadId     String?
+  /// [GatewayExportParts]
+  parts        Json    @default("[]")
+  cursor       String?
+  /// Encoded bytes past the end of the last part, written at the start of the next one.
+  carry        Bytes?
+  carryKey     String?
+  readComplete Boolean @default(false)
+  rows         BigInt  @default(0)
+  bytes        BigInt  @default(0)
+  truncated    Boolean @default(false)
+
+  leaseOwner     String?
+  leaseExpiresAt DateTime?
+  attempts       Int       @default(0)
+  error          String?
+
+  fileRef String
+
+  /// [GatewayExportActor]
+  createdBy   Json
+  completedAt DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@index([instanceOid, createdAt])
+  @@index([status, leaseExpiresAt])
+  @@index([expiresAt, id])
+}

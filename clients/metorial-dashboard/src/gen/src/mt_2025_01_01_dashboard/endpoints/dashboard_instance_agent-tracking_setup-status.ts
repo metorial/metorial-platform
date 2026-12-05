@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceAgentTrackingSetupStatusGetOutput,
@@ -46,7 +49,7 @@ export class MetorialDashboardInstanceAgentTrackingSetupStatusEndpoint {
     instanceId: string,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardInstanceAgentTrackingSetupStatusGetOutput> {
-    let path = `dashboard/instances/${instanceId}/agent-tracking/setup-status`;
+    let path = `dashboard/instances/${encodeURIComponent(instanceId)}/agent-tracking/setup-status`;
 
     let request = {
       path,
@@ -54,6 +57,8 @@ export class MetorialDashboardInstanceAgentTrackingSetupStatusEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceAgentTrackingSetupStatusGetOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceAgentTrackingSetupStatusGetOutput
+    );
   }
 }

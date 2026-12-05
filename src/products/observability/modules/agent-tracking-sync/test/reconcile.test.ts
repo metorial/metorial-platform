@@ -1,3 +1,4 @@
+import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@metorial/queue', async () => (await import('./_mocks')).queueModule);
@@ -319,6 +320,36 @@ describe('agent-tracking/reconcile', () => {
       { organizationId: 'org_1', kind: 'team' }
     ]);
     expect(backfillOrganizationQueue.add).not.toHaveBeenCalled();
+  });
+
+  it('finishes entity reconciliation when the tracking organization is absent', async () => {
+    vi.mocked(db.organization.findUnique).mockResolvedValue(organization as any);
+    mocks.agentTracking.entity.list.mockRejectedValueOnce(
+      new ServiceError(notFoundError('organization'))
+    );
+
+    await (reconcileEntitiesQueueProcessor as any).handler({
+      organizationId: 'org_1',
+      kind: 'user',
+      after: 'gen_previous'
+    });
+
+    expect(db.consumer.findMany).not.toHaveBeenCalled();
+    expect(mocks.agentTracking.entity.archive).not.toHaveBeenCalled();
+    expect(reconcileEntitiesQueue.add).not.toHaveBeenCalled();
+  });
+
+  it('propagates unrelated entity list failures for retry', async () => {
+    vi.mocked(db.organization.findUnique).mockResolvedValue(organization as any);
+    let error = new ServiceError(notFoundError('entity'));
+    mocks.agentTracking.entity.list.mockRejectedValueOnce(error);
+
+    await expect(
+      (reconcileEntitiesQueueProcessor as any).handler({
+        organizationId: 'org_1',
+        kind: 'user'
+      })
+    ).rejects.toBe(error);
   });
 
   it('archives synced users whose consumer no longer exists', async () => {

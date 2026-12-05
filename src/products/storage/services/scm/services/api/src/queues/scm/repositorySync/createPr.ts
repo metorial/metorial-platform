@@ -16,7 +16,8 @@ import {
   recordRepositorySyncRetry,
   logRepositorySyncQueueError,
   logRepositorySyncQueueEvent,
-  markRepositorySyncFailed
+  markRepositorySyncFailed,
+  activeTenantFilter
 } from './_lib';
 import { waitForCiRepositorySyncQueue } from './waitForCi';
 
@@ -72,7 +73,8 @@ export let createPrRepositorySyncQueueProcessor = createPrRepositorySyncQueue.pr
       let sync = await db.scmRepositorySync.findFirst({
         where: {
           id: data.syncId,
-          status: 'creating_pr'
+          status: 'creating_pr',
+          tenant: activeTenantFilter
         },
         include: {
           repo: {
