@@ -524,6 +524,13 @@
     "by": "agent",
     "at": "2026-12-04"
   },
+  "astorias/kimi-k3.1-pro-uncensored": {
+    "decision": "exclude",
+    "category": "fine-tune",
+    "reason": "An abliterated/uncensored rebuild of Moonshot's Kimi K3.1 Pro with refusal behavior removed (per vendor listings: 'This abliterated version has its refusal behavior removed'). A weight-modified build is not the original checkpoint, so it is not moonshot/kimi-k3.1-pro.",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "baidu/ernie-light-dt-1.0-intl": {
     "decision": "defer",
     "until": "2026-12-12",
