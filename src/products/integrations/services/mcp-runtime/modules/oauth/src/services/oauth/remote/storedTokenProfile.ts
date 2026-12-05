@@ -24,7 +24,8 @@ export let linkStoredTokenProfile = async (d: { authTokenOid: bigint }) => {
     idToken: token.idToken,
     jwksUri: token.config.config?.jwks_uri,
     egress: createEgressContext({ tenant: token.tenant }),
-    currentDate: token.createdAt
+    currentDate: token.createdAt,
+    isStoredToken: true
   });
   if (!identity) return;
 

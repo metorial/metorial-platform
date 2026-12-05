@@ -150,6 +150,10 @@ export let resolveIdTokenIdentity = async (d: {
   jwksUri?: string | null;
   egress: EgressContext;
   currentDate?: Date;
+  // For id_tokens stored at issuance: providers rotate their signing keys, so a key that is no
+  // longer published falls back to the TLS-trusted claims, and a JWKS fetch failure is thrown
+  // for the caller to retry instead of being taken as "no identity".
+  isStoredToken?: boolean;
 }) => {
   if (!d.idToken) return null;
 
@@ -163,8 +167,14 @@ export let resolveIdTokenIdentity = async (d: {
       });
 
       return identityFromClaims(claims, 'id_token');
-    } catch {
-      return null;
+    } catch (error) {
+      if (!d.isStoredToken) return null;
+      if (error instanceof jose.errors.JWKSNoMatchingKey) {
+        return identityFromClaims(decodeJwtClaims(d.idToken), 'id_token');
+      }
+      if (error instanceof jose.errors.JOSEError) return null;
+
+      throw error;
     }
   }
 

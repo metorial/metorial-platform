@@ -34,23 +34,41 @@ export let getProviderAuthConfigProfileData = (profile: ProviderAuthProfile | un
   };
 };
 
-let isSameProfile = (current: StoredProfile, next: ProviderAuthProfile) =>
-  current.profileStatus === next.status &&
-  current.profileSource === (next.source ?? null) &&
-  current.profileUid === (next.uid ?? null) &&
-  current.profileEmail === (next.email ?? null) &&
-  current.profileName === (next.name ?? null) &&
-  current.profileImageUrl === (next.imageUrl ?? null);
+let clearedProfileData = () => ({
+  profileStatus: null,
+  profileSource: null,
+  profileUid: null,
+  profileEmail: null,
+  profileName: null,
+  profileImageUrl: null,
+  profileUpdatedAt: new Date()
+});
+
+let isSameProfile = (current: StoredProfile, next: ProviderAuthProfile | null) =>
+  current.profileStatus === (next?.status ?? null) &&
+  current.profileSource === (next?.source ?? null) &&
+  current.profileUid === (next?.uid ?? null) &&
+  current.profileEmail === (next?.email ?? null) &&
+  current.profileName === (next?.name ?? null) &&
+  current.profileImageUrl === (next?.imageUrl ?? null);
 
 // A resolved profile is only ever replaced by another resolved one; anything else
-// (pending, unsupported, failed or nothing yet) yields to whatever comes next.
+// (pending, unsupported, failed or nothing yet) yields to whatever comes next. A new
+// credentials version may belong to a different account, so its profile always wins.
 export let shouldReplaceProfile = (d: {
   current: StoredProfile;
-  next: ProviderAuthProfile;
+  next: ProviderAuthProfile | null;
   observedAt?: Date;
+  isNewVersion?: boolean;
 }) => {
-  if (d.current.profileStatus === 'resolved' && d.next.status !== 'resolved') return false;
-  if (d.observedAt && d.current.profileUpdatedAt && d.current.profileUpdatedAt > d.observedAt) {
+  if (d.isNewVersion) return !isSameProfile(d.current, d.next);
+
+  if (d.current.profileStatus === 'resolved' && d.next?.status !== 'resolved') return false;
+  if (
+    d.observedAt &&
+    d.current.profileUpdatedAt &&
+    d.current.profileUpdatedAt > d.observedAt
+  ) {
     return false;
   }
 
@@ -62,8 +80,9 @@ class ProviderAuthConfigProfileServiceImpl {
   // written after that already holds something at least as fresh, so the read is dropped.
   async applyProfile(d: {
     authConfig: Pick<ProviderAuthConfig, 'oid' | 'id'>;
-    profile: ProviderAuthProfile;
+    profile: ProviderAuthProfile | null;
     observedAt?: Date;
+    isNewVersion?: boolean;
   }) {
     return await withTransaction(async db => {
       for (let attempt = 0; ; attempt++) {
@@ -71,13 +90,20 @@ class ProviderAuthConfigProfileServiceImpl {
           where: { oid: d.authConfig.oid }
         });
 
-        if (!shouldReplaceProfile({ current, next: d.profile, observedAt: d.observedAt })) {
+        if (
+          !shouldReplaceProfile({
+            current,
+            next: d.profile,
+            observedAt: d.observedAt,
+            isNewVersion: d.isNewVersion
+          })
+        ) {
           return current;
         }
 
         let res = await db.providerAuthConfig.updateMany({
           where: { oid: current.oid, profileUpdatedAt: current.profileUpdatedAt },
-          data: getProviderAuthConfigProfileData(d.profile)
+          data: d.profile ? getProviderAuthConfigProfileData(d.profile) : clearedProfileData()
         });
 
         if (!res.count) {

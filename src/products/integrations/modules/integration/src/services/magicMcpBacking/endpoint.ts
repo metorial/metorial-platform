@@ -271,9 +271,42 @@ class magicMcpEndpointBackingServiceImpl {
             }
           });
 
+          let serverMemberInputs = d.input.members.flatMap(member =>
+            member.type === 'magic_mcp_server_backing' ? [member] : []
+          );
+
+          // Server members are mirrored as legacy server rows so code that predates members
+          // (a rollback, or old pods mid-deploy) still builds the same provider set.
           await db.magicMcpEndpointServerBacking.deleteMany({
-            where: { magicMcpEndpointBackingOid: backing.oid }
+            where: {
+              magicMcpEndpointBackingOid: backing.oid,
+              id: { notIn: serverMemberInputs.map(member => member.id) }
+            }
           });
+          for (let serverInput of serverMemberInputs) {
+            let magicMcpServerBackingOid = serverBackingsById.get(
+              serverInput.magicMcpServerBackingId
+            )!.oid;
+            let toolFiltersUpdate = hasToolFiltersInput(serverInput)
+              ? { toolFilters: serverInput.toolFilters ?? Prisma.JsonNull }
+              : {};
+
+            await db.magicMcpEndpointServerBacking.upsert({
+              where: { id: serverInput.id },
+              create: {
+                oid: snowflake.nextId(),
+                id: serverInput.id,
+                magicMcpEndpointBackingOid: backing.oid,
+                magicMcpServerBackingOid,
+                toolFilters: serverInput.toolFilters ?? Prisma.JsonNull
+              },
+              update: {
+                magicMcpEndpointBackingOid: backing.oid,
+                magicMcpServerBackingOid,
+                ...toolFiltersUpdate
+              }
+            });
+          }
           await db.magicMcpEndpointBackingMember.deleteMany({
             where: {
               magicMcpEndpointBackingOid: backing.oid,

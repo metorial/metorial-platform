@@ -30,16 +30,21 @@ export let touchIntegrationInstanceLastUsed = async (d: { sessionProviderOid: bi
       .integrationInstanceOid;
   if (!integrationInstanceOid) return;
 
-  let claimed = await (
-    await redis()
-  ).set(`sub/con/integrationInstance/lastUsed/${integrationInstanceOid}`, '1', {
-    NX: true,
-    EX: LAST_USED_THROTTLE_SECONDS
-  });
+  let key = `sub/con/integrationInstance/lastUsed/${integrationInstanceOid}`;
+  let client = await redis();
+
+  let claimed = await client.set(key, '1', { NX: true, EX: LAST_USED_THROTTLE_SECONDS });
   if (!claimed) return;
 
-  await db.integrationInstance.updateMany({
-    where: { oid: integrationInstanceOid },
-    data: { lastUsedAt: new Date() }
-  });
+  // Raw SQL so recording use does not bump the @updatedAt column.
+  try {
+    await db.$executeRaw`
+      UPDATE "IntegrationInstance"
+      SET "lastUsedAt" = ${new Date()}::timestamp
+      WHERE "oid" = ${integrationInstanceOid}
+    `;
+  } catch (error) {
+    await client.del(key);
+    throw error;
+  }
 };

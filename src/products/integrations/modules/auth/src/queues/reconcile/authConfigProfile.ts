@@ -6,13 +6,15 @@ import { env } from '../../env';
 
 let pendingProfileWhere = { profileStatus: null };
 
-// Starts on the first worker boot after deploy. Rows a backend can't answer for yet stay
-// unbackfilled; bump the key version to rerun once it can.
+// Starts on the first worker boot after deploy. Backends that predate profiles throw, so the
+// attempts cover roughly an hour of capped backoff while mcp-runtime and the Slates hub roll out.
+// Rows still unanswered after that stay unbackfilled; bump the key version to rerun.
 export let providerAuthConfigProfileBackfill = createBackfill({
   db,
   key: 'sub/auth/profile/v1',
   redisUrl: env.service.REDIS_URL,
   start: 'auto',
+  maxAttempts: 15,
   item: { concurrency: 5, limiter: { max: 10, duration: 1000 } },
   scan: async ({ cursor, take }) => ({
     items: await db.providerAuthConfig.findMany({

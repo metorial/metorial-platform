@@ -783,13 +783,17 @@ class providerAuthConfigServiceImpl {
         include
       });
 
-      let profile = backendRes?.backendProviderAuthConfig.profile;
-      if (profile) {
+      if (backendRes && newConfigVersion) {
         config = {
           ...config,
           ...(await providerAuthConfigProfileService.applyProfile({
             authConfig: config,
-            profile
+            profile:
+              backendRes.backendProviderAuthConfig.profile ??
+              (backendRes.backend.type === 'native'
+                ? { status: 'unsupported' as const }
+                : null),
+            isNewVersion: true
           }))
         };
       }

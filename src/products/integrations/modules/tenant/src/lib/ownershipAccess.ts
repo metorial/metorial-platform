@@ -96,6 +96,7 @@ let loadOwnActors = async (d: {
       id: { in: consumerActors.map(consumerActor => consumerActor.id) },
       tenantOid: d.tenant.oid
     },
+    orderBy: { oid: 'asc' },
     select: { oid: true, id: true }
   });
 };

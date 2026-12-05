@@ -143,9 +143,79 @@ let splitSpecifier = (specifier: string) => {
   };
 };
 
+let regexPrecedingChars = new Set(['(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';']);
+
+// Blanks out comments (keeping newlines, so line numbers hold) while leaving string, template and
+// regex literals intact, so neither a `/*` inside a string nor a trailing `// note` inside a
+// multi-line import hides an import from the patterns.
+let stripComments = (source: string) => {
+  let out = '';
+  let i = 0;
+  let lastSignificant = '';
+
+  let copyQuoted = (quote: string) => {
+    let start = i++;
+    while (i < source.length && source[i] !== quote) {
+      if (source[i] === '\\') i++;
+      else if (quote !== '`' && source[i] === '\n') break;
+      i++;
+    }
+    i++;
+    out += source.slice(start, i);
+  };
+
+  while (i < source.length) {
+    let char = source[i]!;
+    let next = source[i + 1];
+
+    if (char === '/' && next === '/') {
+      while (i < source.length && source[i] !== '\n') {
+        out += ' ';
+        i++;
+      }
+      continue;
+    }
+
+    if (char === '/' && next === '*') {
+      let end = source.indexOf('*/', i + 2);
+      let stop = end === -1 ? source.length : end + 2;
+      out += source.slice(i, stop).replace(/[^\n]/g, ' ');
+      i = stop;
+      continue;
+    }
+
+    if (char === '"' || char === "'" || char === '`') {
+      copyQuoted(char);
+      lastSignificant = char;
+      continue;
+    }
+
+    if (char === '/' && (lastSignificant === '' || regexPrecedingChars.has(lastSignificant))) {
+      let start = i++;
+      let inClass = false;
+      while (i < source.length && source[i] !== '\n') {
+        if (source[i] === '\\') i++;
+        else if (source[i] === '[') inClass = true;
+        else if (source[i] === ']') inClass = false;
+        else if (source[i] === '/' && !inClass) break;
+        i++;
+      }
+      i++;
+      out += source.slice(start, i);
+      lastSignificant = '/';
+      continue;
+    }
+
+    if (!/\s/.test(char)) lastSignificant = char;
+    out += char;
+    i++;
+  }
+
+  return out;
+};
+
 let extractImports = (source: string) => {
-  let stripped = source.replace(/\/\*[\s\S]*?\*\//g, match => match.replace(/[^\n]/g, ' '));
-  stripped = stripped.replace(/^\s*\/\/.*$/gm, '');
+  let stripped = stripComments(source);
 
   let found: { specifier: string; line: number }[] = [];
 

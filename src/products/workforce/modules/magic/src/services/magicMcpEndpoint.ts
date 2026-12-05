@@ -120,8 +120,7 @@ type MagicMcpEndpointAccountMemberInput = {
 };
 
 export type MagicMcpEndpointMemberInput =
-  | MagicMcpEndpointServerMemberInput
-  | MagicMcpEndpointAccountMemberInput;
+  MagicMcpEndpointServerMemberInput | MagicMcpEndpointAccountMemberInput;
 
 let toNullableJson = (value: Prisma.InputJsonValue | null | undefined) => {
   if (value === undefined) return undefined;
@@ -979,7 +978,8 @@ class MagicMcpEndpointImpl {
     let isRequested = (member: (typeof existingMembers)[number]) =>
       member.magicMcpServerOid
         ? requestedServerOids.has(member.magicMcpServerOid)
-        : !!member.connectionAccountOid && requestedAccountOids.has(member.connectionAccountOid);
+        : !!member.connectionAccountOid &&
+          requestedAccountOids.has(member.connectionAccountOid);
     let removedMembers = existingMembers.filter(member =>
       d.replace ? !isRequested(member) : removeMemberIds.has(member.id)
     );
@@ -1156,6 +1156,8 @@ class MagicMcpEndpointImpl {
         magicMcpEndpointOid: d.endpoint.oid,
         OR: [
           { id: { in: d.magicMcpEndpointMemberIds ?? [] } },
+          // Endpoints not yet converted present their server links' ids as member ids.
+          { legacyEndpointServerId: { in: d.magicMcpEndpointMemberIds ?? [] } },
           { magicMcpServer: { id: { in: d.magicMcpServerIds ?? [] } } }
         ]
       },

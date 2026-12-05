@@ -21,6 +21,7 @@ vi.mock('@mtsrc/mcp-runtime-network', () => ({
 import {
   decodeJwtClaims,
   identityFromClaims,
+  resolveIdTokenIdentity,
   resolveOAuthIdentity,
   sanitizeRawProfile
 } from './identity';
@@ -188,6 +189,60 @@ describe('resolveOAuthIdentity', () => {
   it('does not read id or user_id from tokens', async () => {
     let identity = await resolveOAuthIdentity({
       accessToken: await sign({ user_id: 'user-7' }),
+      egress
+    });
+
+    expect(identity).toBeNull();
+  });
+});
+
+describe('resolveIdTokenIdentity for stored tokens', () => {
+  let signWithKid = async (claims: Record<string, unknown>, kid: string) =>
+    await new jose.SignJWT(claims)
+      .setProtectedHeader({ alg: 'RS256', kid })
+      .setIssuedAt()
+      .setExpirationTime('10m')
+      .sign(otherKey);
+
+  it('reads the claims when the signing key has been rotated out', async () => {
+    let identity = await resolveIdTokenIdentity({
+      idToken: await signWithKid({ sub: 'user-6' }, 'retired-key'),
+      jwksUri,
+      egress,
+      isStoredToken: true
+    });
+
+    expect(identity).toMatchObject({ source: 'id_token', sub: 'user-6' });
+  });
+
+  it('still rejects a bad signature from a published key', async () => {
+    let identity = await resolveIdTokenIdentity({
+      idToken: await sign({ sub: 'forged' }, otherKey),
+      jwksUri,
+      egress,
+      isStoredToken: true
+    });
+
+    expect(identity).toBeNull();
+  });
+
+  it('throws when the jwks lookup fails so the caller can retry', async () => {
+    axiosGet.mockRejectedValueOnce(new Error('network down'));
+
+    await expect(
+      resolveIdTokenIdentity({
+        idToken: await sign({ sub: 'user-7' }),
+        jwksUri,
+        egress,
+        isStoredToken: true
+      })
+    ).rejects.toThrow('network down');
+  });
+
+  it('ignores a rotated-out key for fresh tokens', async () => {
+    let identity = await resolveIdTokenIdentity({
+      idToken: await signWithKid({ sub: 'user-8' }, 'retired-key'),
+      jwksUri,
       egress
     });
 

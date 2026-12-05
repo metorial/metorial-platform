@@ -60,7 +60,9 @@ beforeEach(() => {
   mocks.row = stored();
   mocks.concurrentWrite = null;
 
-  mocks.db.providerAuthConfig.findUniqueOrThrow.mockImplementation(async () => ({ ...mocks.row }));
+  mocks.db.providerAuthConfig.findUniqueOrThrow.mockImplementation(async () => ({
+    ...mocks.row
+  }));
   mocks.db.providerAuthConfig.updateMany.mockImplementation(async ({ where, data }: any) => {
     if (mocks.concurrentWrite) {
       mocks.concurrentWrite();
@@ -100,7 +102,11 @@ describe('providerAuthConfigProfileService.applyProfile', () => {
   });
 
   it('never replaces a resolved profile with a non-resolved one', async () => {
-    mocks.row = stored({ profileStatus: 'resolved', profileUid: 'u1', profileUpdatedAt: new Date(1) });
+    mocks.row = stored({
+      profileStatus: 'resolved',
+      profileUid: 'u1',
+      profileUpdatedAt: new Date(1)
+    });
 
     for (let status of ['unsupported', 'pending', 'failed']) {
       let res = await apply({ status });
@@ -112,11 +118,59 @@ describe('providerAuthConfigProfileService.applyProfile', () => {
   });
 
   it('replaces a resolved profile with a newer resolved one', async () => {
-    mocks.row = stored({ profileStatus: 'resolved', profileUid: 'u1', profileUpdatedAt: new Date(1) });
+    mocks.row = stored({
+      profileStatus: 'resolved',
+      profileUid: 'u1',
+      profileUpdatedAt: new Date(1)
+    });
 
     let res = await apply(resolved('u2'));
 
     expect(res.profileUid).toBe('u2');
+  });
+
+  it('lets a new credentials version replace a resolved profile with any profile', async () => {
+    mocks.row = stored({
+      profileStatus: 'resolved',
+      profileUid: 'u1',
+      profileUpdatedAt: new Date(1)
+    });
+
+    let res = await providerAuthConfigProfileService.applyProfile({
+      authConfig: { oid: 1n, id: 'pac_1' },
+      profile: { status: 'pending', source: 'slates' },
+      isNewVersion: true
+    });
+
+    expect(res.profileStatus).toBe('pending');
+    expect(res.profileUid).toBeNull();
+    expect(mocks.fire).toHaveBeenCalledWith(
+      'provider.auth_config.profile_updated:after',
+      expect.objectContaining({ previousProfileUid: 'u1', profileUid: null })
+    );
+  });
+
+  it('clears the profile of a new credentials version the backend reports nothing for', async () => {
+    mocks.row = stored({
+      profileStatus: 'resolved',
+      profileSource: 'slates',
+      profileUid: 'u1',
+      profileEmail: 'u1@example.com',
+      profileUpdatedAt: new Date(1)
+    });
+
+    let res = await providerAuthConfigProfileService.applyProfile({
+      authConfig: { oid: 1n, id: 'pac_1' },
+      profile: null,
+      isNewVersion: true
+    });
+
+    expect(res).toMatchObject({
+      profileStatus: null,
+      profileSource: null,
+      profileUid: null,
+      profileEmail: null
+    });
   });
 
   it('drops a read that started before the row was last written', async () => {

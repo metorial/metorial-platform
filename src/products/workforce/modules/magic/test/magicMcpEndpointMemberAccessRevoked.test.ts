@@ -24,6 +24,7 @@ vi.mock('@metorial/db', () => ({
     consumerGroup: { findFirst: vi.fn() },
     magicMcpEndpoint: { findMany: vi.fn(), findUnique: vi.fn() },
     magicMcpEndpointMember: { findMany: vi.fn() },
+    magicMcpEndpointServer: { findUnique: vi.fn() },
     magicMcpServer: { findFirst: vi.fn() }
   },
   addAfterTransactionHook: vi.fn(async (hook: () => any) => {
@@ -73,12 +74,22 @@ import {
   magicMcpEndpointMemberAccessRevokedSingleQueue,
   magicMcpEndpointMemberAccessRevokedSingleQueueProcessor
 } from '../src/queues/lifecycle/magicMcpEndpointMemberAccess';
+import {
+  legacyMagicMcpEndpointServerAccessRevokedManyQueueProcessor,
+  legacyMagicMcpEndpointServerAccessRevokedSingleQueueProcessor
+} from '../src/queues/lifecycle/magicMcpEndpointServerAccessLegacy';
 
 let runMany = (data: any) =>
   (magicMcpEndpointMemberAccessRevokedManyQueueProcessor as any).handler(data);
 
 let runSingle = (data: any) =>
   (magicMcpEndpointMemberAccessRevokedSingleQueueProcessor as any).handler(data);
+
+let runLegacyMany = (data: any) =>
+  (legacyMagicMcpEndpointServerAccessRevokedManyQueueProcessor as any).handler(data);
+
+let runLegacySingle = (data: any) =>
+  (legacyMagicMcpEndpointServerAccessRevokedSingleQueueProcessor as any).handler(data);
 
 let profile = {
   oid: 20n,
@@ -424,6 +435,77 @@ describe('magic MCP endpoint member access revoked', () => {
         consumerGroupId: 'cgr_revoked',
         consumerProfileId: 'cpf_1'
       });
+    });
+  });
+
+  describe('legacy drain', () => {
+    let forwardedSingleJob = () =>
+      vi.mocked(magicMcpEndpointMemberAccessRevokedSingleQueue.add).mock.calls[0]![0];
+
+    beforeEach(() => {
+      vi.mocked(db.magicMcpEndpointServer.findUnique).mockResolvedValue({
+        magicMcpServer: { id: 'mgs_shared' },
+        magicMcpEndpoint: { id: 'mge_1' }
+      } as any);
+    });
+
+    it('restarts a link scan as a member scan without its cursor', async () => {
+      await runLegacyMany({ ...sharedServerAccess, cursor: 'mgeps_old' });
+
+      expect(magicMcpEndpointMemberAccessRevokedManyQueue.add).toHaveBeenCalledWith(
+        sharedServerAccess
+      );
+    });
+
+    it('forwards a link revocation for a group member to the endpoint', async () => {
+      await runLegacySingle({
+        magicMcpEndpointServerId: 'mgeps_1',
+        memberOfConsumerGroupId: 'cgr_revoked'
+      });
+
+      expect(forwardedSingleJob()).toEqual({
+        magicMcpEndpointId: 'mge_1',
+        revokedAccess: { consumerGroupId: 'cgr_revoked', magicMcpServerId: 'mgs_shared' },
+        memberOfConsumerGroupId: 'cgr_revoked'
+      });
+
+      await runSingle(forwardedSingleJob());
+
+      expect(mocks.removeMembers).toHaveBeenCalledTimes(1);
+    });
+
+    it('treats a forwarded revocation without a group as not group-scoped', async () => {
+      mockAccessContext([otherGroup]);
+
+      await runLegacySingle({ magicMcpEndpointServerId: 'mgeps_1' });
+
+      expect(forwardedSingleJob()).toEqual({
+        magicMcpEndpointId: 'mge_1',
+        revokedAccess: { consumerGroupId: '', magicMcpServerId: 'mgs_shared' },
+        memberOfConsumerGroupId: undefined
+      });
+
+      await runSingle(forwardedSingleJob());
+
+      expect(db.consumerGroup.findFirst).not.toHaveBeenCalled();
+      expect(db.magicMcpEndpointMember.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            magicMcpEndpointOid: 30n,
+            type: 'magic_mcp_server',
+            magicMcpServer: { id: 'mgs_shared' }
+          }
+        })
+      );
+      expect(mocks.removeMembers).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops a revocation for a link that no longer exists', async () => {
+      vi.mocked(db.magicMcpEndpointServer.findUnique).mockResolvedValue(null);
+
+      await runLegacySingle({ magicMcpEndpointServerId: 'mgeps_gone' });
+
+      expect(magicMcpEndpointMemberAccessRevokedSingleQueue.add).not.toHaveBeenCalled();
     });
   });
 });

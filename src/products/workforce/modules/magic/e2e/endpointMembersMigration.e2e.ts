@@ -87,7 +87,9 @@ describe('module-magic endpoint members migration', () => {
       [first.id, second.id].sort()
     );
 
-    expect(await migrateEndpointServersToMembers({ magicMcpEndpointOid: endpoint.oid })).toBe(2);
+    expect(await migrateEndpointServersToMembers({ magicMcpEndpointOid: endpoint.oid })).toBe(
+      2
+    );
 
     let routing = await loadRouting(endpoint.oid);
     expect(routing.members).toHaveLength(2);
@@ -112,13 +114,19 @@ describe('module-magic endpoint members migration', () => {
     let second = await createServer(fixture);
     let endpoint = await createLegacyEndpoint(fixture, [first]);
 
-    expect(await migrateEndpointServersToMembers({ magicMcpEndpointOid: endpoint.oid })).toBe(1);
-    expect(await migrateEndpointServersToMembers({ magicMcpEndpointOid: endpoint.oid })).toBe(0);
+    expect(await migrateEndpointServersToMembers({ magicMcpEndpointOid: endpoint.oid })).toBe(
+      1
+    );
+    expect(await migrateEndpointServersToMembers({ magicMcpEndpointOid: endpoint.oid })).toBe(
+      0
+    );
 
     await db.magicMcpEndpointServer.create({
       data: { magicMcpEndpointOid: endpoint.oid, magicMcpServerOid: second.oid }
     });
-    expect(await migrateEndpointServersToMembers({ magicMcpEndpointOid: endpoint.oid })).toBe(1);
+    expect(await migrateEndpointServersToMembers({ magicMcpEndpointOid: endpoint.oid })).toBe(
+      1
+    );
 
     let routing = await loadRouting(endpoint.oid);
     expect(routing.members.map(member => member.magicMcpServer!.id).sort()).toEqual(
@@ -152,5 +160,26 @@ describe('module-magic endpoint members migration', () => {
     ).toBe(legacyLink.id);
     expect(await linkedServerIds(endpoint.oid)).toEqual([first.id, second.id].sort());
     expect(doMembersMatchServerLinks(routing)).toBe(true);
+  });
+
+  it('removes a server from a legacy endpoint by the link id it presented as a member id', async () => {
+    let fixture = await loadOrganizationFixture(org.ids);
+    let first = await createServer(fixture);
+    let second = await createServer(fixture);
+    let endpoint = await createLegacyEndpoint(fixture, [first, second]);
+
+    let link = await db.magicMcpEndpointServer.findFirstOrThrow({
+      where: { magicMcpEndpointOid: endpoint.oid, magicMcpServerOid: first.oid }
+    });
+
+    await magicMcpEndpointService.removeMembers({
+      endpoint,
+      magicMcpEndpointMemberIds: [link.id],
+      auditScope: fixture.auditScope
+    });
+
+    let routing = await loadRouting(endpoint.oid);
+    expect(routing.members.map(member => member.magicMcpServer?.id)).toEqual([second.id]);
+    expect(await linkedServerIds(endpoint.oid)).toEqual([second.id]);
   });
 });
