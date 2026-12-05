@@ -1610,6 +1610,13 @@
     "by": "agent",
     "at": "2026-12-04"
   },
+  "qwen/qwen4-35b-a3b-abliterated": {
+    "decision": "exclude",
+    "category": "fine-tune",
+    "reason": "Hugging Face cards (mrfakename, OrcaRouter, TokenAI-zer) describe Qwen4-35B-A3B-abliterated as an abliterated (refusal-direction removed) rebuild of Qwen/Qwen4-35B-A3B; a weight-edited derivative is not alibaba/qwen4-35b-a3b and the index has no entry for the variant.",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "qwen/qwen4-35b-a3b-uncensored": {
     "decision": "exclude",
     "category": "fine-tune",
