@@ -32,7 +32,7 @@ import {
 import { useProviderSetupVisibility } from '../integrations/providerPanelFlow';
 import { showProviderCreationPanel } from '../providerCreationPanel';
 import { ProviderSetupSections } from '../sessionTemplates/addProviderPanelFlow';
-import { generatePlaceholderInstanceName } from './shared';
+import { generateFriendlyId } from '@lowerdeck/friendly-id';
 
 type ChatInstanceProviderFormValues = {
   selectedConfiguration: ConfigurationSelection;
@@ -492,7 +492,7 @@ let ChatInstanceCreateProviderPanelBody = (p: {
                 let [created] = await createChatInstance.mutate({
                   instanceId: p.instanceId,
                   chatConnectionId: p.chatConnectionId,
-                  name: generatePlaceholderInstanceName()
+                  name: generateFriendlyId()
                 });
                 if (!created) return false;
 

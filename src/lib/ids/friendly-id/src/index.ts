@@ -1,4 +1,7 @@
-let placeholderNameAdjectives = [
+import { randomFromArray } from '@lowerdeck/random-from-array';
+import { randomNumber } from '@lowerdeck/random-number';
+
+let adjectives = [
   'brave',
   'calm',
   'clever',
@@ -28,7 +31,7 @@ let placeholderNameAdjectives = [
   'witty'
 ];
 
-let placeholderNameNouns = [
+let nouns = [
   'badger',
   'bear',
   'dolphin',
@@ -58,11 +61,11 @@ let placeholderNameNouns = [
   'wolf'
 ];
 
-export let generatePlaceholderInstanceName = () => {
-  let adjective =
-    placeholderNameAdjectives[Math.floor(Math.random() * placeholderNameAdjectives.length)];
-  let noun = placeholderNameNouns[Math.floor(Math.random() * placeholderNameNouns.length)];
-  let number = Math.floor(Math.random() * 9) + 1;
+// `brave-otter-3`: readable, speakable and safe to use as a hostname label.
+export let generateFriendlyId = (opts?: { maxNumber?: number }) => {
+  let adjective = randomFromArray(adjectives)!;
+  let noun = randomFromArray(nouns)!;
+  let number = randomNumber(1, opts?.maxNumber ?? 9);
 
   return `${adjective}-${noun}-${number}`;
 };

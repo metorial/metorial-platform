@@ -8,7 +8,7 @@ import {
 import { useRef } from 'react';
 import { AddIntegrationProviderPanel } from '../integrations/providerPanelFlow';
 import { showProviderCreationPanel } from '../providerCreationPanel';
-import { generatePlaceholderInstanceName } from './shared';
+import { generateFriendlyId } from '@lowerdeck/friendly-id';
 
 let chatProviderListingsFilter: DashboardInstanceProviderListingsListQuery = {
   adapter: 'chat'
@@ -88,7 +88,7 @@ let CreateChatConnectionPanel = (p: {
           let [chatInstance] = await createChatInstance.mutate({
             instanceId: instance.data.id,
             chatConnectionId: chatConnection.id,
-            name: generatePlaceholderInstanceName()
+            name: generateFriendlyId()
           });
           if (!chatInstance) return { success: false, error: createChatInstance.error };
 

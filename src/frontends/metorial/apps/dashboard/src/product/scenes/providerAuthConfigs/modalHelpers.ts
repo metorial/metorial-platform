@@ -1,5 +1,5 @@
 import { DashboardInstanceProvidersAuthMethodsListOutput } from '@metorial/dashboard-sdk';
-import { generatePlaceholderInstanceName } from '../../lib/instanceName';
+import { generateFriendlyId } from '@lowerdeck/friendly-id';
 
 export type AuthMethod = DashboardInstanceProvidersAuthMethodsListOutput['items'][number];
 
@@ -43,5 +43,5 @@ export let getGeneratedAuthConfigName = (
 ) => {
   let base = prefix?.trim() || `${providerName?.trim() || 'Provider'} Auth`;
 
-  return `${base} - ${generatePlaceholderInstanceName()}`;
+  return `${base} - ${generateFriendlyId()}`;
 };

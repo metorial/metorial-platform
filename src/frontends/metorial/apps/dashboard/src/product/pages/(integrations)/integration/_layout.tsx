@@ -26,7 +26,7 @@ import { ID } from '@metorial/ui-product';
 import { RiFlowChart } from '@remixicon/react';
 import { useState } from 'react';
 import { Outlet, useNavigate, useParams } from 'react-router-dom';
-import { generatePlaceholderInstanceName } from '../../../lib/instanceName';
+import { generateFriendlyId } from '@lowerdeck/friendly-id';
 import { DeletedRecordCallout } from '../../../scenes/deletedRecordCallout';
 import { ResourceSharePopover } from '../../../scenes/portalShare';
 
@@ -207,7 +207,7 @@ export let IntegrationLayout = () => {
             let [created] = await createInstance.mutate({
               instanceId: instance.data.id,
               integrationId: integration.data.id,
-              name: generatePlaceholderInstanceName()
+              name: generateFriendlyId()
             });
             if (!created) return;
 

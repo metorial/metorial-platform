@@ -16,6 +16,7 @@
     "@lowerdeck/canonicalize": "workspace:2.0.0",
     "@lowerdeck/case": "workspace:2.0.0",
     "@lowerdeck/error": "workspace:2.0.0",
+    "@lowerdeck/friendly-id": "workspace:2.0.0",
     "@lowerdeck/programmable-promise": "workspace:2.0.0",
     "@lowerdeck/sentry": "workspace:2.0.0",
     "@metorial/file-browser": "^1.0.0",

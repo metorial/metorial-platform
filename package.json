@@ -180,6 +180,7 @@
     "@lowerdeck/execution-context": "workspace:2.0.0",
     "@lowerdeck/flatten": "workspace:2.0.0",
     "@lowerdeck/forwarded-for": "workspace:2.0.0",
+    "@lowerdeck/friendly-id": "workspace:2.0.0",
     "@lowerdeck/hash": "workspace:2.0.0",
     "@lowerdeck/hono": "workspace:2.0.0",
     "@lowerdeck/id": "workspace:2.0.0",

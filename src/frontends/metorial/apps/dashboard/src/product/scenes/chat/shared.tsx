@@ -1,7 +1,6 @@
 import { useAllProviderListings } from '@metorial/state';
 import { Avatar } from '@metorial/ui';
 import { useMemo } from 'react';
-export { generatePlaceholderInstanceName } from '../../lib/instanceName';
 
 export type ChatProviderPreview = {
   id: string;
