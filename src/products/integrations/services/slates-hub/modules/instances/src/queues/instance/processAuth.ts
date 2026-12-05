@@ -5,7 +5,7 @@ import { extractExpiresAt } from '../../lib/extractExpiresAt';
 import { secretService } from '@mtsrc/slates-hub-module-secrets/secret';
 import { slateErrorService } from '@mtsrc/slates-hub-module-errors/slateError';
 import { slateInvocationService } from '@mtsrc/slates-hub-module-invocations/slateInvocation';
-import { updateProfileQueue } from './updateProfile';
+import { enqueueAuthProfileUpdate } from './updateProfile';
 
 export let processAuthQueue = createQueue<{
   configId: string;
@@ -167,7 +167,7 @@ export let processAuthQueueProcessor = processAuthQueue.process(async data => {
   });
 
   if (authConfig.authMethod.spec.capabilities.getProfile?.enabled) {
-    await updateProfileQueue.add({
+    await enqueueAuthProfileUpdate({
       configId: authConfig.id
     });
   }

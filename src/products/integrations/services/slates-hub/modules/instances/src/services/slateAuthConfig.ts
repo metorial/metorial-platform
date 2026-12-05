@@ -13,12 +13,13 @@ import { ID, snowflake } from '@mtsrc/slates-hub-db/id';
 import { extractExpiresAt } from '../lib/extractExpiresAt';
 import { validateJsonSchema } from '@mtsrc/slates-hub-protocol/validateJsonSchema';
 import { processAuthQueue } from '../queues/instance/processAuth';
-import { updateProfileQueue } from '../queues/instance/updateProfile';
-import { fetchAndStoreAuthProfile, initialProfileStatus } from '../internal/authProfile';
+import { enqueueAuthProfileUpdate } from '../queues/instance/updateProfile';
+import { initialProfileStatus } from '../internal/authProfile';
 import { secretService } from '@mtsrc/slates-hub-module-secrets/secret';
 
 let DEFAULT_RESOLVE_PROFILE_TIMEOUT_MS = 3000;
-let MAX_RESOLVE_PROFILE_TIMEOUT_MS = 10000;
+let MAX_RESOLVE_PROFILE_TIMEOUT_MS = 10_000;
+let PROFILE_POLL_INTERVAL_MS = 250;
 
 let include = {
   slate: true,
@@ -226,30 +227,33 @@ class slateAuthConfigServiceImpl {
     slateAuthConfig: SlateAuthConfig;
     timeoutMs?: number;
   }) {
-    if (
-      d.slateAuthConfig.profileStatus === 'pending' ||
-      d.slateAuthConfig.profileStatus === 'failed'
-    ) {
-      let timeoutMs = Math.min(
-        d.timeoutMs ?? DEFAULT_RESOLVE_PROFILE_TIMEOUT_MS,
-        MAX_RESOLVE_PROFILE_TIMEOUT_MS
-      );
+    let config = await this.getSlateAuthConfigById({
+      tenant: d.tenant,
+      id: d.slateAuthConfig.id
+    });
+    if (config.profileStatus !== 'pending' && config.profileStatus !== 'failed') return config;
 
-      let fetch = fetchAndStoreAuthProfile({ configId: d.slateAuthConfig.id }).catch(err => {
-        console.error(`PROFILE.resolve.error cfg:${d.slateAuthConfig.id}`, err);
-        return 'error' as const;
-      });
-      let outcome = await Promise.race([
-        fetch,
-        delay(timeoutMs).then(() => 'timeout' as const)
-      ]);
+    await enqueueAuthProfileUpdate({ configId: config.id });
 
-      if (outcome === 'timeout' || outcome === 'error') {
-        await updateProfileQueue.add({ configId: d.slateAuthConfig.id });
-      }
+    let timeoutMs = Math.min(
+      d.timeoutMs ?? DEFAULT_RESOLVE_PROFILE_TIMEOUT_MS,
+      MAX_RESOLVE_PROFILE_TIMEOUT_MS
+    );
+    let deadline = Date.now() + timeoutMs;
+    let originalUpdatedAt = config.updatedAt.getTime();
+    let originalStatus = config.profileStatus;
+
+    while (Date.now() < deadline) {
+      await delay(Math.min(PROFILE_POLL_INTERVAL_MS, Math.max(0, deadline - Date.now())));
+      config = await this.getSlateAuthConfigById({ tenant: d.tenant, id: config.id });
+      if (
+        config.profileStatus !== originalStatus ||
+        config.updatedAt.getTime() !== originalUpdatedAt
+      )
+        break;
     }
 
-    return await this.getSlateAuthConfigById({ tenant: d.tenant, id: d.slateAuthConfig.id });
+    return config;
   }
 
   async DANGEROUSLY_decryptAuthConfig(d: {
