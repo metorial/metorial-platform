@@ -1,3 +1,4 @@
+import { isServiceError } from '@lowerdeck/error';
 import { createCron } from '@metorial/cron';
 import { db, type Organization } from '@metorial/db';
 import {
@@ -205,13 +206,25 @@ export let reconcileEntitiesQueueProcessor = reconcileEntitiesQueue.process(asyn
 
   let source = syncedEntitySources[data.kind];
 
-  let page = await agentTracking.entity.list({
-    organizationId: organization.id,
-    kinds: [data.kind],
-    statuses: [...archivableStatuses],
-    limit: entityPageSize,
-    after: data.after
-  });
+  let page;
+  try {
+    page = await agentTracking.entity.list({
+      organizationId: organization.id,
+      kinds: [data.kind],
+      statuses: [...archivableStatuses],
+      limit: entityPageSize,
+      after: data.after
+    });
+  } catch (error) {
+    if (
+      isServiceError(error) &&
+      error.data.status == 404 &&
+      error.data.entity == 'organization'
+    ) {
+      return;
+    }
+    throw error;
+  }
 
   // An agent seen in telemetry stays even when no device configures or detects it.
   let synced = page.items.filter(
