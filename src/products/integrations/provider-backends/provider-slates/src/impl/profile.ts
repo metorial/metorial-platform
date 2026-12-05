@@ -1,4 +1,3 @@
-import { delay } from '@lowerdeck/delay';
 import { db } from '@metorial-subspace/db';
 import type {
   ProviderAuthConfigProfilesParam,
@@ -9,36 +8,12 @@ import { getTenantForSlates, slates } from '../client';
 import {
   chunkArray,
   isProfileDowngrade,
+  isSlateProfileResolvable,
   type SlateProfileState,
-  toProviderAuthProfile,
   toStoredProviderAuthProfile
 } from './profileMapping';
 
-let RESOLVE_PROFILE_TIMEOUT_MS = 3000;
-let RESOLVE_PROFILE_DEADLINE_MS = 4500;
 let GET_MANY_CHUNK_SIZE = 100;
-let MAX_INLINE_RESOLVES_PER_BATCH = 10;
-
-type SlateAuthConfigRecord = Awaited<ReturnType<typeof slates.slateAuthConfig.get>>;
-
-let tryResolveProfile = async (d: {
-  slateTenantId: string;
-  slateAuthConfigId: string;
-}): Promise<SlateAuthConfigRecord | null> => {
-  try {
-    return await Promise.race([
-      slates.slateAuthConfig.resolveProfile({
-        tenantId: d.slateTenantId,
-        slateAuthConfigId: d.slateAuthConfigId,
-        timeoutMs: RESOLVE_PROFILE_TIMEOUT_MS
-      }),
-      delay(RESOLVE_PROFILE_DEADLINE_MS).then(() => null)
-    ]);
-  } catch (err) {
-    console.warn(`SLATES.profile.resolve.failed cfg:${d.slateAuthConfigId}`, err);
-    return null;
-  }
-};
 
 // Entries that can't be read from Slates are left out, so the caller keeps the row
 // unbackfilled and picks it up again on a later run.
@@ -70,7 +45,6 @@ export let getManySlateAuthConfigProfiles = async (
   let slateTenantId = (await getTenantForSlates(data.tenant)).id;
 
   let fetched = new Map<string, ProviderAuthProfile>();
-  let inlineResolves = 0;
 
   for (let slateAuthConfigIds of chunkArray(
     [...authConfigIdBySlateId.keys()],
@@ -90,16 +64,15 @@ export let getManySlateAuthConfigProfiles = async (
       let stored = toStoredProviderAuthProfile(config);
       if (!stored) throw new Error('Slates hub does not report auth config profiles yet');
 
-      if (config.profileStatus !== 'pending' || inlineResolves >= MAX_INLINE_RESOLVES_PER_BATCH) {
-        fetched.set(authConfigId, stored);
-        continue;
+      if (isSlateProfileResolvable(config.profileStatus)) {
+        await slates.slateAuthConfig.resolveProfile({
+          tenantId: slateTenantId,
+          slateAuthConfigId: config.id,
+          timeoutMs: 0
+        });
       }
-      inlineResolves++;
 
-      // Still pending afterwards is stored as pending; the hub's profile_updated event
-      // delivers the result once it has one.
-      let resolved = await tryResolveProfile({ slateTenantId, slateAuthConfigId: config.id });
-      fetched.set(authConfigId, resolved ? toProviderAuthProfile(resolved) : stored);
+      fetched.set(authConfigId, stored);
     }
   }
   if (!fetched.size) return { profiles };
