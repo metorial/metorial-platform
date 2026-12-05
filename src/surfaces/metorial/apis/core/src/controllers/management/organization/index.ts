@@ -13,3 +13,4 @@ export * from './organizationMember';
 export * from './outpost';
 export * from './project';
 export * from './sandbox';
+export * from './telemetryExport';

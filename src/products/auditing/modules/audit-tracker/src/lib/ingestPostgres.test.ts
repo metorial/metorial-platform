@@ -45,12 +45,14 @@ describe('ingestAuditEventsToPostgres', () => {
   let auditLogCreateMany = vi.fn();
   let auditLogFindMany = vi.fn();
   let dirtyTrackerUpsert = vi.fn();
+  let exportCursorUpsert = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
     auditLogCreateMany.mockResolvedValue({ count: 1 });
     auditLogFindMany.mockResolvedValue([]);
     dirtyTrackerUpsert.mockResolvedValue({});
+    exportCursorUpsert.mockResolvedValue({});
 
     withTransaction.mockImplementation(async (fn: any) =>
       fn({
@@ -60,6 +62,9 @@ describe('ingestAuditEventsToPostgres', () => {
         },
         auditLogDirtyTracker: {
           upsert: dirtyTrackerUpsert
+        },
+        auditLogExportCursor: {
+          upsert: exportCursorUpsert
         }
       })
     );
@@ -81,6 +86,37 @@ describe('ingestAuditEventsToPostgres', () => {
       create: { organizationOid: 1n },
       update: { revision: { increment: 1 } }
     });
+  });
+
+  it('bumps the export cursor revision for each organization', async () => {
+    await ingestAuditEventsToPostgres([
+      { ...baseEvent, id: 'aud_1' },
+      { ...baseEvent, id: 'aud_2', organizationOid: 2n }
+    ]);
+
+    expect(exportCursorUpsert).toHaveBeenCalledTimes(2);
+    expect(exportCursorUpsert).toHaveBeenCalledWith({
+      where: { organizationOid: 1n },
+      create: { organizationOid: 1n, revision: 1 },
+      update: { revision: { increment: 1 } }
+    });
+  });
+
+  it('locks the export cursor before inserting audit logs', async () => {
+    await ingestAuditEventToPostgres(baseEvent);
+
+    expect(exportCursorUpsert.mock.invocationCallOrder[0]).toBeLessThan(
+      auditLogCreateMany.mock.invocationCallOrder[0]!
+    );
+  });
+
+  it('does not touch the export cursor when every event was already ingested', async () => {
+    auditLogFindMany.mockResolvedValue([{ id: 'aud_test' }]);
+
+    await ingestAuditEventToPostgres(baseEvent);
+
+    expect(exportCursorUpsert).not.toHaveBeenCalled();
+    expect(auditLogCreateMany).not.toHaveBeenCalled();
   });
 
   it('writes a whole batch with a fixed number of queries', async () => {

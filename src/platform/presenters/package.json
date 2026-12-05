@@ -51,6 +51,7 @@
     "@metorial/genesis-client": "workspace:*",
     "@metorial/module-sandbox": "^1.0.0",
     "@metorial/module-ai-gateway": "^1.0.0",
+    "@metorial/module-telemetry-export": "^1.0.0",
     "@metorial/module-networking": "^1.0.0",
     "@metorial/editions": "workspace:*"
   },

@@ -342,6 +342,11 @@ describe('module-audit-log-stream streams', () => {
     let base = `/dashboard/organizations/${org.ids.organizationId}/audit-log-streams`;
     let providerData = datadogData();
 
+    await db.organization.update({
+      where: { oid: fixture.organization.oid },
+      data: { telemetryExportMode: 'legacy' }
+    });
+
     let created = expectOk(
       await org.clients.rest.post(base, { provider: 'datadog', provider_data: providerData })
     );

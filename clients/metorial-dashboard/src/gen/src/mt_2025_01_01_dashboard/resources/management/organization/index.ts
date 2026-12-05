@@ -18,5 +18,6 @@ export * from './projects';
 export * from './sandboxes';
 export * from './service-accounts';
 export * from './teams';
+export * from './telemetry-export';
 export * from './update';
 export * from './webhook-events';

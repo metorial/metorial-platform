@@ -8,12 +8,7 @@ export type KeyProviderType = 'aws_kms' | 'gcp_kms' | 'azure_key_vault';
 export let projectKeyProvidersLoader = createLoader({
   name: 'projectKeyProviders',
   parents: [projectLoader],
-  fetch: (i: {
-    organizationId: string;
-    projectId: string;
-    before?: string;
-    after?: string;
-  }) =>
+  fetch: (i: { organizationId: string; projectId: string; before?: string; after?: string }) =>
     withAuth(sdk =>
       sdk.projects.keyProviders.list(i.organizationId, i.projectId, {
         before: i.before,
@@ -64,7 +59,12 @@ export let projectKeyProviderLoader = createLoader({
       sdk.projects.keyProviders.get(i.organizationId, i.projectId, i.keyProviderId)
     ),
   mutators: {
-    validate: (_: {}, { input }: { input: { organizationId: string; projectId: string; keyProviderId: string } }) =>
+    validate: (
+      _: {},
+      {
+        input
+      }: { input: { organizationId: string; projectId: string; keyProviderId: string } }
+    ) =>
       withAuth(sdk =>
         sdk.projects.keyProviders.validate(
           input.organizationId,
@@ -72,7 +72,12 @@ export let projectKeyProviderLoader = createLoader({
           input.keyProviderId
         )
       ),
-    setDefault: (_: {}, { input }: { input: { organizationId: string; projectId: string; keyProviderId: string } }) =>
+    setDefault: (
+      _: {},
+      {
+        input
+      }: { input: { organizationId: string; projectId: string; keyProviderId: string } }
+    ) =>
       withAuth(sdk =>
         sdk.projects.keyProviders.setDefault(
           input.organizationId,
@@ -112,16 +117,11 @@ export let projectKeyProviderErrorsLoader = createLoader({
     after?: string;
   }) =>
     withAuth(sdk =>
-      sdk.projects.keyProviders.errors.list(
-        i.organizationId,
-        i.projectId,
-        i.keyProviderId,
-        {
-          before: i.before,
-          after: i.after,
-          limit: 100
-        }
-      )
+      sdk.projects.keyProviders.errors.list(i.organizationId, i.projectId, i.keyProviderId, {
+        before: i.before,
+        after: i.after,
+        limit: 100
+      })
     ),
   mutators: {}
 });

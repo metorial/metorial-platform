@@ -221,6 +221,38 @@ describe('auditLogService', () => {
     expect(result.items[0]?.id).toBe('aud_1');
   });
 
+  it('reads an oldest-first export batch that keeps each oid and the instance project', async () => {
+    let since = new Date('2026-08-12T00:00:00.000Z');
+    findAuditLogs.mockResolvedValue([
+      { ...baseAuditLog, instance: { id: 'ins_1', project: { id: 'pro_1' } } }
+    ]);
+
+    let result = await auditLogService.listAuditLogsForExport({
+      organizationOid: 2n,
+      recordedAtGte: since,
+      afterOid: null,
+      limit: 1000
+    });
+
+    expect(findAuditLogs).toHaveBeenCalledWith({
+      where: {
+        organizationOid: 2n,
+        recordedAt: { gte: since },
+        oid: undefined
+      },
+      include: expect.objectContaining({
+        instance: { include: { project: true } }
+      }),
+      orderBy: { oid: 'asc' },
+      take: 500
+    });
+    expect(result).toHaveLength(1);
+    expect(result[0]!.oid).toBe(1n);
+    expect(result[0]!.instance).toEqual({ id: 'ins_1', project: { id: 'pro_1' } });
+    expect(result[0]!.auditLog).toMatchObject({ id: 'aud_1', instanceId: 'ins_1' });
+    expect(result[0]!.auditLog).not.toHaveProperty('oid');
+  });
+
   it('enriches consumer profile actors with their public records', async () => {
     findAuditLogs.mockResolvedValue([
       {
