@@ -36,6 +36,7 @@
     "clients/metorial-consumer",
     "clients/metorial-node/packages/util-endpoint",
     "scripts/*",
+    "stubs/node-liblzma",
     "vendor-placeholder/*",
     "src/surfaces/metorial/apis/*",
     "src/products/*/*/*",
@@ -86,6 +87,7 @@
     "ts-proto": "^2.18.4"
   },
   "overrides": {
+    "node-liblzma": "workspace:*",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "@types/react": "19.3.0",

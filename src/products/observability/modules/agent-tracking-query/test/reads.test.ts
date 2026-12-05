@@ -785,6 +785,7 @@ describe('agentTrackingFilterValueService', () => {
         client: null,
         repository: null,
         provider: null,
+        team: null,
         requests: 4
       },
       {
@@ -795,6 +796,7 @@ describe('agentTrackingFilterValueService', () => {
         client: null,
         repository: null,
         provider: null,
+        team: null,
         requests: null
       }
     ]);
@@ -850,6 +852,7 @@ describe('repository, branch and ticket filter values', () => {
           url: 'https://github.com/acme/api'
         },
         provider: null,
+        team: null,
         requests: 9
       },
       expect.objectContaining({
@@ -971,6 +974,7 @@ describe('agentTrackingFilterValueService for clients and held values', () => {
         client: { family: 'claude_code', name: 'Claude Code' },
         repository: null,
         provider: null,
+        team: null,
         requests: 9
       },
       {
@@ -981,6 +985,7 @@ describe('agentTrackingFilterValueService for clients and held values', () => {
         client: { family: 'cursor', name: 'Cursor' },
         repository: null,
         provider: null,
+        team: null,
         requests: 2
       }
     ]);
@@ -1088,6 +1093,70 @@ describe('agentTrackingFilterValueService for clients and held values', () => {
   });
 });
 
+describe('team filter values', () => {
+  beforeEach(() => resetMocks());
+
+  it('lists the teams seen in usage by name and offers No Team last', async () => {
+    rpc.handlers['query:values'] = () => ({
+      values: [
+        { value: 'aten_platform', label: { name: 'Platform' }, count: 9 },
+        { value: null, label: null, count: 2 }
+      ],
+      truncated: false
+    });
+
+    let teams = await agentTrackingFilterValueService.listFilterValues({
+      ...scope,
+      field: 'team',
+      range: {}
+    });
+    let searched = await agentTrackingFilterValueService.listFilterValues({
+      ...scope,
+      field: 'team',
+      search: 'no t',
+      range: {}
+    });
+
+    expect(callsTo('query:values')[0]!.input).toMatchObject({
+      dataset: 'usage',
+      field: 'team'
+    });
+    expect(callsTo('entity:list')).toHaveLength(0);
+    expect(teams.items.map(item => [item.kind, item.value, item.team, item.requests])).toEqual(
+      [
+        ['team', 'aten_platform', { id: 'aten_platform', name: 'Platform' }, 9],
+        ['unknown', 'unknown', null, null]
+      ]
+    );
+    expect(searched.items.at(-1)).toMatchObject({ value: 'unknown', kind: 'unknown' });
+  });
+
+  it('describes held teams of this organization only, without reading usage', async () => {
+    rpc.handlers['entity:list'] = () => ({
+      items: [{ id: 'aten_platform', kind: 'team', name: 'Platform' }],
+      pagination: {}
+    });
+
+    let teams = await agentTrackingFilterValueService.listFilterValues({
+      ...scope,
+      field: 'team',
+      values: ['aten_platform', 'aten_elsewhere', 'unknown', 'not a team'],
+      range: {}
+    });
+
+    expect(callsTo('query:values')).toHaveLength(0);
+    expect(callsTo('entity:list')[0]!.input).toMatchObject({
+      organizationId: 'org_1',
+      kinds: ['team'],
+      ids: ['aten_elsewhere', 'aten_platform']
+    });
+    expect(teams.items.map(item => [item.kind, item.value, item.team])).toEqual([
+      ['team', 'aten_platform', { id: 'aten_platform', name: 'Platform' }],
+      ['unknown', 'unknown', null]
+    ]);
+  });
+});
+
 describe('seat and plan filter values', () => {
   beforeEach(() => {
     resetMocks();
@@ -1120,6 +1189,7 @@ describe('seat and plan filter values', () => {
         client: null,
         repository: null,
         provider: null,
+        team: null,
         requests: 7
       },
       {
@@ -1130,6 +1200,7 @@ describe('seat and plan filter values', () => {
         client: null,
         repository: null,
         provider: null,
+        team: null,
         requests: 2
       }
     ]);
@@ -1165,6 +1236,7 @@ describe('seat and plan filter values', () => {
         client: null,
         repository: null,
         provider: null,
+        team: null,
         requests: null
       }
     ]);

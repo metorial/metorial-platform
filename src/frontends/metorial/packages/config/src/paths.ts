@@ -1241,6 +1241,14 @@ let InstancePaths = Object.assign(
         ...subPages: SubPages
       ) => InstancePaths(organization, project, instance, 'agent-usage', 'tools', ...subPages),
 
+      coverage: (
+        organization: EntityParam,
+        project: EntityParam,
+        instance: EntityParam,
+        ...subPages: SubPages
+      ) =>
+        InstancePaths(organization, project, instance, 'agent-usage', 'coverage', ...subPages),
+
       report: (
         organization: EntityParam,
         project: EntityParam,
@@ -2318,13 +2326,8 @@ export let WelcomePaths = Object.assign(
       });
       return `${inner}?${search.toString()}`;
     },
-    project: (i: { organizationId: string }) => {
-      let inner = WelcomePaths('project');
-      let search = new URLSearchParams({ organization_id: i.organizationId });
-      return `${inner}?${search.toString()}`;
-    },
-    createProject: (i: { organizationId: string }, ...subPages: SubPages) => {
-      let inner = WelcomePaths('create-project');
+    invite: (i: { organizationId: string }) => {
+      let inner = WelcomePaths('invite');
       let search = new URLSearchParams({ organization_id: i.organizationId });
       return `${inner}?${search.toString()}`;
     },

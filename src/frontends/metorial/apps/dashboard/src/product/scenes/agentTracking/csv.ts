@@ -15,6 +15,7 @@ import {
   clientLabel,
   memberName,
   modelLabel,
+  teamLabel,
   unknownClientLabel,
   unknownModelLabel
 } from './spendSummary';
@@ -38,8 +39,12 @@ let projectionStatusLabels: Record<SpendReport['projection']['status'], string> 
 let breakdownTypes: { id: ReportBreakdownGroup; label: string }[] = [
   { id: 'model', label: 'Model' },
   { id: 'client', label: 'Client' },
-  { id: 'member', label: 'Member' }
+  { id: 'member', label: 'Member' },
+  { id: 'team', label: 'Team' }
 ];
+
+let teamNote =
+  'In Breakdowns, usage attributed to several teams counts fully in each Team row, so the Team rows can add up to more than the total.';
 
 let monthlyNote =
   'In Monthly, Actual Cost is the cost recorded so far and Projected Remaining is the projected cost still to come. For the current month the two add up to its projected total.';
@@ -151,7 +156,8 @@ let coverageRows = (report: SpendReport): CsvCell[][] => {
     ['Growth Rate Per Month (%)', growth ? percentCell(growth.rate) : null],
     ['Growth Rate Source', growth ? growthSourceLabels[growth.source] : null],
     ['Note', projectionEstimateNote],
-    ['Note', monthlyNote]
+    ['Note', monthlyNote],
+    ...(report.breakdowns.team ? [['Note', teamNote]] : [])
   ];
 };
 
@@ -211,6 +217,7 @@ let breakdownName = (
   if (item.kind == 'other') return breakdownOthersLabel(group, others);
   if (group == 'member') return memberName(item.member);
   if (group == 'client') return item.client ? clientLabel(item.client) : unknownClientLabel;
+  if (group == 'team') return teamLabel(item.team);
   return item.model ? modelLabel(item.model) : unknownModelLabel;
 };
 

@@ -41,6 +41,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "anthropic/claude-mythos-5.2": {
+    "decision": "link",
+    "model": "anthropic/claude-fable-5.2",
+    "reason": "OpenRouter listing and Anthropic's announcement page state Claude Mythos 5.2 is the same model as Claude Fable 5.2 (a verified-program serving of it). Index entry anthropic/claude-fable-5.2 matches release date 2026-11-09, 1M context, and $8 input price. No mythos-5.2 entry exists in the index.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
   "baai/bge-large-en-v1.5": {
     "decision": "link",
     "model": "baai/bge-large-en-v1.5",
@@ -327,6 +334,13 @@
     "reason": "Microsoft's Phi-4, the 14B small language model for complex reasoning (Hugging Face microsoft/phi-4, created 2024-12-11; OpenRouter lists the Phi-4 card); the index has only phi-4-mini and phi-4-multimodal-instruct, no Phi-4 entry, so defer rather than link the mini.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "minimax/minimax-m4": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "MiniMax M4 is a new 2.74T-parameter (66B active) flagship launched 2026-12-03, per MiniMax's own API docs and the OpenRouter listing (1M context, matching prices). The model index has no minimax-m4 entry, so defer until it is added.",
+    "by": "agent",
+    "at": "2026-12-03"
   },
   "mistralai/voxtral-mini-tts-3-0": {
     "decision": "defer",
@@ -633,6 +647,13 @@
     "by": "agent",
     "at": "2026-11-18"
   },
+  "qwen/qwen4-35b-a3b": {
+    "decision": "defer",
+    "until": "2027-01-03",
+    "reason": "OpenRouter's Qwen: Qwen4 35B A3B is Alibaba's brand-new open-weight Qwen4-35B-A3B checkpoint (35B MoE / 3B active, 1M context, image input, Apache 2.0; HF Qwen/Qwen4-35B-A3B created 2026-12-03). The model index has no Qwen4-35B entry — only qwen4-max and older Qwen3.x 35B-A3B generations — so defer until models.dev adds it.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
   "radixark/daisyrose-27b": {
     "decision": "defer",
     "until": "2026-12-21",
@@ -709,6 +730,13 @@
     "reason": "Speechify's Simba 3.5, its in-house text-to-speech model released 2026-10-21 covering 48 languages in one model (per Speechify's announcement); a speech model with no catalog match — the index has no Speechify entry.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "stealth/tinsel-alpha": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "Tinsel Alpha is an unreleased stealth/codename model; its identity has not been revealed and the model index has no entry or credible match for it (web search results only confirm it is a stealth codename; no owner is listed). Defer until it is revealed or indexed.",
+    "by": "agent",
+    "at": "2026-12-05"
   },
   "stepfun/step-5": {
     "decision": "defer",

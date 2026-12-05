@@ -8,9 +8,12 @@ import {
 } from '@metorial/e2e';
 import {
   claudeRequest,
+  createConsumerGroup,
   ingestFirstUsage,
   sendDesktopContext,
   serviceSessions,
+  setGroupMembership,
+  trackedTeam,
   type ClaudeCodeRequest
 } from '@metorial/agent-tracking-e2e';
 import { loadOrganizationFixture } from '@metorial/e2e/db';
@@ -120,7 +123,7 @@ describe('module-agent-tracking-query reads of an instance without usage', () =>
     ]);
   });
 
-  it('always offers Unknown Member and Unknown Model as filter values', async () => {
+  it('always offers Unknown Member, Unknown Model and No Team as filter values', async () => {
     let scope = await readScope(org);
     let unknown = {
       value: 'unknown',
@@ -130,6 +133,7 @@ describe('module-agent-tracking-query reads of an instance without usage', () =>
       client: null,
       repository: null,
       provider: null,
+      team: null,
       requests: null
     };
 
@@ -146,6 +150,13 @@ describe('module-agent-tracking-query reads of an instance without usage', () =>
       range: {}
     });
     expect(models.items).toEqual([unknown]);
+
+    let teams = await agentTrackingFilterValueService.listFilterValues({
+      ...scope,
+      field: 'team',
+      range: {}
+    });
+    expect(teams.items).toEqual([unknown]);
   });
 
   it('reports setup status before any data arrives', async () => {
@@ -166,6 +177,7 @@ describe('module-agent-tracking-query reads of an instance without usage', () =>
 
 describe('module-agent-tracking-query reads of ingested usage', () => {
   let org = useOrganization();
+  let otherOrg = useOrganization();
 
   let matchedEmail = uniqueEmail('agent-tracking');
   let unmatchedEmail = uniqueEmail('agent-tracking');
@@ -533,6 +545,75 @@ describe('module-agent-tracking-query reads of ingested usage', () => {
     for (let item of breakdown.items) expect(item.unknownModelNames).toEqual([]);
   });
 
+  it('keeps usage of members in no team as No Team, and finds nothing for a team of another organization', async () => {
+    let otherFixture = await loadOrganizationFixture(otherOrg.ids);
+    let { consumerGroup, members } = await createConsumerGroup(otherFixture, { members: 1 });
+    await setGroupMembership(otherFixture, {
+      consumerGroup,
+      consumerProfile: members[0]!.consumerProfile,
+      member: true
+    });
+    let otherTeam = await eventually(() => trackedTeam(otherOrg.ids, consumerGroup.id), {
+      timeoutMs: 90_000,
+      intervalMs: 1_000
+    });
+
+    let breakdown = await agentTrackingSpendService.getBreakdown({
+      ...scope,
+      groupBy: 'team',
+      range: lastWeek
+    });
+    expect(breakdown.groupBy).toBe('team');
+    expect(breakdown.items.map(item => [item.kind, item.key, item.team])).toEqual([
+      ['unknown', 'unknown', null]
+    ]);
+    expect(breakdown.items[0]).toMatchObject({
+      requests: breakdown.total.requests,
+      cost: { totalMicros: breakdown.total.cost.totalMicros }
+    });
+
+    let read = (teamIds: string[]) =>
+      agentTrackingSpendService.getTimeline({
+        ...scope,
+        range: lastWeek,
+        filters: { teamIds }
+      });
+    let unfiltered = await agentTrackingSpendService.getTimeline({
+      ...scope,
+      range: lastWeek
+    });
+    expect((await read(['unknown'])).total).toEqual(unfiltered.total);
+
+    let elsewhere = await read([otherTeam.id]);
+    expect(elsewhere.total).toMatchObject({ requests: 0, cost: { totalMicros: 0 } });
+    expect(elsewhere.counts).toEqual({ sessions: 0, members: 0, capped: false });
+    expect(
+      (
+        await agentTrackingSpendService.getBreakdown({
+          ...scope,
+          groupBy: 'member',
+          range: lastWeek,
+          filters: { teamIds: [otherTeam.id] }
+        })
+      ).items
+    ).toEqual([]);
+
+    let described = await agentTrackingFilterValueService.listFilterValues({
+      ...scope,
+      field: 'team',
+      range: lastWeek,
+      values: [otherTeam.id, 'unknown']
+    });
+    expect(described.items.map(item => item.value)).toEqual(['unknown']);
+
+    let offered = await agentTrackingFilterValueService.listFilterValues({
+      ...scope,
+      field: 'team',
+      range: lastWeek
+    });
+    expect(offered.items.map(item => item.value)).toEqual(['unknown']);
+  }, 180_000);
+
   it('breaks the spend of one member down by model', async () => {
     let members = await agentTrackingSpendService.getBreakdown({
       ...scope,
@@ -629,6 +710,7 @@ describe('module-agent-tracking-query reads of ingested usage', () => {
       client: { family: 'claude_code', name: 'Claude Code' },
       repository: null,
       provider: null,
+      team: null,
       requests: 4
     };
     expect((await values({ field: 'client' })).items).toEqual([claudeCode]);
@@ -647,6 +729,7 @@ describe('module-agent-tracking-query reads of ingested usage', () => {
         client: null,
         repository: null,
         provider: null,
+        team: null,
         requests: null
       }
     ]);
@@ -1076,8 +1159,8 @@ describe('module-agent-tracking-query session context', () => {
     ]);
   });
 
-  it('breaks spend down by repository and ticket, a session counting fully in each ticket', async () => {
-    let breakdown = (groupBy: 'repository' | 'branch' | 'ticket') =>
+  it('breaks spend down by repository, ticket and pull request, a session counting fully in each ticket', async () => {
+    let breakdown = (groupBy: 'repository' | 'branch' | 'ticket' | 'pull_request') =>
       agentTrackingSpendService.getBreakdown({ ...scope, groupBy, range: lastHour });
 
     let byRepository = await breakdown('repository');
@@ -1096,5 +1179,16 @@ describe('module-agent-tracking-query session context', () => {
 
     let byBranch = await breakdown('branch');
     expect(byBranch.items.find(item => item.kind == 'branch')?.key).toBe('ada/eng-12-login');
+
+    let byPullRequest = await breakdown('pull_request');
+    expect(byPullRequest.groupBy).toBe('pull_request');
+    expect(
+      byPullRequest.items.map(item => [item.kind, item.key, item.pullRequest?.url ?? null])
+    ).toEqual(
+      expect.arrayContaining([
+        ['pull_request', 'github.com/acme/api#7', 'https://github.com/acme/api/pull/7'],
+        ['unknown', 'unknown', null]
+      ])
+    );
   });
 });

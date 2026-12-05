@@ -20,6 +20,13 @@
     "by": "agent",
     "at": "2026-12-01"
   },
+  "anthropic/claude-mythos-5.2": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "Anthropic's own pages announce Claude Mythos 5.2 released 2026-11-09; the index only has Mythos 5 and 5.1, so this newer checkpoint is not in the catalog yet",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "baidu/ernie-5.5-flash-preview:free": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -433,6 +440,13 @@
     "by": "agent",
     "at": "2026-11-25"
   },
+  "qwen/qwen4-35b-a3b": {
+    "decision": "defer",
+    "until": "2027-01-03",
+    "reason": "Alibaba's Qwen4-35B-A3B, a brand-new open-weight Qwen4 checkpoint (35B MoE, 3B active, 1M context, Apache 2.0; HF Qwen/Qwen4-35B-A3B created 2026-12-03). The index only has qwen4-max entries; name-similar candidates are older Qwen3.x generations, so defer rather than link the wrong model.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
   "radixark/daisyrose-27b": {
     "decision": "defer",
     "until": "2026-12-17",
@@ -509,6 +523,13 @@
     "reason": "Glyph Cluster is a stealth-preview reasoning model from a third-party provider that has chosen to remain anonymous, free during stealth (per Vercel's changelog); a real new model with no named lab and no index entry, so defer until it is revealed.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "stealth/tinsel-alpha": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "Anonymous stealth-preview coding model released 2026-12-04 by an undisclosed lab (free, 1M context). A real new model, but the index has no entry for it yet.",
+    "by": "agent",
+    "at": "2026-12-05"
   },
   "subquadratic/subq-savant-1.4": {
     "decision": "defer",

@@ -7,6 +7,7 @@ import type {
   AgentTrackingMember,
   AgentTrackingProvider,
   AgentTrackingRepository,
+  AgentTrackingTeam,
   FilterField
 } from './types';
 
@@ -55,7 +56,8 @@ let valuePatterns: Record<FilterField, RegExp> = {
   repository: /^aten_[A-Za-z0-9]+$/,
   branch: /^[^\u0000-\u001f\u007f]+$/,
   ticket: /^[A-Z][A-Z0-9_]{1,9}-[1-9][0-9]{0,6}$/,
-  provider: /^pro_[A-Za-z0-9]+$/
+  provider: /^pro_[A-Za-z0-9]+$/,
+  team: /^aten_[A-Za-z0-9]+$/
 };
 
 export let isFilterValueOf = (field: FilterField, value: string) =>
@@ -64,7 +66,8 @@ export let isFilterValueOf = (field: FilterField, value: string) =>
 
 export let unknownNames: Partial<Record<FilterField, string>> = {
   member: 'Unknown Member',
-  model: 'Unknown Model'
+  model: 'Unknown Model',
+  team: 'No Team'
 };
 
 export let unknownOption: AgentTrackingFilterValue = {
@@ -75,6 +78,7 @@ export let unknownOption: AgentTrackingFilterValue = {
   client: null,
   repository: null,
   provider: null,
+  team: null,
   requests: null
 };
 
@@ -85,6 +89,7 @@ export let filterValueItem = (
     member?: AgentTrackingMember | null;
     repository?: AgentTrackingRepository | null;
     provider?: AgentTrackingProvider | null;
+    team?: AgentTrackingTeam | null;
     name?: string | null;
     requests?: number | null;
   }
@@ -99,6 +104,7 @@ export let filterValueItem = (
     client: client ? { family: client.family, name: client.name } : null,
     repository: field == 'repository' ? (d.repository ?? null) : null,
     provider: field == 'provider' ? (d.provider ?? { id: value, name: null }) : null,
+    team: field == 'team' ? (d.team ?? { id: value, name: d.name ?? null }) : null,
     requests: d.requests ?? null
   };
 };

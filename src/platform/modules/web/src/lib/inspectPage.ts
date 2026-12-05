@@ -34,6 +34,8 @@ export type InspectedPage = Pick<
   candidates: PrismaJson.WebImageCandidate[];
 };
 
+let wellKnownBase = (finalUrl: string) => finalUrl.replace(/^http:/, 'https:');
+
 let emptyPage = (errorCode: string): InspectedPage => ({
   finalUrl: null,
   httpStatus: null,
@@ -197,7 +199,7 @@ export let inspectPage = async (d: {
   if (d.isSiteRoot) {
     addSeeds(
       wellKnownPaths
-        .map(path => resolveUrl(path, response.finalUrl, { httpsOnly: true }))
+        .map(path => resolveUrl(path, wellKnownBase(response.finalUrl), { httpsOnly: true }))
         .filter((url): url is string => !!url)
         .map(url => ({
           url,

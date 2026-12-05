@@ -49,7 +49,8 @@ import {
   breakdownOthersCount,
   hasUsage,
   hiddenCountsNotice,
-  isLoadedFor
+  isLoadedFor,
+  teamOverlapNotice
 } from './spendSummary';
 
 let growthParam = 'growth';
@@ -67,7 +68,8 @@ let scenarios = [
 let breakdownGroups = [
   { id: 'model', label: 'Model' },
   { id: 'client', label: 'Client' },
-  { id: 'member', label: 'Member' }
+  { id: 'member', label: 'Member' },
+  { id: 'team', label: 'Team' }
 ] as const;
 
 let yearIds = years.map(item => item.id);
@@ -414,7 +416,7 @@ let Breakdowns = ({ report }: { report: SpendReport }) => {
     return (
       <Box title="Cost By">
         <Callout color="gray" action={<PrivacySettingsButton />}>
-          Cost by model, client and member would show individual people, which this
+          Cost by model, client, member and team would show individual people, which this
           organization hides in Agent Usage.
         </Callout>
       </Box>
@@ -428,7 +430,7 @@ let Breakdowns = ({ report }: { report: SpendReport }) => {
     <Box
       title={
         <WithInfo
-          info={`${report.year}${isPastYear(report) ? '' : ' so far'}. Share is of the total.`}
+          info={`${report.year}${isPastYear(report) ? '' : ' so far'}. Share is of the total.${group == 'team' ? ` ${teamOverlapNotice}` : ''}`}
         >
           Cost By
         </WithInfo>

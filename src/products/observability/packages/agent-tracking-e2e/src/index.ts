@@ -9,6 +9,7 @@ import {
 } from '@metorial/e2e';
 import { db, type OrganizationFixture } from '@metorial/e2e/db';
 import {
+  consumerGroupService,
   consumerProfileService,
   consumerSurfaceService
 } from '@metorial/module-consumer-core';
@@ -172,6 +173,25 @@ export let trackedDevice = (ids: Pick<TrackedIds, 'organizationId'>, deviceId: s
     ref: deviceId
   });
 
+export let trackedTeam = (ids: Pick<TrackedIds, 'organizationId'>, consumerGroupId: string) =>
+  agentTracking().entity.getByRef({
+    organizationId: ids.organizationId,
+    kind: 'team',
+    source: 'metorial.consumer_group',
+    ref: consumerGroupId
+  });
+
+export let teamMemberIds = async (ids: Pick<TrackedIds, 'organizationId'>, teamId: string) => {
+  let links = await agentTracking().link.list({
+    organizationId: ids.organizationId,
+    toId: teamId,
+    types: ['member_of'],
+    limit: 100
+  });
+
+  return links.items.map(link => link.from.id).sort();
+};
+
 export let createIngestKey = async (org: {
   ids: Pick<TrackedIds, 'instanceId'>;
   clients: { rest: RestClient };
@@ -183,8 +203,8 @@ export let createIngestKey = async (org: {
     })
   );
 
-export let createConsumer = async (fixture: OrganizationFixture) => {
-  let surface = await consumerSurfaceService.createConsumerSurface({
+let createPortalSurface = (fixture: OrganizationFixture) =>
+  consumerSurfaceService.createConsumerSurface({
     organization: fixture.organization,
     instance: fixture.instance,
     context: fixture.context,
@@ -192,6 +212,9 @@ export let createConsumer = async (fixture: OrganizationFixture) => {
     type: 'portal',
     input: { name: uniqueId('Surface'), sessionExpiryTimeInSeconds: 3600 }
   });
+
+export let createConsumer = async (fixture: OrganizationFixture) => {
+  let surface = await createPortalSurface(fixture);
   let profile = await consumerProfileService.createConsumerProfile({
     surface,
     email: uniqueEmail('agent-tracking'),
@@ -200,6 +223,59 @@ export let createConsumer = async (fixture: OrganizationFixture) => {
   });
 
   return await db.consumer.findUniqueOrThrow({ where: { oid: profile.consumerOid } });
+};
+
+export let createConsumerGroup = async (
+  fixture: OrganizationFixture,
+  d: { members: number }
+) => {
+  let consumerSurface = await createPortalSurface(fixture);
+  let consumerGroup = await consumerGroupService.createConsumerGroup({
+    consumerSurface,
+    auditScope: fixture.auditScope,
+    input: { name: uniqueId('Team') }
+  });
+
+  let members = [];
+  for (let index = 0; index < d.members; index++) {
+    let consumerProfile = await consumerProfileService.createConsumerProfile({
+      surface: consumerSurface,
+      email: uniqueEmail('agent-tracking-team'),
+      name: 'E2E Team Member',
+      auditScope: fixture.auditScope
+    });
+    let consumer = await db.consumer.findUniqueOrThrow({
+      where: { oid: consumerProfile.consumerOid }
+    });
+
+    members.push({ consumerProfile, consumer });
+  }
+
+  return { consumerSurface, consumerGroup, members };
+};
+
+export let setGroupMembership = async (
+  fixture: OrganizationFixture,
+  d: {
+    consumerGroup: { id: string };
+    consumerProfile: { id: string; surfaceOid: bigint };
+    member: boolean;
+  }
+) => {
+  let consumerSurface = await db.consumerSurface.findUniqueOrThrow({
+    where: { oid: d.consumerProfile.surfaceOid }
+  });
+  let input = {
+    consumerProfile: await consumerProfileService.getConsumerProfileById({
+      consumerSurface,
+      consumerProfileId: d.consumerProfile.id
+    }),
+    groupIds: [d.consumerGroup.id],
+    auditScope: fixture.auditScope
+  };
+
+  if (d.member) await consumerProfileService.assignToGroups(input);
+  else await consumerProfileService.removeFromGroups(input);
 };
 
 let stackFlags = () => applyEnabledFlags(defaultFlags, process.env.METORIAL_ENABLED_FLAGS);

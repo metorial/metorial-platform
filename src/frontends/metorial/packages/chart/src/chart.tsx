@@ -6,6 +6,7 @@ import { chartPalette, getChartColor } from './colors';
 import { ChartFrame } from './frame';
 import type { SeriesValueFormatter, TooltipValueFormatter, ValueFormatter } from './format';
 import { useStableFormatters } from './hooks';
+import { captureChartInstance } from './instance';
 import {
   ChartHoverLayer,
   type ChartSelection,
@@ -154,18 +155,19 @@ let TimelineChart = ({
     xTickFormatter
   ]);
 
+  let chartOptions = useMemo(() => captureChartInstance(options, chartRef), [options]);
+
   let chart = useMemo(
     () => (
       <ReactApexChart
         key={variant}
-        chartRef={chartRef}
-        options={options}
+        options={chartOptions}
         series={apexSeries}
         type={variant == 'bar' ? 'bar' : 'area'}
         height={height}
       />
     ),
-    [variant, options, apexSeries, height]
+    [variant, chartOptions, apexSeries, height]
   );
 
   if (tooltip === false) return chart;

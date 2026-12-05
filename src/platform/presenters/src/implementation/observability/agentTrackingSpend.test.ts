@@ -2,10 +2,19 @@ import type { AgentTrackingSpendBreakdownItem } from '@metorial/module-agent-tra
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@metorial/module-agent-tracking-query', () => ({
-  breakdownGroupKeys: ['member', 'model', 'repository', 'branch', 'ticket'],
+  breakdownGroupKeys: [
+    'member',
+    'model',
+    'repository',
+    'branch',
+    'ticket',
+    'team',
+    'pull_request'
+  ],
   growthRateBounds: { input: { min: -0.5, max: 0.5 }, observed: { min: -0.25, max: 0.25 } },
   maxDistinctCount: 10_000,
-  reportBreakdownLimits: { model: 50, client: 50, member: 1000 }
+  reportBreakdownLimits: { model: 50, client: 50, member: 1000, team: 50 },
+  teamBreakdownLimit: 50
 }));
 
 import { v1AgentTrackingSpendBreakdownPresenter } from './agentTrackingSpend';
@@ -46,6 +55,8 @@ let item = (
   client: null,
   repository: null,
   ticket: null,
+  team: null,
+  pullRequest: null,
   unknownModelNames: [],
   share: 0.5,
   ...figures,
@@ -89,6 +100,41 @@ describe('agent tracking spend breakdown presenter', () => {
     expect(presented.items.map(entry => entry.ticket)).toEqual([null, null]);
   });
 
+  it('presents the pull request of a pull request row, and No Pull Request as unknown', async () => {
+    let pullRequest = {
+      key: 'github.com/acme/api#7',
+      provider: 'github.com',
+      host: 'github.com',
+      repository: 'acme/api',
+      number: 7,
+      url: 'https://github.com/acme/api/pull/7'
+    };
+
+    let presented = await v1AgentTrackingSpendBreakdownPresenter
+      .present(
+        {
+          breakdown: {
+            range,
+            groupBy: 'pull_request',
+            total: figures,
+            items: [
+              item({ kind: 'pull_request', key: pullRequest.key, pullRequest }),
+              item({ kind: 'unknown', key: 'unknown' })
+            ]
+          }
+        },
+        context
+      )
+      .run();
+
+    expect(presented.group_by).toBe('pull_request');
+    expect(presented.items.map(entry => [entry.kind, entry.key, entry.pull_request])).toEqual([
+      ['pull_request', pullRequest.key, pullRequest],
+      ['unknown', 'unknown', null]
+    ]);
+    expect(presented.items[0]).toMatchObject({ repository: null, ticket: null, team: null });
+  });
+
   it('presents the ticket of a ticket row with its link', async () => {
     let presented = await v1AgentTrackingSpendBreakdownPresenter
       .present(
@@ -114,7 +160,37 @@ describe('agent tracking spend breakdown presenter', () => {
       kind: 'ticket',
       key: 'ENG-12',
       ticket: { key: 'ENG-12', url: 'https://linear.app/acme/issue/ENG-12' },
-      repository: null
+      repository: null,
+      team: null
     });
+  });
+
+  it('presents the team of a team row and No Team as unknown', async () => {
+    let presented = await v1AgentTrackingSpendBreakdownPresenter
+      .present(
+        {
+          breakdown: {
+            range,
+            groupBy: 'team',
+            total: figures,
+            items: [
+              item({
+                kind: 'team',
+                key: 'aten_platform',
+                team: { id: 'aten_platform', name: 'Platform' }
+              }),
+              item({ kind: 'unknown', key: 'unknown' })
+            ]
+          }
+        },
+        context
+      )
+      .run();
+
+    expect(presented.group_by).toBe('team');
+    expect(presented.items.map(entry => [entry.kind, entry.key, entry.team])).toEqual([
+      ['team', 'aten_platform', { id: 'aten_platform', name: 'Platform' }],
+      ['unknown', 'unknown', null]
+    ]);
   });
 });

@@ -8,7 +8,8 @@ import {
   formatChange,
   formatCount,
   hasUsage,
-  previousPeriodLabel
+  previousPeriodLabel,
+  teamLabel
 } from './spendSummary';
 
 let change = (d: {
@@ -147,11 +148,25 @@ describe('hasUsage', () => {
 describe('breakdownOthersLabel', () => {
   it('names the rest of a breakdown by its group', () => {
     expect(
-      (['repository', 'branch', 'ticket'] as const).map(group =>
+      (['repository', 'branch', 'ticket', 'team', 'pull_request'] as const).map(group =>
         breakdownOthersLabel(group, 3)
       )
-    ).toEqual(['Other Repositories', 'Other Branches', 'Other Tickets']);
+    ).toEqual([
+      'Other Repositories',
+      'Other Branches',
+      'Other Tickets',
+      'Other Teams',
+      'Other Pull Requests'
+    ]);
     expect(breakdownOthersLabel('member', 3)).toBe('3 Others');
     expect(breakdownOthersLabel('member', null)).toBe('Everyone Else');
+  });
+});
+
+describe('teamLabel', () => {
+  it('names a team, falls back to Unnamed Team, and calls usage without one No Team', () => {
+    expect(teamLabel({ id: 'aten_platform', name: 'Platform' })).toBe('Platform');
+    expect(teamLabel({ id: 'aten_platform', name: null })).toBe('Unnamed Team');
+    expect(teamLabel(null)).toBe('No Team');
   });
 });

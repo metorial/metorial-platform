@@ -335,6 +335,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "TEE/deepseek-v4.1-flash-1017-uncensored": {
+    "decision": "exclude",
+    "category": "fine-tune",
+    "reason": "dealignai abliterated/LoRA de-aligned variant of DeepSeek V4.1 Flash 1017 served in TEE; a fine-tune is not the base model",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "TEE/gemma-4-26b-a4b-uncensored": {
     "decision": "exclude",
     "category": "fine-tune",
@@ -502,6 +509,27 @@
     "reason": "Hugging Face metadata lists Magnum v2 72B as a fine-tune of Qwen/Qwen2-72B-Instruct (Anthropic's Claude-prose roleplay tune, Aug 2024); a fine-tune is not the Qwen base model and the index has no Magnum v2 entry (only v4).",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "arnict/sillying-beta": {
+    "decision": "defer",
+    "until": "2027-01-03",
+    "reason": "No 'sillying' or 'arnict' entry in the model index; web search returns only generic Arnict site pages with no info on who makes Sillying Beta. Likely a real model the catalog does not know yet.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
+  "arnict/sillying-beta:thinking": {
+    "decision": "defer",
+    "until": "2027-01-03",
+    "reason": "Thinking serving of the same unknown Sillying Beta model; index has no 'sillying' entry and the name-similarity candidates (Kimi, Qwen, Gemini) are unrelated. Defer until the catalog adds it.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
+  "astorias/kimi-k3.1-pro-uncensored": {
+    "decision": "exclude",
+    "category": "fine-tune",
+    "reason": "An abliterated/uncensored rebuild of Moonshot's Kimi K3.1 Pro with refusal behavior removed (per vendor listings: 'This abliterated version has its refusal behavior removed'). A weight-modified build is not the original checkpoint, so it is not moonshot/kimi-k3.1-pro.",
+    "by": "agent",
+    "at": "2026-12-05"
   },
   "baidu/ernie-light-dt-1.0-intl": {
     "decision": "defer",
@@ -1001,6 +1029,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "inclusionai/ling-3.2-air": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "Real new open-weight model: inclusionAI Ling-3.2-air released 2026-11-23 (HF card, MIT). Index only has ling-3.2-flash, a different model in the same generation",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "inflatebot/MN-12B-Mag-Mell-R1": {
     "decision": "exclude",
     "category": "fine-tune",
@@ -1077,6 +1112,13 @@
     "reason": "Lyber's abliterated build of Moonshot's Kimi K3.1 Pro with refusal behavior removed in the weights (the Hugging Face card lists moonshotai/Kimi-K3.1-Pro as base and Lyber AI and dealign.ai for uncensoring); a weight-edited derivative is not moonshot/kimi-k3.1-pro itself.",
     "by": "agent",
     "at": "2026-11-16"
+  },
+  "lyber/ling-3.1-flash-abliterated": {
+    "decision": "exclude",
+    "category": "fine-tune",
+    "reason": "Lyber's abliterated (uncensored) variant of Ling 3.1 Flash; a modified fine-tune, not the base model",
+    "by": "agent",
+    "at": "2026-12-05"
   },
   "meganova-ai/manta-flash-1.0": {
     "decision": "defer",
@@ -1560,6 +1602,20 @@
     "reason": "The :thinking suffix is thinking-mode serving of huihui-ai's abliterated Qwen3.8-27B (per NanoGPT's own page); a thinking mode of a weight-edited derivative is still not alibaba/qwen3.8-27b itself.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "qwen/qwen4-35b-a3b": {
+    "decision": "defer",
+    "until": "2027-01-03",
+    "reason": "Qwen4-35B-A3B is a brand-new real model (released 2026-12-03/04, HF Qwen/Qwen4-35B-A3B) that the model index does not contain yet; it only has qwen4-max entries.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
+  "qwen/qwen4-35b-a3b-uncensored": {
+    "decision": "exclude",
+    "category": "fine-tune",
+    "reason": "OpenUncensored's derivative of Qwen4-35B-A3B with refusals removed by directional ablation (HF OpenUncensored/Qwen4-35B-A3B-Uncensored); a weight-edited fine-tune is not the stock Alibaba checkpoint.",
+    "by": "agent",
+    "at": "2026-12-04"
   },
   "radixark/daisyrose-27b": {
     "decision": "defer",

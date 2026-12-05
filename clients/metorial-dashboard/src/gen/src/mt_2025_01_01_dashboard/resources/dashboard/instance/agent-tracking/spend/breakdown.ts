@@ -3,7 +3,7 @@ import { mapObject } from '@metorial/util-resource-mapper/compact';
 export type DashboardInstanceAgentTrackingSpendBreakdownOutput = {
   object: 'agent_tracking.spend_breakdown';
   range: { preset: string | null; from: Date; to: Date; timeZone: string };
-  groupBy: 'member' | 'model' | 'repository' | 'branch' | 'ticket';
+  groupBy: 'member' | 'model' | 'repository' | 'branch' | 'ticket' | 'team' | 'pull_request';
   total: {
     cost: {
       currency: 'usd';
@@ -25,7 +25,16 @@ export type DashboardInstanceAgentTrackingSpendBreakdownOutput = {
     };
   };
   items: {
-    kind: 'member' | 'model' | 'repository' | 'branch' | 'ticket' | 'unknown' | 'other';
+    kind:
+      | 'member'
+      | 'model'
+      | 'repository'
+      | 'branch'
+      | 'ticket'
+      | 'team'
+      | 'pull_request'
+      | 'unknown'
+      | 'other';
     key: string;
     member: {
       object: 'agent_tracking.member';
@@ -47,6 +56,15 @@ export type DashboardInstanceAgentTrackingSpendBreakdownOutput = {
       url: string | null;
     } | null;
     ticket: { key: string; url: string | null } | null;
+    pullRequest: {
+      key: string;
+      provider: string;
+      host: string | null;
+      repository: string;
+      number: number;
+      url: string | null;
+    } | null;
+    team: { id: string; name: string | null } | null;
     unknownModelNames: string[];
     share: number | null;
     cost: {
@@ -118,6 +136,7 @@ export let mapDashboardInstanceAgentTrackingSpendBreakdownOutput =
           1,
           [
             ['member', 0, [1, ['needs_review']]],
+            'pull_request',
             'unknown_model_names',
             [
               'cost',
@@ -152,7 +171,7 @@ export let mapDashboardInstanceAgentTrackingSpendBreakdownOutput =
   ]);
 
 export type DashboardInstanceAgentTrackingSpendBreakdownQuery = {
-  groupBy: 'member' | 'model' | 'repository' | 'branch' | 'ticket';
+  groupBy: 'member' | 'model' | 'repository' | 'branch' | 'ticket' | 'team' | 'pull_request';
   range?:
     'today' | 'last_7_days' | 'last_30_days' | 'month_to_date' | 'last_month' | undefined;
   from?: Date | undefined;
@@ -160,6 +179,7 @@ export type DashboardInstanceAgentTrackingSpendBreakdownQuery = {
   timeZone?: string | undefined;
   clientFamily?: string | string[] | undefined;
   modelId?: string | string[] | undefined;
+  teamId?: string | string[] | undefined;
   memberId?: string | string[] | undefined;
 };
 
@@ -171,5 +191,6 @@ export let mapDashboardInstanceAgentTrackingSpendBreakdownQuery =
     'time_zone',
     'client_family',
     'model_id',
+    'team_id',
     'member_id'
   ]);
