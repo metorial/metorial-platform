@@ -1,7 +1,7 @@
 import { createHono, createStaticAssetResponse } from '@lowerdeck/hono';
 import path, { join } from 'path';
 import { env } from '../env';
-import { adminAppClientId } from '@mtsrc/auth-core-module-admin/src/lib/adminApp';
+import { adminAppClientId } from '@mtsrc/auth-core-module-admin';
 import { frontendDir, registerPublicFiles } from '@mtsrc/auth-core-http';
 
 let assetsDir = path.join(frontendDir('admin'), 'dist', 'assets');

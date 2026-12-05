@@ -2,8 +2,7 @@ import { ServiceError, unauthorizedError } from '@lowerdeck/error';
 import { v } from '@lowerdeck/validation';
 import { db } from '@mtsrc/auth-core-db';
 import { getId } from '@mtsrc/auth-core-db';
-import { ADMIN_APP_SLUG } from '@mtsrc/auth-core-module-admin/src/lib/adminApp';
-import { adminService } from '@mtsrc/auth-core-module-admin';
+import { ADMIN_APP_SLUG, adminService } from '@mtsrc/auth-core-module-admin';
 import { authService } from '@mtsrc/auth-core-module-authentication';
 import { ADMIN_SESSION_COOKIE_NAME, publicApp } from '../middleware/admin';
 

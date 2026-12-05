@@ -1,5 +1,5 @@
 import { v } from '@lowerdeck/validation';
-import { ssoElevationService } from '@mtsrc/auth-core-module-sso/src/services/login/elevation';
+import { ssoElevationService } from '@mtsrc/auth-core-module-sso';
 import { internalApp } from '../../_app';
 
 export let ssoElevationController = internalApp.controller({

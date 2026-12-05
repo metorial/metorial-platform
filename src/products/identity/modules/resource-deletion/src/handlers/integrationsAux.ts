@@ -1,5 +1,4 @@
-import { db as subspaceDb } from '@metorial-subspace/db';
-import { deleteAuxTenants } from '@metorial-subspace/module-tenant';
+import { deleteAuxTenants, tenantDeletionService } from '@metorial-subspace/module-tenant';
 import { defineDeletionHandler } from '../definitions/handler';
 import { getDeletionScope } from '../lib/scope';
 
@@ -11,12 +10,9 @@ export let integrationsAuxDeletionHandler = defineDeletionHandler({
     let scope = await getDeletionScope(deletion);
     let afterOid = (cursor as { tenantOid?: string } | null)?.tenantOid;
 
-    let tenant = await subspaceDb.tenant.findFirst({
-      where: {
-        projectOid: { in: scope.projectOids },
-        oid: afterOid ? { gt: BigInt(afterOid) } : undefined
-      },
-      orderBy: { oid: 'asc' }
+    let tenant = await tenantDeletionService.findNextTenant({
+      projectOids: scope.projectOids,
+      afterOid: afterOid ? BigInt(afterOid) : undefined
     });
     if (!tenant) return { hasMore: false };
 

@@ -4,7 +4,7 @@ import './handlers';
 import { resourceDeletionStepProcessor } from './queues/step';
 
 export * from './definitions/handler';
-export * from './lib/purgeRoots';
+export { runPurgeRoots, type PurgeRoot } from '@metorial/db-purge';
 export * from './lib/scope';
 export * from './services';
 

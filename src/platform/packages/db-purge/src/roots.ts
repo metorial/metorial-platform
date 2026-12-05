@@ -1,5 +1,5 @@
-import { runPurgePage, type PurgePlan } from '@metorial/db-purge';
-import type { DeletionCursor, DeletionHandlerResult } from '../definitions/handler';
+import { runPurgePage } from './executor';
+import type { PurgePlan } from './planner';
 
 export type PurgeRoot =
   | { kind: 'plan'; client: unknown; plan: PurgePlan; oid: bigint }
@@ -10,8 +10,8 @@ export type PurgeRoot =
 // stores a position in it.
 export let runPurgeRoots = async (
   roots: PurgeRoot[],
-  cursor: DeletionCursor | null
-): Promise<DeletionHandlerResult> => {
+  cursor: Record<string, unknown> | null
+) => {
   let rootIndex = Number(cursor?.root ?? 0);
   let root = roots[rootIndex];
   if (!root) return { hasMore: false, deleted: 0 };

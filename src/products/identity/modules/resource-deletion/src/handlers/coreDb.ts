@@ -1,7 +1,7 @@
 import { db } from '@metorial/db';
+import { runPurgeRoots, type PurgeRoot } from '@metorial/db-purge';
 import { defineDeletionHandler } from '../definitions/handler';
 import { corePlans } from '../lib/plans';
-import { runPurgeRoots, type PurgeRoot } from '../lib/purgeRoots';
 import { getDeletionScope } from '../lib/scope';
 
 export let coreDbDeletionHandler = defineDeletionHandler({

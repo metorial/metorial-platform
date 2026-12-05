@@ -32,12 +32,12 @@ export let setAuxTenantsSuspended = async (tenant: Tenant, suspended: boolean) =
     await (suspended ? shuttle.tenant.suspend(input) : shuttle.tenant.resume(input));
   }
   if (tenant.functionBayTenantId) {
-    let { functionBay } = await import('@metorial-subspace/module-enclave/src/functionBay');
+    let { functionBay } = await import('@metorial-subspace/module-enclave');
     let input = { tenantId: tenant.functionBayTenantId };
     await (suspended ? functionBay.tenant.suspend(input) : functionBay.tenant.resume(input));
   }
   if (tenant.originTenantId) {
-    let { origin } = await import('@metorial-subspace/module-custom-provider/src/origin');
+    let { origin } = await import('@metorial-subspace/module-custom-provider');
     let input = { tenantId: tenant.originTenantId };
     await (suspended ? origin.tenant.suspend(input) : origin.tenant.resume(input));
   }
@@ -48,13 +48,13 @@ export let deleteAuxTenants = async (tenant: Tenant): Promise<AuxTenantStatus> =
   let statuses: AuxTenantStatus[] = [];
 
   if (tenant.functionBayTenantId) {
-    let { functionBay } = await import('@metorial-subspace/module-enclave/src/functionBay');
+    let { functionBay } = await import('@metorial-subspace/module-enclave');
     statuses.push(
       (await functionBay.tenant.delete({ tenantId: tenant.functionBayTenantId })).status
     );
   }
   if (tenant.originTenantId) {
-    let { origin } = await import('@metorial-subspace/module-custom-provider/src/origin');
+    let { origin } = await import('@metorial-subspace/module-custom-provider');
     statuses.push((await origin.tenant.delete({ tenantId: tenant.originTenantId })).status);
   }
 

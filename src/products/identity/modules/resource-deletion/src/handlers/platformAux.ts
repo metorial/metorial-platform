@@ -4,9 +4,9 @@ import { db } from '@metorial/db';
 import { checkEdition } from '@metorial/editions';
 import { getAiGateway } from '@metorial/module-ai-gateway';
 import { getAgentTracking } from '@metorial/module-agent-tracking-sync';
-import { nebula } from '@metorial/module-secrets/src/nebula';
+import { nebula } from '@metorial/module-secrets';
 import { voyager } from '@metorial/module-search';
-import { db as subspaceDb } from '@metorial-subspace/db';
+import { tenantDeletionService } from '@metorial-subspace/module-tenant';
 import {
   defineDeletionHandler,
   type DeletionHandlerContext,
@@ -205,18 +205,14 @@ export let searchDeletionHandler = defineDeletionHandler({
 
     let { scope, instances } = await scopedRefs(ctx);
 
-    let subspaceTenants = scope.projectOids.length
-      ? await subspaceDb.tenant.findMany({
-          where: { projectOid: { in: scope.projectOids } },
-          select: { id: true },
-          orderBy: { oid: 'asc' }
-        })
-      : [];
+    let subspaceTenantIds = await tenantDeletionService.listTenantIds({
+      projectOids: scope.projectOids
+    });
 
     let tenantIds = [
       ...instances.map(instance => instance.id),
       ...scope.projectOids.map(oid => `mte-pro-${oid}`),
-      ...subspaceTenants.map(tenant => tenant.id)
+      ...subspaceTenantIds
     ];
 
     return runCalls(
