@@ -13,7 +13,6 @@ if (!process.env.DATABASE_URL && !process.env.TELEMETRY_EXPORT_DATABASE_URL) {
 }
 
 process.env.TELEMETRY_EXPORT_API_PORT ??= '52190';
-process.env.TELEMETRY_EXPORT_HEALTH_PORT ??= '12191';
 
 if (!process.env.REDIS_URL) {
   if (!process.env.REDIS_AUTH_TOKEN || !process.env.REDIS_HOST || !process.env.REDIS_PORT) {

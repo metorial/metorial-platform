@@ -30,6 +30,6 @@ if (process.env.NODE_ENV === 'production') {
           return new Response('Service Unavailable', { status: 503 });
         }
       }),
-    port: env.service.TELEMETRY_EXPORT_HEALTH_PORT
+    port: 12121
   });
 }

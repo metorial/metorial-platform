@@ -22,8 +22,7 @@ export default project({
   },
   group: 'oss',
   endpoints: {
-    api: endpoint(52190).health('/ping').listenEnv('TELEMETRY_EXPORT_API_PORT'),
-    health: endpoint(12191).listenEnv('TELEMETRY_EXPORT_HEALTH_PORT')
+    api: endpoint(52190).health('/ping').listenEnv('TELEMETRY_EXPORT_API_PORT')
   },
   dependencies: [
     dependency('@mtsrc/secret-store-service').env(
@@ -66,7 +65,7 @@ export default project({
           ports: [52190],
           health: [
             { port: 52190, path: '/ping' },
-            { port: 12191, path: '/' }
+            { port: 12121, path: '/' }
           ],
           migrations: [
             ownMigration('telemetry-export', '@mtsrc/telemetry-export-db', {
