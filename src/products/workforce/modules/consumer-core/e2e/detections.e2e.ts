@@ -416,7 +416,7 @@ describe('module-consumer-core AI tool detections', () => {
     );
   });
 
-  it('turns detection on only after the privacy notice is accepted', async () => {
+  it('turns detection on without recording privacy notice acceptance', async () => {
     let settingsFixture = await loadOrganizationFixture(settingsOrg.ids);
     let update = (input: {
       aiToolDetectionEnabled?: boolean;
@@ -435,16 +435,19 @@ describe('module-consumer-core AI tool detections', () => {
     expect(
       await consumerDeviceSettingsService.getSettings({ instance: settingsFixture.instance })
     ).toBeNull();
-    await expectServiceError(update({ aiToolDetectionEnabled: true }), 'precondition_failed');
     expect(await update({ aiToolDetectionEnabled: false })).toBeNull();
 
+    let enabled = await update({ aiToolDetectionEnabled: true });
+    expect(enabled).toMatchObject({
+      aiToolDetectionEnabled: true,
+      privacyNoticeAcceptedAt: null,
+      privacyNoticeAcceptedByActorOid: null
+    });
+
     let accepted = await update({ privacyNoticeAccepted: true });
-    let enabled = await update({ aiToolDetectionEnabled: true, privacyNoticeAccepted: true });
-    expect(enabled).toMatchObject({ aiToolDetectionEnabled: true });
-    expect(enabled!.privacyNoticeAcceptedAt).toEqual(accepted!.privacyNoticeAcceptedAt);
-    expect(
-      await consumerDeviceSettingsService.getSettings({ instance: settingsFixture.instance })
-    ).toMatchObject({ aiToolDetectionEnabled: true });
+    let acceptedAgain = await update({ privacyNoticeAccepted: true });
+    expect(accepted!.privacyNoticeAcceptedAt).toBeInstanceOf(Date);
+    expect(acceptedAgain!.privacyNoticeAcceptedAt).toEqual(accepted!.privacyNoticeAcceptedAt);
 
     await expectServiceError(update({ privacyNoticeAccepted: false }), 'precondition_failed');
     let withdrawn = await update({
@@ -464,8 +467,8 @@ describe('module-consumer-core AI tool detections', () => {
         event.consumerDeviceSettings.aiToolDetectionEnabled
       ])
     ).toEqual([
-      [null, false],
-      [false, true],
+      [null, true],
+      [true, true],
       [true, false]
     ]);
   });

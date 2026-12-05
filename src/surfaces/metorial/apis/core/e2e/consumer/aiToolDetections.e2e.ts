@@ -64,7 +64,7 @@ describe('api-core consumer: AI tool detection', () => {
   let toggleOrg = useOrganization();
   let connectionOrg = useOrganization();
 
-  it('lets admins turn detection on only after accepting the privacy notice', async () => {
+  it('lets admins turn detection on without accepting a privacy notice', async () => {
     let tenants = crossTenantClients(settingsOrg, otherOrg);
 
     await expectAuthMatrix(
@@ -101,12 +101,6 @@ describe('api-core consumer: AI tool detection', () => {
       400,
       'invalid_data'
     );
-    expectError(
-      await settingsOrg.clients.rest.patch(settingsPath(settingsOrg), {
-        ai_tool_detection_enabled: true
-      }),
-      412
-    );
     for (let body of [
       { ai_tool_detection_enabled: true },
       { privacy_notice_accepted: true }
@@ -124,9 +118,15 @@ describe('api-core consumer: AI tool detection', () => {
       );
     }
 
-    let enabled = await enableDetection(settingsOrg);
-    expect(enabled.ai_tool_detection_enabled).toBe(true);
-    expect(typeof enabled.privacy_notice_accepted_at).toBe('string');
+    let enabled = expectOk(
+      await settingsOrg.clients.rest.patch(settingsPath(settingsOrg), {
+        ai_tool_detection_enabled: true
+      })
+    );
+    expect(enabled).toMatchObject({
+      ai_tool_detection_enabled: true,
+      privacy_notice_accepted_at: null
+    });
 
     expectError(
       await settingsOrg.clients.instance.patch('/consumer-device-settings', {
