@@ -1,3 +1,4 @@
+import { isServiceError } from '@lowerdeck/error';
 import { LockAcquisitionError } from '@lowerdeck/lock';
 import { db, Prisma } from '@metorial/db';
 import { createQueue, QueueRetryError } from '@metorial/queue';
@@ -6,6 +7,11 @@ import { endpointHasServerMemberWhere } from '../../lib/endpointMembers';
 import { isIntegrationInstanceUnavailableError } from '../../lib/integrationInstanceUnavailable';
 
 let pageSize = 500;
+
+let resyncableEndpointWhere = {
+  status: 'active',
+  OR: [{ consumerProfileOid: null }, { consumerProfile: { status: 'active' } }]
+} satisfies Prisma.MagicMcpEndpointWhereInput;
 
 type EndpointResyncTarget = {
   magicMcpServerOids?: string[];
@@ -31,7 +37,7 @@ let getEndpointResyncWhere = (d: EndpointResyncTarget): Prisma.MagicMcpEndpointW
     });
   }
 
-  return { status: 'active', OR };
+  return { OR };
 };
 
 export let magicMcpEndpointResyncManyQueue = createQueue<
@@ -77,7 +83,11 @@ export let magicMcpEndpointResyncManyQueueProcessor = magicMcpEndpointResyncMany
     if (!where.OR?.length) return;
 
     let endpoints = await db.magicMcpEndpoint.findMany({
-      where: { ...where, id: data.cursor ? { gt: data.cursor } : undefined },
+      where: {
+        ...resyncableEndpointWhere,
+        AND: where,
+        id: data.cursor ? { gt: data.cursor } : undefined
+      },
       orderBy: { id: 'asc' },
       take: pageSize,
       select: { id: true }
@@ -100,10 +110,10 @@ export let magicMcpEndpointResyncManyQueueProcessor = magicMcpEndpointResyncMany
 export let magicMcpEndpointResyncSingleQueueProcessor =
   magicMcpEndpointResyncSingleQueue.process(async data => {
     let endpoint = await db.magicMcpEndpoint.findUnique({
-      where: { id: data.magicMcpEndpointId },
+      where: { id: data.magicMcpEndpointId, ...resyncableEndpointWhere },
       include: { instance: true }
     });
-    if (!endpoint || endpoint.status !== 'active') return;
+    if (!endpoint) return;
 
     try {
       await ensureMagicMcpEndpointBacking({
@@ -116,6 +126,21 @@ export let magicMcpEndpointResyncSingleQueueProcessor =
       if (error instanceof LockAcquisitionError) throw new QueueRetryError();
       // A member whose integration instance was removed needs a reconnect, not a retry.
       if (isIntegrationInstanceUnavailableError(error)) return;
+
+      if (isServiceError(error) && error.data.code === 'not_found') {
+        let entity = error.data.entity;
+        if (entity === 'identity.actor' || entity === 'identity') {
+          console.warn(
+            '[Magic MCP] Skipping endpoint resync because its identity is unavailable',
+            {
+              magicMcpEndpointId: endpoint.id,
+              entity
+            }
+          );
+          return;
+        }
+      }
+
       throw error;
     }
   });

@@ -6,6 +6,7 @@ let {
   dbMock,
   oauthUtilsMock,
   remoteOAuthConnectionServiceMock,
+  upsertProfile,
   secretServiceMock,
   serverEventServiceMock
 } = vi.hoisted(() => ({
@@ -19,7 +20,6 @@ let {
       findFirst: vi.fn(),
       updateMany: vi.fn()
     },
-    remoteOAuthConnectionProfile: { upsert: vi.fn() },
     remoteOAuthConnectionAuthToken: { create: vi.fn() },
     serverAuthConfig: { create: vi.fn() },
     serverOAuthSetup: { update: vi.fn(), updateMany: vi.fn() }
@@ -34,6 +34,7 @@ let {
   remoteOAuthConnectionServiceMock: {
     DANGEROUSLY_getCredentials: vi.fn()
   },
+  upsertProfile: vi.fn(),
   secretServiceMock: { createSecret: vi.fn() },
   serverEventServiceMock: { recordServerOAuthSetupEvent: vi.fn() }
 }));
@@ -64,6 +65,8 @@ vi.mock('../serverEvent', () => ({
 vi.mock('./connection', () => ({
   remoteOAuthConnectionService: remoteOAuthConnectionServiceMock
 }));
+
+vi.mock('./profile', () => ({ remoteOAuthConnectionProfileService: { upsertProfile } }));
 
 import { getRemoteOAuthRedirectUri, remoteOauthAuthorizationService } from './authorization';
 
@@ -326,7 +329,7 @@ describe('remoteOauthAuthorizationService.completeAuthorization', () => {
       expect.objectContaining({ redirectUri: pinnedRedirectUri })
     );
     expect(result.redirectUrl).toContain('metorial_oauth_setup_id=oauth_setup_test');
-    expect(dbMock.remoteOAuthConnectionProfile.upsert).not.toHaveBeenCalled();
+    expect(upsertProfile).not.toHaveBeenCalled();
     expect(dbMock.remoteOAuthConnectionAuthToken.create).toHaveBeenCalledTimes(1);
     expect(serverEventServiceMock.recordServerOAuthSetupEvent).toHaveBeenCalledWith({
       serverOAuthSetup,
@@ -382,7 +385,7 @@ describe('remoteOauthAuthorizationService.completeAuthorization profiles', () =>
       serverOAuthSetup
     });
     dbMock.remoteOAuthConnectionSetup.updateMany.mockResolvedValue({ count: 1 });
-    dbMock.remoteOAuthConnectionProfile.upsert.mockResolvedValue({ oid: 30n });
+    upsertProfile.mockResolvedValue({ oid: 30n });
     dbMock.remoteOAuthConnectionAuthToken.create.mockResolvedValue({ oid: 19n });
     dbMock.serverAuthConfig.create.mockResolvedValue({ oid: 20n, id: 'auth_config_test' });
     dbMock.serverOAuthSetup.update.mockResolvedValue(serverOAuthSetup);
@@ -415,10 +418,11 @@ describe('remoteOauthAuthorizationService.completeAuthorization profiles', () =>
 
     await complete();
 
-    expect(dbMock.remoteOAuthConnectionProfile.upsert).toHaveBeenCalledWith(
+    expect(upsertProfile).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { connectionOid_sub: { connectionOid: 12n, sub: 'user-1' } },
-        create: expect.objectContaining({
+        connection: expect.objectContaining({ oid: 12n }),
+        identity: expect.objectContaining({
+          sub: 'user-1',
           source: 'userinfo',
           name: 'Ada',
           email: 'ada@example.com',
@@ -445,10 +449,14 @@ describe('remoteOauthAuthorizationService.completeAuthorization profiles', () =>
     await complete();
 
     expect(oauthUtilsMock.getUserProfile).not.toHaveBeenCalled();
-    expect(dbMock.remoteOAuthConnectionProfile.upsert).toHaveBeenCalledWith(
+    expect(upsertProfile).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { connectionOid_sub: { connectionOid: 12n, sub: 'user-2' } },
-        create: expect.objectContaining({ source: 'id_token', email: 'grace@example.com' })
+        connection: expect.objectContaining({ oid: 12n }),
+        identity: expect.objectContaining({
+          sub: 'user-2',
+          source: 'id_token',
+          email: 'grace@example.com'
+        })
       })
     );
   });
@@ -458,7 +466,7 @@ describe('remoteOauthAuthorizationService.completeAuthorization profiles', () =>
 
     await complete();
 
-    expect(dbMock.remoteOAuthConnectionProfile.upsert).not.toHaveBeenCalled();
+    expect(upsertProfile).not.toHaveBeenCalled();
     expect(dbMock.remoteOAuthConnectionAuthToken.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ connectionProfileOid: undefined })
     });

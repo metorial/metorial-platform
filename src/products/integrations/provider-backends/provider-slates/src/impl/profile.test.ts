@@ -14,8 +14,7 @@ let { db, slates, getTenantForSlates } = vi.hoisted(() => ({
 vi.mock('@metorial-subspace/db', () => ({ db }));
 vi.mock('../client', () => ({ slates, getTenantForSlates }));
 
-let { getManySlateAuthConfigProfiles } =
-  await import('./profile');
+let { getManySlateAuthConfigProfiles } = await import('./profile');
 
 let resolvedConfig = (id: string, uid = `u_${id}`) => ({
   id,
@@ -53,7 +52,6 @@ let setup = (count: number) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
   getTenantForSlates.mockResolvedValue({ id: 'st_1', identifier: 'st' });
 });
 
@@ -105,35 +103,38 @@ describe('getManySlateAuthConfigProfiles', () => {
     await expect(getManySlateAuthConfigProfiles(data)).rejects.toThrow('Slates hub');
   });
 
-  it('resolves pending configs inline and stores pending when that fails', async () => {
-    let data = setup(2);
+  it('queues pending and failed profiles without waiting for enrichment', async () => {
+    let data = setup(3);
     slates.slateAuthConfig.getMany.mockResolvedValue([
       { id: 'sac_0', profileStatus: 'pending', profile: null },
-      { id: 'sac_1', profileStatus: 'pending', profile: null }
+      { id: 'sac_1', profileStatus: 'failed', profile: null },
+      { id: 'sac_2', profileStatus: 'unsupported', profile: null }
     ]);
-    slates.slateAuthConfig.resolveProfile.mockImplementation(async (args: any) => {
-      if (args.slateAuthConfigId === 'sac_1') throw new Error('unavailable');
-      return resolvedConfig('sac_0');
-    });
+    slates.slateAuthConfig.resolveProfile.mockResolvedValue(resolvedConfig('sac_0'));
 
     let { profiles } = await getManySlateAuthConfigProfiles(data);
 
-    expect(profiles.get('pac_0')?.status).toBe('resolved');
-    expect(profiles.get('pac_1')).toEqual({ status: 'pending', source: 'slates' });
+    expect(slates.slateAuthConfig.resolveProfile).toHaveBeenCalledTimes(2);
+    for (let id of ['sac_0', 'sac_1']) {
+      expect(slates.slateAuthConfig.resolveProfile).toHaveBeenCalledWith({
+        tenantId: 'st_1',
+        slateAuthConfigId: id,
+        timeoutMs: 0
+      });
+    }
+    expect(profiles.get('pac_0')).toEqual({ status: 'pending', source: 'slates' });
+    expect(profiles.get('pac_1')).toEqual({ status: 'failed', source: 'slates' });
+    expect(profiles.get('pac_2')).toEqual({ status: 'unsupported', source: 'slates' });
   });
 
-  it('maps unsupported and failed statuses without resolving them', async () => {
-    let data = setup(2);
+  it('propagates an enqueue failure so the backfill retries the item', async () => {
+    let data = setup(1);
     slates.slateAuthConfig.getMany.mockResolvedValue([
-      { id: 'sac_0', profileStatus: 'unsupported', profile: null },
-      { id: 'sac_1', profileStatus: 'failed', profile: null }
+      { id: 'sac_0', profileStatus: 'pending', profile: null }
     ]);
+    slates.slateAuthConfig.resolveProfile.mockRejectedValueOnce(new Error('unavailable'));
 
-    let { profiles } = await getManySlateAuthConfigProfiles(data);
-
-    expect(slates.slateAuthConfig.resolveProfile).not.toHaveBeenCalled();
-    expect(profiles.get('pac_0')).toEqual({ status: 'unsupported', source: 'slates' });
-    expect(profiles.get('pac_1')).toEqual({ status: 'failed', source: 'slates' });
+    await expect(getManySlateAuthConfigProfiles(data)).rejects.toThrow('unavailable');
   });
 
   it('never returns a downgrade or overwrites a profile written during the read', async () => {

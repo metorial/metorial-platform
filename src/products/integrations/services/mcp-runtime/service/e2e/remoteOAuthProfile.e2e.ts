@@ -39,7 +39,10 @@ let createRemoteConnection = async (f: ReturnType<typeof fixtures>) => {
 
 let createAuthConfig = async (
   f: ReturnType<typeof fixtures>,
-  d: Awaited<ReturnType<typeof createRemoteConnection>> & { profileOid?: bigint }
+  d: Awaited<ReturnType<typeof createRemoteConnection>> & {
+    profileOid?: bigint;
+    idToken?: string;
+  }
 ) => {
   let secret = await f.secret.default({ tenantOid: d.tenant.oid });
 
@@ -47,6 +50,7 @@ let createAuthConfig = async (
     data: {
       ...getId('remoteOAuthConnectionAuthToken'),
       source: 'oauth',
+      idToken: d.idToken,
       secretOid: secret.oid,
       configOid: d.config.oid,
       serverOid: d.server.oid,
@@ -174,6 +178,42 @@ describe('remote OAuth connection profiles E2E', () => {
 
 describe('serverAuthConfig profiles E2E', () => {
   let f = fixtures(testDb);
+
+  it('links concurrent legacy tokens for the same subject to a single profile', async () => {
+    let setup = await createRemoteConnection(f);
+    let idToken = [
+      Buffer.from(JSON.stringify({ alg: 'none' })).toString('base64url'),
+      Buffer.from(JSON.stringify({ sub: 'legacy-user', name: 'Legacy' })).toString(
+        'base64url'
+      ),
+      ''
+    ].join('.');
+    let configs = await Promise.all(
+      Array.from({ length: 4 }, () => createAuthConfig(f, { ...setup, idToken }))
+    );
+
+    let responses = await Promise.all(
+      configs.map(config =>
+        shuttleClient.serverAuthConfig.getMany({
+          serverAuthConfigIds: [config.id],
+          resolveMissingProfiles: true
+        })
+      )
+    );
+
+    for (let response of responses) {
+      expect(response.items).toMatchObject([
+        { profileStatus: 'resolved', profile: { id: 'legacy-user' } }
+      ]);
+    }
+
+    let profiles = await testDb.remoteOAuthConnectionProfile.findMany({
+      where: { connectionOid: setup.connection.oid, sub: 'legacy-user' },
+      include: { tokens: true }
+    });
+    expect(profiles).toHaveLength(1);
+    expect(profiles[0]?.tokens).toHaveLength(configs.length);
+  });
 
   it('returns the profile and profile status from get and getMany', async () => {
     let setup = await createRemoteConnection(f);

@@ -206,7 +206,7 @@ describe('fetchAndStoreAuthProfile', () => {
       invocation: { id: 'inv', oid: 5n }
     });
 
-    let outcome = await fetchAndStoreAuthProfile({ configId: 'shac_1' });
+    let outcome = await fetchAndStoreAuthProfile({ configId: 'shac_1', retryTransient: true });
 
     expect(outcome).toBe('failed');
     expect(mocks.recordSlateError).toHaveBeenCalledWith(
@@ -216,6 +216,44 @@ describe('fetchAndStoreAuthProfile', () => {
       where: { oid: 1n },
       data: expect.objectContaining({ profileStatus: 'failed' })
     });
+  });
+
+  it('marks a malformed successful response failed without retrying', async () => {
+    mocks.findFirst.mockResolvedValue(config());
+    mocks.findUnique.mockResolvedValue(stored());
+    mocks.getAuthProfile.mockResolvedValue({
+      status: 'success',
+      data: { profile: 'unexpected response' },
+      invocation: { id: 'inv', oid: 5n }
+    });
+
+    let outcome = await fetchAndStoreAuthProfile({ configId: 'shac_1', retryTransient: true });
+
+    expect(outcome).toBe('failed');
+    expect(mocks.recordSlateError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ errorCode: 'invalid_profile' })
+    );
+  });
+
+  it('defers diagnostics and status changes until transient retries are exhausted', async () => {
+    mocks.findFirst.mockResolvedValue(config());
+    mocks.findUnique.mockResolvedValue(stored());
+    mocks.getAuthProfile.mockResolvedValue({
+      status: 'error',
+      error: { code: 'internal_server_error', message: 'Upstream response body', status: 500 },
+      invocation: { id: 'inv', oid: 5n }
+    });
+
+    let outcome = await fetchAndStoreAuthProfile({ configId: 'shac_1', retryTransient: true });
+
+    expect(outcome).toBe('retryable');
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.recordSlateError).not.toHaveBeenCalled();
+
+    expect(await fetchAndStoreAuthProfile({ configId: 'shac_1' })).toBe('failed');
+    expect(mocks.recordSlateError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ errorMessage: 'Auth profile lookup failed after retrying.' })
+    );
   });
 
   it('defers while the auth output has not been produced yet', async () => {

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let mocks = vi.hoisted(() => ({
-  fetchAndStoreAuthProfile: vi.fn(),
   updateProfileAdd: vi.fn(async () => {}),
   findFirst: vi.fn(),
   delay: vi.fn()
@@ -19,12 +18,11 @@ vi.mock('@mtsrc/slates-hub-db/id', () => ({
 }));
 
 vi.mock('../internal/authProfile', () => ({
-  fetchAndStoreAuthProfile: mocks.fetchAndStoreAuthProfile,
   initialProfileStatus: vi.fn()
 }));
 
 vi.mock('../queues/instance/updateProfile', () => ({
-  updateProfileQueue: { add: mocks.updateProfileAdd }
+  enqueueAuthProfileUpdate: mocks.updateProfileAdd
 }));
 
 vi.mock('../queues/instance/processAuth', () => ({
@@ -42,83 +40,75 @@ let { slateAuthConfigService } = await import('./slateAuthConfig');
 let tenant = { oid: 1000n } as any;
 
 let authConfig = (profileStatus: string) =>
-  ({ id: 'shac_1', oid: 1n, tenantOid: 1000n, profileStatus }) as any;
-
-let never = () => new Promise<never>(() => {});
+  ({ id: 'shac_1', oid: 1n, tenantOid: 1000n, profileStatus, updatedAt: new Date(0) }) as any;
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  mocks.findFirst.mockImplementation(async () => ({
-    id: 'shac_1',
-    profileStatus: 'resolved'
-  }));
+  vi.resetAllMocks();
 });
 
 describe('resolveSlateAuthConfigProfile', () => {
-  it('fetches inline and returns the updated config', async () => {
-    mocks.delay.mockImplementation(never);
-    mocks.fetchAndStoreAuthProfile.mockResolvedValue('resolved');
+  it('queues pending profiles and returns the result once the worker updates it', async () => {
+    mocks.findFirst
+      .mockResolvedValueOnce(authConfig('pending'))
+      .mockResolvedValueOnce(authConfig('resolved'));
 
-    let res = await slateAuthConfigService.resolveSlateAuthConfigProfile({
+    let result = await slateAuthConfigService.resolveSlateAuthConfigProfile({
       tenant,
       slateAuthConfig: authConfig('pending')
     });
 
-    expect(mocks.fetchAndStoreAuthProfile).toHaveBeenCalledWith({ configId: 'shac_1' });
-    expect(mocks.updateProfileAdd).not.toHaveBeenCalled();
-    expect(res.profileStatus).toBe('resolved');
-  });
-
-  it('falls back to the queue when the inline fetch times out', async () => {
-    mocks.delay.mockResolvedValue(undefined);
-    mocks.fetchAndStoreAuthProfile.mockImplementation(never);
-    mocks.findFirst.mockResolvedValue({ id: 'shac_1', profileStatus: 'pending' });
-
-    let res = await slateAuthConfigService.resolveSlateAuthConfigProfile({
-      tenant,
-      slateAuthConfig: authConfig('pending'),
-      timeoutMs: 50
-    });
-
-    expect(mocks.delay).toHaveBeenCalledWith(50);
+    expect(mocks.updateProfileAdd).toHaveBeenCalledOnce();
     expect(mocks.updateProfileAdd).toHaveBeenCalledWith({ configId: 'shac_1' });
-    expect(res.profileStatus).toBe('pending');
+    expect(result.profileStatus).toBe('resolved');
   });
 
-  it('falls back to the queue when the inline fetch throws', async () => {
-    mocks.delay.mockImplementation(never);
-    mocks.fetchAndStoreAuthProfile.mockRejectedValue(new Error('boom'));
+  it('returns the stored profile immediately when the caller requests a background lookup', async () => {
+    mocks.findFirst.mockResolvedValue(authConfig('failed'));
 
-    await slateAuthConfigService.resolveSlateAuthConfigProfile({
+    let result = await slateAuthConfigService.resolveSlateAuthConfigProfile({
       tenant,
-      slateAuthConfig: authConfig('failed')
+      slateAuthConfig: authConfig('failed'),
+      timeoutMs: 0
     });
 
     expect(mocks.updateProfileAdd).toHaveBeenCalledWith({ configId: 'shac_1' });
+    expect(mocks.delay).not.toHaveBeenCalled();
+    expect(mocks.findFirst).toHaveBeenCalledOnce();
+    expect(result.profileStatus).toBe('failed');
   });
 
-  it('caps the timeout', async () => {
-    mocks.delay.mockResolvedValue(undefined);
-    mocks.fetchAndStoreAuthProfile.mockImplementation(never);
+  it('returns the pending profile after its wait budget expires', async () => {
+    mocks.findFirst.mockResolvedValue(authConfig('pending'));
 
-    await slateAuthConfigService.resolveSlateAuthConfigProfile({
-      tenant,
-      slateAuthConfig: authConfig('pending'),
-      timeoutMs: 60_000
-    });
+    let clock = vi
+      .spyOn(Date, 'now')
+      .mockReturnValueOnce(100)
+      .mockReturnValueOnce(100)
+      .mockReturnValueOnce(100)
+      .mockReturnValue(150);
 
-    expect(mocks.delay).toHaveBeenCalledWith(10_000);
-  });
-
-  it('does not fetch configs that are already settled', async () => {
-    for (let status of ['resolved', 'unsupported']) {
-      await slateAuthConfigService.resolveSlateAuthConfigProfile({
+    try {
+      let result = await slateAuthConfigService.resolveSlateAuthConfigProfile({
         tenant,
-        slateAuthConfig: authConfig(status)
+        slateAuthConfig: authConfig('pending'),
+        timeoutMs: 50
       });
-    }
 
-    expect(mocks.fetchAndStoreAuthProfile).not.toHaveBeenCalled();
+      expect(mocks.delay).toHaveBeenCalledExactlyOnceWith(50);
+      expect(result.profileStatus).toBe('pending');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it.each(['resolved', 'unsupported'])('does not queue a %s profile', async status => {
+    mocks.findFirst.mockResolvedValue(authConfig(status));
+
+    await slateAuthConfigService.resolveSlateAuthConfigProfile({
+      tenant,
+      slateAuthConfig: authConfig('pending')
+    });
+
     expect(mocks.updateProfileAdd).not.toHaveBeenCalled();
   });
 });

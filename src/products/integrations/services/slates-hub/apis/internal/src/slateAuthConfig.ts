@@ -112,7 +112,7 @@ export let slateAuthConfigController = app.controller({
       v.object({
         tenantId: v.string(),
         slateAuthConfigId: v.string(),
-        timeoutMs: v.optional(v.number({ modifiers: [v.positive(), v.integer()] }))
+        timeoutMs: v.optional(v.number({ modifiers: [v.minValue(0), v.integer()] }))
       })
     )
     .do(async ctx => {

@@ -1,17 +1,25 @@
 import { createBackfill } from '@lowerdeck/backfill';
-import { db } from '@metorial-subspace/db';
+import { db, type Prisma } from '@metorial-subspace/db';
 import { providerAuthConfigProfileService } from '@metorial-subspace/module-provider-internal';
 import { getBackend } from '@metorial-subspace/provider';
 import { env } from '../../env';
 
-let pendingProfileWhere = { profileStatus: null };
+let pendingProfileWhere = {
+  OR: [
+    { profileStatus: null },
+    {
+      profileStatus: { in: ['pending', 'failed'] },
+      currentVersion: { slateAuthConfigOid: { not: null } }
+    }
+  ]
+} satisfies Prisma.ProviderAuthConfigWhereInput;
 
 // Starts on the first worker boot after deploy. Backends that predate profiles throw, so the
 // attempts cover roughly an hour of capped backoff while mcp-runtime and the Slates hub roll out.
 // Rows still unanswered after that stay unbackfilled; bump the key version to rerun.
 export let providerAuthConfigProfileBackfill = createBackfill({
   db,
-  key: 'sub/auth/profile/v1',
+  key: 'sub/auth/profile/v2',
   redisUrl: env.service.REDIS_URL,
   start: 'auto',
   maxAttempts: 15,
@@ -33,7 +41,14 @@ export let providerAuthConfigProfileBackfill = createBackfill({
       where: { id: item.id },
       include: { tenant: true, currentVersion: true }
     });
-    if (!authConfig?.currentVersion || authConfig.profileStatus) return 'skipped';
+    if (!authConfig?.currentVersion) return 'skipped';
+    if (
+      authConfig.profileStatus !== null &&
+      (authConfig.currentVersion.slateAuthConfigOid === null ||
+        (authConfig.profileStatus !== 'pending' && authConfig.profileStatus !== 'failed'))
+    ) {
+      return 'skipped';
+    }
 
     let observedAt = new Date();
     let backend = await getBackend({ entity: { backendOid: authConfig.backendOid } });

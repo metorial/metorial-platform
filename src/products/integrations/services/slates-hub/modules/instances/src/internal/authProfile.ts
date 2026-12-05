@@ -6,13 +6,14 @@ import type {
 import { db, withTransaction } from '@mtsrc/slates-hub-db/db';
 import { ID, snowflake } from '@mtsrc/slates-hub-db/id';
 import { slateErrorService } from '@mtsrc/slates-hub-module-errors/slateError';
+import { isTransientInvocationError } from '@mtsrc/slates-hub-module-invocations/invocationErrors';
 import { slateInvocationService } from '@mtsrc/slates-hub-module-invocations/slateInvocation';
 import { secretService } from '@mtsrc/slates-hub-module-secrets/secret';
 
 let Sentry = getSentry();
 
 export type AuthProfileFetchOutcome =
-  'resolved' | 'unsupported' | 'failed' | 'deferred' | 'not_found';
+  'resolved' | 'unsupported' | 'failed' | 'deferred' | 'not_found' | 'retryable';
 
 export let isProfileFetchSupported = (authMethod: Pick<SlateAuthMethod, 'spec'>) =>
   !!authMethod.spec.capabilities.getProfile?.enabled;
@@ -55,9 +56,8 @@ export let storeAuthProfile = async (d: {
           profileImageUrl: current.profileImageUrl
         };
 
-    // A failed refetch keeps a previously resolved profile intact.
     let status =
-      d.status === 'failed' && current.profileStatus === 'resolved' ? 'resolved' : d.status;
+      current.profileStatus === 'resolved' && d.status !== 'resolved' ? 'resolved' : d.status;
 
     let changed =
       current.profileStatus !== status ||
@@ -91,6 +91,7 @@ export let storeAuthProfile = async (d: {
 
 export let fetchAndStoreAuthProfile = async (d: {
   configId: string;
+  retryTransient?: boolean;
 }): Promise<AuthProfileFetchOutcome> => {
   let authConfig = await db.slateAuthConfig.findFirst({
     where: { id: d.configId },
@@ -109,6 +110,8 @@ export let fetchAndStoreAuthProfile = async (d: {
     }
   });
   if (!authConfig) return 'not_found';
+  if (authConfig.profileStatus === 'resolved') return 'resolved';
+  if (authConfig.profileStatus === 'unsupported') return 'unsupported';
 
   if (!isProfileFetchSupported(authConfig.authMethod)) {
     await storeAuthProfile({ authConfigOid: authConfig.oid, status: 'unsupported' });
@@ -131,7 +134,8 @@ export let fetchAndStoreAuthProfile = async (d: {
   let stack = await slateInvocationService.createInvocation({
     tenant: authConfig.tenant,
     slateVersion: version,
-    participants: []
+    participants: [],
+    suppressServerErrorReporting: true
   });
   let res = await slateInvocationService.getAuthProfile({
     stack,
@@ -141,44 +145,62 @@ export let fetchAndStoreAuthProfile = async (d: {
     output: decrypted.output
   });
 
-  if (res.status === 'error') {
-    Sentry.captureMessage('Failed to fetch auth profile', {
-      level: 'warning',
-      extra: {
-        authConfigId: authConfig.id,
-        errorCode: res.error.code,
-        errorMessage: res.error.message,
-        invocationId: res.invocation.id
+  let profile = res.status === 'success' ? res.data?.profile : undefined;
+  if (profile && typeof profile === 'object' && !Array.isArray(profile)) {
+    await storeAuthProfile({
+      authConfigOid: authConfig.oid,
+      status: 'resolved',
+      profile: {
+        ...profile,
+        id: asString(profile.id) ?? undefined,
+        email: asString(profile.email) ?? undefined,
+        name: asString(profile.name) ?? undefined,
+        imageUrl: asString(profile.imageUrl) ?? undefined
       }
     });
-    slateErrorService
-      .recordSlateError({
-        type: 'profile_fetch_failed',
-        errorCode: res.error.code,
-        errorMessage: res.error.message,
-        tenantOid: authConfig.tenant.oid,
-        slateOid: authConfig.authMethod.mostRecentSpecification?.slateOid,
-        slateVersionOid: version.oid,
-        invocationOid: res.invocation.oid,
-        authConfigOid: authConfig.oid
-      })
-      .catch(() => {});
 
-    await storeAuthProfile({ authConfigOid: authConfig.oid, status: 'failed' });
-    return 'failed';
+    return 'resolved';
   }
 
-  await storeAuthProfile({
-    authConfigOid: authConfig.oid,
-    status: 'resolved',
-    profile: {
-      ...res.data.profile,
-      id: res.data.profile.id ? String(res.data.profile.id) : undefined,
-      email: res.data.profile.email,
-      name: res.data.profile.name,
-      imageUrl: res.data.profile.imageUrl
+  let { code, status, retryable } =
+    res.status === 'error'
+      ? res.error
+      : { code: 'invalid_profile', status: 400, retryable: false };
+  let transient =
+    retryable ??
+    (status === 429 ||
+      (typeof status === 'number' && status >= 500) ||
+      (res.status === 'error' && isTransientInvocationError(res.error)));
+
+  if (transient && d.retryTransient) return 'retryable';
+
+  let errorMessage = transient
+    ? 'Auth profile lookup failed after retrying.'
+    : 'The integration could not return an auth profile.';
+
+  await storeAuthProfile({ authConfigOid: authConfig.oid, status: 'failed' });
+
+  Sentry.captureMessage('Failed to fetch auth profile', {
+    level: 'warning',
+    extra: {
+      authConfigId: authConfig.id,
+      errorCode: code,
+      errorStatus: status,
+      invocationId: res.invocation.id
     }
   });
+  slateErrorService
+    .recordSlateError({
+      type: 'profile_fetch_failed',
+      errorCode: code,
+      errorMessage,
+      tenantOid: authConfig.tenant.oid,
+      slateOid: authConfig.authMethod.mostRecentSpecification?.slateOid,
+      slateVersionOid: version.oid,
+      invocationOid: res.invocation.oid,
+      authConfigOid: authConfig.oid
+    })
+    .catch(() => {});
 
-  return 'resolved';
+  return 'failed';
 };

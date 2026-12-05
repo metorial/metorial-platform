@@ -8,7 +8,7 @@ import {
 } from '../../services/oauth/remote/storedTokenProfile';
 
 // Bump to run the backfill again; each run is a single cursor pass.
-export let REMOTE_PROFILES_BACKFILL_RUN = 'v1';
+export let REMOTE_PROFILES_BACKFILL_RUN = 'v2';
 
 let BACKFILL_PAGE_SIZE = 500;
 
