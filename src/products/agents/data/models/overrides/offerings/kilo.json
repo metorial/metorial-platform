@@ -524,6 +524,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "stealth/tinsel-alpha": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "Anonymous stealth-preview coding model released 2026-12-04 by an undisclosed lab (free, 1M context). A real new model, but the index has no entry for it yet.",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "subquadratic/subq-savant-1.4": {
     "decision": "defer",
     "until": "2027-01-01",
