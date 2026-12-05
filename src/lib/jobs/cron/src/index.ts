@@ -1,7 +1,11 @@
 import { delay } from '@lowerdeck/delay';
 import { createExecutionContext, provideExecutionContext } from '@lowerdeck/execution-context';
 import { generateCustomId } from '@lowerdeck/id';
-import type { IQueueProcessor } from '@lowerdeck/queue';
+import {
+  observeBullMqWorkerErrors,
+  reportBullMqError,
+  type IQueueProcessor
+} from '@lowerdeck/queue';
 import { parseRedisUrl } from '@lowerdeck/redis';
 import { getSentry } from '@lowerdeck/sentry';
 import { Queue, Worker } from 'bullmq';
@@ -13,7 +17,9 @@ let MANUAL_TRIGGER_JOB_ID = 'manual-trigger';
 
 let Sentry = getSentry();
 
-let log = (...any: any[]) => console.log('[CRON MANAGER]:', ...any);
+let debugLog = (message: string) => {
+  if (process.env.QUEUE_DEBUG_LOGGING === 'true') console.log('[CRON MANAGER]:', message);
+};
 
 let seenNames = new Set<string>();
 
@@ -37,6 +43,7 @@ export let triggerCron = async (opts: { name: string; redisUrl: string }) => {
   let queue = new Queue(cronQueueName(opts.name), {
     connection: parseRedisUrl(opts.redisUrl)
   });
+  queue.on('error', error => reportBullMqError(`Cron trigger ${opts.name}`, error));
 
   try {
     await queue.add(
@@ -66,14 +73,12 @@ export let createCron = (
   let pattern = opts.spread === false ? opts.cron : spreadCronPattern(opts.name, opts.cron);
 
   let connection = parseRedisUrl(opts.redisUrl);
-  if (process.env.QUEUE_DEBUG_LOGGING)
-    console.log('Creating cron with connection', opts.redisUrl, connection);
 
   return {
     trigger: () => triggerCron({ name: opts.name, redisUrl: opts.redisUrl }),
 
     start: async () => {
-      log(
+      debugLog(
         `Starting cron job ${opts.name} to run every ${pattern} using bullmq` +
           (pattern === opts.cron ? '' : ` (declared ${opts.cron}, spread by name)`)
       );
@@ -88,6 +93,7 @@ export let createCron = (
           }
         }
       });
+      queue.on('error', error => reportBullMqError(`Cron queue ${opts.name}`, error));
 
       try {
         await queue.upsertJobScheduler(
@@ -125,7 +131,7 @@ export let createCron = (
               name: opts.name
             }),
             async () => {
-              log(`Running cron job ${opts.name}`);
+              debugLog(`Running cron job ${opts.name}`);
 
               try {
                 if (opts.startupJitterMs)
@@ -150,6 +156,8 @@ export let createCron = (
         }
       );
 
+      observeBullMqWorkerErrors(worker, `Cron worker ${opts.name}`);
+
       try {
         await worker.waitUntilReady();
       } catch (error) {
@@ -164,7 +172,7 @@ export let createCron = (
             cronOperation: 'run'
           }
         });
-        console.error(`Cron ${opts.name} stopped unexpectedly`, error);
+        reportBullMqError(`Cron ${opts.name} stopped unexpectedly`, error);
       });
 
       return {

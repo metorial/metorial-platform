@@ -1,0 +1,9 @@
+{
+  "gpt-5.6-sol": {
+    "decision": "link",
+    "model": "openai/gpt-5.6-sol",
+    "reason": "Offering name, 1,050,000-token context and text+image input match GPT-5.6 Sol (released 2026-07-09) exactly. KoRouter charges 0.8/4.0 vs the 4.24 median, a vendor-side discount rather than a mismatch with Terra/Luna.",
+    "by": "agent",
+    "at": "2026-12-01"
+  }
+}

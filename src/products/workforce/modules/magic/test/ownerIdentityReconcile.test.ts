@@ -35,7 +35,9 @@ vi.mock('@metorial-subspace/module-integration', () => ({
   },
   magicMcpEndpointBackingService: {
     getMagicMcpEndpointBackingById: vi.fn()
-  }
+  },
+  getMagicMcpEndpointBackingMemberIntegrationInstances: (backing: any) =>
+    backing.servers.map((server: any) => server.magicMcpServerBacking.integrationInstance)
 }));
 
 vi.mock('../src/lib/backing', () => ({

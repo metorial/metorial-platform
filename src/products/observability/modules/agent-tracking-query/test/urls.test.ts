@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { pullRequestUrl, repositoryHost, repositoryUrl, ticketUrl } from '../src/lib/urls';
+import {
+  pullRequestOfKey,
+  pullRequestUrl,
+  repositoryHost,
+  repositoryUrl,
+  ticketUrl
+} from '../src/lib/urls';
 
 let github = { provider: 'github.com', owner: 'acme', name: 'api' };
 
@@ -105,6 +111,34 @@ describe('pullRequestUrl', () => {
     expect(pullRequestUrl(pullRequest('github', 'acme/api', 0))).toBeNull();
     expect(pullRequestUrl(pullRequest('github', 'acme/api', 1.5))).toBeNull();
     expect(pullRequestUrl(pullRequest('evil.com/x'), [{ provider: 'evil.com/x' }])).toBeNull();
+  });
+});
+
+describe('pullRequestOfKey', () => {
+  it('reads the host, repository and number of a key, linking public hosts only', () => {
+    expect(pullRequestOfKey('github.com/acme/api#7')).toEqual({
+      key: 'github.com/acme/api#7',
+      provider: 'github.com',
+      host: 'github.com',
+      repository: 'acme/api',
+      number: 7,
+      url: 'https://github.com/acme/api/pull/7'
+    });
+    expect(pullRequestOfKey('gitlab.com/group/sub/api#12')).toMatchObject({
+      repository: 'group/sub/api',
+      number: 12,
+      url: 'https://gitlab.com/group/sub/api/-/merge_requests/12'
+    });
+    expect(pullRequestOfKey('github.acme.dev/acme/api#3')).toMatchObject({
+      host: 'github.acme.dev',
+      url: null
+    });
+  });
+
+  it('has no pull request for a key it cannot read', () => {
+    expect(pullRequestOfKey('github.com/acme/api')).toBeNull();
+    expect(pullRequestOfKey('github.com/acme/api#0')).toBeNull();
+    expect(pullRequestOfKey('github.com#7')).toBeNull();
   });
 });
 

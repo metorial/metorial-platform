@@ -65,7 +65,7 @@ describe('module-consumer-core consumers', () => {
     expect(listed.map(item => item.id)).toEqual([consumer.id]);
 
     let byId = await firstPage(
-      await consumerService.listConsumers({ instance: fixture.instance, id: root.id })
+      await consumerService.listConsumers({ instance: fixture.instance, ids: [root.id] })
     );
     expect(byId.map(item => item.id)).toEqual([consumer.id]);
   });

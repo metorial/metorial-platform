@@ -13,6 +13,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "amazon/ergo-1.0": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "OpenRouter lists Amazon Ergo (canonical slug amazon/ergo-1.0-20261201, HF repo Amazon-FMR/Ergo), Amazon's first open-weight agentic reasoning model released today. The model index has no ergo entry yet.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "amazon/titan-embed-image-v1": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -33,6 +40,13 @@
     "reason": "Amazon Titan Text Embeddings V2, the second-generation Bedrock embedding model tuned for RAG (8K context, 1,024-dim vectors, per Amazon/Vercel listings); the index's amazon line has only Nova models, no Titan embedding entry.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "anthropic/claude-mythos-5.2": {
+    "decision": "link",
+    "model": "anthropic/claude-fable-5.2",
+    "reason": "OpenRouter listing and Anthropic's announcement page state Claude Mythos 5.2 is the same model as Claude Fable 5.2 (a verified-program serving of it). Index entry anthropic/claude-fable-5.2 matches release date 2026-11-09, 1M context, and $8 input price. No mythos-5.2 entry exists in the index.",
+    "by": "agent",
+    "at": "2026-12-04"
   },
   "baai/bge-large-en-v1.5": {
     "decision": "link",
@@ -153,6 +167,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "fish-audio/s3-pro:free": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "Fish Audio's blog says s3-pro-free serves the same S3 Pro flagship TTS model (released 2 Dec 2026) at no cost; the index has no s3-pro entry yet, only S2 Pro/S2.1 Pro/Drama 3.",
+    "by": "agent",
+    "at": "2026-12-02"
+  },
   "google/gemini-4-hydrogen": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -201,6 +222,13 @@
     "reason": "OpenRouter lists inclusionAI's Ling 3.1 Flash (Hugging Face inclusionAI/Ling-3.1-flash, 560B MoE with 25B active, hybrid reasoning), matching inclusionai/ling-3.1-flash; its 0.045/0.135 rate is a discount off the model's 0.3 median.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "inclusionai/ling-3.2-air": {
+    "decision": "defer",
+    "until": "2026-12-30",
+    "reason": "Ling-3.2-air is a new open-weight 124B hybrid-linear MoE released by inclusionAI on Hugging Face on 2026-11-23 (MIT). The index has no entry for it — only the separate Ling 3.2 Flash, which the web results say is a different model.",
+    "by": "agent",
+    "at": "2026-11-30"
   },
   "inclusionai/ling-3.2-flash:free": {
     "decision": "defer",
@@ -306,6 +334,13 @@
     "reason": "Microsoft's Phi-4, the 14B small language model for complex reasoning (Hugging Face microsoft/phi-4, created 2024-12-11; OpenRouter lists the Phi-4 card); the index has only phi-4-mini and phi-4-multimodal-instruct, no Phi-4 entry, so defer rather than link the mini.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "minimax/minimax-m4": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "MiniMax M4 is a new 2.74T-parameter (66B active) flagship launched 2026-12-03, per MiniMax's own API docs and the OpenRouter listing (1M context, matching prices). The model index has no minimax-m4 entry, so defer until it is added.",
+    "by": "agent",
+    "at": "2026-12-03"
   },
   "mistralai/voxtral-mini-tts-3-0": {
     "decision": "defer",
@@ -556,6 +591,20 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "qwen/qwen-audio-3.1-tts-flash": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "Alibaba's new Qwen-Audio-3.1-TTS Flash (announced ~23 Sep 2026, served in Model Studio); index only has Qwen-Audio-3.0-TTS Flash, so no matching model yet.",
+    "by": "agent",
+    "at": "2026-12-02"
+  },
+  "qwen/qwen-audio-3.1-tts-plus": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "Alibaba's new Qwen-Audio-3.1-TTS Plus TTS model; documented on Aliyun Model Studio, but the index only contains Qwen-Audio-3.0-TTS Plus, a different generation.",
+    "by": "agent",
+    "at": "2026-12-02"
+  },
   "qwen/qwen3-14b": {
     "decision": "defer",
     "until": "2026-12-24",
@@ -598,6 +647,13 @@
     "by": "agent",
     "at": "2026-11-18"
   },
+  "qwen/qwen4-35b-a3b": {
+    "decision": "defer",
+    "until": "2027-01-03",
+    "reason": "OpenRouter's Qwen: Qwen4 35B A3B is Alibaba's brand-new open-weight Qwen4-35B-A3B checkpoint (35B MoE / 3B active, 1M context, image input, Apache 2.0; HF Qwen/Qwen4-35B-A3B created 2026-12-03). The model index has no Qwen4-35B entry — only qwen4-max and older Qwen3.x 35B-A3B generations — so defer until models.dev adds it.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
   "radixark/daisyrose-27b": {
     "decision": "defer",
     "until": "2026-12-21",
@@ -626,6 +682,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "recursive/flint-v1.1:free": {
+    "decision": "defer",
+    "until": "2026-12-30",
+    "reason": "Flint 1.1 is an updated checkpoint released 2026-12-02 (HF: RecursiveSI/flint-v1.1), a new revision distinct from Flint v1.0; the index only has recursive/flint, so defer until the 1.1 checkpoint is added.",
+    "by": "agent",
+    "at": "2026-12-02"
+  },
   "ricursiveai/ripple-65b-preview": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -647,6 +710,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "scaledown/toolcall:free": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "ScaleDown Toolcall is a new alpha constrained-decoding model (docs.scaledown.ai, alpha since late 2026); the model index has no scaledown entry, so defer until it is cataloged",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "sourceful/riverflow-v2.6-pro": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -660,6 +730,20 @@
     "reason": "Speechify's Simba 3.5, its in-house text-to-speech model released 2026-10-21 covering 48 languages in one model (per Speechify's announcement); a speech model with no catalog match — the index has no Speechify entry.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "stealth/tinsel-alpha": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "Tinsel Alpha is an unreleased stealth/codename model; its identity has not been revealed and the model index has no entry or credible match for it (web search results only confirm it is a stealth codename; no owner is listed). Defer until it is revealed or indexed.",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
+  "stepfun/step-5": {
+    "decision": "defer",
+    "until": "2026-12-30",
+    "reason": "OpenRouter's listing distinguishes Step 5 from Step 5 Preview ('Compared with Step 5 Preview, it…') and its canonical slug stepfun/step-5-20261130 is dated today. The index has only stepfun/step-5-preview; the full Step 5 checkpoint is not in it yet.",
+    "by": "agent",
+    "at": "2026-11-30"
   },
   "tbc/mischief-1": {
     "decision": "defer",
@@ -804,6 +888,12 @@
     "reason": "OpenRouter pointer that always redirects to the latest model in the Kimi family; the model served changes as Moonshot ships releases, so it is a router, not one fixed model.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "~moonshotai/kimi-pro-latest": {
+    "decision": "router",
+    "reason": "OpenRouter's own listing: 'This model always redirects to the latest model in the Kimi Pro family'; the model served changes as Moonshot ships releases, so it is a router, not one fixed model.",
+    "by": "agent",
+    "at": "2026-11-30"
   },
   "~z-ai/glm-latest": {
     "decision": "router",

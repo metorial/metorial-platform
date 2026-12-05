@@ -51,7 +51,10 @@ export let createEndpoint = async (
     auditScope: fixture.auditScope,
     input: {
       name: uniqueId('Magic Endpoint'),
-      servers: servers.map(server => ({ magicMcpServerId: server.id })),
+      members: servers.map(server => ({
+        type: 'magic_mcp_server' as const,
+        magicMcpServerId: server.id
+      })),
       ...input
     }
   });

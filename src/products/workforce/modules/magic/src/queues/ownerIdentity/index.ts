@@ -3,6 +3,7 @@ import { createCron } from '@metorial/cron';
 import { db } from '@metorial/db';
 import { combineQueueProcessors, createQueue, dailyPacedDelay } from '@metorial/queue';
 import {
+  getMagicMcpEndpointBackingMemberIntegrationInstances,
   magicMcpEndpointBackingService,
   magicMcpServerBackingService
 } from '@metorial-subspace/module-integration';
@@ -268,22 +269,18 @@ export let reconcileMagicMcpEndpointOwnerIdentityQueue = createQueue<{
 let isIdentityCarriedByMember = (d: { backing: EndpointBacking }) => {
   let group = d.backing.integrationGroup;
 
-  return d.backing.servers.some(server => {
-    let integrationInstance = server.magicMcpServerBacking.integrationInstance;
-
-    return (
+  return getMagicMcpEndpointBackingMemberIntegrationInstances(d.backing).some(
+    integrationInstance =>
       (integrationInstance.identityActor?.id ?? null) === (group.identityActor?.id ?? null) &&
       (integrationInstance.identity?.id ?? null) === (group.identity?.id ?? null)
-    );
-  });
+  );
 };
 
 let hasMemberWithIdentity = (d: { backing: EndpointBacking }) =>
-  d.backing.servers.some(server => {
-    let integrationInstance = server.magicMcpServerBacking.integrationInstance;
-
-    return !!integrationInstance.identityActor || !!integrationInstance.identity;
-  });
+  getMagicMcpEndpointBackingMemberIntegrationInstances(d.backing).some(
+    integrationInstance =>
+      !!integrationInstance.identityActor || !!integrationInstance.identity
+  );
 
 // Endpoints without a consumer profile copy their group identity from a member instance and
 // keep it once no member carries one anymore, so a consumer identity stamped onto a member

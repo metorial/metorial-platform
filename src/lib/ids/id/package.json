@@ -30,9 +30,9 @@
   "dependencies": {
     "@lowerdeck/hash": "workspace:2.0.0",
     "@lowerdeck/error": "workspace:2.0.0",
+    "@lowerdeck/snowflake": "workspace:2.0.0",
     "nanoid": "^6.0.2",
-    "short-uuid": "^6.0.3",
-    "snowflake-uuid": "^1.0.0"
+    "short-uuid": "^6.0.3"
   },
   "devDependencies": {
     "@lowerdeck/tsconfig": "workspace:2.0.0",

@@ -7,4 +7,5 @@ export * from './setup-status';
 export * from './spend';
 export * from './tool-call-sessions';
 export * from './tools';
+export * from './usage-coverage';
 export * from './views';

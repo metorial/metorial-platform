@@ -3,11 +3,19 @@ import {
   eventually,
   expectOk,
   listAll,
+  uniqueEmail,
   uniqueId,
   type RestClient
 } from '@metorial/e2e';
+import { db, type OrganizationFixture } from '@metorial/e2e/db';
+import {
+  consumerGroupService,
+  consumerProfileService,
+  consumerSurfaceService
+} from '@metorial/module-consumer-core';
+import { applyEnabledFlags, defaultFlags, setFlagProvider } from '@metorial/module-flags';
 import { createAgentTrackingClient } from '@mtsrc/agent-tracking-client-internal';
-import { expect } from 'vitest';
+import { afterEach, expect } from 'vitest';
 
 type TrackedIds = { organizationId: string; instanceId: string };
 
@@ -126,6 +134,13 @@ export let sendClaudeCodeLogs = (target: IngestTarget, records: unknown[]) =>
     })
   });
 
+export let sendClaudeCodeHook = (target: IngestTarget, payload: Record<string, unknown>) =>
+  fetch(`${target.ingestUrl.replace(/\/+$/, '')}/v1/ingest/hooks/claude-code`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${target.secret}` },
+    body: JSON.stringify(payload)
+  });
+
 export let sendClaudeCodeRequests = (target: IngestTarget, requests: ClaudeCodeRequest[]) =>
   sendClaudeCodeLogs(target, requests.map(apiRequestRecord));
 
@@ -157,6 +172,150 @@ export let trackedDevice = (ids: Pick<TrackedIds, 'organizationId'>, deviceId: s
     source: 'metorial.device',
     ref: deviceId
   });
+
+export let trackedTeam = (ids: Pick<TrackedIds, 'organizationId'>, consumerGroupId: string) =>
+  agentTracking().entity.getByRef({
+    organizationId: ids.organizationId,
+    kind: 'team',
+    source: 'metorial.consumer_group',
+    ref: consumerGroupId
+  });
+
+export let teamMemberIds = async (ids: Pick<TrackedIds, 'organizationId'>, teamId: string) => {
+  let links = await agentTracking().link.list({
+    organizationId: ids.organizationId,
+    toId: teamId,
+    types: ['member_of'],
+    limit: 100
+  });
+
+  return links.items.map(link => link.from.id).sort();
+};
+
+export let createIngestKey = async (org: {
+  ids: Pick<TrackedIds, 'instanceId'>;
+  clients: { rest: RestClient };
+}) =>
+  expectOk(
+    await org.clients.rest.post(agentTrackingPath(org.ids.instanceId, '/ingest-sources'), {
+      name: uniqueId('Usage'),
+      client_family: 'claude_code'
+    })
+  );
+
+let createPortalSurface = (fixture: OrganizationFixture) =>
+  consumerSurfaceService.createConsumerSurface({
+    organization: fixture.organization,
+    instance: fixture.instance,
+    context: fixture.context,
+    auditScope: fixture.auditScope,
+    type: 'portal',
+    input: { name: uniqueId('Surface'), sessionExpiryTimeInSeconds: 3600 }
+  });
+
+export let createConsumer = async (fixture: OrganizationFixture) => {
+  let surface = await createPortalSurface(fixture);
+  let profile = await consumerProfileService.createConsumerProfile({
+    surface,
+    email: uniqueEmail('agent-tracking'),
+    name: 'E2E Profile',
+    auditScope: fixture.auditScope
+  });
+
+  return await db.consumer.findUniqueOrThrow({ where: { oid: profile.consumerOid } });
+};
+
+export let createConsumerGroup = async (
+  fixture: OrganizationFixture,
+  d: { members: number }
+) => {
+  let consumerSurface = await createPortalSurface(fixture);
+  let consumerGroup = await consumerGroupService.createConsumerGroup({
+    consumerSurface,
+    auditScope: fixture.auditScope,
+    input: { name: uniqueId('Team') }
+  });
+
+  let members = [];
+  for (let index = 0; index < d.members; index++) {
+    let consumerProfile = await consumerProfileService.createConsumerProfile({
+      surface: consumerSurface,
+      email: uniqueEmail('agent-tracking-team'),
+      name: 'E2E Team Member',
+      auditScope: fixture.auditScope
+    });
+    let consumer = await db.consumer.findUniqueOrThrow({
+      where: { oid: consumerProfile.consumerOid }
+    });
+
+    members.push({ consumerProfile, consumer });
+  }
+
+  return { consumerSurface, consumerGroup, members };
+};
+
+export let setGroupMembership = async (
+  fixture: OrganizationFixture,
+  d: {
+    consumerGroup: { id: string };
+    consumerProfile: { id: string; surfaceOid: bigint };
+    member: boolean;
+  }
+) => {
+  let consumerSurface = await db.consumerSurface.findUniqueOrThrow({
+    where: { oid: d.consumerProfile.surfaceOid }
+  });
+  let input = {
+    consumerProfile: await consumerProfileService.getConsumerProfileById({
+      consumerSurface,
+      consumerProfileId: d.consumerProfile.id
+    }),
+    groupIds: [d.consumerGroup.id],
+    auditScope: fixture.auditScope
+  };
+
+  if (d.member) await consumerProfileService.assignToGroups(input);
+  else await consumerProfileService.removeFromGroups(input);
+};
+
+let stackFlags = () => applyEnabledFlags(defaultFlags, process.env.METORIAL_ENABLED_FLAGS);
+
+// Flags only change in this process; the stack's services and worker keep theirs.
+export let useAgentTrackingFlag = () => {
+  let checkedOrganizationIds: string[] = [];
+
+  afterEach(() => {
+    setFlagProvider(async () => stackFlags());
+  });
+
+  return {
+    turnOff: () => {
+      checkedOrganizationIds.length = 0;
+      setFlagProvider(async params => {
+        checkedOrganizationIds.push(params.organization.id);
+
+        return { ...stackFlags(), 'agent-tracking-enabled': false };
+      });
+    },
+    checksFor: (organizationId: string) =>
+      checkedOrganizationIds.filter(id => id == organizationId).length
+  };
+};
+
+export let storedLinks = async (fixture: OrganizationFixture) => {
+  let select = { agentTrackingLinkedAt: true };
+  let [organization, project, instance] = await Promise.all([
+    db.organization.findUniqueOrThrow({ where: { oid: fixture.organization.oid }, select }),
+    db.project.findUniqueOrThrow({ where: { oid: fixture.project.oid }, select }),
+    db.instance.findUniqueOrThrow({ where: { oid: fixture.instance.oid }, select })
+  ]);
+
+  return {
+    organization: organization.agentTrackingLinkedAt,
+    project: project.agentTrackingLinkedAt,
+    instance: instance.agentTrackingLinkedAt
+  };
+};
 
 export let serviceSessions = async (ids: TrackedIds) =>
   (
@@ -211,12 +370,7 @@ export let ingestFirstUsage = async (
     throw new Error('ingestFirstUsage needs an instance that never had an ingestion key.');
   }
 
-  let source = expectOk(
-    await org.clients.rest.post(sourcesPath, {
-      name: uniqueId('Usage'),
-      client_family: 'claude_code'
-    })
-  );
+  let source = await createIngestKey(org);
 
   await expectIngested(
     await sendClaudeCodeRequests(

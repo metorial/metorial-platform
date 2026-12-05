@@ -28,6 +28,10 @@ vi.mock('@metorial/db', () => {
       findMany: vi.fn(),
       deleteMany: vi.fn()
     },
+    magicMcpEndpointMember: {
+      findMany: vi.fn(),
+      deleteMany: vi.fn()
+    },
     magicMcpSession: {
       updateMany: vi.fn()
     },
@@ -119,6 +123,7 @@ describe('magic MCP lifecycle delete fanout', () => {
     vi.mocked(db.consumerAccess.findMany).mockResolvedValue([]);
     vi.mocked(db.providerTemplate.findMany).mockResolvedValue([]);
     vi.mocked(db.magicMcpEndpointServer.findMany).mockResolvedValue([]);
+    vi.mocked(db.magicMcpEndpointMember.findMany).mockResolvedValue([]);
   });
 
   it('archives a server backing without deleting legacy session templates', async () => {

@@ -150,7 +150,7 @@ describe('usage dimensions', () => {
     ).toEqual({});
   });
 
-  it('groups usage by the branch and tickets of Desktop context that arrived later', async () => {
+  it('groups usage by the branch, tickets and pull request of Desktop context that arrived later', async () => {
     await importKnowledge(dimensionCatalogOptions());
 
     let { organization, secret } = await createToken();
@@ -186,6 +186,13 @@ describe('usage dimensions', () => {
         row => row.requests
       );
       expect(byTicket).toEqual({ 'MT-365': 1, 'ENG-9': 1 });
+
+      let byPullRequest = rowsByKey(
+        (await usage(['pull_request'])).rows,
+        ['pull_request'],
+        row => row['cost.usd']
+      );
+      expect(byPullRequest).toEqual({ 'github.com/acme/api#7': 3 });
     }, usagePollOptions);
 
     let byBranch = rowsByKey(

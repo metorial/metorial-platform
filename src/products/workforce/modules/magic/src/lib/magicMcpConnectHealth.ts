@@ -6,6 +6,7 @@ import {
 } from '@lowerdeck/error';
 import { db, type Instance } from '@metorial/db';
 import { magicMcpServerProviderService } from '@metorial-subspace/module-integration';
+import { getEndpointMemberServers, serverMemberOfEndpointWhere } from './endpointMembers';
 import { MagicMcpResolvedTarget } from './magicMcpTarget';
 
 let getInactiveLinkedResourceMessage = (resource: 'server' | 'endpoint' | 'group') => {
@@ -40,35 +41,11 @@ export let assertMagicMcpTargetLinkedResourcesActive = async (
     );
   }
 
-  if (target.target.servers?.length) {
-    let hasInactiveServer = target.target.servers.some(
-      server => server.magicMcpServer.status !== 'active'
-    );
+  let hasInactiveServer = getEndpointMemberServers(target.target).some(
+    server => server.status !== 'active'
+  );
 
-    if (hasInactiveServer) {
-      throw new ServiceError(
-        preconditionFailedError({
-          message:
-            'The magic MCP endpoint is linked to one or more magic MCP servers that are no longer active'
-        })
-      );
-    }
-
-    return;
-  }
-
-  let inactiveEndpointServerCount = await db.magicMcpEndpointServer.count({
-    where: {
-      magicMcpEndpointOid: target.target.oid,
-      magicMcpServer: {
-        status: {
-          not: 'active'
-        }
-      }
-    }
-  });
-
-  if (inactiveEndpointServerCount > 0) {
+  if (hasInactiveServer) {
     throw new ServiceError(
       preconditionFailedError({
         message:
@@ -104,21 +81,12 @@ export let assertMagicMcpEndpointBackingProvidersActive = async (d: {
   instance: Instance;
   endpointOid: bigint;
 }) => {
-  let endpointServers = await db.magicMcpEndpointServer.findMany({
+  let endpointServers = await db.magicMcpServer.findMany({
     where: {
-      magicMcpEndpointOid: d.endpointOid,
-      magicMcpServer: {
-        status: 'active'
-      }
+      status: 'active',
+      ...serverMemberOfEndpointWhere({ oid: d.endpointOid })
     },
-    select: {
-      magicMcpServer: {
-        select: {
-          id: true,
-          status: true
-        }
-      }
-    }
+    select: { id: true }
   });
 
   if (!endpointServers.length) {
@@ -133,7 +101,7 @@ export let assertMagicMcpEndpointBackingProvidersActive = async (d: {
   for (let endpointServer of endpointServers) {
     await assertMagicMcpServerBackingProvidersActive({
       instance: d.instance,
-      magicMcpServerBackingId: endpointServer.magicMcpServer.id
+      magicMcpServerBackingId: endpointServer.id
     });
   }
 };

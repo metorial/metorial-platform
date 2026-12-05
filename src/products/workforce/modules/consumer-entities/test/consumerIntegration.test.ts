@@ -97,21 +97,9 @@ describe('consumerIntegrationService', () => {
           oid: 40n,
           instanceOid: 10n,
           consumerProfileOid: null,
-          servers: [
-            {
-              magicMcpServerOid: 50n,
-              magicMcpServer: {
-                oid: 50n,
-                instanceOid: 10n
-              }
-            },
-            {
-              magicMcpServerOid: 60n,
-              magicMcpServer: {
-                oid: 60n,
-                instanceOid: 10n
-              }
-            }
+          memberServers: [
+            { oid: 50n, instanceOid: 10n },
+            { oid: 60n, instanceOid: 10n }
           ]
         }
       } as any,

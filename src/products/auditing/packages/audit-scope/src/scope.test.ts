@@ -215,7 +215,7 @@ describe('createSystemAuditScope', () => {
       createSystemAuditScope({
         organization: { oid: 1n },
         instance: { oid: 3n },
-        job: 'document-draft-flush'
+        job: 'skill_import'
       })
     ).toEqual({
       organizationOid: 1n,
@@ -223,7 +223,7 @@ describe('createSystemAuditScope', () => {
       organizationActorOid: undefined,
       actor: {
         type: 'system',
-        id: 'document-draft-flush'
+        id: 'skill_import'
       },
       context: { ip: '' }
     });
@@ -235,7 +235,7 @@ describe('createSystemAuditScope', () => {
     expect(
       createSystemAuditScope({
         organization: { oid: 1n },
-        job: 'store-template-sync',
+        job: 'store_template_sync',
         metadata: { storeTemplateId: 'stp_1' },
         context
       })
@@ -245,7 +245,7 @@ describe('createSystemAuditScope', () => {
       organizationActorOid: undefined,
       actor: {
         type: 'system',
-        id: 'store-template-sync',
+        id: 'store_template_sync',
         metadata: { storeTemplateId: 'stp_1' }
       },
       context

@@ -235,7 +235,6 @@ describe('emitCatalog', () => {
 
   it('publishes agents on the site', async () => {
     let siteDir = path.join(path.dirname(outDir), 'site');
-    await mkdir(path.join(outDir, 'logos'), { recursive: true });
     await buildSite({
       outDir,
       siteDir,

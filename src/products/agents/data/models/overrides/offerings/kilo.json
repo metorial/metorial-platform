@@ -13,6 +13,20 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "amazon/ergo-1.0": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "Amazon Ergo is a real new model — Amazon's first open-weight 1.1T MoE agentic reasoning model announced at re:Invent today (2026-12-01), weights on Hugging Face (Amazon-FMR/Ergo). The model index has no ergo entry yet.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
+  "anthropic/claude-mythos-5.2": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "Anthropic's own pages announce Claude Mythos 5.2 released 2026-11-09; the index only has Mythos 5 and 5.1, so this newer checkpoint is not in the catalog yet",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "baidu/ernie-5.5-flash-preview:free": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -117,6 +131,13 @@
     "reason": "inclusionAI's Ling 3.0 Tiny, the 7.9B-total/1.3B-active MoE small member of the Ling 3.0 family (Hugging Face inclusionAI/Ling-3.0-tiny, Aug 2026); a separate model from Ling 3.0 Flash and absent from the index, so defer.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "inclusionai/ling-3.2-air": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "Ling-3.2-Air is a real new model: inclusionAI's 124B MoE (5.5B active) open-weight multimodal release of 2026-11-23 (HF inclusionAI/Ling-3.2-air, MIT), distinct from Ling 3.2 Flash. The index has no ling-3.2-air entry, so defer rather than link to ling-3.2-flash.",
+    "by": "agent",
+    "at": "2026-12-01"
   },
   "inclusionai/ling-3.2-flash:free": {
     "decision": "defer",
@@ -419,12 +440,33 @@
     "by": "agent",
     "at": "2026-11-25"
   },
+  "qwen/qwen4-35b-a3b": {
+    "decision": "defer",
+    "until": "2027-01-03",
+    "reason": "Alibaba's Qwen4-35B-A3B, a brand-new open-weight Qwen4 checkpoint (35B MoE, 3B active, 1M context, Apache 2.0; HF Qwen/Qwen4-35B-A3B created 2026-12-03). The index only has qwen4-max entries; name-similar candidates are older Qwen3.x generations, so defer rather than link the wrong model.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
   "radixark/daisyrose-27b": {
     "decision": "defer",
     "until": "2026-12-17",
     "reason": "RadixArk's first open model (Apache-2.0, HF created 2026-11-18): an RL-only post-train of Qwen3.8-27B, so it is not the Qwen base model itself, and the index has no RadixArk entry yet.",
     "by": "agent",
     "at": "2026-11-21"
+  },
+  "recursive/flint-v1.1": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "Recursive's Flint 1.1 (Hugging Face RecursiveSI/flint-v1.1, released 2026-12-02) is an updated checkpoint with new post-training; the index only has recursive/flint (1.0, 2026-10-21), so defer until the catalog adds Flint 1.1.",
+    "by": "agent",
+    "at": "2026-12-03"
+  },
+  "recursive/flint-v1.1:free": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "Free-tier serving of Recursive's Flint 1.1, the same updated 39.8B MoE checkpoint released 2026-12-02; the index only has recursive/flint (1.0), so defer until Flint 1.1 is cataloged.",
+    "by": "agent",
+    "at": "2026-12-03"
   },
   "ricursiveai/ripple-65b-preview": {
     "decision": "defer",
@@ -461,12 +503,40 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "scaledown/toolcall": {
+    "decision": "exclude",
+    "category": "other",
+    "reason": "ScaleDown Toolcall is a Constrained Decoding Model: it never generates text, only a tool call constrained to user-supplied schemas. It is an alpha-stage structured-decoding utility, not a chat model the catalog models.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
+  "scaledown/toolcall:free": {
+    "decision": "exclude",
+    "category": "other",
+    "reason": "ScaleDown Toolcall (free) is the same Constrained Decoding Model as scaledown/toolcall at the free tier: it emits only schema-constrained tool calls, never prose. Not a chat model the catalog models.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "stealth/glyph-cluster": {
     "decision": "defer",
     "until": "2026-12-12",
     "reason": "Glyph Cluster is a stealth-preview reasoning model from a third-party provider that has chosen to remain anonymous, free during stealth (per Vercel's changelog); a real new model with no named lab and no index entry, so defer until it is revealed.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "stealth/tinsel-alpha": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "Anonymous stealth-preview coding model released 2026-12-04 by an undisclosed lab (free, 1M context). A real new model, but the index has no entry for it yet.",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
+  "subquadratic/subq-savant-1.4": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "SubQ Savant 1.4 is a real new 4M-context reasoning model from Subquadratic Inc. (Nov 2026, early access); the index has no subquadratic models, so there is nothing to link to.",
+    "by": "agent",
+    "at": "2026-12-02"
   },
   "tencent/hunyuan-a13b-instruct": {
     "decision": "defer",
@@ -537,6 +607,13 @@
     "reason": "MiMo-V2.6-Pro-UltraSpeed is Xiaomi's fast-serving tier of the same 1T MiMo-V2.6-Pro checkpoint (same quality, ~10x output speed); still xiaomi/mimo-v2.6-pro at the 4.35/8.7 speed-tier price.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "z-ai/glm-5.2": {
+    "decision": "link",
+    "model": "zhipu/glm-5.2",
+    "reason": "The current link is right: the offering is Z.ai's GLM-5.2 flagship (753B open-weights, 1M context, released 2026-06-13 per Z.ai's announcement and NVIDIA NIM docs), matching zhipu/glm-5.2 in name, generation and 1,048,576-token context. The 0.007 input price is a Kilo gateway discount, not a different model; output 5.8 is a gateway-premium rate.",
+    "by": "agent",
+    "at": "2026-12-01"
   },
   "z-ai/glm-5.3-flashx-legal": {
     "decision": "defer",

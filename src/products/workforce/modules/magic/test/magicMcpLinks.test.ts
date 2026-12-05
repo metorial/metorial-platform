@@ -19,6 +19,7 @@ vi.mock('@metorial/db', () => {
       createMany: vi.fn()
     },
     magicMcpServer: {
+      count: vi.fn(),
       findUnique: vi.fn(),
       findMany: vi.fn(),
       findFirst: vi.fn()
@@ -28,7 +29,10 @@ vi.mock('@metorial/db', () => {
       findFirst: vi.fn()
     },
     magicMcpEndpointServer: {
-      count: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([])
+    },
+    magicMcpEndpointMember: {
+      findMany: vi.fn().mockResolvedValue([]),
       upsert: vi.fn()
     },
     magicMcpGroup: {
@@ -175,6 +179,7 @@ describe('magic MCP link guards', () => {
       magicMcpEndpoint: {
         oid: 20n,
         status: 'active',
+        members: [],
         servers: []
       },
       groups: []
@@ -183,7 +188,7 @@ describe('magic MCP link guards', () => {
       oid: 20n,
       status: 'active'
     } as any);
-    vi.mocked(db.magicMcpEndpointServer.count).mockResolvedValue(1);
+    vi.mocked(db.magicMcpServer.count).mockResolvedValue(1);
 
     await expect(
       magicMcpTokenService.getMagicMcpTokenBySecret({
@@ -209,11 +214,12 @@ describe('magic MCP link guards', () => {
           id: 'magic-endpoint-1',
           instanceOid: 1n
         } as any,
-        servers: [{ magicMcpServerId: 'magic-server-1' }]
+        servers: [{ magicMcpServerId: 'magic-server-1' }],
+        auditScope: {} as any
       })
     ).rejects.toThrow('only be linked to active magic MCP servers');
 
-    expect(db.magicMcpEndpointServer.upsert).not.toHaveBeenCalled();
+    expect(db.magicMcpEndpointMember.upsert).not.toHaveBeenCalled();
   });
 
   it('rejects linking an inactive server to a group', async () => {

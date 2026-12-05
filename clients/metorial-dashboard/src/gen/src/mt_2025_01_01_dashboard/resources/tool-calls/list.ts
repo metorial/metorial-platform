@@ -86,6 +86,7 @@ export type ToolCallsListOutput = {
     input: Record<string, any> | null;
     output: Record<string, any> | null;
     createdAt: Date;
+    intent: { operation: string | null; rationale: string | null } | null;
   }[];
   pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
 };

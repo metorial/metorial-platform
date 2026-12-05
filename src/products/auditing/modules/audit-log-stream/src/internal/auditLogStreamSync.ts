@@ -64,7 +64,12 @@ class AuditLogStreamSyncService {
     let stream = await db.auditLogStream.findUnique({
       where: { id: d.auditLogStreamId }
     });
-    if (!stream || stream.status != 'active' || stream.isPausedDueToError) {
+    if (
+      !stream ||
+      stream.status != 'active' ||
+      stream.isPausedDueToError ||
+      stream.migratedAt
+    ) {
       return {
         status: 'skipped' as const,
         recordsSynced: 0,
@@ -126,7 +131,8 @@ class AuditLogStreamSyncService {
         }
       } catch (error) {
         let message = errorMessage(error);
-        let destinationError = error instanceof AuditLogDestinationError ? error.details : null;
+        let destinationError =
+          error instanceof AuditLogDestinationError ? error.details : null;
         let details = {
           provider: stream.provider,
           code: destinationError?.code ?? 'unknown_error',

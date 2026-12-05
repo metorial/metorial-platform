@@ -11,7 +11,7 @@ let mocks = vi.hoisted(() => ({
 
 vi.mock('@metorial/db', () => {
   let db = {
-    magicMcpEndpointServer: { findMany: vi.fn() },
+    magicMcpEndpoint: { findMany: vi.fn() },
     magicMcpSession: { updateMany: vi.fn() },
     magicMcpServer: { update: vi.fn(), findUniqueOrThrow: vi.fn() }
   };
@@ -120,9 +120,7 @@ describe('magicMcpServerService.relinkMagicMcpServerIntegrationInstance', () => 
         }
       ]
     });
-    (db.magicMcpEndpointServer.findMany as any).mockResolvedValue([
-      { magicMcpEndpoint: { oid: 30n, id: 'mme_1' } }
-    ]);
+    (db.magicMcpEndpoint.findMany as any).mockResolvedValue([{ oid: 30n, id: 'mme_1' }]);
     (db.magicMcpServer.update as any).mockResolvedValue({
       ...server,
       subspaceIntegrationInstanceId: 'iin_new'

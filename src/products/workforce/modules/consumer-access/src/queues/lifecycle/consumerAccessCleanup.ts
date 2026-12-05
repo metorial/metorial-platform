@@ -208,7 +208,7 @@ export let consumerAccessListingDeleteQueueProcessor =
       consumerAccessListing,
       auditScope: createSystemAuditScope({
         organization,
-        job: 'consumerAccess/listingCleanup'
+        job: 'consumer_access_listing_cleanup'
       })
     });
   });
@@ -229,7 +229,7 @@ export let consumerAccessDeleteQueueProcessor = consumerAccessDeleteQueue.proces
       consumerAccess,
       auditScope: createSystemAuditScope({
         organization,
-        job: 'consumerAccess/cleanup'
+        job: 'consumer_access_cleanup'
       })
     });
   }

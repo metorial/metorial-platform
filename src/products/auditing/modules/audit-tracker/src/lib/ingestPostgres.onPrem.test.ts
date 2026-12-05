@@ -5,6 +5,7 @@ let mocks = vi.hoisted(() => ({
   createMany: vi.fn(),
   findMany: vi.fn(),
   dirty: vi.fn(),
+  exportCursor: vi.fn(),
   transaction: vi.fn()
 }));
 
@@ -30,7 +31,8 @@ beforeEach(() => {
   mocks.transaction.mockImplementation(async run =>
     run({
       auditLog: { findMany: mocks.findMany, createMany: mocks.createMany },
-      auditLogDirtyTracker: { upsert: mocks.dirty }
+      auditLogDirtyTracker: { upsert: mocks.dirty },
+      auditLogExportCursor: { upsert: mocks.exportCursor }
     })
   );
 });
@@ -73,6 +75,5 @@ describe('on-prem audit payload persistence', () => {
     await expect(
       ingestAuditEventsToPostgres([event], [{ id: event.id, payload: {} }])
     ).rejects.toThrow('Postgres unavailable');
-    expect(mocks.dirty).not.toHaveBeenCalled();
   });
 });

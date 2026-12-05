@@ -1,0 +1,14 @@
+model AuditLogExportCursor {
+  organizationOid BigInt       @id
+  organization    Organization @relation(fields: [organizationOid], references: [oid], onDelete: Cascade)
+
+  lastAuditLogOid BigInt?
+
+  // Bumped by audit log ingest and caught up by the telemetry export producer, so the producer
+  // only pushes organizations with new audit logs.
+  revision          BigInt @default(0)
+  processedRevision BigInt @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+}

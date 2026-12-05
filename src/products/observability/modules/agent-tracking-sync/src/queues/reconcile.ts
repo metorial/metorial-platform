@@ -7,7 +7,11 @@ import {
 import { combineQueueProcessors, createQueue, dailyPacedDelay } from '@metorial/queue';
 import { getAgentTracking, ignoreNotFound, isAgentTrackingEnabled } from '../lib/client';
 import { isAgentTrackingEnabledForOrganization } from '../lib/flag';
-import { archivableStatuses, syncedEntitySources } from '../lib/mapping';
+import {
+  archivableStatuses,
+  organizationTeamGroupsWhere,
+  syncedEntitySources
+} from '../lib/mapping';
 import { unlinkOrganizationTree } from '../lib/links';
 import { backfillOrganizationQueue } from './backfill';
 import { syncScopeQueue } from './syncScope';
@@ -97,7 +101,8 @@ export let reconcileSingleQueueProcessor = reconcileSingleQueue.process(async da
   await reconcileEntitiesQueue.addMany([
     { organizationId: organization.id, kind: 'user' },
     { organizationId: organization.id, kind: 'device' },
-    { organizationId: organization.id, kind: 'agent' }
+    { organizationId: organization.id, kind: 'agent' },
+    { organizationId: organization.id, kind: 'team' }
   ]);
 
   let backfillRoster =
@@ -223,14 +228,22 @@ export let reconcileEntitiesQueueProcessor = reconcileEntitiesQueue.process(asyn
                 where: { id: { in: refs }, organizationOid: organization.oid },
                 select: { id: true }
               })
-            : await db.consumerDevice.findMany({
-                where: {
-                  id: { in: refs },
-                  status: 'active',
-                  instance: { organizationOid: organization.oid }
-                },
-                select: { id: true }
-              })
+            : data.kind == 'device'
+              ? await db.consumerDevice.findMany({
+                  where: {
+                    id: { in: refs },
+                    status: 'active',
+                    instance: { organizationOid: organization.oid }
+                  },
+                  select: { id: true }
+                })
+              : await db.consumerGroup.findMany({
+                  where: {
+                    id: { in: refs },
+                    ...organizationTeamGroupsWhere(organization)
+                  },
+                  select: { id: true }
+                })
           ).map(row => row.id)
         );
 

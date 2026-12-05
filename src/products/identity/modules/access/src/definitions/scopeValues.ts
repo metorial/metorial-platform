@@ -214,6 +214,8 @@ let coreScopesRaw = [
 
   'organization.audit_log_stream:read' as const,
   'organization.audit_log_stream:write' as const,
+  'organization.telemetry_export:read' as const,
+  'organization.telemetry_export:write' as const,
 
   'organization.event_destination:read' as const,
   'organization.event_destination:write' as const,

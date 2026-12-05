@@ -1,6 +1,6 @@
 export let SUMMARY_VERSION = 4;
 export let ATTRIBUTION_VERSION = 1;
-export let FACTS_VERSION = 4;
+export let FACTS_VERSION = 5;
 
 export let rebuildLayers = ['summary', 'attribution', 'facts'] as const;
 

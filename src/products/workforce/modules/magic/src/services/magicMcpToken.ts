@@ -42,6 +42,7 @@ import {
   type AnyAccessTagSelector
 } from '@metorial/module-access';
 import { startOfHour } from 'date-fns';
+import { serverMemberOfEndpointWhere } from '../lib/endpointMembers';
 import { env } from '../env';
 import { getAccessTagFilter, getActiveStatusFilter } from './consumerAccess';
 
@@ -65,6 +66,7 @@ let include = {
   magicMcpServer: true,
   magicMcpEndpoint: {
     include: {
+      members: true,
       servers: true
     }
   },
@@ -668,19 +670,17 @@ class MagicMcpTokenImpl {
       }
 
       if (d.endpoint) {
-        let uncoveredServerCount = await db.magicMcpEndpointServer.count({
+        let uncoveredServerCount = await db.magicMcpServer.count({
           where: {
-            magicMcpEndpointOid: d.endpoint.oid,
-            magicMcpServer: {
-              status: 'active',
-              groups: {
-                none: {
-                  magicMcpGroup: {
-                    status: 'active',
-                    tokens: {
-                      some: {
-                        magicMcpTokenOid: d.token.oid
-                      }
+            ...serverMemberOfEndpointWhere({ oid: d.endpoint.oid }),
+            status: 'active',
+            groups: {
+              none: {
+                magicMcpGroup: {
+                  status: 'active',
+                  tokens: {
+                    some: {
+                      magicMcpTokenOid: d.token.oid
                     }
                   }
                 }
@@ -935,14 +935,10 @@ class MagicMcpTokenImpl {
         );
       }
 
-      let inactiveServerCount = await db.magicMcpEndpointServer.count({
+      let inactiveServerCount = await db.magicMcpServer.count({
         where: {
-          magicMcpEndpointOid: d.magicMcpEndpoint.oid,
-          magicMcpServer: {
-            status: {
-              not: 'active'
-            }
-          }
+          ...serverMemberOfEndpointWhere({ oid: d.magicMcpEndpoint.oid }),
+          status: { not: 'active' }
         }
       });
 
@@ -994,14 +990,10 @@ class MagicMcpTokenImpl {
         return getInactiveLinkedResourceMessage('endpoint');
       }
 
-      let inactiveEndpointServerCount = await db.magicMcpEndpointServer.count({
+      let inactiveEndpointServerCount = await db.magicMcpServer.count({
         where: {
-          magicMcpEndpointOid: magicMcpEndpoint.oid,
-          magicMcpServer: {
-            status: {
-              not: 'active'
-            }
-          }
+          ...serverMemberOfEndpointWhere({ oid: magicMcpEndpoint.oid }),
+          status: { not: 'active' }
         }
       });
 

@@ -13,6 +13,7 @@ import {
 } from './queues/oauth/rotateRemoteCredentials';
 import { delegatedOAuthErrorCheckQueueProcessor } from './queues/oauth/delegatedErrorCheck';
 import { remoteOAuthErrorCheckQueueProcessor } from './queues/oauth/remoteErrorCheck';
+import { backfillRemoteProfilesQueueProcessor } from './queues/oauth/backfillProfiles';
 
 export * from './services';
 export * from './services/oauth/delegated';
@@ -20,6 +21,7 @@ export * from './services/oauth/serverAuthToken';
 export { discoverRemoteOAuthConfigQueue } from './queues/discovery/remoteOAuthConfig';
 export { retryFailedRegistrationsSearchQueue } from './queues/discovery/retryRemoteOAuthConnections';
 export { rotateStaleCredentialsSearchQueue } from './queues/oauth/rotateRemoteCredentials';
+export { startRemoteProfilesBackfill } from './queues/oauth/backfillProfiles';
 
 export let oauthQueueProcessor = combineQueueProcessors([
   discoverRemoteOAuthConfigQueueProcessor,
@@ -31,5 +33,6 @@ export let oauthQueueProcessor = combineQueueProcessors([
   rotateStaleCredentialsQueueProcessor,
   promoteRotatedCredentialsQueueProcessor,
   delegatedOAuthErrorCheckQueueProcessor,
-  remoteOAuthErrorCheckQueueProcessor
+  remoteOAuthErrorCheckQueueProcessor,
+  backfillRemoteProfilesQueueProcessor
 ]);

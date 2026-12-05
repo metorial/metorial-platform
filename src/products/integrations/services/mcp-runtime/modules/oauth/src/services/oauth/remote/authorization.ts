@@ -21,14 +21,12 @@ import {
 } from '@mtsrc/mcp-runtime-oauth-utils';
 import { oauthDebug } from '@mtsrc/mcp-runtime-oauth-utils';
 import { OAuthUtils } from '@mtsrc/mcp-runtime-oauth-utils';
-import type {
-  OAuthConfiguration,
-  TokenResponse,
-  UserProfile
-} from '@mtsrc/mcp-runtime-oauth-utils';
+import { resolveOAuthIdentity } from '@mtsrc/mcp-runtime-oauth-utils';
+import type { OAuthConfiguration, TokenResponse } from '@mtsrc/mcp-runtime-oauth-utils';
 import { secretService } from '@mtsrc/mcp-runtime-module-secrets';
 import { serverEventService } from '../serverEvent';
 import { remoteOAuthConnectionService } from './connection';
+import { remoteOAuthConnectionProfileService } from './profile';
 import { createEgressContext } from '@mtsrc/mcp-runtime-network';
 
 export let getRemoteOAuthRedirectUri = (d: {
@@ -385,14 +383,15 @@ class remoteOauthAuthorizationServiceImpl {
       throw error;
     }
 
-    let providerProfile: UserProfile | null = null;
+    let userInfo: Record<string, unknown> | null = null;
     if (connection.config.config.userinfo_endpoint) {
       try {
-        providerProfile = await OAuthUtils.getUserProfile({
+        let providerProfile = await OAuthUtils.getUserProfile({
           userInfoEndpoint: connection.config.config.userinfo_endpoint,
           accessToken: tokenResponse.access_token,
           egress
         });
+        userInfo = providerProfile?.raw ?? null;
       } catch (error) {
         let errorCode = isServiceError(error) ? error.data.code : 'oauth_userinfo_failed';
         let errorMessage = isServiceError(error)
@@ -408,32 +407,16 @@ class remoteOauthAuthorizationServiceImpl {
       }
     }
 
-    profile = providerProfile
-      ? await db.remoteOAuthConnectionProfile.upsert({
-          where: {
-            connectionOid_sub: {
-              connectionOid: connection.oid,
-              sub: providerProfile.sub
-            }
-          },
-          update: {
-            name: providerProfile.name,
-            email: providerProfile.email,
-            rawProfile: {}, // providerProfile.raw,
-            lastUsedAt: new Date()
-          },
-          create: {
-            ...getId('remoteOAuthConnectionProfile'),
+    let identity = await resolveOAuthIdentity({
+      userInfo,
+      idToken: tokenResponse.id_token,
+      accessToken: tokenResponse.access_token,
+      jwksUri: connection.config.config.jwks_uri,
+      egress
+    });
 
-            connectionOid: connection.oid,
-            tenantOid: connection.tenantOid,
-
-            sub: providerProfile.sub,
-            name: providerProfile.name,
-            email: providerProfile.email,
-            rawProfile: {} // providerProfile.raw
-          }
-        })
+    profile = identity
+      ? await remoteOAuthConnectionProfileService.upsertProfile({ connection, identity })
       : null;
 
     let expiresAt = tokenResponse.expires_in

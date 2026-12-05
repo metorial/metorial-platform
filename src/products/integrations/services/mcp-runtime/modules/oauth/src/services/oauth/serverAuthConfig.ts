@@ -5,6 +5,9 @@ import type { Server, Tenant } from '@mtsrc/mcp-runtime-db';
 import { db } from '@mtsrc/mcp-runtime-db';
 import { getId } from '@mtsrc/mcp-runtime-db';
 import { secretService } from '@mtsrc/mcp-runtime-module-secrets';
+import { linkStoredTokenProfile } from './remote/storedTokenProfile';
+
+let RESOLVE_MISSING_PROFILES_CONCURRENCY = 5;
 
 let include = {
   server: true,
@@ -140,6 +143,42 @@ class serverAuthConfigServiceImpl {
     });
     if (!serverAuthConfig) throw new ServiceError(notFoundError('server.auth_config'));
     return serverAuthConfig;
+  }
+
+  async getManyServerAuthConfigsGlobal(d: {
+    serverAuthConfigIds: string[];
+    resolveMissingProfiles?: boolean;
+  }) {
+    let serverAuthConfigs = await db.serverAuthConfig.findMany({
+      where: { id: { in: d.serverAuthConfigIds } },
+      include
+    });
+    if (!d.resolveMissingProfiles) return serverAuthConfigs;
+
+    let missing = serverAuthConfigs.flatMap(config => {
+      let token = config.remoteOAuthConnectionAuthToken;
+      return token &&
+        token.source == 'oauth' &&
+        token.idToken &&
+        token.connectionOid &&
+        !token.connectionProfileOid
+        ? [token.oid]
+        : [];
+    });
+    if (!missing.length) return serverAuthConfigs;
+
+    for (let i = 0; i < missing.length; i += RESOLVE_MISSING_PROFILES_CONCURRENCY) {
+      await Promise.all(
+        missing
+          .slice(i, i + RESOLVE_MISSING_PROFILES_CONCURRENCY)
+          .map(authTokenOid => linkStoredTokenProfile({ authTokenOid }))
+      );
+    }
+
+    return await db.serverAuthConfig.findMany({
+      where: { id: { in: d.serverAuthConfigIds } },
+      include
+    });
   }
 
   async deleteServerAuthConfig(d: {

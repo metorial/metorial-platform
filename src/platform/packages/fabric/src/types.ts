@@ -887,6 +887,22 @@ export type AuditAiGatewayVirtualModel = {
   versionNumber: number | null;
 };
 
+export type AuditTelemetryExportDestination = {
+  id: string;
+  provider: string;
+  name: string;
+  description: string | null;
+  status: string;
+  config: Record<string, unknown>;
+};
+
+export type AuditTelemetryExportSource = {
+  kind: string;
+  status: string;
+  filter: Record<string, unknown>;
+  destinationIds: string[];
+};
+
 export type SandboxMachineLifecycleAction = 'start' | 'pause' | 'hibernate' | 'restart';
 export type SandboxMachineAccessKind = 'shell' | 'files' | 'port';
 export type SandboxMachineExecOutcome = 'exited' | 'deadline' | 'disconnected' | 'rejected';
@@ -1037,6 +1053,7 @@ export type AuditConsumerAccessRequest = ConsumerAccessRequest & {
 export type AuditMagicMcpEndpoint = MagicMcpEndpoint & {
   consumerProfile: { id: string } | null;
   skillPlugin: { id: string } | null;
+  members: { type: string; magicMcpServer: { id: string; name: string | null } | null }[];
   servers: { magicMcpServer: { id: string; name: string | null } }[];
   skillSelections: { skill: { id: string } | null; skillGroup: { id: string } | null }[];
 };
@@ -1061,6 +1078,12 @@ export type MagicMcpServerMembershipFabricChange = {
 export interface FabricEvents {
   'sandbox.tenant.created:after': { tenant: SandboxTenant };
 
+  'organization.telemetry_export.destination.created:after': { organization: Organization; auditScope: AuditScope; destination: AuditTelemetryExportDestination };
+  'organization.telemetry_export.destination.updated:after': { organization: Organization; auditScope: AuditScope; destination: AuditTelemetryExportDestination; previousDestination: AuditTelemetryExportDestination };
+  'organization.telemetry_export.destination.deleted:after': { organization: Organization; auditScope: AuditScope; destination: AuditTelemetryExportDestination };
+  'organization.telemetry_export.destination.resumed:after': { organization: Organization; auditScope: AuditScope; destination: AuditTelemetryExportDestination };
+  'organization.telemetry_export.source.updated:after': { organization: Organization; auditScope: AuditScope; source: AuditTelemetryExportSource; previousSource: AuditTelemetryExportSource };
+  'organization.telemetry_export.migrated:after': { organization: Organization; auditLogStreamIds: string[]; destinationIds: string[] };
   'ai_gateway.project.created:after': { organization: Organization; project: Project; gatewayProjectId: string };
   'ai_gateway.config.updated:after': { auditScope: AuditScope; instance: Instance; config: AuditAiGatewayConfig; previousConfig: AuditAiGatewayConfig };
   'ai_gateway.token.created:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken };
@@ -1513,6 +1536,8 @@ export interface FabricEvents {
   'agent_tracking.ingest_source.created:before': { organization: Organization; instance: Instance; input: { name: string; clientFamily: string }; auditScope: AuditScope };
   'agent_tracking.ingest_source.created:after': { ingestSource: AuditAgentTrackingIngestSource; auditScope: AuditScope };
   'agent_tracking.ingest_source.revoked:after': { ingestSource: AuditAgentTrackingIngestSource; previousIngestSource: AuditAgentTrackingIngestSource; auditScope: AuditScope };
+  'agent_tracking.ingest_source.rotated:before': { ingestSource: AuditAgentTrackingIngestSource; auditScope: AuditScope };
+  'agent_tracking.ingest_source.rotated:after': { ingestSource: AuditAgentTrackingIngestSource; previousIngestSource: AuditAgentTrackingIngestSource; auditScope: AuditScope };
 
   'agent_tracking.view.created:before': { organization: Organization; instance: Instance; input: AgentTrackingViewInput & { page: string }; auditScope: AuditScope };
   'agent_tracking.view.created:after': { view: AuditAgentTrackingView; auditScope: AuditScope };
@@ -1725,6 +1750,7 @@ export interface FabricEvents {
   'provider.auth_config.updated:after': ProviderEventBase & { authConfig: AuditSubspaceProviderAuthConfig; previousAuthConfig: AuditSubspaceProviderAuthConfig };
   'provider.auth_config.deleted:before': ProviderEventBase;
   'provider.auth_config.deleted:after': ProviderEventBase & { authConfig: AuditSubspaceProviderAuthConfig };
+  'provider.auth_config.profile_updated:after': { authConfigId: string; integrationInstanceProviderIds: string[]; previousProfileUid: string | null; profileUid: string | null };
 
   'provider.auth_credentials.created:before': ProviderEventBase;
   'provider.auth_credentials.created:after': ProviderEventBase & { authCredentials: AuditSubspaceProviderAuthCredentials };

@@ -177,7 +177,8 @@ class ConsumerOAuthDashboardService {
     }
 
     if (
-      magicMcpEndpoint.servers.length == 0 &&
+      !magicMcpEndpoint.members.length &&
+      !magicMcpEndpoint.servers.length &&
       !magicMcpEndpoint.enableSkillResources &&
       !magicMcpEndpoint.enableSkillEditing
     ) {

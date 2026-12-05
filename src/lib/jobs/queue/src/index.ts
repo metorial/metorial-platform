@@ -5,9 +5,11 @@ export * from './lib/createQueue';
 export * from './lib/databaseConflict';
 export * from './lib/deleteInChunks';
 export * from './lib/objectDeleteQueue';
+export { observeBullMqWorkerErrors } from './lib/observeBullMqWorkerErrors';
 export * from './lib/observer';
 export * from './lib/pacedDelay';
 export * from './lib/queueRetryError';
+export { reportBullMqError } from './lib/reportBullMqError';
 export * from './types';
 
 export let combineQueueProcessors = (opts: IQueueProcessor[]): IQueueProcessor => {

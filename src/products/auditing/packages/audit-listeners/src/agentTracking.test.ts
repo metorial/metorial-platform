@@ -18,6 +18,7 @@ vi.mock('@metorial/fabric', () => ({
 import {
   recordAgentTrackingIngestSourceCreated,
   recordAgentTrackingIngestSourceRevoked,
+  recordAgentTrackingIngestSourceRotated,
   recordAgentTrackingSettingsUpdated,
   recordAgentTrackingViewCreated,
   recordAgentTrackingViewDeleted,
@@ -98,6 +99,29 @@ describe('agent tracking ingest source audit listeners', () => {
         previousPayload: expect.objectContaining({ status: 'active', revokedAt: null })
       })
     );
+  });
+
+  it('records rotation with hand-picked fields and nothing secret', async () => {
+    await recordAgentTrackingIngestSourceRotated({
+      ingestSource: { ...ingestSource, secretRedacted: 'metorial_agis_9xK2...a1b2' },
+      previousIngestSource: ingestSource,
+      auditScope
+    } as any);
+
+    expect(recordEvent).toHaveBeenCalledWith(
+      auditScope,
+      'agent_tracking_ingest_source',
+      'rotate',
+      {
+        payload: expect.objectContaining({ id: 'atis_1', status: 'active' }),
+        previousPayload: expect.objectContaining({ id: 'atis_1', status: 'active' }),
+        recordedAt: expect.any(Date)
+      }
+    );
+
+    let { payload, previousPayload } = recordEvent.mock.calls[0]![3];
+    expect(Object.keys(payload).sort()).toEqual([...payloadFields].sort());
+    expect(Object.keys(previousPayload).sort()).toEqual([...payloadFields].sort());
   });
 });
 

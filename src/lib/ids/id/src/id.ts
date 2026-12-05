@@ -2,7 +2,7 @@ import { ServiceError, badRequestError } from '@lowerdeck/error';
 import { Hash } from '@lowerdeck/hash';
 import { customAlphabet } from 'nanoid';
 import { createTranslator } from 'short-uuid';
-import { Worker } from 'snowflake-uuid';
+import { Snowflake } from '@lowerdeck/snowflake';
 
 let translator = createTranslator('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz');
 
@@ -15,7 +15,9 @@ let _code = customAlphabet('0123456789', 6);
 
 export let idTime = () => new Date().getTime().toString(36).padStart(9, '0');
 
-let snowflakeIdGenerator = new Worker(0, 0, {
+let snowflakeIdGenerator = new Snowflake({
+  workerId: 0,
+  datacenterId: 0,
   workerIdBits: 12,
   sequenceBits: 12
 });

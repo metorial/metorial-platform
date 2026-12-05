@@ -14,6 +14,18 @@ import type {
 } from '@mtsrc/mcp-runtime-db';
 import { serverOAuthCredentialsPresenter } from './serverOAuthCredentials';
 
+let presentProfile = (profile: RemoteOAuthConnectionProfile | null | undefined) =>
+  profile
+    ? {
+        id: profile.sub,
+        source: profile.source,
+        email: profile.email,
+        name: profile.name,
+        imageUrl: profile.imageUrl,
+        data: profile.rawProfile
+      }
+    : null;
+
 export let serverAuthConfigPresenter = (
   serverAuthConfig: ServerAuthConfig & {
     server: Server;
@@ -61,14 +73,10 @@ export let serverAuthConfigPresenter = (
       })
     : null,
 
-  profile: serverAuthConfig.remoteOAuthConnectionAuthToken?.connectionProfile
-    ? {
-        id: serverAuthConfig.remoteOAuthConnectionAuthToken?.connectionProfile?.sub,
-        email: serverAuthConfig.remoteOAuthConnectionAuthToken?.connectionProfile?.email,
-        name: serverAuthConfig.remoteOAuthConnectionAuthToken?.connectionProfile?.name,
-        data: serverAuthConfig.remoteOAuthConnectionAuthToken?.connectionProfile?.rawProfile
-      }
-    : null,
+  profile: presentProfile(serverAuthConfig.remoteOAuthConnectionAuthToken?.connectionProfile),
+  profileStatus: serverAuthConfig.remoteOAuthConnectionAuthToken?.connectionProfile
+    ? ('resolved' as const)
+    : ('unsupported' as const),
 
   serverId: serverAuthConfig.server.id,
   tenantId: serverAuthConfig.tenant.id,

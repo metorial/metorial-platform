@@ -9,7 +9,9 @@ let mocks = vi.hoisted(() => ({
   queueConstructed: vi.fn(),
   queueAdd: vi.fn(),
   queueAddBulk: vi.fn(),
+  queueSetGlobalConcurrency: vi.fn(),
   workerConstructed: vi.fn(),
+  workerOn: vi.fn(),
   workerWaitUntilReady: vi.fn(),
   workerRun: vi.fn(),
   workerClose: vi.fn(),
@@ -75,14 +77,17 @@ vi.mock('@lowerdeck/sentry', () => {
 
 vi.mock('@lowerdeck/delay', () => ({ delay: mocks.delay }));
 
-vi.mock('bullmq', () => ({
+vi.mock('bullmq', async importOriginal => ({
+  DelayedError: (await importOriginal<typeof import('bullmq')>()).DelayedError,
   Queue: class Queue {
     constructor() {
       mocks.queueConstructed();
     }
 
+    on = vi.fn();
     add = mocks.queueAdd;
     addBulk = mocks.queueAddBulk;
+    setGlobalConcurrency = mocks.queueSetGlobalConcurrency;
   },
   QueueEvents: class QueueEvents {},
   Worker: class Worker {
@@ -90,6 +95,9 @@ vi.mock('bullmq', () => ({
       mocks.workerConstructed(handler);
     }
 
+    on = mocks.workerOn;
+    once = vi.fn();
+    isRunning = () => false;
     waitUntilReady = mocks.workerWaitUntilReady;
     run = mocks.workerRun;
     close = mocks.workerClose;
@@ -179,6 +187,39 @@ describe('createBullMqQueue', () => {
     }
   });
 
+  it('limits repetitive worker errors across queues and logs a suppressed count', async () => {
+    let clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    let errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let warnLog = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await startWorker('first-worker', async () => {});
+    await startWorker('second-worker', async () => {});
+
+    let listeners = mocks.workerOn.mock.calls
+      .filter(([event]) => event === 'error')
+      .map(([, listener]) => listener);
+    expect(listeners).toHaveLength(2);
+
+    let error = new Error('OOM command not allowed\nlarge source excerpt');
+    for (let attempt = 0; attempt < 100; attempt++) {
+      listeners[attempt % listeners.length]!(error);
+    }
+
+    expect(errorLog).toHaveBeenCalledTimes(5);
+    expect(errorLog).toHaveBeenCalledWith(
+      '[BullMQ]',
+      'Worker for queue first-worker',
+      'OOM command not allowed'
+    );
+
+    clock.mockReturnValue(1_060_000);
+    listeners[0]!(error);
+
+    expect(warnLog).toHaveBeenCalledExactlyOnceWith('[BullMQ] Suppressed repeated errors', {
+      count: 95
+    });
+    expect(errorLog).toHaveBeenCalledTimes(6);
+  });
+
   it('waits for the worker connection before reporting the processor as started', async () => {
     let resolveReady: () => void = () => {};
     let ready = new Promise<void>(resolve => {
@@ -198,6 +239,31 @@ describe('createBullMqQueue', () => {
     resolveReady();
     await starting;
     expect(mocks.workerRun).toHaveBeenCalledOnce();
+  });
+
+  it('persists a deferred job payload without treating it as a failure', async () => {
+    let queue = createBullMqQueue<{ cursor: string }>({
+      name: 'deferred-queue',
+      redisUrl: 'redis://localhost:6379',
+      globalConcurrency: 1
+    });
+    let processor = queue.process(async (_, _job, { defer }) => {
+      await defer(20_000, { cursor: 'next' });
+    });
+    await processor.start();
+
+    let updateData = vi.fn();
+    let moveToDelayed = vi.fn();
+    let handler = mocks.workerConstructed.mock.calls.at(-1)![0];
+    let job = { id: 'job_1', token: 'lock', data: { payload: {} }, updateData, moveToDelayed };
+
+    await expect(handler(job)).rejects.toHaveProperty('name', 'DelayedError');
+
+    expect(mocks.queueSetGlobalConcurrency).toHaveBeenCalledOnce();
+    expect(mocks.queueSetGlobalConcurrency).toHaveBeenCalledWith(1);
+    expect(updateData).toHaveBeenCalledWith({ payload: { json: { cursor: 'next' } } });
+    expect(moveToDelayed).toHaveBeenCalledWith(expect.any(Number), 'lock');
+    expect(mocks.captureException).not.toHaveBeenCalled();
   });
 
   // Concurrent jobs share the process scope, so without a scope of its own a job inherits the

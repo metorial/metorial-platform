@@ -34,3 +34,4 @@ export * from './skill';
 export * from './storage';
 export * from './subspace';
 export * from './team';
+export * from './telemetryExport';
