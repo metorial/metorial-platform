@@ -6,6 +6,7 @@ import {
   FloatingPopover,
   NavButton,
   NavIconButton,
+  NavNameInput,
   NavShareButton,
   NavTextButton,
   theme,
@@ -88,38 +89,6 @@ let IconTrigger = styled.button`
   }
 
   &:disabled {
-    cursor: default;
-  }
-`;
-
-let NameInput = styled.input<{ $size: WorkspaceSize }>`
-  min-width: 48px;
-  max-width: ${({ $size }) => ($size == 'sm' ? '120px' : '220px')};
-  height: 32px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: ${theme.colors.foreground};
-  font-family: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  cursor: text;
-  box-sizing: border-box;
-
-  &:hover:not(:disabled) {
-    background: ${theme.colors.gray250};
-  }
-
-  &:focus {
-    outline: none;
-    background: ${theme.colors.gray250};
-    box-shadow: inset 0 0 0 1.5px ${theme.colors.foreground};
-  }
-
-  &:disabled {
-    color: ${theme.colors.foreground};
     cursor: default;
   }
 `;
@@ -336,52 +305,15 @@ export let InlineNameField = (p: {
   size: WorkspaceSize;
   readOnly?: boolean;
   onNameChange?: (name: string) => Promise<void>;
-}) => {
-  let [draft, setDraft] = useState(p.name);
-  let [saving, setSaving] = useState(false);
-  let inputRef = useRef<HTMLInputElement>(null);
-  let canEdit = !p.readOnly && !!p.onNameChange;
-
-  useEffect(() => {
-    if (document.activeElement != inputRef.current) setDraft(p.name);
-  }, [p.name]);
-
-  let save = async () => {
-    let name = draft.trim();
-    if (!name) return setDraft(p.name);
-    if (name == p.name || !p.onNameChange || saving) return;
-
-    setSaving(true);
-    try {
-      await p.onNameChange(name);
-    } catch {
-      setDraft(p.name);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <NameInput
-      ref={inputRef}
-      $size={p.size}
-      aria-label="Skill name"
-      disabled={!canEdit || saving}
-      size={Math.max(draft.length, 4)}
-      title={p.name}
-      value={draft}
-      onBlur={() => void save()}
-      onChange={event => setDraft(event.currentTarget.value)}
-      onKeyDown={event => {
-        if (event.key == 'Enter') event.currentTarget.blur();
-        if (event.key == 'Escape') {
-          setDraft(p.name);
-          requestAnimationFrame(() => inputRef.current?.blur());
-        }
-      }}
-    />
-  );
-};
+}) => (
+  <NavNameInput
+    name={p.name}
+    label="Skill name"
+    maxWidth={p.size == 'sm' ? 120 : 220}
+    readOnly={p.readOnly}
+    onNameChange={p.onNameChange}
+  />
+);
 
 let FileSwitcherContent = (p: {
   files: WorkspaceFileEntry[];

@@ -9,7 +9,8 @@ import { userPresenter } from '../presenters';
 let resolveApp = async (clientId: string) => {
   let app = await db.app.findFirst({
     where: {
-      OR: [{ clientId }, { slug: clientId }]
+      OR: [{ clientId }, { slug: clientId }],
+      status: 'active'
     }
   });
   if (!app) throw new ServiceError(notFoundError('app'));

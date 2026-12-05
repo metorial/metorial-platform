@@ -1,6 +1,6 @@
 import { ProviderImpl } from '../_lib';
 import { checkLambdaAccess } from './access';
-import { cloneFunctionVersion, deployFunction } from './deploy';
+import { cloneFunctionVersion, deleteFunctionVersion, deployFunction } from './deploy';
 import { invokeFunction } from './invoke';
 import { provider } from './provider';
 import { getRuntime } from './runtime';
@@ -12,7 +12,8 @@ export let awsLambda = new ProviderImpl({
   getRuntime,
   deployFunction,
   cloneFunctionVersion,
-  invokeFunction
+  invokeFunction,
+  deleteFunctionVersion
 });
 
 if (process.env.NODE_ENV == 'production') {

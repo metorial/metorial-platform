@@ -34,7 +34,7 @@ describe('ai-gateway credentials module', () => {
   });
 
   it('marks a connection invalid when the provider rejects its key', async () => {
-    let tenant = await createTenant({ settings: { metorialProvider: { enabled: false } } });
+    let tenant = await createTenant({ settings: { metorialModels: { enabled: false } } });
     let connection = await createConnection(tenant);
     let token = await createToken(tenant);
     upstream.failModelLists(401);
@@ -44,7 +44,7 @@ describe('ai-gateway credentials module', () => {
       connectionId: connection.id
     });
     expect(first).toMatchObject({ status: 'invalid', consecutiveFailures: 1 });
-    expect(first.statusMessage).toBeTruthy();
+    expect(first.lastCheck).toMatchObject({ status: 'invalid', message: expect.any(String) });
     expect(first.nextCheckAt).toBeTruthy();
 
     let second = await gateway.providerConnection.check({
@@ -61,7 +61,7 @@ describe('ai-gateway credentials module', () => {
   });
 
   it('recovers a connection once the provider accepts its key again', async () => {
-    let tenant = await createTenant({ settings: { metorialProvider: { enabled: false } } });
+    let tenant = await createTenant({ settings: { metorialModels: { enabled: false } } });
     let connection = await createConnection(tenant);
     let token = await createToken(tenant);
     upstream.failModelLists(401);
@@ -75,7 +75,7 @@ describe('ai-gateway credentials module', () => {
 
     expect(recovered).toMatchObject({
       status: 'valid',
-      statusMessage: null,
+      lastCheck: { status: 'valid', message: null },
       consecutiveFailures: 0
     });
     expect((await chat(token.secret, catalogModels.haiku)).status).toBe(200);
@@ -92,6 +92,7 @@ describe('ai-gateway credentials module', () => {
     });
 
     expect(checked.status).toBe('valid');
+    expect(checked.lastCheck).toMatchObject({ status: 'unreachable' });
     expect(checked.nextCheckAt).toBeTruthy();
     expect(new Date(checked.nextCheckAt!).getTime()).toBeLessThan(Date.now() + 60 * 60_000);
   });
@@ -152,7 +153,7 @@ describe('ai-gateway credentials module', () => {
   });
 
   it('uses rotated credentials for the very next request', async () => {
-    let tenant = await createTenant({ settings: { metorialProvider: { enabled: false } } });
+    let tenant = await createTenant({ settings: { metorialModels: { enabled: false } } });
     let connection = await createConnection(tenant, { credentials: { apiKey: 'old-key' } });
     let token = await createToken(tenant);
 

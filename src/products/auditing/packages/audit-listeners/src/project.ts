@@ -47,6 +47,20 @@ export let recordProjectDeleted = async (
   });
 };
 
+export let recordProjectRestored = async (
+  event: FabricEvents['organization.project.restored:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(event.auditScope, 'project', 'restore', {
+      payload: {
+        project: { ...event.project, organization: event.organization }
+      },
+      recordedAt
+    });
+  });
+};
+
 Fabric.listen('organization.project.created:after', recordProjectCreated);
 Fabric.listen('organization.project.updated:after', recordProjectUpdated);
 Fabric.listen('organization.project.deleted:after', recordProjectDeleted);
+Fabric.listen('organization.project.restored:after', recordProjectRestored);

@@ -196,7 +196,7 @@ let scopeResourceMetadata: Record<string, { name: string; description: string }>
   'instance.ai_gateway.inference_log': {
     name: 'AI Gateway Inference Logs',
     description:
-      'These endpoints read the requests sent through the AI gateway, including stored prompts and responses.'
+      'These endpoints read and delete the requests sent through the AI gateway, including stored prompts and responses.'
   },
   'instance.server.config_vault': {
     name: 'Server Config Vaults',

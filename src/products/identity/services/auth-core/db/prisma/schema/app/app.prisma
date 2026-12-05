@@ -3,6 +3,11 @@ enum AppMode {
   horizon
 }
 
+enum AppStatus {
+  active
+  deleted
+}
+
 model App {
   oid BigInt @id
   id  String @unique
@@ -10,7 +15,8 @@ model App {
   clientId String  @unique
   slug     String? @unique
 
-  mode AppMode @default(standard)
+  mode   AppMode   @default(standard)
+  status AppStatus @default(active)
 
   hasTerms Boolean @default(true)
 
@@ -30,12 +36,17 @@ model App {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
+  deletedAt      DateTime?
+  purgeStartedAt DateTime?
+  purgedAt       DateTime?
+
   tenants                Tenant[]
   users                  User[]
   authIntents            AuthIntent[]
   authAttempts           AuthAttempt[]
   authDeviceUserSessions AuthDeviceUserSession[]
   emailDomains           EmailDomain[]
+  accessBlocks           AccessBlock[]
   userEmails             UserEmail[]
   oauthProviders         AppOAuthProvider[]
   accounts               Account[]

@@ -1,4 +1,7 @@
-import { createMapper, mapObject } from '@metorial/util-resource-mapper/compact';
+import {
+  createMapper,
+  mapObject
+} from '@metorial/util-resource-mapper/compact';
 
 export type AiToolsPolicyUpdateOutput = {
   object: 'ai_tool';
@@ -20,17 +23,18 @@ export type AiToolsPolicyUpdateOutput = {
   lastUsedAt: Date | null;
 };
 
-export let mapAiToolsPolicyUpdateOutput = /* @__PURE__ */ mapObject<AiToolsPolicyUpdateOutput>(
-  [
-    ['policy', 0, [1, ['decided_at']]],
-    'device_count',
-    'people_count',
-    'last_seen_at',
-    'actively_used',
-    'last_used_at'
-  ],
-  1
-);
+export let mapAiToolsPolicyUpdateOutput =
+  /* @__PURE__ */ mapObject<AiToolsPolicyUpdateOutput>(
+    [
+      ['policy', 0, [1, ['decided_at']]],
+      'device_count',
+      'people_count',
+      'last_seen_at',
+      'actively_used',
+      'last_used_at'
+    ],
+    1
+  );
 
 export type AiToolsPolicyUpdateBody = {
   status?: 'sanctioned' | 'not_sanctioned' | 'unreviewed' | undefined;

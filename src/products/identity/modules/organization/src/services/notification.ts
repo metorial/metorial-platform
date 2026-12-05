@@ -41,6 +41,53 @@ class OrganizationNotificationService {
     notForMemberIds?: string[];
     onlyForMemberRoles?: OrganizationMemberRole[];
     suppressEmail?: boolean;
+    dedupeKey?: string;
+  }) {
+    let findExisting = async () =>
+      i.dedupeKey
+        ? await db.organizationNotification.findUnique({
+            where: {
+              organizationOid_dedupeKey: {
+                organizationOid: i.organization.oid,
+                dedupeKey: i.dedupeKey
+              }
+            },
+            include: { type: true }
+          })
+        : null;
+
+    let existing = await findExisting();
+    if (existing) return existing;
+
+    try {
+      return await this.insertNotification(i);
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code != 'P2002') throw error;
+
+      // A concurrent caller created it between the lookup and the insert.
+      let raced = await findExisting();
+      if (raced) return raced;
+
+      throw error;
+    }
+  }
+
+  private async insertNotification(i: {
+    organization: Organization;
+    type: OrganizationNotificationTypeIdentifier;
+    input: {
+      kind: string;
+      title: string;
+      message: string;
+      payload?: PrismaJson.OrganizationNotificationPayload;
+      actions?: PrismaJson.OrganizationNotificationActions;
+      validUntil?: Date;
+    };
+    onlyForMemberIds?: string[];
+    notForMemberIds?: string[];
+    onlyForMemberRoles?: OrganizationMemberRole[];
+    suppressEmail?: boolean;
+    dedupeKey?: string;
   }) {
     let type = await OrganizationNotificationTypes[i.type];
 
@@ -50,6 +97,7 @@ class OrganizationNotificationService {
           id: await ID.generateId('organizationNotification'),
           status: 'active',
           kind: i.input.kind,
+          dedupeKey: i.dedupeKey,
           organizationOid: i.organization.oid,
           typeOid: type.oid,
           title: i.input.title,

@@ -5,6 +5,7 @@ import { accessService } from '@metorial/module-access';
 import { projectBrandService, projectService } from '@metorial/module-organization';
 import { Controller } from '@metorial/rest';
 import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
+import { getSecretVerification } from '../../../lib/secretVerification';
 import { checkAccess } from '../../../middleware/checkAccess';
 import {
   organizationGroup,
@@ -159,7 +160,8 @@ export let projectManagementController = Controller.create(
     delete: organizationGroup
       .delete(organizationManagementPath('projects/:projectId', 'projects.delete'), {
         name: 'Delete organization project',
-        description: 'Remove an organization project'
+        description:
+          'Schedule a project for deletion. Metorial support can restore it until the grace period ends.'
       })
       .use(checkAccess({ possibleScopes: ['organization.project:manage'] }))
       .output(projectPresenter)
@@ -182,7 +184,8 @@ export let projectManagementController = Controller.create(
         project = await projectService.deleteProject({
           project,
           organization: ctx.organization,
-          auditScope: ctx.auditScope
+          auditScope: ctx.auditScope,
+          verification: getSecretVerification(ctx)
         });
 
         return projectPresenter.present({ project });

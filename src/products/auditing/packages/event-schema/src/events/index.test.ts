@@ -19,6 +19,22 @@ describe('webhookEvents', () => {
     expect(Object.keys(webhookEvents)).toContain('organization.created');
     expect(Object.keys(webhookEvents)).not.toContain('chat.message.received');
   });
+
+  it('exposes the AI gateway events', () => {
+    expect(Object.keys(webhookEvents)).toEqual(
+      expect.arrayContaining([
+        'ai_gateway.limit.tripped',
+        'ai_gateway.provider_connection.status_changed',
+        'ai_gateway.log_drain.paused'
+      ])
+    );
+  });
+
+  it('keys every event by its name', () => {
+    for (let [key, definition] of Object.entries(webhookEvents)) {
+      expect(definition.name).toBe(key);
+    }
+  });
 });
 
 describe('chatEvents', () => {

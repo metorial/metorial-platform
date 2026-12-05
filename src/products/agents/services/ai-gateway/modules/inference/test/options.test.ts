@@ -1,6 +1,7 @@
 import type { CallOptions } from '@mtsrc/ai-gateway-dialects';
 import { describe, expect, it } from 'vitest';
-import { applyOverrides, cacheWriteTtlOf, promptStats } from '../src/lib/options';
+import type { ProviderPromptCaching } from '@mtsrc/ai-gateway-providers';
+import { applyOverrides, applyPromptCaching, promptStats } from '../src/lib/options';
 
 let options: CallOptions = {
   prompt: [
@@ -37,59 +38,88 @@ describe('applyOverrides', () => {
   });
 });
 
-describe('cacheWriteTtlOf', () => {
-  it('defaults to five minutes', () => {
-    expect(cacheWriteTtlOf(options)).toBe('5m');
+let anthropicCaching: ProviderPromptCaching = {
+  pricing: { defaultWriteTtl: '5m' },
+  automatic: 'anthropic_cache_control'
+};
+
+let openaiCaching: ProviderPromptCaching = {
+  pricing: { defaultWriteTtl: '30m' },
+  automatic: 'openai_prompt_cache_key'
+};
+
+let breakpoint = { anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } } };
+
+describe('applyPromptCaching', () => {
+  let apply = (d: Partial<Parameters<typeof applyPromptCaching>[0]>) =>
+    applyPromptCaching({
+      options,
+      caching: anthropicCaching,
+      mode: 'auto',
+      affinityKey: 'affinity',
+      ...d
+    });
+
+  it('leaves every request alone when the mode is off', () => {
+    expect(apply({ mode: 'off' })).toBe(options);
+    expect(apply({ mode: 'off', caching: openaiCaching })).toBe(options);
   });
 
-  it('finds one-hour breakpoints on messages, parts, tools and provider options', () => {
-    let longCache = { anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } } };
-
-    expect(
-      cacheWriteTtlOf({
-        ...options,
-        prompt: [{ role: 'system', content: 'Long', providerOptions: longCache }]
-      })
-    ).toBe('1h');
-    expect(
-      cacheWriteTtlOf({
-        ...options,
-        prompt: [
-          {
-            role: 'user',
-            content: [{ type: 'text', text: 'Doc', providerOptions: longCache }]
-          }
-        ]
-      })
-    ).toBe('1h');
-    expect(
-      cacheWriteTtlOf({
-        ...options,
-        tools: [
-          {
-            type: 'function',
-            name: 'x',
-            inputSchema: { type: 'object' },
-            providerOptions: longCache
-          }
-        ]
-      })
-    ).toBe('1h');
+  it('adds a request-level breakpoint for Anthropic', () => {
+    expect(apply({}).providerOptions).toEqual({
+      anthropic: { cacheControl: { type: 'ephemeral' } }
+    });
   });
 
-  it('ignores five-minute breakpoints', () => {
-    expect(
-      cacheWriteTtlOf({
-        ...options,
-        prompt: [
-          {
-            role: 'system',
-            content: 'Long',
-            providerOptions: { anthropic: { cacheControl: { type: 'ephemeral', ttl: '5m' } } }
-          }
-        ]
-      })
-    ).toBe('5m');
+  it('keeps the breakpoints a request sets itself', () => {
+    let onPart: CallOptions = {
+      ...options,
+      prompt: [
+        { role: 'user', content: [{ type: 'text', text: 'Doc', providerOptions: breakpoint }] }
+      ]
+    };
+    let onTool: CallOptions = {
+      ...options,
+      tools: [
+        {
+          type: 'function',
+          name: 'x',
+          inputSchema: { type: 'object' },
+          providerOptions: breakpoint
+        }
+      ]
+    };
+    let onMessage: CallOptions = {
+      ...options,
+      prompt: [{ role: 'system', content: 'Long', providerOptions: breakpoint }]
+    };
+
+    expect(apply({ options: onPart })).toBe(onPart);
+    expect(apply({ options: onTool })).toBe(onTool);
+    expect(apply({ options: onMessage })).toBe(onMessage);
+  });
+
+  it('sends the affinity key as the OpenAI prompt cache key', () => {
+    expect(apply({ caching: openaiCaching }).providerOptions).toEqual({
+      openai: { promptCacheKey: 'affinity' }
+    });
+  });
+
+  it('keeps a caller prompt cache key and adds none without an affinity key', () => {
+    let keyed: CallOptions = {
+      ...options,
+      providerOptions: { openai: { promptCacheKey: 'mine', user: 'u1' } }
+    };
+
+    expect(apply({ caching: openaiCaching, options: keyed })).toBe(keyed);
+    expect(apply({ caching: openaiCaching, affinityKey: null })).toBe(options);
+  });
+
+  it('leaves providers without automatic caching alone', () => {
+    expect(apply({ caching: null })).toBe(options);
+    expect(apply({ caching: { pricing: { defaultWriteTtl: null }, automatic: null } })).toBe(
+      options
+    );
   });
 });
 

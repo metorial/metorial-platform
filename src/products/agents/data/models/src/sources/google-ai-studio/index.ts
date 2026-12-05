@@ -169,7 +169,8 @@ export let parseGoogle = (raw: unknown, now = new Date().toISOString()) =>
                   minInputTokens: min,
                   input: null,
                   output: null,
-                  cacheRead: null
+                  cacheRead: null,
+                  cacheWrite: []
                 };
                 tier[field] = number;
                 byMin.set(min, tier);

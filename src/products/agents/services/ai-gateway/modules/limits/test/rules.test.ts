@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { limitRules, onlyMetorialBilled } from '../src/lib/rules';
+import { limitRules, onlyMetorialBilled, rulesForScopes } from '../src/lib/rules';
 import { noon, principalWith } from './fixtures';
 
 describe('limitRules', () => {
@@ -99,6 +99,93 @@ describe('limitRules', () => {
       start: Date.UTC(2026, 10, 20),
       end: Date.UTC(2026, 10, 21)
     });
+  });
+
+  it('keeps the lowest enforced amount when monitor and enforced limits share a counter', () => {
+    let [rule] = limitRules(
+      principalWith({
+        token: [
+          { id: 'budget', metric: 'spend_usd', amount: 5, interval: '1mo', mode: 'monitor' },
+          { id: 'cap', metric: 'spend_usd', amount: 20, interval: '1mo' },
+          { id: 'warn', metric: 'spend_usd', amount: 50, interval: '1mo', mode: 'monitor' }
+        ]
+      }),
+      noon
+    );
+
+    expect(rule).toMatchObject({
+      amount: 20_000_000,
+      enforce: true,
+      limitIds: ['budget', 'cap', 'warn']
+    });
+  });
+
+  it('only enforces a counter if one of its limits does', () => {
+    let rules = limitRules(
+      principalWith({
+        token: [
+          { id: 'a', metric: 'requests', amount: 50, interval: '1m', mode: 'monitor' },
+          { id: 'b', metric: 'requests', amount: 20, interval: '1m', mode: 'monitor' },
+          { id: 'c', metric: 'tokens', amount: 1000, interval: '1m' }
+        ]
+      }),
+      noon
+    );
+
+    expect(rules.map(rule => [rule.metric, rule.amount, rule.enforce, rule.limitIds])).toEqual(
+      [
+        ['requests', 20, false, ['a', 'b']],
+        ['tokens', 1000, true, ['c']]
+      ]
+    );
+  });
+
+  it('shares consumer counters across every token of the consumer', () => {
+    let consumer = [{ metric: 'requests' as const, amount: 10, interval: '1d' as const }];
+    let first = limitRules(principalWith({ tokenId: 'agtk_a', consumer }), noon);
+    let second = limitRules(principalWith({ tokenId: 'agtk_b', consumer }), noon);
+    let otherInstance = limitRules(
+      principalWith({ tokenId: 'agtk_c', instanceId: 'agin_2', consumer }),
+      noon
+    );
+
+    expect(first).toHaveLength(1);
+    expect(first[0]).toMatchObject({ scope: 'consumer', scopeId: 'agin_1:csm_1' });
+    expect(second[0]!.key).toBe(first[0]!.key);
+    expect(otherInstance[0]!.key).not.toBe(first[0]!.key);
+  });
+
+  it('builds the same rules from stored limits as from a principal', () => {
+    let principal = principalWith({
+      token: [{ metric: 'tokens', amount: 100, interval: '1h' }],
+      consumer: [{ metric: 'spend_usd', amount: 3, interval: '1mo' }],
+      instance: [{ metric: 'requests', amount: 10, interval: '1m' }],
+      platform: [{ metric: 'requests', amount: 5, intervalSeconds: 60 }]
+    });
+
+    let fromScopes = rulesForScopes({
+      tenantScopes: principal.rules.limits,
+      platformLimits: principal.project.platformLimits,
+      projectId: 'agpr_1',
+      now: noon
+    });
+
+    expect(fromScopes).toEqual(limitRules(principal, noon));
+  });
+
+  it('keeps the counter when a limit amount or mode changes', () => {
+    let before = limitRules(
+      principalWith({ token: [{ id: 'x', metric: 'tokens', amount: 100, interval: '1d' }] }),
+      noon
+    );
+    let after = limitRules(
+      principalWith({
+        token: [{ id: 'y', metric: 'tokens', amount: 500, interval: '1d', mode: 'monitor' }]
+      }),
+      noon
+    );
+
+    expect(after[0]!.key).toBe(before[0]!.key);
   });
 
   it('never shares counters between tokens, instances or projects with the same id', () => {

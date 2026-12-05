@@ -8,6 +8,7 @@ model Organization {
   nebulaTenantId String?
 
   archivedAt DateTime?
+  erasingAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -16,6 +17,7 @@ model Organization {
   gatewayTokens       GatewayToken[]
   providerConnections ProviderConnection[]
   virtualModels       VirtualModel[]
+  logDrains           LogDrain[]
 }
 
 model Project {
@@ -36,6 +38,7 @@ model Project {
   billingRestrictionReason String?
 
   archivedAt DateTime?
+  erasingAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -57,13 +60,13 @@ model Instance {
 
   logRetentionDays Int @default(90)
 
+  modelUsageDirtyAt DateTime?
+
   /// [GatewayInstanceSettings]
   settings Json @default("{}")
 
-  /// [GatewayLimits]
-  limits Json @default("[]")
-
   archivedAt DateTime?
+  erasingAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -73,10 +76,40 @@ model Instance {
   projectOid BigInt
   project    Project @relation(fields: [projectOid], references: [oid])
 
-  gatewayTokens       GatewayToken[]
-  providerConnections ProviderConnection[]
-  virtualModels       VirtualModel[]
+  gatewayTokens        GatewayToken[]
+  providerConnections  ProviderConnection[]
+  virtualModels        VirtualModel[]
+  consumers            Consumer[]
+  limits               Limit[]
+  limitAlerts          LimitAlert[]
+  alertRecipients      InstanceAlertRecipient[]
+  responseCacheEntries ResponseCacheEntry[]
+  logDrains            LogDrain[]
+  gatewayEvents        GatewayEventOutbox[]
+  exports              GatewayExport[]
+  modelUsage           InstanceModelUsage[]
+  modelAccessPolicies  ModelAccessPolicy[]
+  modelAccessRules     ModelAccessRule[]
+  rulesets             Ruleset[]                @relation("InstanceRulesets")
+  rulesetAssignments   RulesetAssignment[]
+  consumerGroups       ConsumerGroup[]
 
   @@index([organizationOid])
   @@index([projectOid])
+  @@index([modelUsageDirtyAt])
+}
+
+model InstanceModelUsage {
+  requests   Int
+  lastUsedAt DateTime
+  updatedAt  DateTime @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid], onDelete: Cascade)
+
+  modelOid BigInt
+  model    Model  @relation(fields: [modelOid], references: [oid], onDelete: Cascade)
+
+  @@id([instanceOid, modelOid])
+  @@index([modelOid])
 }

@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type DashboardOrganizationsInvitesListOutput = {
+  object: 'list';
   items: {
     object: 'organization.invite';
     id: string;
@@ -26,6 +27,7 @@ export type DashboardOrganizationsInvitesListOutput = {
       object: 'organization';
       id: string;
       type: 'default';
+      status: 'active' | 'pending_deletion' | 'deleted' | 'banned';
       slug: string;
       name: string;
       imageUrl: string;
@@ -59,7 +61,12 @@ export type DashboardOrganizationsInvitesListOutput = {
       updatedAt: Date;
     };
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapDashboardOrganizationsInvitesListOutput =

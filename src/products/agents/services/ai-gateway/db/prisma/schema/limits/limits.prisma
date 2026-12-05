@@ -1,0 +1,147 @@
+enum LimitPool {
+  member
+  shared
+}
+
+enum LimitMetric {
+  requests
+  tokens
+  spend_usd
+}
+
+enum LimitInterval {
+  minute
+  hour
+  day
+  month
+}
+
+enum LimitMode {
+  enforce
+  monitor
+}
+
+model Limit {
+  oid BigInt @id
+  id  String @unique
+
+  name String?
+
+  metric   LimitMetric
+  interval LimitInterval
+  mode     LimitMode
+  pool     LimitPool     @default(member)
+  amount   Float
+  enforced Boolean       @default(false)
+
+  createdByRef String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  rulesetOid BigInt
+  ruleset    Ruleset @relation(fields: [rulesetOid], references: [oid], onDelete: Cascade)
+
+  alerts LimitAlert[]
+
+  @@unique([rulesetOid, metric, interval, mode, pool])
+  @@index([instanceOid, oid])
+}
+
+model LimitAlert {
+  oid BigInt @id
+  id  String @unique
+
+  name String?
+
+  thresholds Int[]
+  enabled    Boolean @default(true)
+
+  createdByRef String?
+
+  nextEvaluateAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  limitOid BigInt
+  limit    Limit  @relation(fields: [limitOid], references: [oid], onDelete: Cascade)
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  recipients LimitAlertRecipient[]
+  triggers   LimitAlertTrigger[]
+
+  @@index([limitOid])
+  @@index([instanceOid, oid])
+  @@index([enabled, nextEvaluateAt, oid])
+}
+
+model LimitAlertRecipient {
+  oid BigInt @id
+  id  String @unique
+
+  memberRef String
+
+  createdByRef String?
+
+  createdAt DateTime @default(now())
+
+  alertOid BigInt
+  alert    LimitAlert @relation(fields: [alertOid], references: [oid], onDelete: Cascade)
+
+  @@unique([alertOid, memberRef])
+  @@index([memberRef])
+}
+
+model InstanceAlertRecipient {
+  oid BigInt @id
+  id  String @unique
+
+  memberRef String
+
+  createdByRef String?
+
+  createdAt DateTime @default(now())
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid], onDelete: Cascade)
+
+  @@unique([instanceOid, memberRef])
+  @@index([memberRef])
+}
+
+model LimitAlertTrigger {
+  oid BigInt @id
+  id  String @unique
+
+  metric LimitMetric
+
+  windowStart DateTime
+  windowEnd   DateTime
+  threshold   Int
+
+  used     Float
+  amount   Float
+  enforced Boolean
+
+  // False when a higher threshold crossed in the same evaluation was sent instead.
+  notified       Boolean   @default(false)
+  deliveredAt    DateTime?
+  deliveryError  String?
+  recipientCount Int?
+
+  createdAt DateTime @default(now())
+
+  alertOid BigInt
+  alert    LimitAlert @relation(fields: [alertOid], references: [oid], onDelete: Cascade)
+
+  @@unique([alertOid, windowStart, threshold])
+  @@index([notified, deliveredAt, oid])
+  @@index([windowEnd])
+  @@index([alertOid, createdAt])
+}

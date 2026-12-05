@@ -24,7 +24,7 @@ import {
 
 /**
  * @name AI gateway tokens controller
- * @description API keys for the AI gateway. Each token can be limited to certain models and given its own rate and spend limits.
+ * @description API keys for the AI gateway. Rulesets decide which models a token can use, what is guardrailed and cached, and how much it can use. A token has rules of its own and inherits the rules of its consumer and groups.
  *
  * @see https://metorial.com/api
  * @see https://metorial.com/docs
@@ -51,7 +51,7 @@ export class MetorialAiGatewayTokensEndpoint {
 
   /**
    * @name List AI gateway tokens
-   * @description Returns a paginated list of tokens, including revoked ones.
+   * @description Returns a paginated list of tokens. Expired and revoked tokens are included unless you filter by `status`.
    *
    * @param `query` - DashboardInstanceAiGatewayTokensListQuery
    * @param `opts` - { headers?: Record<string, string> }
@@ -136,7 +136,7 @@ export class MetorialAiGatewayTokensEndpoint {
 
   /**
    * @name Update AI gateway token
-   * @description Updates the name, allowed models, limits, metadata or expiry of a token.
+   * @description Updates the name, metadata or expiry of a token. Rules are managed with the ruleset, limit and model access endpoints.
    *
    * @param `tokenId` - string
    * @param `body` - DashboardInstanceAiGatewayTokensUpdateBody

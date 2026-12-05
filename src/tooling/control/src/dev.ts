@@ -31,7 +31,7 @@ export let selection = async (
 ) => {
   if (initialize) await workspace.metadata(project);
 
-  let manifests = manifest.discover(project.root);
+  let manifests = await manifest.discoverAsync(project.root);
   await workspace.configureManifests(project, manifests);
   if (initialize) syncDockerfiles(project, manifests);
 

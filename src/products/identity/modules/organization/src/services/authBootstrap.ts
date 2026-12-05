@@ -1,9 +1,6 @@
 import { canonicalize } from '@lowerdeck/canonicalize';
 import { Service } from '@lowerdeck/service';
-import {
-  createOrganizationActorAuditScope,
-  type AuditScope
-} from '@metorial/audit-scope';
+import { createOrganizationActorAuditScope, type AuditScope } from '@metorial/audit-scope';
 import { Organization, OrganizationMember, withTransaction } from '@metorial/db';
 import {
   adminScopes,

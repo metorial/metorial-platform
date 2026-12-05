@@ -41,6 +41,7 @@ export class MetorialOnPremScmEndpoint extends BaseMetorialEndpoint<any> {
     }).transform({
       transformFrom: value => {
         let data = value as {
+          object: 'list';
           items: Record<string, any>[];
           pagination: { has_more_after: boolean; has_more_before: boolean };
         };

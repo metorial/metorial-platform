@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ManagementInstanceProviderDeploymentsSetupSessionsListOutput = {
+  object: 'list';
   items: ({
     object: 'provider.setup_session';
     id: string;
@@ -74,6 +75,7 @@ export type ManagementInstanceProviderDeploymentsSetupSessionsListOutput = {
       status: 'active' | 'archived' | 'deleted';
       isDefault: boolean;
       isManaged: boolean;
+      managedBy: 'metorial' | 'installation' | null;
       name: string | null;
       description: string | null;
       metadata: Record<string, any> | null;
@@ -126,6 +128,7 @@ export type ManagementInstanceProviderDeploymentsSetupSessionsListOutput = {
         status: 'active' | 'archived' | 'deleted';
         isDefault: boolean;
         isManaged: boolean;
+        managedBy: 'metorial' | 'installation' | null;
         name: string | null;
         description: string | null;
         metadata: Record<string, any> | null;
@@ -265,7 +268,12 @@ export type ManagementInstanceProviderDeploymentsSetupSessionsListOutput = {
     updatedAt: Date;
     expiresAt: Date;
   } & { publicMcpServerId: string | null })[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapManagementInstanceProviderDeploymentsSetupSessionsListOutput =
@@ -332,6 +340,7 @@ export let mapManagementInstanceProviderDeploymentsSetupSessionsListOutput =
                     [
                       'is_default',
                       'is_managed',
+                      'managed_by',
                       'provider_id',
                       'created_at',
                       'updated_at'
@@ -372,6 +381,7 @@ export let mapManagementInstanceProviderDeploymentsSetupSessionsListOutput =
                           [
                             'is_default',
                             'is_managed',
+                            'managed_by',
                             'provider_id',
                             'created_at',
                             'updated_at'

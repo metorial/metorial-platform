@@ -124,41 +124,38 @@ describe('ai-gateway scope api', () => {
         object: 'ai_gateway#instance',
         organizationId: tenant.organization.id,
         project: { id: tenant.project.id, ref: tenant.project.ref },
-        limits: [],
         settings: {
-          contentLogging: { enabled: false, retentionDays: 7 },
-          metorialProviderEnabled: true,
-          fallbacksEnabled: true,
-          zdrRequired: false
+          contentLogging: { retentionDays: 7 },
+          metorialModelsEnabled: true,
+          fallbacksEnabled: true
         }
       });
     });
 
     it('merges settings across upserts instead of replacing them', async () => {
       let tenant = await createTenant({
-        settings: { contentLogging: { enabled: true, retentionDays: 30 } }
+        settings: { contentLogging: { retentionDays: 30 } }
       });
 
       let updated = await gateway.instance.upsert({
         organizationId: tenant.organization.id,
         projectId: tenant.project.id,
         ref: tenant.instance.ref,
-        settings: { metorialProvider: { enabled: false } }
+        settings: { metorialModels: { enabled: false } }
       });
 
       expect(updated.id).toBe(tenant.instance.id);
       expect(updated.settings).toMatchObject({
-        contentLogging: { enabled: true, retentionDays: 30 },
-        metorialProviderEnabled: false
+        contentLogging: { retentionDays: 30 },
+        metorialModelsEnabled: false
       });
     });
 
-    it('stores limits and log retention', async () => {
-      let limits = [{ metric: 'requests' as const, amount: 100, interval: '1h' as const }];
-      let tenant = await createTenant({ limits, logRetentionDays: 14 });
+    it('stores log retention', async () => {
+      let tenant = await createTenant({ logRetentionDays: 14 });
 
-      expect(tenant.instance.limits).toEqual(limits);
       expect(tenant.instance.logRetentionDays).toBe(14);
+      expect(tenant.instance).not.toHaveProperty('limits');
     });
 
     it('rejects settings that fail validation', async () => {

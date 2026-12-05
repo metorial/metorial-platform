@@ -64,7 +64,7 @@ describe('organization notification fanout', () => {
     vi.clearAllMocks();
   });
 
-  it('fans out only to included active members', async () => {
+  it('pushes the included and excluded members into the member query', async () => {
     let { createOrganizationNotificationProcessor } = await import('./createNotification');
     mocks.notificationFindUnique.mockResolvedValue({
       id: 'onf_1',
@@ -73,9 +73,7 @@ describe('organization notification fanout', () => {
       notForMemberIds: [],
       onlyForMemberRoles: []
     });
-    mocks.memberFindMany
-      .mockResolvedValueOnce([{ id: 'ome_1' }, { id: 'ome_2' }])
-      .mockResolvedValueOnce([]);
+    mocks.memberFindMany.mockResolvedValueOnce([{ id: 'ome_2' }]).mockResolvedValueOnce([]);
 
     await (createOrganizationNotificationProcessor as any).handler({
       notificationId: 'onf_1'
@@ -86,7 +84,8 @@ describe('organization notification fanout', () => {
         where: {
           organizationOid: 1n,
           status: 'active',
-          user: { type: { not: 'system' } }
+          user: { type: { not: 'system' } },
+          id: { in: ['ome_2'] }
         }
       })
     );

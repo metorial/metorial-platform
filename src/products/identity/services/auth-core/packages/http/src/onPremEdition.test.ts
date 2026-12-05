@@ -76,6 +76,7 @@ describe('ares editions', () => {
         "'self'",
         'data:',
         'https://provider-logos.metorial-cdn.com',
+        'https://provider-logos.metorial.com',
         'https://favicons.metorial-cdn.com',
         'https://metorial.example.com',
         'https://avatars.example.net'

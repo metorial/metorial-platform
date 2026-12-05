@@ -27,7 +27,9 @@ export type AiGatewayVirtualModel = Output<AiGateway['virtualModel']['get']>;
 
 export type AiGatewayVirtualModelVersion = Output<AiGateway['virtualModel']['getVersion']>;
 
-export type AiGatewayVirtualModelTemplate = PageItem<AiGateway['virtualModel']['listTemplates']>;
+export type AiGatewayVirtualModelTemplate = PageItem<
+  AiGateway['virtualModel']['listTemplates']
+>;
 
 export type AiGatewayInferenceLog = Output<AiGateway['inferenceLog']['get']>;
 
@@ -38,6 +40,58 @@ export type AiGatewayCatalogProvider = PageItem<AiGateway['catalog']['listProvid
 export type AiGatewayModel = Output<AiGateway['catalog']['getModel']>;
 
 export type AiGatewayModelOffering = PageItem<AiGateway['catalog']['listOfferings']>;
+
+export type AiGatewayLimitUsageRead = Output<AiGateway['limits']['usage']>;
+
+export type AiGatewayLimit = Output<AiGateway['limit']['get']>;
+
+export type AiGatewayLimitUsage = NonNullable<AiGatewayLimit['usage']>;
+
+export type AiGatewayLimitAlert = Output<AiGateway['limitAlert']['get']>;
+
+export type AiGatewayModelAccessRule = Output<AiGateway['modelAccess']['getRule']>;
+
+export type AiGatewayModelAccessRuleBatch = Output<AiGateway['modelAccess']['setRules']>;
+
+export type AiGatewayModelAccessPolicy = Output<AiGateway['modelAccess']['getPolicy']>;
+
+export type AiGatewayModelAccessTarget = Output<
+  AiGateway['modelAccess']['searchTargets']
+>[number];
+
+export type AiGatewayModelAccessEvaluation = Output<AiGateway['modelAccess']['evaluate']>;
+
+export type AiGatewayLimitAlertRecipient = Output<AiGateway['limitAlertRecipient']['get']>;
+
+export type AiGatewayInstanceAlertRecipient = Output<
+  AiGateway['instanceAlertRecipient']['get']
+>;
+
+export type AiGatewayLimitAlertTrigger = PageItem<AiGateway['limitAlertTrigger']['list']>;
+
+export type AiGatewayPendingLimitAlertTrigger = Output<
+  AiGateway['limitAlertTrigger']['pending']
+>[number];
+
+export type AiGatewayLogDrain = Output<AiGateway['logDrain']['get']>;
+
+export type AiGatewayExport = Output<AiGateway['export']['get']>;
+
+export type AiGatewayRuleset = NonNullable<Output<AiGateway['ruleset']['get']>>;
+
+export type AiGatewayRulesetAssignment = Output<
+  AiGateway['rulesetAssignment']['list']
+>[number];
+
+export type AiGatewayEffectiveRules = Output<AiGateway['rulesetAssignment']['effective']>;
+
+export type AiGatewayConsumerGroup = Output<AiGateway['consumerGroup']['sync']>;
+
+export type AiGatewayGuardrailPolicy = NonNullable<
+  AiGatewayRuleset['config']['guardrails']
+>;
+
+export type AiGatewayGuardrailTest = Output<AiGateway['guardrail']['test']>;
 
 let client: AiGateway | undefined;
 

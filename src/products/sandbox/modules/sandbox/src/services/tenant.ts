@@ -1,3 +1,4 @@
+import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { Service } from '@lowerdeck/service';
 import {
   addAfterTransactionHook,
@@ -7,6 +8,7 @@ import {
   type SandboxRegion
 } from '@metorial/db';
 import { Fabric } from '@metorial/fabric';
+import { accessibleInstanceWhere } from '@metorial/tenant-access';
 import {
   getRegional,
   sandboxTenantInclude,
@@ -45,6 +47,12 @@ class SandboxTenantServiceImpl {
 
     let existing = await find();
     if (existing) return existing;
+
+    let accessible = await db.instance.findFirst({
+      where: { oid: d.instance.oid, ...accessibleInstanceWhere },
+      select: { oid: true }
+    });
+    if (!accessible) throw new ServiceError(notFoundError('instance', d.instance.id));
 
     let project = await db.project.findFirstOrThrow({ where: { oid: d.instance.projectOid } });
 

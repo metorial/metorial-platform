@@ -70,10 +70,25 @@ let template = {
   name: 'Complexity tiers',
   description: 'Routes by how hard each request is.',
   parameters: [
-    { key: 'cheap', name: 'Cheap model', description: 'Handles simple requests.' },
-    { key: 'premium', name: 'Premium model', description: 'Handles hard requests.' }
+    {
+      key: 'cheap',
+      name: 'Cheap model',
+      description: 'Handles simple requests.',
+      suggestedModels: ['openai/gpt-5.4-nano', 'anthropic/claude-haiku-5.5'],
+      suggestedModel: 'anthropic/claude-haiku-5.5',
+      available: true
+    },
+    {
+      key: 'premium',
+      name: 'Premium model',
+      description: 'Handles hard requests.',
+      suggestedModels: ['anthropic/claude-opus-5.5'],
+      suggestedModel: 'anthropic/claude-opus-5.5',
+      available: false
+    }
   ],
-  usesDecisionModel: true
+  usesDecisionModel: true,
+  decision: { model: 'clef-flash', available: true }
 };
 
 let request = () =>
@@ -109,10 +124,23 @@ describe('ai gateway virtual model templates', () => {
           name: 'Complexity tiers',
           description: 'Routes by how hard each request is.',
           parameters: [
-            { key: 'cheap', name: 'Cheap model', description: 'Handles simple requests.' },
-            { key: 'premium', name: 'Premium model', description: 'Handles hard requests.' }
+            {
+              key: 'cheap',
+              name: 'Cheap model',
+              description: 'Handles simple requests.',
+              suggested_model: 'anthropic/claude-haiku-5.5',
+              available: true
+            },
+            {
+              key: 'premium',
+              name: 'Premium model',
+              description: 'Handles hard requests.',
+              suggested_model: 'anthropic/claude-opus-5.5',
+              available: false
+            }
           ],
-          uses_decision_model: true
+          uses_decision_model: true,
+          decision_model: { model: 'clef-flash', available: true }
         }
       ],
       pagination: { has_more_after: false, has_more_before: false }

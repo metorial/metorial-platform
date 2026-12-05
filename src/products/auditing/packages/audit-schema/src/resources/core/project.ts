@@ -10,6 +10,7 @@ export let projectResource = resource({
   actions: {
     create: true,
     update: true,
-    delete: true
+    delete: true,
+    restore: true
   }
 });

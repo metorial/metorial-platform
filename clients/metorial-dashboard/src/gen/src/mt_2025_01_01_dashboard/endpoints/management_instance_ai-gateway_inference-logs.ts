@@ -4,10 +4,12 @@ import {
 } from '@metorial/util-endpoint';
 
 import {
+  mapDashboardInstanceAiGatewayInferenceLogsDeleteOutput,
   mapDashboardInstanceAiGatewayInferenceLogsGetOutput,
   mapDashboardInstanceAiGatewayInferenceLogsGetQuery,
   mapDashboardInstanceAiGatewayInferenceLogsListOutput,
   mapDashboardInstanceAiGatewayInferenceLogsListQuery,
+  type DashboardInstanceAiGatewayInferenceLogsDeleteOutput,
   type DashboardInstanceAiGatewayInferenceLogsGetOutput,
   type DashboardInstanceAiGatewayInferenceLogsGetQuery,
   type DashboardInstanceAiGatewayInferenceLogsListOutput,
@@ -43,7 +45,7 @@ export class MetorialManagementInstanceAiGatewayInferenceLogsEndpoint {
 
   /**
    * @name List AI gateway inference logs
-   * @description Returns inference logs, newest first, without request and response content. Pages only go towards older logs: pass the after cursor of the previous page. before cursors are rejected.
+   * @description Returns inference logs, newest first, without request and response content. after pages towards older logs and before towards newer ones.
    *
    * @param `instanceId` - string
    * @param `query` - DashboardInstanceAiGatewayInferenceLogsListQuery
@@ -104,6 +106,35 @@ export class MetorialManagementInstanceAiGatewayInferenceLogsEndpoint {
 
     return this._get(request).transform(
       mapDashboardInstanceAiGatewayInferenceLogsGetOutput
+    );
+  }
+
+  /**
+   * @name Delete AI gateway inference log
+   * @description Permanently deletes an inference log and its stored request and response content. Usage totals computed from the log change accordingly.
+   *
+   * @param `instanceId` - string
+   * @param `inferenceLogId` - string
+   * @param `opts` - { headers?: Record<string, string> }
+   * @returns DashboardInstanceAiGatewayInferenceLogsDeleteOutput
+   * @see https://metorial.com/api
+   * @see https://metorial.com/docs
+   */
+  delete(
+    instanceId: string,
+    inferenceLogId: string,
+    opts?: { headers?: Record<string, string> }
+  ): Promise<DashboardInstanceAiGatewayInferenceLogsDeleteOutput> {
+    let path = `instances/${encodeURIComponent(instanceId)}/ai-gateway/inference-logs/${encodeURIComponent(inferenceLogId)}`;
+
+    let request = {
+      path,
+
+      ...(opts?.headers ? { headers: opts.headers } : {})
+    } as any;
+
+    return this._delete(request).transform(
+      mapDashboardInstanceAiGatewayInferenceLogsDeleteOutput
     );
   }
 }

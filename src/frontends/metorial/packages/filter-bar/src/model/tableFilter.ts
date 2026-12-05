@@ -1,9 +1,12 @@
+import type React from 'react';
+
 export type TableFilterEntityOption = {
   id: string;
   label: string;
   description?: string;
   slug?: string;
   count?: number;
+  icon?: React.ReactNode;
 };
 
 export type TableFilterSelectOption = {
@@ -11,6 +14,7 @@ export type TableFilterSelectOption = {
   label: string;
   description?: string;
   count?: number;
+  icon?: React.ReactNode;
 };
 
 type TableFilterHighlightOptions = {
@@ -37,6 +41,7 @@ export type TableFilter<Item extends { id: string }> = {
   description: `Filter by ${string}`;
   pinned?: boolean;
   highlight?: TableFilterHighlight;
+  defaultValue?: string[];
 } & (
   | {
       type: 'number';

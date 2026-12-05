@@ -1,0 +1,127 @@
+enum RulesetKind {
+  global
+  shared
+  custom
+}
+
+enum RulesetSubjectKind {
+  consumer_group
+  consumer
+  token
+}
+
+// A set of gateway rules. Each instance has one global ruleset; shared rulesets are named and
+// assigned to groups, consumers or tokens; a custom ruleset belongs to exactly one token or
+// consumer. `revision` is bumped on every change to the ruleset or anything it owns.
+model Ruleset {
+  oid BigInt @id
+  id  String @unique
+
+  kind RulesetKind
+
+  name        String?
+  description String?
+
+  // Breaks ties between shared rulesets in the same tier. Gapped so a reorder touches one row.
+  priority Int @default(0)
+
+  revision Int @default(0)
+
+  /// [RulesetConfig]
+  config Json @default("{}")
+
+  globalInstanceOid BigInt? @unique
+
+  createdByRef String?
+
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation("InstanceRulesets", fields: [instanceOid], references: [oid])
+
+  ownerTokenOid BigInt?       @unique
+  ownerToken    GatewayToken? @relation("CustomRuleset", fields: [ownerTokenOid], references: [oid], onDelete: Cascade)
+
+  ownerConsumerOid BigInt?   @unique
+  ownerConsumer    Consumer? @relation("CustomRuleset", fields: [ownerConsumerOid], references: [oid], onDelete: Cascade)
+
+  modelAccessPolicy ModelAccessPolicy?
+  limits            Limit[]
+  assignments       RulesetAssignment[]
+
+  @@index([instanceOid, kind, archivedAt, priority])
+}
+
+model RulesetAssignment {
+  oid BigInt @id
+  id  String @unique
+
+  subjectKind RulesetSubjectKind
+
+  createdByRef String?
+  createdAt    DateTime @default(now())
+
+  rulesetOid BigInt
+  ruleset    Ruleset @relation(fields: [rulesetOid], references: [oid], onDelete: Cascade)
+
+  consumerGroupOid BigInt?
+  consumerGroup    ConsumerGroup? @relation(fields: [consumerGroupOid], references: [oid], onDelete: Cascade)
+
+  consumerOid BigInt?
+  consumer    Consumer? @relation(fields: [consumerOid], references: [oid], onDelete: Cascade)
+
+  tokenOid BigInt?
+  token    GatewayToken? @relation(fields: [tokenOid], references: [oid], onDelete: Cascade)
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@unique([rulesetOid, consumerGroupOid])
+  @@unique([rulesetOid, consumerOid])
+  @@unique([rulesetOid, tokenOid])
+  @@index([consumerGroupOid])
+  @@index([consumerOid])
+  @@index([tokenOid])
+  @@index([instanceOid])
+}
+
+// A core consumer group, mirrored when it is first assigned a ruleset. Its members are pushed from
+// the core while it is mirrored, and a reconciler heals missed membership events.
+model ConsumerGroup {
+  oid BigInt @id
+  id  String @unique
+
+  ref        String
+  name       String
+  ssoManaged Boolean @default(false)
+
+  membersSyncedAt DateTime?
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  members     ConsumerGroupMember[]
+  assignments RulesetAssignment[]
+
+  @@unique([instanceOid, ref])
+  @@index([deletedAt, membersSyncedAt, oid])
+}
+
+model ConsumerGroupMember {
+  createdAt DateTime @default(now())
+
+  groupOid BigInt
+  group    ConsumerGroup @relation(fields: [groupOid], references: [oid], onDelete: Cascade)
+
+  consumerOid BigInt
+  consumer    Consumer @relation(fields: [consumerOid], references: [oid], onDelete: Cascade)
+
+  @@id([groupOid, consumerOid])
+  @@index([consumerOid])
+}

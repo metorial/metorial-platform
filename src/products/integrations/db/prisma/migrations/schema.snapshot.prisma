@@ -9883,6 +9883,7 @@ enum InstanceType {
 
 enum InstanceStatus {
   active
+  pending_deletion
   deleted
 }
 
@@ -10360,7 +10361,9 @@ enum OrganizationType {
 
 enum OrganizationStatus {
   active
+  pending_deletion
   deleted
+  banned
 }
 
 model Organization {
@@ -10466,6 +10469,7 @@ model OrganizationMember {
 
 enum ProjectStatus {
   active
+  pending_deletion
   deleted
 }
 

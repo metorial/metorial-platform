@@ -45,3 +45,35 @@ Fabric.listen('organization.project.instance.updated:after', async ({ instance }
 Fabric.listen('organization.project.instance.deleted:after', async ({ instance }) =>
   enqueueScopeSync({ type: 'instance', id: instance.id })
 );
+
+Fabric.listen('organization.banned:after', async ({ organization }) =>
+  enqueueScopeSync({ type: 'organization', id: organization.id })
+);
+
+Fabric.listen('organization.unbanned:after', async ({ organization }) =>
+  enqueueScopeSync({ type: 'organization', id: organization.id })
+);
+
+Fabric.listen('organization.restored:after', async ({ organization }) =>
+  enqueueScopeSync({ type: 'organization', id: organization.id })
+);
+
+Fabric.listen('organization.purged:after', async ({ organization }) =>
+  enqueueScopeSync({ type: 'organization', id: organization.id })
+);
+
+Fabric.listen('organization.project.restored:after', async ({ project }) =>
+  enqueueScopeSync({ type: 'project', id: project.id })
+);
+
+Fabric.listen('organization.project.purged:after', async ({ project }) =>
+  enqueueScopeSync({ type: 'project', id: project.id })
+);
+
+Fabric.listen('organization.project.instance.restored:after', async ({ instance }) =>
+  enqueueScopeSync({ type: 'instance', id: instance.id })
+);
+
+Fabric.listen('organization.project.instance.purged:after', async ({ instance }) =>
+  enqueueScopeSync({ type: 'instance', id: instance.id })
+);

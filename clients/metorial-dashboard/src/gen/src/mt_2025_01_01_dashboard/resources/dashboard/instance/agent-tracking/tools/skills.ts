@@ -33,7 +33,12 @@ export let mapDashboardInstanceAgentTrackingToolsSkillsOutput =
 
 export type DashboardInstanceAgentTrackingToolsSkillsQuery = {
   range?:
-    'today' | 'last_7_days' | 'last_30_days' | 'month_to_date' | 'last_month' | undefined;
+    | 'today'
+    | 'last_7_days'
+    | 'last_30_days'
+    | 'month_to_date'
+    | 'last_month'
+    | undefined;
   from?: Date | undefined;
   to?: Date | undefined;
   timeZone?: string | undefined;

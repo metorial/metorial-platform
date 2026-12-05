@@ -1,4 +1,5 @@
 import type { LanguageModelV4CallOptions, LanguageModelV4StreamPart } from '@ai-sdk/provider';
+import type { GatewayUsage } from '@mtsrc/ai-gateway-spec';
 import type { CollectedResponse } from './collect';
 import type { GatewayError } from './errors';
 
@@ -22,10 +23,13 @@ export type ParsedRequest = {
   echo: Record<string, unknown>;
 };
 
+// `costOf` returns what the customer pays Metorial for a response with this usage, or null when
+// that isn't known. It is reported as `usage.cost` and must never expose upstream cost.
 export type ResponseContext = {
   id: string;
   model: string;
   createdAt: Date;
+  costOf?: (usage: GatewayUsage) => number | null;
 };
 
 export type SseEvent = { event?: string; data: string };

@@ -1,9 +1,14 @@
 import type { Dialect } from '@mtsrc/ai-gateway-dialects';
-import type {
-  GatewayLimit,
-  GatewayPrincipal,
-  GatewayUsage,
-  PlatformLimit
+import {
+  consumerLimitScopeId,
+  emptyEffectiveRules,
+  resolveInstanceSettings,
+  type EffectiveLimit,
+  type EffectiveLimitScope,
+  type GatewayLimit,
+  type GatewayPrincipal,
+  type GatewayUsage,
+  type PlatformLimit
 } from '@mtsrc/ai-gateway-spec';
 import { createLimitEventRecorder } from '../src/lib/events';
 import { createGatewayLimiter } from '../src/lib/limiter';
@@ -25,47 +30,88 @@ export let createClock = (start = noon) => {
   };
 };
 
+export type LimitInput = Omit<GatewayLimit, 'id' | 'mode' | 'pool' | 'enforced'> &
+  Partial<Pick<GatewayLimit, 'id' | 'mode' | 'pool' | 'enforced'>>;
+
+export let withIds = (limits: LimitInput[] = [], prefix = 'lim'): EffectiveLimit[] =>
+  limits.map((limit, i) => ({
+    pool: 'member',
+    enforced: false,
+    rulesetId: `${prefix}_rules`,
+    ...limit,
+    id: limit.id ?? `${prefix}_${i}`,
+    mode: limit.mode ?? 'enforce'
+  }));
+
 export let principalWith = (
   d: {
-    token?: GatewayLimit[];
-    instance?: GatewayLimit[];
+    token?: LimitInput[];
+    consumer?: LimitInput[];
+    instance?: LimitInput[];
     platform?: PlatformLimit[];
     tokenId?: string;
+    consumerRef?: string;
     instanceId?: string;
     projectId?: string;
   } = {}
-): GatewayPrincipal => ({
-  token: {
-    id: d.tokenId ?? 'agtk_1',
-    consumerRef: null,
-    allowedModels: [],
-    limits: d.token ?? [],
-    metadata: {}
-  },
-  organization: { id: 'agor_1', ref: 'org' },
-  project: {
-    id: d.projectId ?? 'agpr_1',
-    ref: 'project',
-    platformLimits: d.platform ?? [],
-    disabled: null,
-    billingRestriction: null
-  },
-  instance: {
-    id: d.instanceId ?? 'agin_1',
-    ref: 'instance',
-    logRetentionDays: 30,
-    limits: d.instance ?? [],
-    settings: {
-      contentLogging: { enabled: false, retentionDays: 7 },
-      metorialProviderEnabled: true,
-      fallbacksEnabled: true,
-      zdrRequired: false
-    }
-  }
-});
+): GatewayPrincipal => {
+  let tokenId = d.tokenId ?? 'agtk_1';
+  let instanceId = d.instanceId ?? 'agin_1';
+  let consumerRef = d.consumer ? (d.consumerRef ?? 'csm_1') : null;
+
+  let limits: EffectiveLimitScope[] = [
+    ...(d.token?.length
+      ? [{ scope: 'token' as const, scopeId: tokenId, limits: withIds(d.token, 'tok') }]
+      : []),
+    ...(consumerRef && d.consumer?.length
+      ? [
+          {
+            scope: 'consumer' as const,
+            scopeId: consumerLimitScopeId({ instanceId, consumerRef }),
+            limits: withIds(d.consumer, 'csm')
+          }
+        ]
+      : []),
+    ...(d.instance?.length
+      ? [
+          {
+            scope: 'instance' as const,
+            scopeId: instanceId,
+            limits: withIds(d.instance, 'ins')
+          }
+        ]
+      : [])
+  ];
+
+  return {
+    token: {
+      id: tokenId,
+      kind: 'standard',
+      consumerRef,
+      metadata: {},
+      playground: null
+    },
+    consumer: consumerRef ? { ref: consumerRef } : null,
+    organization: { id: 'agor_1', ref: 'org' },
+    project: {
+      id: d.projectId ?? 'agpr_1',
+      ref: 'project',
+      platformLimits: d.platform ?? [],
+      disabled: null,
+      billingRestriction: null
+    },
+    instance: {
+      id: instanceId,
+      ref: 'instance',
+      logRetentionDays: 30,
+      settings: resolveInstanceSettings({})
+    },
+    rules: emptyEffectiveRules({ limits })
+  };
+};
 
 export let usageOf = (input: number, output: number): GatewayUsage => ({
-  input: { total: input, noCache: input, cacheRead: 0, cacheWrite: 0 },
+  input: { total: input, noCache: input, cacheRead: 0, cacheWrite: { total: 0, byTtl: [] } },
   output: { total: output, text: output, reasoning: 0 }
 });
 

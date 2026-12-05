@@ -317,6 +317,7 @@ declare global {
       string | number | boolean | null | AuditPayload[] | { [key: string]: AuditPayload };
     type Record = { [key: string]: any };
     type OrganizationConfigValue = any;
+    type ResourceDeletionStepCursor = { [key: string]: string | number | boolean | null };
 
     type SkillGroupPluginSyncIssues = {
       skillId: string;

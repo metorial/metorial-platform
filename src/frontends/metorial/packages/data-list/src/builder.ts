@@ -1,5 +1,6 @@
 import type { FilterPayload, TableFilter } from '@metorial/filter-bar';
 import React from 'react';
+import { Columns } from './components/columnPicker';
 import { DataListComponent } from './components/shell';
 import type { DataListConfig } from './config';
 import { paginatedState, useClientItemsState, type ItemsSourceOptions } from './helpers/state';
@@ -198,6 +199,14 @@ export class DataList<
     return this;
   }
 
+  sort(options: { id: string; label: string }[], opts?: { default?: string }) {
+    let fallback = opts?.default ?? options[0]?.id;
+    if (!fallback) throw new Error('Sort needs at least one option.');
+
+    this.opts.sort = { options, default: fallback };
+    return this;
+  }
+
   headerActions(
     headerActions: (d: {
       filter: Record<string, FilterPayload>;
@@ -292,8 +301,16 @@ export class DataList<
       layouts: this.opts.layouts.length > 0 ? this.opts.layouts : ['table']
     };
 
-    return (props: StateProps & DataListCommonProps<Item>) =>
+    let component = (props: StateProps & DataListCommonProps<Item>) =>
       React.createElement(DataListComponent, { config, props });
+
+    let ColumnPicker = () =>
+      React.createElement(Columns, {
+        columns: config.columns,
+        layoutObserver: config.layoutObserver
+      });
+
+    return Object.assign(component, { ColumnPicker });
   }
 }
 

@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type DashboardOrganizationsSandboxesListOutput = {
+  object: 'list';
   items: {
     object: 'organization.sandbox';
     id: string;
@@ -9,6 +10,7 @@ export type DashboardOrganizationsSandboxesListOutput = {
     instance: {
       object: 'organization.instance';
       id: string;
+      status: 'active' | 'pending_deletion' | 'deleted';
       slug: string;
       name: string;
       organizationId: string;
@@ -19,7 +21,7 @@ export type DashboardOrganizationsSandboxesListOutput = {
       project: {
         object: 'organization.project';
         id: string;
-        status: 'active' | 'deleted';
+        status: 'active' | 'pending_deletion' | 'deleted';
         slug: string;
         name: string;
         assistantEnabled: boolean;
@@ -56,7 +58,12 @@ export type DashboardOrganizationsSandboxesListOutput = {
     createdAt: Date;
     updatedAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapDashboardOrganizationsSandboxesListOutput =

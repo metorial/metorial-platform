@@ -88,6 +88,49 @@ let Step = styled.button`
   }
 `;
 
+let BarsHeader = styled.header`
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+`;
+
+let BarStep = styled.button<{ $reached: boolean; $current: boolean }>`
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &::before {
+    content: '';
+    display: block;
+    height: 3px;
+    border-radius: 999px;
+    background: ${({ $reached }) => ($reached ? theme.colors.blue900 : theme.colors.gray300)};
+    transition: background 0.2s ease;
+  }
+
+  span {
+    font-size: 12px;
+    font-weight: ${({ $current }) => ($current ? 600 : 500)};
+    color: ${({ $current }) => ($current ? theme.colors.gray900 : theme.colors.gray700)};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.blue900};
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+`;
+
 let Main = styled.main`
   flex: 1;
   display: flex;
@@ -424,11 +467,13 @@ let PillStepItem = ({
 export let Stepper = ({
   steps,
   currentStep,
-  setCurrentStep
+  setCurrentStep,
+  variant = 'arrows'
 }: {
   steps: { title: string; subtitle?: string; render: () => React.ReactNode }[];
   currentStep: number;
   setCurrentStep: (step: number) => void;
+  variant?: 'arrows' | 'bars';
 }) => {
   let currentStepContent = steps[currentStep] ?? steps[steps.length - 1];
   let children = currentStepContent ? currentStepContent.render() : null;
@@ -440,40 +485,57 @@ export let Stepper = ({
 
   return (
     <Wrapper>
-      <Header
-        style={{
-          gridTemplateColumns: new Array(steps.length)
-            .fill(0)
-            .map((_, i) => {
-              if (i === 0) return `calc(${100 / steps.length}% - 20px)`;
-              if (i === steps.length - 1) return `calc(${100 / steps.length}% + 20px)`;
+      {variant == 'bars' ? (
+        <BarsHeader>
+          {steps.map((step, index) => (
+            <BarStep
+              key={index}
+              type="button"
+              onClick={() => setCurrentStep(index)}
+              disabled={index > maxSeen}
+              $reached={index <= currentStep}
+              $current={index === currentStep}
+            >
+              <span>{step.title}</span>
+            </BarStep>
+          ))}
+        </BarsHeader>
+      ) : (
+        <Header
+          style={{
+            gridTemplateColumns: new Array(steps.length)
+              .fill(0)
+              .map((_, i) => {
+                if (i === 0) return `calc(${100 / steps.length}% - 20px)`;
+                if (i === steps.length - 1) return `calc(${100 / steps.length}% + 20px)`;
 
-              return `calc(${100 / steps.length}%)`;
-            })
-            .join(' ')
-        }}
-      >
-        {steps.map((step, index) => (
-          <Step
-            key={index}
-            onClick={() => setCurrentStep(index)}
-            disabled={index > maxSeen}
-            data-arrow={index < steps.length - 1}
-            title={step.title}
-            type="button"
-            style={
-              {
-                '--bg': index <= currentStep ? theme.colors.gray300 : theme.colors.gray100
-              } as CSSProperties
-            }
-          >
-            <div className="inner">
-              <h3>{step.title}</h3>
-              {step.subtitle && <p>{step.subtitle}</p>}
-            </div>
-          </Step>
-        ))}
-      </Header>
+                return `calc(${100 / steps.length}%)`;
+              })
+              .join(' ')
+          }}
+        >
+          {steps.map((step, index) => (
+            <Step
+              key={index}
+              onClick={() => setCurrentStep(index)}
+              disabled={index > maxSeen}
+              data-arrow={index < steps.length - 1}
+              title={step.title}
+              type="button"
+              style={
+                {
+                  '--bg': index <= currentStep ? theme.colors.gray300 : theme.colors.gray100
+                } as CSSProperties
+              }
+            >
+              <div className="inner">
+                <h3>{step.title}</h3>
+                {step.subtitle && <p>{step.subtitle}</p>}
+              </div>
+            </Step>
+          ))}
+        </Header>
+      )}
 
       <Main>
         <PaneFill>

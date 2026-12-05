@@ -6,7 +6,8 @@ import {
   appendRepositorySyncLog,
   logRepositorySyncQueueError,
   logRepositorySyncQueueEvent,
-  markRepositorySyncFailed
+  markRepositorySyncFailed,
+  activeTenantFilter
 } from './_lib';
 import { createBranchRepositorySyncQueue } from './createBranch';
 
@@ -26,7 +27,8 @@ export let startRepositorySyncQueueProcessor = startRepositorySyncQueue.process(
     let existing = await db.scmRepositorySync.findFirst({
       where: {
         id: data.syncId,
-        status: 'pending'
+        status: 'pending',
+        tenant: activeTenantFilter
       }
     });
 

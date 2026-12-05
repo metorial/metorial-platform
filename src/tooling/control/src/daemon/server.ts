@@ -235,6 +235,15 @@ export let startServer = async () => {
       return json(runtime.info(), 202);
     }
 
+    if (rest === 'reload' && method === 'POST') {
+      if (!runtime.reloadDefinitions)
+        throw new HttpError(400, 'only workspaces have definitions to reload');
+      if (runtime.phase !== 'running')
+        throw new HttpError(409, `workspace is ${runtime.phase}`);
+
+      return json(await runtime.reloadDefinitions());
+    }
+
     let unit = rest.match(/^units\/([^/]+)\/(restart|stop|start)$/);
     if (unit && method === 'POST') {
       let name = decodeURIComponent(unit[1]!);

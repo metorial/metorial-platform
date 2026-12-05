@@ -1,7 +1,15 @@
 import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { Service } from '@lowerdeck/service';
 import { db } from '@metorial/db';
+import { accessibleInstanceWhere, accessibleOrganizationWhere } from '@metorial/tenant-access';
 import { verifySignedFileDownloadKey } from '../lib/signedDownloadUrl';
+
+let accessibleFileOwnerWhere = {
+  AND: [
+    { OR: [{ instanceOid: null }, { instance: accessibleInstanceWhere }] },
+    { OR: [{ organizationOid: null }, { organization: accessibleOrganizationWhere }] }
+  ]
+};
 
 class FileDownloadServiceImpl {
   async getFileByDownloadKey(d: { fileId: string; key: string }) {
@@ -10,7 +18,8 @@ class FileDownloadServiceImpl {
         key: d.key,
         file: {
           id: d.fileId,
-          status: 'active'
+          status: 'active',
+          ...accessibleFileOwnerWhere
         }
       },
       include: {
@@ -34,7 +43,8 @@ class FileDownloadServiceImpl {
       where: {
         id: signed.fileId,
         storeId: signed.storeId,
-        status: 'active'
+        status: 'active',
+        ...accessibleFileOwnerWhere
       }
     });
 

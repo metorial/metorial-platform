@@ -17,8 +17,9 @@ let mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   revoke: vi.fn(),
-  resolveRef: vi.fn(),
+  resolveRefs: vi.fn(),
   findForRefs: vi.fn(),
+  forTokens: vi.fn(),
   checkAccess: vi.fn(),
   checkTargetAccess: vi.fn(),
   getFlags: vi.fn()
@@ -27,7 +28,8 @@ let mocks = vi.hoisted(() => ({
 vi.mock('@metorial/rest', () => ({ Controller, Group, Handler, Path }));
 
 vi.mock('@metorial/module-ai-gateway', () => ({
-  aiGatewayConsumerService: { resolveRef: mocks.resolveRef, findForRefs: mocks.findForRefs },
+  aiGatewayConsumerService: { resolveRefs: mocks.resolveRefs, findForRefs: mocks.findForRefs },
+  aiGatewayLimitUsageService: { forTokens: mocks.forTokens },
   aiGatewayTokenService: {
     get: mocks.get,
     list: mocks.list,
@@ -88,13 +90,31 @@ let gatewayToken = {
   prefix: 'mtag_abc',
   name: 'Production',
   consumerRef: 'icon_1',
-  allowedModels: ['anthropic/claude-sonnet-4'],
-  limits: [{ metric: 'tokens', amount: 1000, interval: '1d' }],
   metadata: { team: 'search' },
   lastUsedAt: null,
   expiresAt: null,
   revokedAt: null,
   createdAt: new Date('2026-11-20T10:00:00Z')
+};
+
+let windowStart = new Date('2026-11-20T00:00:00Z');
+let resetsAt = new Date('2026-11-21T00:00:00Z');
+let usageLookup = {
+  token: (id: string) =>
+    id == 'agtk_1'
+      ? [
+          {
+            limitId: 'daily',
+            metric: 'tokens',
+            amount: 1000,
+            interval: '1d',
+            mode: 'enforce',
+            used: 420,
+            windowStart,
+            resetsAt
+          }
+        ]
+      : []
 };
 
 let request = (input: { query?: Record<string, unknown>; body?: Record<string, unknown> }) =>
@@ -113,8 +133,9 @@ let presented = async (result: { response: any }) =>
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.getFlags.mockResolvedValue({ 'ai-gateway-enabled': true, 'paid-ai-gateway': true });
-  mocks.resolveRef.mockResolvedValue('icon_1');
+  mocks.resolveRefs.mockResolvedValue(undefined);
   mocks.findForRefs.mockResolvedValue(consumerLookup());
+  mocks.forTokens.mockResolvedValue(usageLookup);
   mocks.get.mockResolvedValue(gatewayToken);
   mocks.list.mockReturnValue({
     run: vi.fn().mockResolvedValue({
@@ -134,8 +155,7 @@ describe('ai gateway tokens', () => {
         body: {
           name: 'Production',
           consumer_id: 'con_1',
-          allowed_models: ['anthropic/claude-sonnet-4'],
-          limits: [{ metric: 'tokens', amount: 1000, interval: '1d' }]
+          ruleset_ids: ['agrs_1']
         }
       }),
       context
@@ -146,9 +166,8 @@ describe('ai gateway tokens', () => {
       auditScope,
       input: {
         name: 'Production',
-        consumerRef: 'icon_1',
-        allowedModels: ['anthropic/claude-sonnet-4'],
-        limits: [{ metric: 'tokens', amount: 1000, interval: '1d' }],
+        consumerId: 'con_1',
+        rulesetIds: ['agrs_1'],
         metadata: undefined,
         expiresAt: undefined
       }
@@ -159,7 +178,6 @@ describe('ai gateway tokens', () => {
       secret: 'mtag_abc_secret',
       consumer: { object: 'consumer#preview', ...consumerPreview }
     });
-    expect(mocks.resolveRef).toHaveBeenCalledWith({ instance, consumerId: 'con_1' });
     expect(mocks.checkAccess).toHaveBeenCalledWith(
       expect.objectContaining({ possibleScopes: ['instance.ai_gateway:write'] })
     );
@@ -172,11 +190,84 @@ describe('ai gateway tokens', () => {
     expect(await presented(result)).toMatchObject({ id: 'agtk_1', secret: null });
   });
 
-  it('filters the list by consumer', async () => {
+  it('filters the list by one consumer', async () => {
+    mocks.resolveRefs.mockResolvedValue(['icon_1']);
+
     await tokenHandler('list').run(request({ query: { consumer_id: 'con_1' } }), context);
 
-    expect(mocks.resolveRef).toHaveBeenCalledWith({ instance, consumerId: 'con_1' });
-    expect(mocks.list).toHaveBeenCalledWith({ instance, consumerRef: 'icon_1' });
+    expect(mocks.resolveRefs).toHaveBeenCalledWith({ instance, consumerIds: ['con_1'] });
+    expect(mocks.list).toHaveBeenCalledWith({
+      instance,
+      ids: undefined,
+      consumerRefs: ['icon_1'],
+      statuses: undefined,
+      search: undefined
+    });
+  });
+
+  it('filters the list by several consumers', async () => {
+    mocks.resolveRefs.mockResolvedValue(['icon_1', 'icon_2']);
+
+    await tokenHandler('list').run(
+      request({ query: { consumer_id: ['con_1', 'con_2'] } }),
+      context
+    );
+
+    expect(mocks.resolveRefs).toHaveBeenCalledWith({
+      instance,
+      consumerIds: ['con_1', 'con_2']
+    });
+    expect(mocks.list).toHaveBeenCalledWith(
+      expect.objectContaining({ consumerRefs: ['icon_1', 'icon_2'] })
+    );
+  });
+
+  it('filters the list by one id', async () => {
+    await tokenHandler('list').run(request({ query: { id: 'agtk_1' } }), context);
+
+    expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ ids: ['agtk_1'] }));
+  });
+
+  it('filters the list by several ids', async () => {
+    await tokenHandler('list').run(request({ query: { id: ['agtk_1', 'agtk_2'] } }), context);
+
+    expect(mocks.list).toHaveBeenCalledWith(
+      expect.objectContaining({ ids: ['agtk_1', 'agtk_2'] })
+    );
+  });
+
+  it('filters the list by one status', async () => {
+    await tokenHandler('list').run(request({ query: { status: 'active' } }), context);
+
+    expect(mocks.list).toHaveBeenCalledWith(
+      expect.objectContaining({ instance, statuses: ['active'] })
+    );
+  });
+
+  it('filters the list by several statuses', async () => {
+    await tokenHandler('list').run(
+      request({ query: { status: ['expired', 'revoked'] } }),
+      context
+    );
+
+    expect(mocks.list).toHaveBeenCalledWith(
+      expect.objectContaining({ statuses: ['expired', 'revoked'] })
+    );
+  });
+
+  it('rejects an unknown status', async () => {
+    await expect(
+      tokenHandler('list').run(request({ query: { status: 'paused' } }), context)
+    ).rejects.toMatchObject({ data: { status: 400 } });
+    expect(mocks.list).not.toHaveBeenCalled();
+  });
+
+  it('searches the list', async () => {
+    await tokenHandler('list').run(request({ query: { search: 'prod' } }), context);
+
+    expect(mocks.list).toHaveBeenCalledWith(
+      expect.objectContaining({ search: 'prod', statuses: undefined })
+    );
   });
 
   it('embeds the consumers of a whole page with one lookup', async () => {
@@ -204,7 +295,7 @@ describe('ai gateway tokens', () => {
   });
 
   it('rejects a consumer that does not exist', async () => {
-    mocks.resolveRef.mockRejectedValue(new ServiceError(notFoundError('consumer')));
+    mocks.create.mockRejectedValue(new ServiceError(notFoundError('consumer')));
 
     await expect(
       tokenHandler('create').run(
@@ -212,7 +303,6 @@ describe('ai gateway tokens', () => {
         context
       )
     ).rejects.toMatchObject({ data: { status: 404 } });
-    expect(mocks.create).not.toHaveBeenCalled();
   });
 
   it('presents no consumer when the token has none', async () => {
@@ -232,22 +322,10 @@ describe('ai gateway tokens', () => {
       auditScope,
       input: {
         name: undefined,
-        allowedModels: undefined,
-        limits: undefined,
         metadata: undefined,
         expiresAt: null
       }
     });
-  });
-
-  it('rejects an unknown limit metric', async () => {
-    await expect(
-      tokenHandler('update').run(
-        request({ body: { limits: [{ metric: 'cost', amount: 1, interval: '1d' }] } }),
-        context
-      )
-    ).rejects.toMatchObject({ data: { status: 400 } });
-    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it('revokes the loaded token', async () => {

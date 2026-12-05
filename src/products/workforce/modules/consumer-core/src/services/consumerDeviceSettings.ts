@@ -121,11 +121,10 @@ class ConsumerDeviceSettingsServiceImpl {
 
       let aiToolDetectionEnabled =
         d.input.aiToolDetectionEnabled ?? previous?.aiToolDetectionEnabled ?? false;
-      if (aiToolDetectionEnabled && !notice.privacyNoticeAcceptedAt) {
+      if (aiToolDetectionEnabled && d.input.privacyNoticeAccepted === false) {
         throw new ServiceError(
           preconditionFailedError({
-            message:
-              'Accept the privacy notice before turning on AI tool detection, and turn detection off before withdrawing it.'
+            message: 'Turn off AI tool detection before withdrawing the privacy notice.'
           })
         );
       }

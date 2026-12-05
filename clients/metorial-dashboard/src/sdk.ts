@@ -8,6 +8,35 @@ import {
   MetorialDashboardEndpoint,
   MetorialDashboardInstanceAgentsEndpoint,
   MetorialDashboardInstanceAgentsInstancesEndpoint,
+  MetorialDashboardInstanceAiGatewayAlertRecipientsEndpoint,
+  MetorialDashboardInstanceAiGatewayCacheEndpoint,
+  MetorialDashboardInstanceAiGatewayConfigEndpoint,
+  MetorialDashboardInstanceAiGatewayExportsEndpoint,
+  MetorialDashboardInstanceAiGatewayGuardrailsEndpoint,
+  MetorialDashboardInstanceAiGatewayInferenceLogsEndpoint,
+  MetorialDashboardInstanceAiGatewayLabsEndpoint,
+  MetorialDashboardInstanceAiGatewayLimitAlertsEndpoint,
+  MetorialDashboardInstanceAiGatewayLimitAlertTriggersEndpoint,
+  MetorialDashboardInstanceAiGatewayLimitsEndpoint,
+  MetorialDashboardInstanceAiGatewayModelAccessEndpoint,
+  MetorialDashboardInstanceAiGatewayModelAccessRulesEndpoint,
+  MetorialDashboardInstanceAiGatewayRulesetsEndpoint,
+  MetorialDashboardInstanceAiGatewayRulesetAssignmentsEndpoint,
+  MetorialDashboardInstanceAiGatewayCustomRulesEndpoint,
+  MetorialDashboardInstanceAiGatewayEffectiveRulesEndpoint,
+  MetorialDashboardInstanceAiGatewayLogDrainsEndpoint,
+  MetorialDashboardInstanceAiGatewayModelOfferingsEndpoint,
+  MetorialDashboardInstanceAiGatewayModelsEndpoint,
+  MetorialDashboardInstanceAiGatewayPlaygroundSessionsEndpoint,
+  MetorialDashboardInstanceAiGatewayProviderConnectionsEndpoint,
+  MetorialDashboardInstanceAiGatewayProvidersEndpoint,
+  MetorialDashboardInstanceAiGatewayRoutingEndpoint,
+  MetorialDashboardInstanceAiGatewayTokensEndpoint,
+  MetorialDashboardInstanceAiGatewayUsageEndpoint,
+  MetorialDashboardInstanceAiGatewayVirtualModelsEndpoint,
+  MetorialDashboardInstanceAiGatewayVirtualModelsInsightsEndpoint,
+  MetorialDashboardInstanceAiGatewayVirtualModelsVersionsEndpoint,
+  MetorialDashboardInstanceAiGatewayVirtualModelTemplatesEndpoint,
   MetorialDashboardInstanceAgentTrackingFilterValuesEndpoint,
   MetorialDashboardInstanceAgentTrackingIngestSourcesEndpoint,
   MetorialDashboardInstanceAgentTrackingMembersEndpoint,
@@ -1265,6 +1294,52 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
     usageCoverage: new MetorialDashboardInstanceAgentTrackingUsageCoverageEndpoint(manager),
     settings: new MetorialDashboardInstanceAgentTrackingSettingsEndpoint(manager),
     views: new MetorialDashboardInstanceAgentTrackingViewsEndpoint(manager)
+  },
+
+  aiGateway: {
+    config: new MetorialDashboardInstanceAiGatewayConfigEndpoint(manager),
+    labs: new MetorialDashboardInstanceAiGatewayLabsEndpoint(manager),
+    providers: new MetorialDashboardInstanceAiGatewayProvidersEndpoint(manager),
+    models: new MetorialDashboardInstanceAiGatewayModelsEndpoint(manager),
+    modelOfferings: new MetorialDashboardInstanceAiGatewayModelOfferingsEndpoint(manager),
+    routing: new MetorialDashboardInstanceAiGatewayRoutingEndpoint(manager),
+    providerConnections: new MetorialDashboardInstanceAiGatewayProviderConnectionsEndpoint(
+      manager
+    ),
+    tokens: new MetorialDashboardInstanceAiGatewayTokensEndpoint(manager),
+    limits: new MetorialDashboardInstanceAiGatewayLimitsEndpoint(manager),
+    modelAccess: new MetorialDashboardInstanceAiGatewayModelAccessEndpoint(manager),
+    modelAccessRules: new MetorialDashboardInstanceAiGatewayModelAccessRulesEndpoint(manager),
+    rulesets: new MetorialDashboardInstanceAiGatewayRulesetsEndpoint(manager),
+    rulesetAssignments: new MetorialDashboardInstanceAiGatewayRulesetAssignmentsEndpoint(
+      manager
+    ),
+    customRules: new MetorialDashboardInstanceAiGatewayCustomRulesEndpoint(manager),
+    effectiveRules: new MetorialDashboardInstanceAiGatewayEffectiveRulesEndpoint(manager),
+    limitAlerts: new MetorialDashboardInstanceAiGatewayLimitAlertsEndpoint(manager),
+    limitAlertTriggers: new MetorialDashboardInstanceAiGatewayLimitAlertTriggersEndpoint(
+      manager
+    ),
+    alertRecipients: new MetorialDashboardInstanceAiGatewayAlertRecipientsEndpoint(manager),
+    playground: {
+      sessions: new MetorialDashboardInstanceAiGatewayPlaygroundSessionsEndpoint(manager)
+    },
+    virtualModels: Object.assign(
+      new MetorialDashboardInstanceAiGatewayVirtualModelsEndpoint(manager),
+      {
+        versions: new MetorialDashboardInstanceAiGatewayVirtualModelsVersionsEndpoint(manager),
+        insights: new MetorialDashboardInstanceAiGatewayVirtualModelsInsightsEndpoint(manager)
+      }
+    ),
+    virtualModelTemplates: new MetorialDashboardInstanceAiGatewayVirtualModelTemplatesEndpoint(
+      manager
+    ),
+    usage: new MetorialDashboardInstanceAiGatewayUsageEndpoint(manager),
+    inferenceLogs: new MetorialDashboardInstanceAiGatewayInferenceLogsEndpoint(manager),
+    exports: new MetorialDashboardInstanceAiGatewayExportsEndpoint(manager),
+    logDrains: new MetorialDashboardInstanceAiGatewayLogDrainsEndpoint(manager),
+    guardrails: new MetorialDashboardInstanceAiGatewayGuardrailsEndpoint(manager),
+    cache: new MetorialDashboardInstanceAiGatewayCacheEndpoint(manager)
   },
 
   accessPolicies: new MetorialDashboardOrganizationsAccessPoliciesEndpoint(manager),

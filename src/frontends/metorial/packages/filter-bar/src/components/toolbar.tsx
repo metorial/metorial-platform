@@ -13,6 +13,7 @@ import { usePillSelections } from '../model/pillSelections';
 import type { TableFilter, TableFilterState } from '../model/tableFilter';
 import { FilterHighlightRow } from './highlightRow';
 import { FilterSearchBar } from './searchBar';
+import { FilterSortButton, type FilterSort } from './sortButton';
 import type { FilterSuggestionGroup } from './suggestions';
 
 let Wrapper = styled('div')`
@@ -54,6 +55,7 @@ export let FilterToolbar = ({
   suggestions,
   end,
   barEnd,
+  sort,
   size = '3',
   shortcut,
   style,
@@ -66,6 +68,7 @@ export let FilterToolbar = ({
   suggestions?: FilterSuggestionGroup[];
   end?: React.ReactNode;
   barEnd?: React.ReactNode;
+  sort?: FilterSort;
   size?: ControlSize;
   shortcut?: boolean;
   style?: React.CSSProperties;
@@ -96,6 +99,7 @@ export let FilterToolbar = ({
   }, [filters, state, setState]);
 
   let hasBar = !!searchState || barFilters.length > 0;
+  let sortButton = sort && sort.options.length > 1 ? <FilterSortButton sort={sort} /> : null;
 
   return (
     <ControlSizeProvider value={size}>
@@ -110,14 +114,24 @@ export let FilterToolbar = ({
               suggestions={suggestions}
               shortcut={shortcut}
               pillSelections={pillSelections}
-              barEnd={barEnd}
+              barEnd={
+                <>
+                  {sortButton}
+                  {barEnd}
+                </>
+              }
               panelLayout={panelLayout}
             />
           ) : (
             <Spacer />
           )}
 
-          {end && <EndSlot>{end}</EndSlot>}
+          {(end || (!hasBar && sortButton)) && (
+            <EndSlot>
+              {!hasBar && sortButton}
+              {end}
+            </EndSlot>
+          )}
         </Row>
 
         {highlighted.map(filter => (

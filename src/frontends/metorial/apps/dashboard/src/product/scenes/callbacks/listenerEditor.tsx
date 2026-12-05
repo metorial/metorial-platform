@@ -154,6 +154,9 @@ export let sentenceCase = (value: string) => {
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 };
 
+export let eventTypeLabel = (name: string) =>
+  sentenceCase(name).replace(/^Ai gateway\b/, 'AI gateway');
+
 export let createListenerDraft = (
   input: Partial<Omit<ListenerDraft, 'id'>> & { id?: string } = {}
 ): ListenerDraft => ({
@@ -502,7 +505,7 @@ export let ListenerDraftEditor = ({
     () =>
       (systemEventTypes.data?.items ?? []).map(eventType => ({
         id: eventType.name,
-        label: sentenceCase(eventType.name),
+        label: eventTypeLabel(eventType.name),
         description: eventType.description
       })),
     [systemEventTypes.data?.items]

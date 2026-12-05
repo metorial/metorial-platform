@@ -21,10 +21,10 @@ let Description = styled('p')`
   }
 `;
 
-let Inner = styled('span')`
+let Inner = styled('span')<{ $plain?: boolean }>`
   color: ${theme.colors.gray700};
   text-decoration: none;
-  border-bottom: 1px dashed ${theme.colors.gray400};
+  border-bottom: ${p => (p.$plain ? 'none' : `1px dashed ${theme.colors.gray400}`)};
   transition: all 0.2s ease-in-out;
   font-weight: 500;
 
@@ -35,7 +35,7 @@ let Inner = styled('span')`
   &:hover,
   &:focus {
     color: ${theme.colors.foreground};
-    border-bottom: 1px dashed ${theme.colors.foreground};
+    border-bottom: ${p => (p.$plain ? 'none' : `1px dashed ${theme.colors.foreground}`)};
   }
 `;
 
@@ -63,10 +63,12 @@ type RenderDateFormat = 'full' | 'time' | 'date';
 
 export let RenderDate = ({
   date,
-  format = 'full'
+  format = 'full',
+  plain
 }: {
   date: string | Date | undefined;
   format?: RenderDateFormat;
+  plain?: boolean;
 }) => {
   let [retriggerIndex, doRetrigger] = useReducer(s => s + 1, 0);
 
@@ -131,6 +133,7 @@ export let RenderDate = ({
         onMouseEnter={doRetrigger}
       >
         <Inner
+          $plain={plain}
           style={{
             cursor: 'pointer',
             margin: 0,

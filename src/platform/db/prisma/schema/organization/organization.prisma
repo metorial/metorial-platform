@@ -5,7 +5,9 @@ enum OrganizationType {
 
 enum OrganizationStatus {
   active
+  pending_deletion
   deleted
+  banned
 }
 
 enum OrganizationAuthVersion {
@@ -58,7 +60,11 @@ model Organization {
   resourceGroupOid BigInt?        @unique
   resourceGroup    ResourceGroup? @relation(fields: [resourceGroupOid], references: [oid], onDelete: SetNull)
 
+  bannedAt  DateTime?
+  banReason String?
+
   deletedAt DateTime?
+  purgedAt  DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @default(now()) @updatedAt
 

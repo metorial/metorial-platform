@@ -11,17 +11,19 @@ export type {
 
 let rate = v.nullable(v.number({ modifiers: [v.minValue(0)] }));
 
+let cacheWriteRates = v.array(
+  v.object({
+    ttl: v.nullable(v.string()),
+    price: v.number({ modifiers: [v.minValue(0)] })
+  })
+);
+
 let tokenRates = v.nullable(
   v.object({
     input: rate,
     output: rate,
     cacheRead: rate,
-    cacheWrite: v.array(
-      v.object({
-        ttl: v.nullable(v.string()),
-        price: v.number({ modifiers: [v.minValue(0)] })
-      })
-    ),
+    cacheWrite: cacheWriteRates,
     reasoning: rate
   })
 );
@@ -37,7 +39,8 @@ export let pricingSchema = v.object({
       minInputTokens: v.number({ modifiers: [v.integer(), v.minValue(0)] }),
       input: rate,
       output: rate,
-      cacheRead: rate
+      cacheRead: rate,
+      cacheWrite: cacheWriteRates
     })
   ),
   units: v.array(
@@ -68,4 +71,13 @@ export type PricingSource = (typeof pricingSource)[number];
 export type ResolvedPricing = {
   pricing: Pricing | null;
   source: PricingSource;
+};
+
+// How a provider prices its prompt cache when the catalog doesn't say. `defaultWriteTtl` is the
+// lifetime of written tokens the provider reports without one; the multipliers apply to the input
+// rate and are only used when the catalog has no cache rate for the offering.
+export type PromptCachePricing = {
+  defaultWriteTtl: string | null;
+  readMultiplier?: number;
+  writeMultipliers?: Record<string, number>;
 };

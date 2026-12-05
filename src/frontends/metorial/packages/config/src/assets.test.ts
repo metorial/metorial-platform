@@ -133,6 +133,9 @@ describe('frontend assets', () => {
     expect(resolveImageUrl('https://provider-logos.metorial-cdn.com/slack.svg')).toBe(
       'https://provider-logos.metorial-cdn.com/slack.svg'
     );
+    expect(resolveImageUrl('https://provider-logos.metorial.com/ai/labs/openai.svg')).toBe(
+      'https://provider-logos.metorial.com/ai/labs/openai.svg'
+    );
 
     let faviconUrl = 'https://favicons.metorial-cdn.com/?url=https%3A%2F%2Fexample.com';
     expect(getFaviconUrl('https://example.com')).toBe(faviconUrl);

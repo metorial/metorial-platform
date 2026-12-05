@@ -65,7 +65,12 @@ let parseOpenAiDocument = (raw: unknown) => {
               minInputTokens,
               input: priceCell(cell('Long context input')),
               output: priceCell(cell('Long context output')),
-              cacheRead: priceCell(cell('Long context cached input'))
+              cacheRead: priceCell(cell('Long context cached input')),
+              cacheWrite: ['30m', '12h'].flatMap(ttl => {
+                let column = `Long context ${ttl} write`;
+                let price = headers.includes(column) ? priceCell(cell(column)) : null;
+                return price === null ? [] : [{ ttl, price }];
+              })
             }
           ]
         : null;

@@ -6,7 +6,7 @@ import {
   QueueRetryError
 } from '@lowerdeck/queue';
 import { subDays } from 'date-fns';
-import { db } from '../db';
+import { db, withTransaction } from '../db';
 import { env } from '../env';
 
 let disabledSecretRetentionDays = 14;
@@ -19,12 +19,17 @@ export let purgeDisabledSecret = async (secretOid: bigint) => {
   if (!secret) throw new QueueRetryError();
   if (secret.status !== 'disabled') return;
 
-  await db.secret.update({
-    where: { oid: secret.oid },
-    data: {
-      status: 'deleted',
-      deletedAt: new Date()
-    }
+  await withTransaction(async db => {
+    await db.secret.update({
+      where: { oid: secret.oid },
+      data: {
+        status: 'deleted',
+        currentVersionOid: null,
+        deletedAt: new Date()
+      }
+    });
+
+    await db.secretVersion.deleteMany({ where: { secretOid: secret.oid } });
   });
 };
 

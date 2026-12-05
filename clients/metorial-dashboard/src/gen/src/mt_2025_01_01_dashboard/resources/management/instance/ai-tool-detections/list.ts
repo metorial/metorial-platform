@@ -9,7 +9,9 @@ export type ManagementInstanceAiToolDetectionsListOutput = {
     toolName: string;
     state: 'installed' | 'running';
     confidence: 'high' | 'medium' | 'low';
-    signalKinds: ('config_dir' | 'app' | 'path' | 'ide_extension' | 'process')[];
+    signalKinds: (
+      'config_dir' | 'app' | 'path' | 'ide_extension' | 'process'
+    )[];
     version: string | null;
     stale: boolean;
     firstSeenAt: Date;

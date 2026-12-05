@@ -1,4 +1,5 @@
-import { applyConnectionPricing } from '@mtsrc/ai-gateway-cost';
+import { applyConnectionPricing, withBaseCacheRates } from '@mtsrc/ai-gateway-cost';
+import { createHash } from 'crypto';
 import {
   hasFeatures,
   type ConnectionPricingOverride,
@@ -96,11 +97,34 @@ let groupByProvider = (offerings: OfferingOption[]) => {
   return groups;
 };
 
-// Weighted shuffle (Efraimidis–Spirakis): sorting by u^(1/w) draws rules in proportion to their
+export type RouteDraw = (id: string) => number;
+
+let unitScale = 2 ** 52;
+
+// Weighted rendezvous hashing: with an affinity key, every item's draw is a hash of the key and
+// the item, so one conversation always gets the same order (and the same upstream account and
+// prompt cache) while many keys still split by weight. Removing an item only moves the keys it
+// won. Without a key every request draws again.
+export let routeDraw = (affinityKey: string | null | undefined): RouteDraw => {
+  if (!affinityKey) return () => Math.random();
+
+  return id => {
+    let digest = createHash('sha256').update(`${affinityKey}\u0000${id}`).digest();
+    let high = digest.readUInt32BE(0) * 2 ** 20;
+    let low = digest.readUInt32BE(4) >>> 12;
+
+    return (high + low + 0.5) / unitScale;
+  };
+};
+
+// Weighted shuffle (Efraimidis–Spirakis): sorting by u^(1/w) draws items in proportion to their
 // weight while still producing a full fallback order.
-export let weightedOrder = <T extends { weight: number }>(items: T[], random: () => number) =>
+export let weightedOrder = <T extends { weight: number }>(
+  items: T[],
+  draw: (item: T) => number
+) =>
   items
-    .map(item => ({ item, key: random() ** (1 / Math.max(1, item.weight)) }))
+    .map(item => ({ item, key: draw(item) ** (1 / Math.max(1, item.weight)) }))
     .sort((a, b) => b.key - a.key)
     .map(entry => entry.item);
 
@@ -166,7 +190,7 @@ let metorialCandidates = (d: {
   requiredFeatures: ProviderFeature[];
   rules: RoutingRuleOption[];
   offerings: Map<string, OfferingOption[]>;
-  random: () => number;
+  draw: RouteDraw;
 }): RouteCandidate[] => {
   let matching = d.rules.filter(
     rule =>
@@ -194,7 +218,7 @@ let metorialCandidates = (d: {
     else tiers.push([rule]);
   }
 
-  let ordered = tiers.flatMap(tier => weightedOrder(tier, d.random));
+  let ordered = tiers.flatMap(tier => weightedOrder(tier, rule => d.draw(rule.slug)));
 
   let seenConnections = new Set<string>();
 
@@ -213,7 +237,9 @@ let metorialCandidates = (d: {
         offeringId: offering.id,
         vendorModelId: offering.vendorModelId,
         routingRuleSlug: rule.slug,
-        billedPricing: rule.pricingOverride ?? offering.pricing,
+        billedPricing: rule.pricingOverride
+          ? withBaseCacheRates(rule.pricingOverride, offering.pricing)
+          : offering.pricing,
         billedPricingSource: rule.pricingOverride
           ? ('routing_rule' as const)
           : ('offering' as const),
@@ -235,10 +261,10 @@ export let selectCandidates = (d: {
   rules: RoutingRuleOption[];
   metorialEnabled: boolean;
   requiredFeatures?: ProviderFeature[];
-  random?: () => number;
+  draw?: RouteDraw;
 }): RouteCandidate[] => {
   let offerings = groupByProvider(d.offerings);
-  let random = d.random ?? Math.random;
+  let draw = d.draw ?? routeDraw(null);
   let requiredFeatures = d.requiredFeatures ?? [];
 
   let customer =
@@ -260,7 +286,7 @@ export let selectCandidates = (d: {
           requiredFeatures,
           rules: d.rules,
           offerings,
-          random
+          draw
         });
 
   return [...customer, ...metorial];

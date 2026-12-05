@@ -1,4 +1,3 @@
-import { SubjectAvatar } from '@metorial/access-ui';
 import { renderWithLoader } from '@metorial/data-hooks';
 import { Paths } from '@metorial/frontend-config';
 import {
@@ -7,11 +6,21 @@ import {
   useCurrentProject,
   usePortalConsumerGroups
 } from '@metorial/state';
-import { Combobox, Select, Switch, Text, confirm, theme } from '@metorial/ui';
+import { Select, Switch, confirm, theme } from '@metorial/ui';
 import { RiGroupLine, RiInformationLine } from '@remixicon/react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
+import {
+  AccessIconAvatar,
+  AccessList,
+  AccessMuted,
+  AccessRowInfo,
+  AccessRowName,
+  AccessSelectWrap,
+  AccessTruncate,
+  accessSubjectAvatar
+} from '../accessList';
 import {
   PortalShareTargetItem,
   displayConsumerGroupName,
@@ -28,94 +37,13 @@ import {
 
 export type PortalShareResourcePortal = { id: string; name: string };
 
-let AddRow = styled.div`
-  padding: 12px 16px;
-`;
-
-let RowList = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0 16px 8px 16px;
-  max-height: 320px;
-  overflow: auto;
-`;
-
-let Row = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-`;
-
-let RowInfo = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-`;
-
-let RowName = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: ${theme.colors.foreground};
-`;
-
-let Truncate = styled.span`
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-`;
-
-let Muted = styled.span`
-  font-size: 12px;
-  color: ${theme.colors.gray700};
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-`;
-
-let Wrapping = styled(Muted)`
+let Wrapping = styled(AccessMuted)`
   white-space: normal;
 
   a {
     color: ${theme.colors.foreground};
     text-decoration: underline;
   }
-`;
-
-let GroupPill = styled.span`
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: ${theme.colors.gray200};
-  color: ${theme.colors.gray800};
-  font-size: 11px;
-  font-weight: 600;
-`;
-
-let SelectWrap = styled.div`
-  width: 132px;
-  flex: 0 0 auto;
-`;
-
-let IconAvatar = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  background: ${theme.colors.gray200};
-  color: ${theme.colors.gray800};
-  flex: 0 0 auto;
 `;
 
 let Section = styled.div`
@@ -145,10 +73,6 @@ let SectionTitle = styled.div`
   font-size: 13px;
   font-weight: 600;
   color: ${theme.colors.foreground};
-`;
-
-let EmptyState = styled.div`
-  padding: 8px 0 12px 0;
 `;
 
 let grantLevelItems = [
@@ -206,91 +130,59 @@ let ShareBody = (p: {
 
   return renderWithLoader(share.loaders)(() => (
     <>
-      <AddRow>
-        <Combobox<PortalShareTargetOption>
-          label="Add access groups or people"
-          hideLabel
-          size="2"
-          placeholder="Add access groups or people…"
-          disabled={share.isGranting}
-          value={null}
-          provider={({ searchQuery }) =>
-            usePortalShareTargets({
-              instanceId: p.instanceId,
-              portalId: p.portal.id,
-              searchQuery,
-              excludeGroupIds: grantedGroupIds
-            })
-          }
-          renderItem={item => <PortalShareTargetItem item={item} />}
-          hideItemIndicator
-          onChange={async (_, item) => {
-            if (!item?.data) return;
-            let consumerGroupId = item.data.consumerGroupId;
-            await withBusy(consumerGroupId, () => share.grant(consumerGroupId));
-          }}
-        />
-      </AddRow>
-
-      <RowList>
-        {rows.map(grant => {
+      <AccessList<PortalShareTargetOption>
+        addLabel="Add access groups or people"
+        addDisabled={share.isGranting}
+        provider={({ searchQuery }) =>
+          usePortalShareTargets({
+            instanceId: p.instanceId,
+            portalId: p.portal.id,
+            searchQuery,
+            excludeGroupIds: grantedGroupIds
+          })
+        }
+        renderItem={item => <PortalShareTargetItem item={item} />}
+        onAdd={option =>
+          withBusy(option.consumerGroupId, () => share.grant(option.consumerGroupId))
+        }
+        rows={rows.map(grant => {
           let email = personalGroupEmail(grant.consumerGroup.name);
+          let name = displayConsumerGroupName(grant.consumerGroup.name);
 
-          return (
-            <Row key={grant.id}>
-              <SubjectAvatar
-                kind={email ? 'person' : 'group'}
-                id={grant.consumerGroup.id}
-                name={displayConsumerGroupName(grant.consumerGroup.name)}
-                size={36}
-              />
-              <RowInfo>
-                <RowName>
-                  <Truncate>{displayConsumerGroupName(grant.consumerGroup.name)}</Truncate>
-                  {!email && <GroupPill>Access Group</GroupPill>}
-                </RowName>
-                <Muted>
-                  {email ? 'Person' : grant.consumerGroup.description || 'Access Group'}
-                </Muted>
-              </RowInfo>
-              <SelectWrap>
-                <Select
-                  label="Access"
-                  hideLabel
-                  size="2"
-                  value="use"
-                  disabled={busyGroupId == grant.consumerGroup.id}
-                  items={grantLevelItems}
-                  onChange={value => {
-                    if (value == 'none') removeGrant(grant);
-                  }}
-                />
-              </SelectWrap>
-            </Row>
-          );
+          return {
+            id: grant.id,
+            name,
+            pill: email ? undefined : 'Access Group',
+            description: email ? 'Person' : grant.consumerGroup.description || 'Access Group',
+            avatar: accessSubjectAvatar({
+              kind: email ? 'person' : 'group',
+              id: grant.consumerGroup.id,
+              name
+            }),
+            level: 'use',
+            busy: busyGroupId == grant.consumerGroup.id
+          };
         })}
-
-        {rows.length == 0 && (
-          <EmptyState>
-            <Text size="2" color="gray600">
-              No access groups or people added yet.
-            </Text>
-          </EmptyState>
-        )}
-      </RowList>
+        levels={grantLevelItems}
+        onLevelChange={(row, level) => {
+          let grant = rows.find(item => item.id == row.id);
+          if (grant && level == 'none') removeGrant(grant);
+        }}
+        emptyText="No access groups or people added yet."
+      />
 
       {everyoneGroup && (
         <Section>
-          <IconAvatar>
+          <AccessIconAvatar>
             <RiGroupLine size={18} />
-          </IconAvatar>
-          <RowInfo>
-            <RowName>
-              <Truncate>Everyone at {p.portal.name}</Truncate>
-            </RowName>
-            <Muted>Anyone with a portal account</Muted>
-          </RowInfo>
-          <SelectWrap>
+          </AccessIconAvatar>
+          <AccessRowInfo>
+            <AccessRowName>
+              <AccessTruncate>Everyone at {p.portal.name}</AccessTruncate>
+            </AccessRowName>
+            <AccessMuted>Anyone with a portal account</AccessMuted>
+          </AccessRowInfo>
+          <AccessSelectWrap>
             <Select
               label="Access for everyone"
               hideLabel
@@ -305,7 +197,7 @@ let ShareBody = (p: {
                 if (value == 'none' && everyoneGrant) removeGrant(everyoneGrant);
               }}
             />
-          </SelectWrap>
+          </AccessSelectWrap>
         </Section>
       )}
 
@@ -334,7 +226,7 @@ let ShareBody = (p: {
       </ConnectionSection>
 
       <Section>
-        <RowInfo>
+        <AccessRowInfo>
           <SectionTitle>Show in portal catalog</SectionTitle>
           <Wrapping>
             {!share.listing
@@ -343,7 +235,7 @@ let ShareBody = (p: {
                 ? `Everyone at ${p.portal.name} can find this ${resourceNoun(p.resource)} and request access.`
                 : `Only people with access see this ${resourceNoun(p.resource)}.`}
           </Wrapping>
-        </RowInfo>
+        </AccessRowInfo>
         <Switch
           hideLabel
           label="Show in portal catalog"

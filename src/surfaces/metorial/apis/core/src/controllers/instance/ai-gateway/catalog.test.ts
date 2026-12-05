@@ -134,7 +134,9 @@ let model = {
   contextTokens: 200000,
   outputTokens: 64000,
   modalities: { input: ['text', 'image', 'pdf'], output: ['text'] },
-  capabilities
+  capabilities,
+  availability: { via: ['connection', 'metorial'], providers: ['anthropic', 'metorial'] },
+  pricing: { input: 3, output: 15, provider: 'anthropic', available: true }
 };
 
 let pricing = {
@@ -213,11 +215,17 @@ describe('ai gateway catalog', () => {
       context
     );
 
-    expect(mocks.listModels).toHaveBeenCalledWith({
-      labSlug: 'anthropic',
-      kind: 'chat',
-      search: 'sonnet'
-    });
+    expect(mocks.listModels).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instance,
+        labSlugs: ['anthropic'],
+        kinds: ['chat'],
+        search: 'sonnet',
+        capabilities: undefined,
+        available: undefined,
+        orderBy: undefined
+      })
+    );
     expect((await presented(result)).items[0]).toEqual({
       object: 'ai_gateway.model',
       id: 'agmd_1',
@@ -241,11 +249,94 @@ describe('ai gateway catalog', () => {
         temperature: true,
         prompt_caching: { implicit: false, explicit: true, ttls: ['5m', '1h'] },
         attachments: true
+      },
+      availability: { via: ['connection', 'metorial'], providers: ['anthropic', 'metorial'] },
+      pricing: {
+        currency: 'USD',
+        input: 3,
+        output: 15,
+        provider: 'anthropic',
+        available: true
       }
     });
     expect(mocks.checkAccess).toHaveBeenCalledWith(
       expect.objectContaining({ possibleScopes: ['instance.ai_gateway:read'] })
     );
+  });
+
+  it('maps the capability, modality, provider, availability and order filters', async () => {
+    await handlerOf(aiGatewayModelController, 'list').run(
+      request({
+        query: {
+          capability: ['tools', 'reasoning'],
+          input_modality: 'image',
+          provider: ['openai', 'bedrock'],
+          available: true,
+          order_by: 'input_price',
+          order: 'desc'
+        }
+      }),
+      context
+    );
+
+    expect(mocks.listModels).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instance,
+        capabilities: ['tools', 'reasoning'],
+        inputModalities: ['image'],
+        providerSlugs: ['openai', 'bedrock'],
+        available: true,
+        orderBy: 'input_price'
+      })
+    );
+    expect(mocks.listModels.mock.results[0]!.value.run).toHaveBeenCalledWith(
+      expect.objectContaining({ order: 'desc' })
+    );
+  });
+
+  it.each([{ capability: 'vision' }, { input_modality: 'smell' }, { order_by: 'popular' }])(
+    'rejects an unknown model filter value: %o',
+    async query => {
+      await expect(
+        handlerOf(aiGatewayModelController, 'list').run(request({ query }), context)
+      ).rejects.toMatchObject({ data: { status: 400 } });
+      expect(mocks.listModels).not.toHaveBeenCalled();
+    }
+  );
+
+  it('presents a model the instance cannot route to with its catalog price', async () => {
+    mocks.getModel.mockResolvedValue({
+      ...model,
+      availability: { via: [], providers: [] },
+      pricing: { input: 2.5, output: 10, provider: 'bedrock', available: false }
+    });
+
+    let result = await handlerOf(aiGatewayModelController, 'get').run(
+      request({ params: { modelId: 'agmd_1' } }),
+      context
+    );
+
+    expect(await presented(result)).toMatchObject({
+      availability: { via: [], providers: [] },
+      pricing: {
+        currency: 'USD',
+        input: 2.5,
+        output: 10,
+        provider: 'bedrock',
+        available: false
+      }
+    });
+  });
+
+  it('presents a model without text prices', async () => {
+    mocks.getModel.mockResolvedValue({ ...model, pricing: null });
+
+    let result = await handlerOf(aiGatewayModelController, 'get').run(
+      request({ params: { modelId: 'agmd_1' } }),
+      context
+    );
+
+    expect((await presented(result)).pricing).toBeNull();
   });
 
   it('loads a model by slug from the path', async () => {
@@ -254,7 +345,10 @@ describe('ai gateway catalog', () => {
       context
     );
 
-    expect(mocks.getModel).toHaveBeenCalledWith({ modelId: 'anthropic/claude-sonnet-4' });
+    expect(mocks.getModel).toHaveBeenCalledWith({
+      instance,
+      modelId: 'anthropic/claude-sonnet-4'
+    });
     expect(await presented(result)).toMatchObject({
       id: 'agmd_1',
       object: 'ai_gateway.model'
@@ -313,8 +407,8 @@ describe('ai gateway catalog', () => {
     );
 
     expect(mocks.listOfferings).toHaveBeenCalledWith({
-      modelId: 'anthropic/claude-sonnet-4',
-      providerSlug: 'bedrock'
+      modelIds: ['anthropic/claude-sonnet-4'],
+      providerSlugs: ['bedrock']
     });
     expect((await presented(result)).items[0]).toMatchObject({
       object: 'ai_gateway.model.offering',

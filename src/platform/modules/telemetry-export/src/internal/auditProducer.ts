@@ -1,10 +1,11 @@
+import { isServiceError } from '@lowerdeck/error';
 import { db, type Organization, withTransaction } from '@metorial/db';
 import { createLock } from '@metorial/lock';
 import { auditLogService } from '@metorial/module-audit-log';
 import { auditBatchIdempotencyKey, auditLogToExportRecord } from '../lib/auditRecord';
 import { getTelemetryExport, type TelemetryExport } from '../lib/client';
 import { usesTelemetryExport } from '../lib/mode';
-import { upsertInstanceScope } from '../lib/scope';
+import { upsertInstanceScope, upsertOrganizationScope } from '../lib/scope';
 
 let pageSize = 500;
 let maxPagesPerRun = 10;
@@ -52,10 +53,23 @@ let markProcessed = async (organizationOid: bigint, revision: bigint) =>
   });
 
 let hasSubscribers = async (telemetryExport: TelemetryExport, organization: Organization) => {
-  let source = await telemetryExport.source.get({
-    organizationId: organization.id,
-    kind: 'audit_logs'
-  });
+  let getSource = () =>
+    telemetryExport.source.get({ organizationId: organization.id, kind: 'audit_logs' });
+  let source;
+  try {
+    source = await getSource();
+  } catch (error) {
+    if (
+      !isServiceError(error) ||
+      error.data.status != 404 ||
+      error.data.entity != 'organization'
+    ) {
+      throw error;
+    }
+
+    await upsertOrganizationScope({ telemetryExport, organization });
+    source = await getSource();
+  }
 
   return source.status == 'active' && source.destinationIds.length > 0;
 };
@@ -192,7 +206,13 @@ export let pushAuditLogs = async (d: {
 
   return await withAuditProducerLock(d.organizationOid, async () => {
     let organization = await db.organization.findUnique({ where: { oid: d.organizationOid } });
-    if (!organization || !usesTelemetryExport(organization)) return 'skipped';
+    if (
+      !organization ||
+      organization.status != 'active' ||
+      !usesTelemetryExport(organization)
+    ) {
+      return 'skipped';
+    }
 
     if (!(await hasSubscribers(telemetryExport, organization))) {
       await skipToHead(organization.oid);

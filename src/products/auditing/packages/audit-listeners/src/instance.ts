@@ -8,6 +8,7 @@ let getInstanceAuditScope = (
     | FabricEvents['organization.project.instance.created:after']
     | FabricEvents['organization.project.instance.updated:after']
     | FabricEvents['organization.project.instance.deleted:after']
+    | FabricEvents['organization.project.instance.restored:after']
 ) =>
   bindAuditScope({
     scope: event.auditScope,
@@ -61,6 +62,29 @@ export let recordInstanceDeleted = async (
   });
 };
 
+export let recordInstanceRestored = async (
+  event: FabricEvents['organization.project.instance.restored:after']
+) => {
+  await recordAuditEventAfterCommit(async recordedAt => {
+    await auditTrackerService.recordEvent(
+      getInstanceAuditScope(event),
+      'instance',
+      'restore',
+      {
+        payload: {
+          instance: {
+            ...event.instance,
+            organization: event.organization,
+            project: event.project
+          }
+        },
+        recordedAt
+      }
+    );
+  });
+};
+
 Fabric.listen('organization.project.instance.created:after', recordInstanceCreated);
 Fabric.listen('organization.project.instance.updated:after', recordInstanceUpdated);
 Fabric.listen('organization.project.instance.deleted:after', recordInstanceDeleted);
+Fabric.listen('organization.project.instance.restored:after', recordInstanceRestored);

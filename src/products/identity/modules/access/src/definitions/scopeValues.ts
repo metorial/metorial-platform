@@ -55,6 +55,7 @@ export let instanceScopes = [
   'instance.ai_gateway:read' as const,
   'instance.ai_gateway:write' as const,
   'instance.ai_gateway.inference_log:read' as const,
+  'instance.ai_gateway.inference_log:write' as const,
 
   'instance.server.config_vault:read' as const,
   'instance.server.config_vault:write' as const,

@@ -80,6 +80,7 @@ import {
   OAuthSubjectType,
   OAuthToken,
   Organization,
+  ResourceDeletionSource,
   OrganizationActor,
   OrganizationConfig,
   OrganizationInvite,
@@ -859,14 +860,12 @@ export type AuditSandboxImageBuild = {
 export type AuditAiGatewayConfig = {
   logRetentionDays: number;
   settings: Record<string, unknown>;
-  limits: unknown[];
 };
 
 export type AuditAiGatewayToken = {
   id: string;
   name: string;
   consumerRef: string | null;
-  allowedModels: string[];
   expiresAt: Date | null;
   revokedAt: Date | null;
 };
@@ -885,6 +884,108 @@ export type AuditAiGatewayVirtualModel = {
   name: string;
   versionId: string | null;
   versionNumber: number | null;
+};
+
+export type AuditAiGatewayRuleset = {
+  id: string;
+  kind: 'global' | 'shared' | 'custom';
+  name: string | null;
+  description: string | null;
+  priority: number;
+  config: Record<string, unknown>;
+};
+
+export type AuditAiGatewayRulesetAssignment = {
+  id: string;
+  rulesetId: string;
+  rulesetName: string | null;
+  subjectKind: 'consumer_group' | 'consumer' | 'token';
+  subjectId: string;
+  subjectName: string | null;
+};
+
+export type AuditAiGatewayLimit = {
+  id: string;
+  name: string | null;
+  scope: 'instance' | 'token' | 'consumer' | 'ruleset';
+  rulesetId: string | null;
+  rulesetName: string | null;
+  tokenId: string | null;
+  consumerId: string | null;
+  metric: string;
+  amount: number;
+  interval: string;
+  mode: string;
+  pool: string;
+  enforced: boolean;
+};
+
+export type AuditAiGatewayModelAccessRule = {
+  id: string;
+  scope: 'instance' | 'token' | 'consumer' | 'ruleset';
+  rulesetId: string | null;
+  rulesetName: string | null;
+  tokenId: string | null;
+  consumerId: string | null;
+  targetKind: string;
+  targetSlug: string;
+  effect: string;
+  enforced: boolean;
+  note: string | null;
+};
+
+export type AuditAiGatewayModelAccessPolicy = {
+  id: string | null;
+  scope: 'instance' | 'token' | 'consumer' | 'ruleset';
+  rulesetId: string | null;
+  rulesetName: string | null;
+  tokenId: string | null;
+  consumerId: string | null;
+  modelDefault: string | null;
+  providerDefault: string | null;
+};
+
+export type AuditAiGatewayLimitAlert = {
+  id: string;
+  name: string | null;
+  limitId: string;
+  scope: 'instance' | 'token' | 'consumer' | 'ruleset';
+  thresholds: number[];
+  enabled: boolean;
+};
+
+export type AuditAiGatewayAlertRecipient = {
+  id: string;
+  limitAlertId: string | null;
+  memberId: string;
+};
+
+export type AuditAiGatewayExport = {
+  id: string;
+  kind: 'logs' | 'usage';
+  format: 'csv' | 'jsonl';
+  from: Date;
+  to: Date;
+  query: Record<string, unknown>;
+  includeContent: boolean;
+  expiresAt: Date;
+};
+
+export type AuditAiGatewayLogDrain = {
+  id: string;
+  name: string;
+  provider: string;
+  config: Record<string, unknown>;
+  secretHint: string | null;
+  filter: Record<string, unknown>;
+  includeContent: boolean;
+  status: string;
+};
+
+export type AuditAiGatewayInferenceLog = {
+  id: string;
+  requestedModel: string;
+  status: string;
 };
 
 export type AuditTelemetryExportDestination = {
@@ -1086,15 +1187,43 @@ export interface FabricEvents {
   'organization.telemetry_export.migrated:after': { organization: Organization; auditLogStreamIds: string[]; destinationIds: string[] };
   'ai_gateway.project.created:after': { organization: Organization; project: Project; gatewayProjectId: string };
   'ai_gateway.config.updated:after': { auditScope: AuditScope; instance: Instance; config: AuditAiGatewayConfig; previousConfig: AuditAiGatewayConfig };
+  'ai_gateway.cache.purged:after': { auditScope: AuditScope; instance: Instance; tokenId: string | null; purged: number };
   'ai_gateway.token.created:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken };
   'ai_gateway.token.updated:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken; previousToken: AuditAiGatewayToken };
   'ai_gateway.token.revoked:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken };
+  'ai_gateway.ruleset.created:after': { auditScope: AuditScope; instance: Instance; ruleset: AuditAiGatewayRuleset };
+  'ai_gateway.ruleset.updated:after': { auditScope: AuditScope; instance: Instance; ruleset: AuditAiGatewayRuleset; previousRuleset: AuditAiGatewayRuleset };
+  'ai_gateway.ruleset.archived:after': { auditScope: AuditScope; instance: Instance; ruleset: AuditAiGatewayRuleset };
+  'ai_gateway.ruleset_assignment.created:after': { auditScope: AuditScope; instance: Instance; assignment: AuditAiGatewayRulesetAssignment };
+  'ai_gateway.ruleset_assignment.deleted:after': { auditScope: AuditScope; instance: Instance; assignment: AuditAiGatewayRulesetAssignment };
+  'ai_gateway.limit.created:after': { auditScope: AuditScope; instance: Instance; limit: AuditAiGatewayLimit };
+  'ai_gateway.limit.updated:after': { auditScope: AuditScope; instance: Instance; limit: AuditAiGatewayLimit; previousLimit: AuditAiGatewayLimit };
+  'ai_gateway.limit.deleted:after': { auditScope: AuditScope; instance: Instance; limit: AuditAiGatewayLimit };
+  'ai_gateway.model_access_rule.created:after': { auditScope: AuditScope; instance: Instance; rule: AuditAiGatewayModelAccessRule };
+  'ai_gateway.model_access_rule.updated:after': { auditScope: AuditScope; instance: Instance; rule: AuditAiGatewayModelAccessRule; previousRule: AuditAiGatewayModelAccessRule };
+  'ai_gateway.model_access_rule.deleted:after': { auditScope: AuditScope; instance: Instance; rule: AuditAiGatewayModelAccessRule };
+  'ai_gateway.model_access_policy.updated:after': { auditScope: AuditScope; instance: Instance; policy: AuditAiGatewayModelAccessPolicy; previousPolicy: AuditAiGatewayModelAccessPolicy };
+  'ai_gateway.limit_alert.created:after': { auditScope: AuditScope; instance: Instance; limitAlert: AuditAiGatewayLimitAlert };
+  'ai_gateway.limit_alert.updated:after': { auditScope: AuditScope; instance: Instance; limitAlert: AuditAiGatewayLimitAlert; previousLimitAlert: AuditAiGatewayLimitAlert };
+  'ai_gateway.limit_alert.deleted:after': { auditScope: AuditScope; instance: Instance; limitAlert: AuditAiGatewayLimitAlert };
+  'ai_gateway.alert_recipient.created:after': { auditScope: AuditScope; instance: Instance; alertRecipient: AuditAiGatewayAlertRecipient };
+  'ai_gateway.alert_recipient.deleted:after': { auditScope: AuditScope; instance: Instance; alertRecipient: AuditAiGatewayAlertRecipient };
   'ai_gateway.provider_connection.created:after': { auditScope: AuditScope; instance: Instance; connection: AuditAiGatewayProviderConnection };
   'ai_gateway.provider_connection.updated:after': { auditScope: AuditScope; instance: Instance; connection: AuditAiGatewayProviderConnection; previousConnection: AuditAiGatewayProviderConnection };
   'ai_gateway.provider_connection.archived:after': { auditScope: AuditScope; instance: Instance; connection: AuditAiGatewayProviderConnection };
   'ai_gateway.virtual_model.created:after': { auditScope: AuditScope; instance: Instance; virtualModel: AuditAiGatewayVirtualModel };
   'ai_gateway.virtual_model.updated:after': { auditScope: AuditScope; instance: Instance; virtualModel: AuditAiGatewayVirtualModel; previousVirtualModel: AuditAiGatewayVirtualModel };
   'ai_gateway.virtual_model.archived:after': { auditScope: AuditScope; instance: Instance; virtualModel: AuditAiGatewayVirtualModel };
+  'ai_gateway.export.created:after': {
+    auditScope: AuditScope;
+    instance: Instance;
+    export: AuditAiGatewayExport;
+  };
+  'ai_gateway.log_drain.created:after': { auditScope: AuditScope; instance: Instance; logDrain: AuditAiGatewayLogDrain };
+  'ai_gateway.log_drain.updated:after': { auditScope: AuditScope; instance: Instance; logDrain: AuditAiGatewayLogDrain; previousLogDrain: AuditAiGatewayLogDrain };
+  'ai_gateway.log_drain.secret_rotated:after': { auditScope: AuditScope; instance: Instance; logDrain: AuditAiGatewayLogDrain };
+  'ai_gateway.log_drain.deleted:after': { auditScope: AuditScope; instance: Instance; logDrain: AuditAiGatewayLogDrain };
+  'ai_gateway.inference_log.deleted:after': { auditScope: AuditScope; instance: Instance; inferenceLog: AuditAiGatewayInferenceLog };
 
   'sandbox.machine.created:after': { auditScope: AuditScope; machine: AuditSandboxMachine };
   'sandbox.machine.updated:after': { auditScope: AuditScope; machine: AuditSandboxMachine; previousMachine: AuditSandboxMachine };
@@ -1138,8 +1267,14 @@ export interface FabricEvents {
   'organization.initialized:after': { organization: Organization; auditScope: AuditScope };
   'organization.updated:before': { organization: Organization; input: OrganizationUpdateInput; auditScope: AuditScope };
   'organization.updated:after': { organization: Organization; previousOrganization: Organization; input: OrganizationUpdateInput; auditScope: AuditScope };
-  'organization.deleted:before': { organization: Organization; auditScope: AuditScope };
+  'organization.deleted:before': { organization: Organization; source: ResourceDeletionSource; verification?: SecretVerification; auditScope: AuditScope };
   'organization.deleted:after': { organization: Organization; auditScope: AuditScope };
+  'organization.restored:before': { organization: Organization; auditScope: AuditScope };
+  'organization.restored:after': { organization: Organization; previousOrganization: Organization; auditScope: AuditScope };
+  'organization.banned:before': { organization: Organization; reason: string; auditScope: AuditScope };
+  'organization.banned:after': { organization: Organization; reason: string; auditScope: AuditScope };
+  'organization.unbanned:after': { organization: Organization; previousOrganization: Organization; auditScope: AuditScope };
+  'organization.purged:after': { organization: Organization; auditScope: AuditScope };
 
   'organization.audit_log_stream.created:before': { organization: Organization; auditScope: AuditScope; input: { provider: AuditLogStream['provider'] } };
   'organization.audit_log_stream.created:after': { organization: Organization; auditScope: AuditScope; auditLogStream: AuditLogStream; input: { provider: AuditLogStream['provider'] } };
@@ -1236,15 +1371,32 @@ export interface FabricEvents {
   'organization.project.skill_sync_configuration.updated:after': { organization: Organization; project: Project; previousProject: Project; auditScope: AuditScope; input: { skillSyncGitLfsThresholdBytes?: number | null } };
   'organization.project.brand.updated:before': { organization: Organization; project: Project; brand: AuditProjectBrand; input: { name?: string; imageFileId?: string | null; image?: PrismaJson.EntityImage }; auditScope: AuditScope };
   'organization.project.brand.updated:after': { organization: Organization; project: Project; brand: AuditProjectBrand; previousBrand: AuditProjectBrand; input: { name?: string; imageFileId?: string | null; image?: PrismaJson.EntityImage }; auditScope: AuditScope };
-  'organization.project.deleted:before': { organization: Organization; project: Project; auditScope: AuditScope };
+  'organization.project.deleted:before': {
+    organization: Organization;
+    project: Project;
+    source: ResourceDeletionSource;
+    verification?: SecretVerification;
+    auditScope: AuditScope;
+  };
   'organization.project.deleted:after': { organization: Organization; project: AuditProject; auditScope: AuditScope };
+  'organization.project.restored:after': { organization: Organization; project: Project; auditScope: AuditScope };
+  'organization.project.purged:after': { organization: Organization; project: Project; auditScope: AuditScope };
 
   'organization.project.instance.created:before': { organization: Organization; project: Project; input: InstanceCreateInput; auditScope: AuditScope };
   'organization.project.instance.created:after': { organization: Organization; project: Project; instance: AuditInstance; input: InstanceCreateInput; auditScope: AuditScope };
   'organization.project.instance.updated:before': { organization: Organization; project: Project; instance: Instance; input: InstanceUpdateInput; auditScope: AuditScope };
   'organization.project.instance.updated:after': { organization: Organization; project: Project; instance: AuditInstance; previousInstance: Instance; input: InstanceUpdateInput; auditScope: AuditScope };
-  'organization.project.instance.deleted:before': { organization: Organization; project: Project; instance: Instance; auditScope: AuditScope };
+  'organization.project.instance.deleted:before': {
+    organization: Organization;
+    project: Project;
+    instance: Instance;
+    source: ResourceDeletionSource;
+    verification?: SecretVerification;
+    auditScope: AuditScope;
+  };
   'organization.project.instance.deleted:after': { organization: Organization; project: Project; instance: AuditInstance; auditScope: AuditScope };
+  'organization.project.instance.restored:after': { organization: Organization; project: Project; instance: Instance; auditScope: AuditScope };
+  'organization.project.instance.purged:after': { organization: Organization; project: Project; instance: Instance; auditScope: AuditScope };
 
   'key_provider.imported:before': KeyProviderEventBase & { currentCount: number };
   'key_provider.imported:after': KeyProviderEventBase & { keyProvider: KeyProviderEventKeyProvider };

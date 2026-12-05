@@ -401,7 +401,7 @@ let ensureMetric = (
     return existing;
   }
 
-  let metric = Object.hasOwn(ctx.dataset.metrics, name)
+  let metric = Object.prototype.hasOwnProperty.call(ctx.dataset.metrics, name)
     ? ctx.dataset.metrics[name]!
     : undefined;
   if (!metric || seen.has(name)) {

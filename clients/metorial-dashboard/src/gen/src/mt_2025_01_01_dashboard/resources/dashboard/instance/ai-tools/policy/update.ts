@@ -1,4 +1,7 @@
-import { createMapper, mapObject } from '@metorial/util-resource-mapper/compact';
+import {
+  createMapper,
+  mapObject
+} from '@metorial/util-resource-mapper/compact';
 
 export type DashboardInstanceAiToolsPolicyUpdateOutput = {
   object: 'ai_tool';

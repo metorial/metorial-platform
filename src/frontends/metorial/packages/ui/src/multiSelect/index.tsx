@@ -108,6 +108,10 @@ let Placeholder = styled('span')`
 
 let Value = styled('div')`
   font-size: 12px;
+  line-height: 16px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
   color: ${theme.colors.background};
   background: ${theme.colors.foreground};
   padding: 3px 5px;
@@ -117,6 +121,8 @@ let Value = styled('div')`
 
 let TriggerValues = styled('div')`
   display: flex;
+  flex: 1;
+  min-width: 0;
   gap: 5px;
   flex-wrap: wrap;
 `;
@@ -223,6 +229,10 @@ export let MultiSelect = ({
           aria-label={label}
           style={{
             ...sizeStyles,
+            height: 'auto',
+            minHeight: sizeStyles.height,
+            paddingTop: 4,
+            paddingBottom: 4,
             fontSize: getFieldFontSize(size)
           }}
           ref={ref as any}

@@ -1,4 +1,5 @@
 import { createCachedFunction } from '@lowerdeck/cache';
+import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { ProgrammablePromise } from '@lowerdeck/programmable-promise';
 import { Service } from '@lowerdeck/service';
 import {
@@ -17,6 +18,7 @@ import {
   type Project,
   withUniqueConstraintRecovery
 } from '@metorial/db';
+import { isTenantAccessible } from '@metorial/tenant-access';
 import { env } from '../env';
 import { metorialDb } from '../lib/metorialDb';
 import {
@@ -147,6 +149,42 @@ let loadProjectWithInstances = async (project: ScopeProject): Promise<LoadedProj
     where: { id: project.id },
     include: { instances: true }
   });
+};
+
+let assertProjectAccessible = async (project: ScopeProject) => {
+  let current = await metorialDb.project.findUnique({
+    where: { id: project.id },
+    select: { status: true, organization: { select: { status: true } } }
+  });
+
+  if (
+    !current ||
+    !isTenantAccessible({ organization: current.organization, project: current })
+  ) {
+    throw new ServiceError(notFoundError('project', project.id));
+  }
+};
+
+let assertInstanceAccessible = async (instance: ScopeInstance) => {
+  let current = await metorialDb.instance.findUnique({
+    where: { id: instance.id },
+    select: {
+      status: true,
+      project: { select: { status: true } },
+      organization: { select: { status: true } }
+    }
+  });
+
+  if (
+    !current ||
+    !isTenantAccessible({
+      organization: current.organization,
+      project: current.project,
+      instance: current
+    })
+  ) {
+    throw new ServiceError(notFoundError('instance', instance.id));
+  }
 };
 
 let loadInstanceWithSubspaceContext = async (
@@ -498,6 +536,8 @@ class subspaceScopeServiceImpl {
   }
 
   async ensureForProject(project: ScopeProject) {
+    await assertProjectAccessible(project);
+
     let { tenant, tenantIdentifier } = await projectScopeCache({ project });
 
     return {
@@ -519,6 +559,8 @@ class subspaceScopeServiceImpl {
   }
 
   async ensureForProjectUncached(project: ScopeProject) {
+    await assertProjectAccessible(project);
+
     let loadedProject = await loadProjectWithInstances(project);
     await assertProjectScope(loadedProject);
     for (let instance of loadedProject.instances ?? []) {
@@ -584,12 +626,16 @@ class subspaceScopeServiceImpl {
   }
 
   async ensureForInstance(instance: ScopeInstance): Promise<SubspaceInstanceScope> {
+    await assertInstanceAccessible(instance);
+
     let scope = await instanceScopeCache({ instance });
 
     return { ...scope, solution: await this.getSolution() };
   }
 
   async ensureForInstanceUncached(instance: ScopeInstance) {
+    await assertInstanceAccessible(instance);
+
     let loadedInstance = await loadInstanceWithSubspaceContext(instance);
     await assertProjectScope(loadedInstance.project!);
     await assertInstanceScope(loadedInstance, loadedInstance.project!);

@@ -13,7 +13,7 @@ export let labPresenter = (lab: Lab) => ({
   status: lab.status
 });
 
-export let providerPresenter = (provider: Provider) => ({
+export let providerPresenter = (provider: Provider & { modelCount: number }) => ({
   object: 'ai_gateway#provider',
 
   id: provider.id,
@@ -24,6 +24,7 @@ export let providerPresenter = (provider: Provider) => ({
   docs: provider.docs,
   logo: provider.logo,
   status: provider.status,
+  modelCount: provider.modelCount,
 
   supported: isSupportedProvider(provider.slug),
   features: isSupportedProvider(provider.slug)

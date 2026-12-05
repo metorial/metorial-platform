@@ -104,8 +104,13 @@ it("rejects an instance key on another instance's path", async () => {
     auditScope: {},
     restrictions: {
       type: 'instance',
-      instance: { id: 'ins_1', slug: 'main', project: { id: 'prj_1' } },
-      organization: { id: 'org_1' },
+      instance: {
+        id: 'ins_1',
+        slug: 'main',
+        status: 'active',
+        project: { id: 'prj_1', status: 'active' }
+      },
+      organization: { id: 'org_1', status: 'active' },
       actor: { id: 'act_1' }
     }
   };

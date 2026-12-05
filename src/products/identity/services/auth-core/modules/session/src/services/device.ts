@@ -14,7 +14,7 @@ import { getId, snowflake } from '@mtsrc/auth-core-db';
 import type { Context } from '@mtsrc/auth-core-runtime';
 import { auditLogService } from '@mtsrc/auth-core-module-audit';
 import { markAresUserChanged } from '@mtsrc/auth-core-module-sync';
-import { userService } from '@mtsrc/auth-core-module-user';
+import { accountDisabledError, userService } from '@mtsrc/auth-core-module-user';
 import { userPasswordService } from '@mtsrc/auth-core-module-user';
 import { userTwoFactorService } from '@mtsrc/auth-core-module-user';
 
@@ -165,6 +165,8 @@ class DeviceService {
       ) {
         throw new ServiceError(unauthorizedError({ message: 'Invalid account context' }));
       }
+
+      if (user.status == 'banned') throw accountDisabledError();
 
       let existingSession = await this.getSessionForLoggedInUser({
         user,

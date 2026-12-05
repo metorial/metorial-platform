@@ -1,0 +1,70 @@
+enum ModelAccessDefault {
+  allow
+  block
+}
+
+enum ModelAccessTargetKind {
+  lab
+  family
+  model
+  provider
+  virtual_model
+}
+
+enum ModelAccessEffect {
+  allow
+  block
+}
+
+// One per ruleset, created on its first rule or default change. A null default means the ruleset
+// has no opinion and a further ruleset decides. `revision` is bumped on every change so compiled
+// copies cached by revision go stale.
+model ModelAccessPolicy {
+  oid BigInt @id
+  id  String @unique
+
+  modelDefault    ModelAccessDefault?
+  providerDefault ModelAccessDefault?
+
+  revision Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  rulesetOid BigInt  @unique
+  ruleset    Ruleset @relation(fields: [rulesetOid], references: [oid], onDelete: Cascade)
+
+  rules ModelAccessRule[]
+
+  @@index([instanceOid])
+}
+
+model ModelAccessRule {
+  oid BigInt @id
+  id  String @unique
+
+  targetKind ModelAccessTargetKind
+  targetSlug String
+
+  effect   ModelAccessEffect
+  enforced Boolean           @default(false)
+  note     String?
+
+  createdByRef String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  policyOid BigInt
+  policy    ModelAccessPolicy @relation(fields: [policyOid], references: [oid], onDelete: Cascade)
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  @@unique([policyOid, targetKind, targetSlug])
+  @@index([policyOid, oid])
+  @@index([instanceOid, oid])
+}

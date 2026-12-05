@@ -38,7 +38,11 @@ export let mapDashboardInstanceAgentTrackingToolsMcpServersOutput =
     [
       ['range', 0, [1, [['from', 0, 4], ['to', 0, 4], 'time_zone']]],
       'tool_details',
-      ['summary', 0, [1, ['error_rate', 'last_used_at', 'named_calls', 'counts_capped']]],
+      [
+        'summary',
+        0,
+        [1, ['error_rate', 'last_used_at', 'named_calls', 'counts_capped']]
+      ],
       [
         'items',
         0,
@@ -60,15 +64,18 @@ export let mapDashboardInstanceAgentTrackingToolsMcpServersOutput =
 
 export type DashboardInstanceAgentTrackingToolsMcpServersQuery = {
   range?:
-    'today' | 'last_7_days' | 'last_30_days' | 'month_to_date' | 'last_month' | undefined;
+    | 'today'
+    | 'last_7_days'
+    | 'last_30_days'
+    | 'month_to_date'
+    | 'last_month'
+    | undefined;
   from?: Date | undefined;
   to?: Date | undefined;
   timeZone?: string | undefined;
 };
 
 export let mapDashboardInstanceAgentTrackingToolsMcpServersQuery =
-  /* @__PURE__ */ mapObject<DashboardInstanceAgentTrackingToolsMcpServersQuery>([
-    ['from', 0, 4],
-    ['to', 0, 4],
-    'time_zone'
-  ]);
+  /* @__PURE__ */ mapObject<DashboardInstanceAgentTrackingToolsMcpServersQuery>(
+    [['from', 0, 4], ['to', 0, 4], 'time_zone']
+  );

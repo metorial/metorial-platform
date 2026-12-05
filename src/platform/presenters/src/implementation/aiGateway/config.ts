@@ -1,7 +1,7 @@
 import { v } from '@lowerdeck/validation';
 import { Presenter } from '@metorial/presenter';
 import { aiGatewayConfigType } from '../../types';
-import { aiGatewayLimitsSchema, presentAiGatewayLimit } from './_shared';
+import { aiGatewayLimitUsageFields, presentAiGatewayLimitUsage } from './_shared';
 
 let restrictionSchema = (description: string) =>
   v.nullable(
@@ -15,25 +15,21 @@ let restrictionSchema = (description: string) =>
   );
 
 export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
-  .presenter(async ({ config: { instance, project } }) => ({
+  .presenter(async ({ config: { instance, project, limitUsage, inferenceUrl } }) => ({
     object: 'ai_gateway.config' as const,
 
     log_retention_days: instance.logRetentionDays,
     settings: {
-      content_logging: {
-        enabled: instance.settings.contentLogging.enabled,
-        retention_days: instance.settings.contentLogging.retentionDays
-      },
-      metorial_provider: { enabled: instance.settings.metorialProviderEnabled },
-      fallbacks: { enabled: instance.settings.fallbacksEnabled },
-      zero_data_retention: { required: instance.settings.zdrRequired }
+      content_logging: { retention_days: instance.settings.contentLogging.retentionDays },
+      metorial_models: { enabled: instance.settings.metorialModelsEnabled },
+      fallbacks: { enabled: instance.settings.fallbacksEnabled }
     },
-    limits: instance.limits.map(presentAiGatewayLimit),
 
-    plan_limits: project.platformLimits.map(limit => ({
+    plan_limits: project.platformLimits.map((limit, index) => ({
       metric: limit.metric,
       amount: limit.amount,
-      interval_seconds: limit.intervalSeconds
+      interval_seconds: limit.intervalSeconds,
+      ...presentAiGatewayLimitUsage(limitUsage.project[index])
     })),
     disabled: project.disabled
       ? { reason: project.disabled.reason, since: project.disabled.since }
@@ -41,6 +37,7 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
     billing_restriction: project.billingRestriction
       ? { reason: project.billingRestriction.reason, since: project.billingRestriction.since }
       : null,
+    inference_url: inferenceUrl,
 
     updated_at: instance.updatedAt
   }))
@@ -58,27 +55,21 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
         {
           content_logging: v.object(
             {
-              enabled: v.boolean({
-                description:
-                  'Whether request and response bodies are stored with inference logs'
-              }),
               retention_days: v.number({
-                description: 'How many days stored request and response bodies are kept'
+                description:
+                  'How many days stored request and response bodies are kept. Whether bodies are stored at all is set by rulesets.'
               })
             },
-            {
-              description:
-                'Storing prompts and responses. Inference logs only return content when this was enabled at the time of the request.'
-            }
+            { description: 'Storing prompts and responses.' }
           ),
-          metorial_provider: v.object(
+          metorial_models: v.object(
             {
               enabled: v.boolean({
                 description:
-                  "Whether requests can be served with Metorial's own provider accounts, billed by Metorial. Your own provider connections are always tried first."
+                  'Whether requests can use models billed via Metorial. Your own provider connections are always tried first.'
               })
             },
-            { description: 'The Metorial provider' }
+            { description: 'Models billed via Metorial.' }
           ),
           fallbacks: v.object(
             {
@@ -88,20 +79,10 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
               })
             },
             { description: 'Provider fallbacks' }
-          ),
-          zero_data_retention: v.object(
-            {
-              required: v.boolean({
-                description:
-                  'Whether requests are only routed to providers that do not retain prompts or responses. Models without such a provider become unavailable.'
-              })
-            },
-            { description: 'Zero data retention' }
           )
         },
         { description: 'Settings for every request made through the AI gateway' }
       ),
-      limits: aiGatewayLimitsSchema,
 
       plan_limits: v.array(
         v.object({
@@ -110,7 +91,8 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
               'What the limit counts. metorial_spend_usd only counts what Metorial bills, not traffic over your own provider connections.'
           }),
           amount: v.number({ description: 'The most that can be used per interval' }),
-          interval_seconds: v.number({ description: 'The window the amount applies to' })
+          interval_seconds: v.number({ description: 'The window the amount applies to' }),
+          ...aiGatewayLimitUsageFields
         }),
         {
           description:
@@ -122,6 +104,12 @@ export let v1AiGatewayConfigPresenter = Presenter.create(aiGatewayConfigType)
       ),
       billing_restriction: restrictionSchema(
         'Set when the Metorial provider is unavailable because of billing, e.g. when you are out of credits. Requests over your own provider connections still work.'
+      ),
+      inference_url: v.nullable(
+        v.string({
+          description:
+            'The base URL to send inference requests to with an AI gateway token, e.g. for OpenAI and Anthropic SDKs. Null when this installation does not expose the gateway publicly.'
+        })
       ),
 
       updated_at: v.date({ description: 'When the configuration was last changed' })

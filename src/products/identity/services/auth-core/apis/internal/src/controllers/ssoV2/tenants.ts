@@ -97,6 +97,17 @@ export let ssoTenantsController = internalApp.controller({
       return ssoTenantPresenter(updated);
     }),
 
+  delete: internalApp
+    .handler()
+    .input(
+      v.object({
+        tenantId: v.string()
+      })
+    )
+    .do(
+      async ({ input }) => await ssoTenantService.deleteTenant({ tenantId: input.tenantId })
+    ),
+
   getSyncSnapshot: tenantApp
     .handler()
     .input(

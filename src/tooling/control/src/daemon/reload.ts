@@ -2,12 +2,36 @@ import { existsSync, watch } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { sortedEntries } from '../files';
 import type { TurboPackage } from '../turbo';
-import type { LoadedManifest } from '../types';
+import type { LoadedManifest, ProjectRoot } from '../types';
 
-export let definitionSources = join(
-  import.meta.dir,
-  '../../../../platform/packages/control/src'
-);
+export let reloadRetryDelays = [2_000, 5_000, 15_000, 30_000, 60_000];
+
+export interface WatchTarget {
+  directory: string;
+  recursive: boolean;
+  accepts: (name: string) => boolean;
+}
+
+let definitionFile = /\.(ts|json)$/;
+
+// The presets hold the env every manifest imports, and they live in the watched workspace's own
+// source tree: the daemon is shared between checkouts, so its own location says nothing about them.
+export let presetsDirectory = (project: ProjectRoot) =>
+  join(project.oss, 'src', 'platform', 'packages', 'control', 'src');
+
+export let watchTargets = (
+  project: ProjectRoot,
+  manifests: LoadedManifest[]
+): WatchTarget[] => [
+  ...[
+    ...new Set([...manifests.map(loaded => dirname(loaded.path)), presetsDirectory(project)])
+  ].map((directory): WatchTarget => ({
+    directory,
+    recursive: true,
+    accepts: name => definitionFile.test(name)
+  })),
+  { directory: project.root, recursive: false, accepts: name => name === 'env.json' }
+];
 
 export interface PackageChanges {
   added: TurboPackage[];
@@ -58,34 +82,33 @@ export let infrastructureKey = (selected: LoadedManifest[]) =>
   );
 
 export let watchDefinitions = (
-  manifests: LoadedManifest[],
+  targets: WatchTarget[],
   onChange: (file: string) => void,
   delay = 300
 ) => {
-  let directories = [
-    ...new Set([...manifests.map(loaded => dirname(loaded.path)), definitionSources])
-  ].filter(existsSync);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let latest = '';
 
-  let watchers = directories.flatMap(directory => {
-    try {
-      return [
-        watch(directory, { recursive: true }, (_event, name) => {
-          if (!name || !/\.(ts|json)$/.test(name.toString())) return;
+  let watchers = targets
+    .filter(target => existsSync(target.directory))
+    .flatMap(target => {
+      try {
+        return [
+          watch(target.directory, { recursive: target.recursive }, (_event, name) => {
+            if (!name || !target.accepts(name.toString())) return;
 
-          latest = join(directory, name.toString());
-          if (timer) clearTimeout(timer);
-          timer = setTimeout(() => {
-            timer = undefined;
-            onChange(latest);
-          }, delay);
-        })
-      ];
-    } catch {
-      return [];
-    }
-  });
+            latest = join(target.directory, name.toString());
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(() => {
+              timer = undefined;
+              onChange(latest);
+            }, delay);
+          })
+        ];
+      } catch {
+        return [];
+      }
+    });
 
   return () => {
     if (timer) clearTimeout(timer);

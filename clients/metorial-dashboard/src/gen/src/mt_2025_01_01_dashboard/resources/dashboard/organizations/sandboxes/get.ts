@@ -8,6 +8,7 @@ export type DashboardOrganizationsSandboxesGetOutput = {
   instance: {
     object: 'organization.instance';
     id: string;
+    status: 'active' | 'pending_deletion' | 'deleted';
     slug: string;
     name: string;
     organizationId: string;
@@ -18,7 +19,7 @@ export type DashboardOrganizationsSandboxesGetOutput = {
     project: {
       object: 'organization.project';
       id: string;
-      status: 'active' | 'deleted';
+      status: 'active' | 'pending_deletion' | 'deleted';
       slug: string;
       name: string;
       assistantEnabled: boolean;

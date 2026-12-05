@@ -60,6 +60,15 @@ export let appController = internalApp.controller({
       return appPresenter(app);
     }),
 
+  delete: internalApp
+    .handler()
+    .input(
+      v.object({
+        appId: v.string()
+      })
+    )
+    .do(async ({ input }) => await adminService.deleteApp({ appId: input.appId })),
+
   update: internalApp
     .handler()
     .input(

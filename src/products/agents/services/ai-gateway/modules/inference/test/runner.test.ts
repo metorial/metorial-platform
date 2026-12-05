@@ -1,5 +1,6 @@
 import type { LanguageModelV4, LanguageModelV4StreamPart } from '@ai-sdk/provider';
 import { createError, ServiceError } from '@lowerdeck/error';
+import type { GatewayRouteCandidate } from '@mtsrc/ai-gateway-module-virtual-models';
 import { summarizeRequest } from '@mtsrc/ai-gateway-request-features';
 import { createMockModel, type Script } from '@mtsrc/ai-gateway-testing';
 import { describe, expect, it, vi } from 'vitest';
@@ -106,7 +107,7 @@ describe('successful requests', () => {
         vendorModelId: 'vendor-model-1'
       },
       usage: {
-        input: { total: 12, noCache: 12, cacheRead: 0, cacheWrite: 0 },
+        input: { total: 12, noCache: 12, cacheRead: 0, cacheWrite: { total: 0, byTtl: [] } },
         output: { total: 7, text: 7, reasoning: 0 }
       },
       request: { messageCount: 1, toolCount: 0 }
@@ -247,27 +248,102 @@ describe('successful requests', () => {
     );
   });
 
-  it('prices cache writes at the one-hour rate when the request asks for it', async () => {
+  it('prices each cache write at the rate of the lifetime the provider reports', async () => {
+    let model = createMockModel({
+      ...hello,
+      usage: {
+        input: 10,
+        output: 0,
+        cacheWrite: 1000,
+        cacheWriteTtls: { '5m': 400, '1h': 600 }
+      }
+    });
+    let { run, logs } = setupRunner({
+      route: routeOf([platformCandidate(1)]),
+      models: { off_1: model }
+    });
+
+    await run({ dialect: 'anthropic_messages', body: bodies.anthropic_messages() });
+
+    let log = logs[0]!.log;
+    expect(log.usage!.input.cacheWrite).toEqual({
+      total: 1000,
+      byTtl: [
+        { ttl: '5m', tokens: 400 },
+        { ttl: '1h', tokens: 600 }
+      ]
+    });
+    expect(log.billedCost!.components.cacheWrite).toBeCloseTo((400 * 2.5 + 600 * 4) / 1e6, 12);
+  });
+
+  it('prices cache writes without a reported lifetime at the provider default', async () => {
     let model = createMockModel({
       ...hello,
       usage: { input: 10, output: 0, cacheWrite: 1000 }
     });
-    let { run, logs } = setupRunner({ models: { off_1: model } });
-
-    await run({
-      dialect: 'anthropic_messages',
-      body: bodies.anthropic_messages({
-        system: [
-          {
-            type: 'text',
-            text: 'Long prompt',
-            cache_control: { type: 'ephemeral', ttl: '1h' }
-          }
-        ]
-      })
+    let { run, logs } = setupRunner({
+      route: routeOf([platformCandidate(1)]),
+      models: { off_1: model }
     });
 
-    expect(logs[0]!.log.billedCost!.components.cacheWrite).toBeCloseTo((1000 * 4) / 1e6, 12);
+    await run({ dialect: 'anthropic_messages', body: bodies.anthropic_messages() });
+
+    expect(logs[0]!.log.billedCost!.components.cacheWrite).toBeCloseTo((1000 * 2.5) / 1e6, 12);
+  });
+
+  it('reports the Metorial price as the response cost, never the upstream cost', async () => {
+    let { run, logs } = setupRunner({
+      route: routeOf([platformCandidate(1)]),
+      models: { off_1: createMockModel(hello) }
+    });
+
+    let result = expectJson(await run({ dialect: 'openai_chat', body: bodies.openai_chat() }));
+
+    let log = logs[0]!.log;
+    let cost = (result.body as { usage: { cost: number } }).usage.cost;
+    expect(cost).toBeCloseTo(log.billedCost!.totalUsd, 12);
+    expect(cost).not.toBeCloseTo(log.providerCost!.totalUsd, 12);
+  });
+
+  it('adds the platform decision cost and reports zero on customer connections', async () => {
+    let virtualModel = (source: 'platform' | 'customer') => ({
+      id: 'agvm_1',
+      slug: 'smart',
+      versionId: 'agvv_1',
+      versionNumber: 1,
+      ruleId: null,
+      reason: 'default' as const,
+      trace: [],
+      targets: ['openai/gpt-test'],
+      skippedTargets: [],
+      decision: {
+        model: 'clef-flash' as const,
+        source,
+        cached: false,
+        latencyMs: 5,
+        inputTokens: 10,
+        costUsd: 0.25,
+        signals: {},
+        error: null
+      }
+    });
+    let costOf = async (candidate: GatewayRouteCandidate, source: 'platform' | 'customer') => {
+      let { run } = setupRunner({
+        route: routeOf([candidate], { virtualModel: virtualModel(source) }),
+        models: { off_1: createMockModel(hello) }
+      });
+      let result = expectJson(
+        await run({ dialect: 'openai_chat', body: bodies.openai_chat({ model: 'smart' }) })
+      );
+      return (result.body as { usage: { cost: number } }).usage.cost;
+    };
+
+    expect(await costOf(customerCandidate(1), 'customer')).toBe(0);
+    expect(await costOf(customerCandidate(1), 'platform')).toBe(0.25);
+    expect(await costOf(platformCandidate(1), 'customer')).toBeCloseTo(
+      (12 * 2 + 7 * 10) / 1e6,
+      12
+    );
   });
 
   it('applies virtual model overrides and provider option preparation to the call', async () => {
@@ -1362,5 +1438,85 @@ describe('count tokens', () => {
       await run({ dialect: 'anthropic_messages', body: countBody, countTokens: true })
     );
     expect((result.body as { input_tokens: number }).input_tokens).toBeGreaterThan(0);
+  });
+});
+
+describe('prompt caching', () => {
+  let auto = principalWith({ promptCaching: { mode: 'auto', affinity: 'instance' } });
+
+  it('adds a request-level breakpoint for Anthropic and none for a fallback to OpenAI', async () => {
+    let anthropic = failing(503);
+    let openai = createMockModel(hello);
+    let { run } = setupRunner({
+      route: routeOf([platformCandidate(1), customerCandidate(2)]),
+      models: { off_1: anthropic, off_2: openai }
+    });
+
+    expectJson(await run({ dialect: 'openai_chat', body: bodies.openai_chat() }, auto));
+
+    expect(anthropic.calls[0]!.providerOptions).toEqual({
+      anthropic: { cacheControl: { type: 'ephemeral' } }
+    });
+    expect(openai.calls[0]!.providerOptions?.anthropic).toBeUndefined();
+    expect(openai.calls[0]!.providerOptions?.openai?.promptCacheKey).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it('leaves breakpoints the client set and a prompt cache key it sent', async () => {
+    let anthropic = createMockModel(hello);
+    let openai = createMockModel(hello);
+
+    await setupRunner({
+      route: routeOf([platformCandidate(1)]),
+      models: { off_1: anthropic }
+    }).run(
+      {
+        dialect: 'anthropic_messages',
+        body: bodies.anthropic_messages({
+          system: [{ type: 'text', text: 'Long', cache_control: { type: 'ephemeral' } }]
+        })
+      },
+      auto
+    );
+    await setupRunner({ models: { off_1: openai } }).run(
+      { dialect: 'openai_chat', body: bodies.openai_chat({ prompt_cache_key: 'mine' }) },
+      auto
+    );
+
+    expect(anthropic.calls[0]!.providerOptions?.anthropic?.cacheControl).toBeUndefined();
+    expect(openai.calls[0]!.providerOptions?.openai?.promptCacheKey).toBe('mine');
+  });
+
+  it('changes nothing when the mode is off, and the header overrides the setting', async () => {
+    let off = createMockModel(hello);
+    let overridden = createMockModel(hello);
+
+    await setupRunner({ route: routeOf([platformCandidate(1)]), models: { off_1: off } }).run({
+      dialect: 'openai_chat',
+      body: bodies.openai_chat()
+    });
+    await setupRunner({
+      route: routeOf([platformCandidate(1)]),
+      models: { off_1: overridden }
+    }).run({ dialect: 'openai_chat', body: bodies.openai_chat(), promptCache: 'off' }, auto);
+
+    expect(off.calls[0]!.providerOptions).toBeUndefined();
+    expect(overridden.calls[0]!.providerOptions).toBeUndefined();
+  });
+
+  it('routes with an affinity key scoped by the setting', async () => {
+    let keyFor = async (affinity: 'instance' | 'token' | 'off', tokenId = 'agtk_1') => {
+      let principal = principalWith({ promptCaching: { mode: 'off', affinity } });
+      principal.token.id = tokenId;
+
+      let { run, deps } = setupRunner({ models: { off_1: createMockModel(hello) } });
+      await run({ dialect: 'openai_chat', body: bodies.openai_chat() }, principal);
+
+      return (deps.route.mock.calls[0] as unknown as [{ affinityKey: string | null }])[0]
+        .affinityKey;
+    };
+
+    expect(await keyFor('instance')).toBe(await keyFor('instance', 'agtk_2'));
+    expect(await keyFor('token')).not.toBe(await keyFor('token', 'agtk_2'));
+    expect(await keyFor('off')).toBeNull();
   });
 });

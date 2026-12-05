@@ -6,6 +6,7 @@ export type OptionListItem = {
   id: string;
   label: string;
   count?: number;
+  icon?: React.ReactNode;
 };
 
 let ROW_HEIGHT = 34;
@@ -49,14 +50,27 @@ let Row = styled('div')`
     min-width: 0;
   }
 
-  label span {
-    display: block;
+  label > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 13px;
     color: ${theme.colors.gray900};
   }
+`;
+
+let OptionIcon = styled('span')`
+  flex-shrink: 0;
+  display: inline-flex;
+`;
+
+let OptionLabel = styled('span')`
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 `;
 
 let Count = styled('span')`
@@ -192,7 +206,16 @@ export let OptionList = ({
                   }}
                 >
                   <Checkbox
-                    label={item.label}
+                    label={
+                      item.icon ? (
+                        <>
+                          <OptionIcon>{item.icon}</OptionIcon>
+                          <OptionLabel>{item.label}</OptionLabel>
+                        </>
+                      ) : (
+                        item.label
+                      )
+                    }
                     checked={checked}
                     onCheckedChange={next => onToggle(item.id, next)}
                   />

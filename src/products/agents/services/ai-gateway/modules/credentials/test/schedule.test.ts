@@ -22,6 +22,7 @@ describe('applyCheckResult', () => {
     expect(update).toMatchObject({
       status: 'valid',
       statusMessage: null,
+      lastCheckOutcome: 'valid',
       consecutiveFailures: 0,
       lastValidAt: now
     });
@@ -37,6 +38,7 @@ describe('applyCheckResult', () => {
     expect(update).toMatchObject({
       status: 'invalid',
       statusMessage: 'Incorrect API key',
+      lastCheckOutcome: 'invalid',
       consecutiveFailures: 1
     });
     expect(update.lastValidAt).toBeUndefined();
@@ -61,6 +63,7 @@ describe('applyCheckResult', () => {
     let third = run({ status: 'valid', consecutiveFailures: 2 }, { outcome: 'unreachable' });
 
     expect(first.status).toBe('valid');
+    expect(first.lastCheckOutcome).toBe('unreachable');
     expect(first.statusMessage).toBe('The provider could not be reached.');
     expect(delayOf(first.nextCheckAt)).toBe(5 * 60_000);
     expect(delayOf(third.nextCheckAt)).toBe(20 * 60_000);

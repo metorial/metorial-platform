@@ -577,7 +577,7 @@ describe('openai chat: responses', () => {
         prompt_tokens: 14,
         completion_tokens: 5,
         total_tokens: 19,
-        prompt_tokens_details: { cached_tokens: 4 },
+        prompt_tokens_details: { cached_tokens: 4, cache_write_tokens: 0 },
         completion_tokens_details: { reasoning_tokens: 2 }
       }
     });
@@ -734,7 +734,7 @@ describe('openai chat: streaming', () => {
         prompt_tokens: 3,
         completion_tokens: 1,
         total_tokens: 4,
-        prompt_tokens_details: { cached_tokens: 0 },
+        prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
         completion_tokens_details: { reasoning_tokens: 0 }
       }
     });

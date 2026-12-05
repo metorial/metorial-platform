@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type AiGatewayModelsListOutput = {
+  object: 'list';
   items: {
     object: 'ai_gateway.model';
     id: string;
@@ -29,8 +30,21 @@ export type AiGatewayModelsListOutput = {
       } | null;
       attachments: boolean;
     };
+    availability: { via: ('connection' | 'metorial')[]; providers: string[] };
+    pricing: {
+      currency: 'USD';
+      input: number | null;
+      output: number | null;
+      provider: string;
+      available: boolean;
+    } | null;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapAiGatewayModelsListOutput =
@@ -60,10 +74,49 @@ export type AiGatewayModelsListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
-  lab?: string | undefined;
-  kind?: string | undefined;
+  id?: string | string[] | undefined;
+  lab?: string | string[] | undefined;
+  kind?: string | string[] | undefined;
   search?: string | undefined;
+  capability?:
+    | 'tools'
+    | 'structured_output'
+    | 'reasoning'
+    | 'prompt_caching'
+    | 'attachments'
+    | 'temperature'
+    | (
+        | 'tools'
+        | 'structured_output'
+        | 'reasoning'
+        | 'prompt_caching'
+        | 'attachments'
+        | 'temperature'
+      )[]
+    | undefined;
+  inputModality?:
+    | 'text'
+    | 'image'
+    | 'audio'
+    | 'video'
+    | 'pdf'
+    | 'file'
+    | ('text' | 'image' | 'audio' | 'video' | 'pdf' | 'file')[]
+    | undefined;
+  provider?: string | string[] | undefined;
+  available?: boolean | undefined;
+  orderBy?:
+    | 'recommended'
+    | 'name'
+    | 'context'
+    | 'released'
+    | 'input_price'
+    | 'output_price'
+    | undefined;
 };
 
 export let mapAiGatewayModelsListQuery =
-  /* @__PURE__ */ createMapper<AiGatewayModelsListQuery>(0);
+  /* @__PURE__ */ createMapper<AiGatewayModelsListQuery>([
+    3,
+    [[0, [1, ['input_modality', 'order_by']]]]
+  ]);

@@ -2,6 +2,7 @@ import { createCron } from '@lowerdeck/cron';
 import { createQueue, dailyPacedDelay } from '@lowerdeck/queue';
 import { db } from '@metorial-subspace/db';
 import { env } from '../../env';
+import { isTenantProjectAccessible } from '../../lib/auxTenants';
 import { RETENTION_BATCH_SIZE, retentionSyncWorkerOpts } from './_config';
 
 export let tenantLogRetentionSyncSearchQueue = createQueue<{ cursor?: string }>({
@@ -60,6 +61,7 @@ export let tenantLogRetentionSyncQueueProcessor = tenantLogRetentionSyncQueue.pr
       where: { id: data.tenantId }
     });
     if (!tenant) return;
+    if (!(await isTenantProjectAccessible(tenant))) return;
 
     if (tenant.slateTenantId && env.service.SLATES_HUB_URL) {
       let { slatesClient } = await import('@metorial-subspace/provider-slates');

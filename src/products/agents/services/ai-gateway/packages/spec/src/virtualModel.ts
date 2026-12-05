@@ -151,3 +151,22 @@ export type SignalValue =
     };
 
 export type SignalValues = Record<string, SignalValue>;
+
+// A score level is given by index or by name: its full text or the part before the first ":".
+export let forcedSignalSchema = v.union([
+  v.object({ type: v.literal('boolean'), value: v.boolean() }),
+  v.object({ type: v.literal('choice'), choice: v.string({ modifiers: [v.maxLength(200)] }) }),
+  v.object({
+    type: v.literal('score'),
+    level: v.union([
+      v.number({ modifiers: [v.integer(), v.minValue(0)] }),
+      v.string({ modifiers: [v.minLength(1), v.maxLength(virtualModelLimits.optionLength)] })
+    ])
+  })
+]);
+
+export let forcedSignalsSchema = v.record(forcedSignalSchema);
+
+export type ForcedSignal = ValidationTypeValue<typeof forcedSignalSchema>;
+
+export type ForcedSignals = Record<string, ForcedSignal>;

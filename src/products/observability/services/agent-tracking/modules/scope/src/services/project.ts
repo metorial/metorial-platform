@@ -4,6 +4,7 @@ import type { Organization, Project } from '@mtsrc/agent-tracking-db';
 import { db, withTransaction } from '@mtsrc/agent-tracking-db';
 import { snowflake } from '@mtsrc/agent-tracking-db';
 import { Events } from '@mtsrc/agent-tracking-events';
+import { scopeErasingError } from '../lib/errors';
 import { defaultRetentionDays } from '../lib/retention';
 
 class ProjectServiceImpl {
@@ -27,21 +28,32 @@ class ProjectServiceImpl {
     };
 
     let project = await withTransaction(async db => {
-      let existing = await db.project.findUnique({ where: { ref: d.input.ref } });
-      if (existing) this.assertProjectChangeable(existing, d.organization);
+      let where = { ref: d.input.ref };
+      let existing = await db.project.findUnique({ where });
 
-      let project = await db.project.upsert({
-        where: { ref: d.input.ref },
-        create: {
-          oid: snowflake.nextId(),
-          id: d.input.ref,
-          ref: d.input.ref,
-          name: d.input.name,
-          ...retention,
-          organizationOid: d.organization.oid
-        },
-        update: { name: d.input.name, ...retention, archivedAt: null }
+      if (!existing) {
+        let [created] = await db.project.createManyAndReturn({
+          data: {
+            oid: snowflake.nextId(),
+            id: d.input.ref,
+            ref: d.input.ref,
+            name: d.input.name,
+            ...retention,
+            organizationOid: d.organization.oid
+          },
+          skipDuplicates: true
+        });
+        if (created) return created;
+
+        existing = await db.project.findUniqueOrThrow({ where });
+      }
+
+      this.assertProjectChangeable(existing, d.organization);
+      let [project] = await db.project.updateManyAndReturn({
+        where: { oid: existing.oid, erasingAt: null },
+        data: { name: d.input.name, ...retention, archivedAt: null }
       });
+      if (!project) throw scopeErasingError('project', existing.id);
 
       await db.instance.updateMany({
         where: { projectOid: project.oid },
@@ -90,7 +102,23 @@ class ProjectServiceImpl {
     return project;
   }
 
+  async markProjectErasing(d: { project: Project }) {
+    if (d.project.erasingAt) return d.project;
+
+    let now = new Date();
+    let project = await db.project.update({
+      where: { oid: d.project.oid },
+      data: { archivedAt: d.project.archivedAt ?? now, erasingAt: now }
+    });
+
+    await this.fireChanged(project, 'archived');
+
+    return project;
+  }
+
   private assertProjectChangeable(project: Project, organization: Organization) {
+    if (project.erasingAt) throw scopeErasingError('project', project.id);
+
     if (project.organizationOid != organization.oid) {
       throw new ServiceError(
         conflictError({ message: 'The project ref belongs to another organization.' })

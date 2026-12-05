@@ -974,7 +974,8 @@ describe('OrganizationInviteService', () => {
         where: {
           key: 'metorial_inv_abc123',
           status: 'pending',
-          expiresAt: { gt: expect.any(Date) }
+          expiresAt: { gt: expect.any(Date) },
+          organization: { status: 'active' }
         },
         include: {
           organization: true,

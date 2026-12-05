@@ -1,9 +1,11 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ManagementOrganizationInstancesListOutput = {
+  object: 'list';
   items: {
     object: 'organization.instance';
     id: string;
+    status: 'active' | 'pending_deletion' | 'deleted';
     slug: string;
     name: string;
     organizationId: string;
@@ -14,7 +16,7 @@ export type ManagementOrganizationInstancesListOutput = {
     project: {
       object: 'organization.project';
       id: string;
-      status: 'active' | 'deleted';
+      status: 'active' | 'pending_deletion' | 'deleted';
       slug: string;
       name: string;
       assistantEnabled: boolean;
@@ -23,7 +25,12 @@ export type ManagementOrganizationInstancesListOutput = {
       updatedAt: Date;
     };
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapManagementOrganizationInstancesListOutput =

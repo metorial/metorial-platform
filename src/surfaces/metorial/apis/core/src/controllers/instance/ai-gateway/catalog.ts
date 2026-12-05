@@ -9,13 +9,36 @@ import {
   aiGatewayProviderPresenter
 } from '@metorial/presenters';
 import { Controller } from '@metorial/rest';
+import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
 import { requireParam } from '../../../lib/requireParam';
 import { checkAccess } from '../../../middleware/checkAccess';
 import { instancePath } from '../../../middleware/instanceGroup';
 import { aiGatewayInstanceGroup, aiGatewayReadScopes } from './_middleware';
+import { idFilter } from './_filters';
+
+let modelCapabilities = [
+  'tools',
+  'structured_output',
+  'reasoning',
+  'prompt_caching',
+  'attachments',
+  'temperature'
+] as const;
+
+let inputModalities = ['text', 'image', 'audio', 'video', 'pdf', 'file'] as const;
+
+let modelOrders = [
+  'recommended',
+  'name',
+  'context',
+  'released',
+  'input_price',
+  'output_price'
+] as const;
 
 export let aiGatewayModelGroup = aiGatewayInstanceGroup.use(async ctx => {
   let model = await aiGatewayCatalogService.getModel({
+    instance: ctx.instance,
     modelId: requireParam(ctx.params, 'modelId')
   });
 
@@ -36,9 +59,14 @@ export let aiGatewayLabController = Controller.create(
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .outputList(aiGatewayLabPresenter)
-      .query('default', Paginator.validate(v.object({})))
+      .query(
+        'default',
+        Paginator.validate(v.object({ id: idFilter('Only labs with one of these IDs.') }))
+      )
       .do(async ctx => {
-        let paginator = aiGatewayCatalogService.listLabs();
+        let paginator = aiGatewayCatalogService.listLabs({
+          ids: normalizeArrayParam(ctx.query.id)
+        });
         let list = await paginator.run(ctx.query);
 
         return Paginator.present(list, lab => aiGatewayLabPresenter.present({ lab }));
@@ -61,9 +89,14 @@ export let aiGatewayProviderController = Controller.create(
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .outputList(aiGatewayProviderPresenter)
-      .query('default', Paginator.validate(v.object({})))
+      .query(
+        'default',
+        Paginator.validate(v.object({ id: idFilter('Only providers with one of these IDs.') }))
+      )
       .do(async ctx => {
-        let paginator = aiGatewayCatalogService.listProviders();
+        let paginator = aiGatewayCatalogService.listProviders({
+          ids: normalizeArrayParam(ctx.query.id)
+        });
         let list = await paginator.run(ctx.query);
 
         return Paginator.present(list, provider =>
@@ -84,7 +117,7 @@ export let aiGatewayModelController = Controller.create(
       .get(instancePath('ai-gateway/models', 'aiGateway.models.list'), {
         name: 'List AI gateway models',
         description:
-          'Returns a paginated list of the models in the catalog that are not retired.'
+          'Returns a paginated list of the models in the catalog that are not retired, each with whether this instance can route requests to it.'
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .outputList(aiGatewayModelPresenter)
@@ -92,34 +125,60 @@ export let aiGatewayModelController = Controller.create(
         'default',
         Paginator.validate(
           v.object({
-            lab: v.optional(
-              v.string({
-                description: 'Only models made by the lab with this slug',
-                examples: ['anthropic']
-              })
-            ),
-            kind: v.optional(
-              v.string({
-                description:
-                  'Only models of this kind: chat, embedding, reranking, image, video, speech, transcription, realtime, audio, decision or other',
-                examples: ['chat']
-              })
-            ),
+            id: idFilter('Only models with one of these IDs.'),
+            lab: v.optional(v.union([v.string(), v.array(v.string())]), {
+              description:
+                'Only models made by one of the labs with these slugs, e.g. `anthropic` or `openai`.'
+            }),
+            kind: v.optional(v.union([v.string(), v.array(v.string())]), {
+              description:
+                'Only models of one of these kinds: chat, embedding, reranking, image, video, speech, transcription, realtime, audio, decision or other.'
+            }),
             search: v.optional(
               v.string({
                 description: 'Only models whose slug or name contains this text',
                 examples: ['sonnet'],
                 modifiers: [v.maxLength(200)]
               })
-            )
+            ),
+            capability: v.optional(
+              v.union([v.enumOf(modelCapabilities), v.array(v.enumOf(modelCapabilities))]),
+              {
+                description:
+                  'Only models that support all of these capabilities. `reasoning` and `prompt_caching` match models with any reasoning or prompt cache support.'
+              }
+            ),
+            input_modality: v.optional(
+              v.union([v.enumOf(inputModalities), v.array(v.enumOf(inputModalities))]),
+              { description: 'Only models that accept all of these kinds of content.' }
+            ),
+            provider: v.optional(v.union([v.string(), v.array(v.string())]), {
+              description:
+                'Only models offered by one of the providers with these slugs, e.g. `openai` or `bedrock`, whether or not you have a connection to them.'
+            }),
+            available: v.optional(v.boolean(), {
+              description:
+                'Only models this instance can (`true`) or cannot (`false`) route requests to right now. See `availability`.'
+            }),
+            order_by: v.optional(v.enumOf(modelOrders), {
+              description:
+                'What to sort by, in the direction given by `order`. `recommended` puts the models this instance used in the last 30 days first, most used first, then the rest with the newest models of well-known labs on top. `context` sorts by `context_window`, `released` by `release_date`, and `input_price` and `output_price` by the input and output price in `pricing`. Models without a value come last. Defaults to sorting by ID.'
+            })
           })
         )
       )
       .do(async ctx => {
         let paginator = aiGatewayCatalogService.listModels({
-          labSlug: ctx.query.lab,
-          kind: ctx.query.kind,
-          search: ctx.query.search
+          instance: ctx.instance,
+          ids: normalizeArrayParam(ctx.query.id),
+          labSlugs: normalizeArrayParam(ctx.query.lab),
+          kinds: normalizeArrayParam(ctx.query.kind),
+          search: ctx.query.search,
+          capabilities: normalizeArrayParam(ctx.query.capability),
+          inputModalities: normalizeArrayParam(ctx.query.input_modality),
+          providerSlugs: normalizeArrayParam(ctx.query.provider),
+          available: ctx.query.available,
+          orderBy: ctx.query.order_by
         });
         let list = await paginator.run(ctx.query);
 
@@ -181,25 +240,19 @@ export let aiGatewayModelOfferingController = Controller.create(
         'default',
         Paginator.validate(
           v.object({
-            model_id: v.optional(
-              v.string({
-                description: 'Only offerings of the model with this ID or slug',
-                examples: ['anthropic/claude-sonnet-4']
-              })
-            ),
-            provider: v.optional(
-              v.string({
-                description: 'Only offerings of the provider with this slug',
-                examples: ['bedrock']
-              })
-            )
+            model_id: idFilter('Only offerings of the models with these IDs or slugs.', [
+              'anthropic/claude-sonnet-4'
+            ]),
+            provider: idFilter('Only offerings of the providers with these slugs.', [
+              'bedrock'
+            ])
           })
         )
       )
       .do(async ctx => {
         let paginator = aiGatewayCatalogService.listOfferings({
-          modelId: ctx.query.model_id,
-          providerSlug: ctx.query.provider
+          modelIds: normalizeArrayParam(ctx.query.model_id),
+          providerSlugs: normalizeArrayParam(ctx.query.provider)
         });
         let list = await paginator.run(ctx.query);
 

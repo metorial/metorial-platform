@@ -37,22 +37,59 @@ export let validateTemplates = (value: string, allowed: string[]) => {
 let evaluator = join(import.meta.dir, 'evaluate.ts');
 let loaderConfig = join(import.meta.dir, '..', 'tsconfig.loader.json');
 
+let evaluationArguments = (paths: string[]) => [
+  process.execPath,
+  '--tsconfig-override',
+  loaderConfig,
+  evaluator,
+  ...paths
+];
+
+let parseEvaluation = (
+  success: boolean,
+  stdout: string,
+  stderr: string
+): Record<string, unknown> => {
+  let start = stdout.lastIndexOf(MARKER);
+
+  if (!success || start < 0)
+    throw new Error(`failed to evaluate control manifests: ${stderr.trim() || stdout.trim()}`);
+
+  return JSON.parse(stdout.slice(start + MARKER.length));
+};
+
 let evaluate = (paths: string[], env: Record<string, string>): Record<string, unknown> => {
   if (!paths.length) return {};
 
-  let result = Bun.spawnSync(
-    [process.execPath, '--tsconfig-override', loaderConfig, evaluator, ...paths],
-    { stdout: 'pipe', stderr: 'pipe', env: { ...process.env, ...env } }
-  );
-  let output = result.stdout.toString();
-  let start = output.lastIndexOf(MARKER);
+  let result = Bun.spawnSync(evaluationArguments(paths), {
+    stdout: 'pipe',
+    stderr: 'pipe',
+    env: { ...process.env, ...env }
+  });
 
-  if (!result.success || start < 0)
-    throw new Error(
-      `failed to evaluate control manifests: ${result.stderr.toString().trim() || output.trim()}`
-    );
+  return parseEvaluation(result.success, result.stdout.toString(), result.stderr.toString());
+};
 
-  return JSON.parse(output.slice(start + MARKER.length));
+// The daemon re-evaluates every manifest on each definition reload, which takes seconds in a
+// full checkout, so it must not block its event loop while it waits for the evaluator.
+let evaluateAsync = async (
+  paths: string[],
+  env: Record<string, string>
+): Promise<Record<string, unknown>> => {
+  if (!paths.length) return {};
+
+  let child = Bun.spawn(evaluationArguments(paths), {
+    stdout: 'pipe',
+    stderr: 'pipe',
+    env: { ...process.env, ...env }
+  });
+  let [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited
+  ]);
+
+  return parseEvaluation(exitCode === 0, stdout, stderr);
 };
 
 // Manifests see env.json layered over the process environment, the same precedence that
@@ -66,19 +103,27 @@ let evaluationEnvironment = (root: string): Record<string, string> => {
   };
 };
 
-export let loadMany = (
+let manifestsFrom = (
   paths: string[],
-  env: Record<string, string> = {}
+  evaluated: Record<string, unknown>
 ): LoadedManifest[] => {
-  let evaluated = evaluate(paths, env) as Record<string, { raw: unknown } | { error: string }>;
+  let results = evaluated as Record<string, { raw: unknown } | { error: string }>;
 
   return paths.map(path => {
-    let item = evaluated[path];
+    let item = results[path];
     if (!item || 'error' in item) throw new Error(`invalid ${path}: ${item?.error}`);
 
     return build(path, parse(manifestSchema, item.raw, `invalid ${path}`));
   });
 };
+
+export let loadMany = (paths: string[], env: Record<string, string> = {}): LoadedManifest[] =>
+  manifestsFrom(paths, evaluate(paths, env));
+
+export let loadManyAsync = async (
+  paths: string[],
+  env: Record<string, string> = {}
+): Promise<LoadedManifest[]> => manifestsFrom(paths, await evaluateAsync(paths, env));
 
 export let load = (path: string): LoadedManifest => loadMany([path])[0]!;
 
@@ -506,10 +551,29 @@ export let healthChecks = (manifest: Manifest) => [
 export let discover = (
   root: string,
   options: { stackOnly?: boolean } = {}
-): LoadedManifest[] => {
-  let manifests = loadMany(walkManifests(root), evaluationEnvironment(root)).filter(
-    loaded => options.stackOnly || !loaded.manifest.stack_only
+): LoadedManifest[] =>
+  validateDiscovered(
+    root,
+    loadMany(walkManifests(root), evaluationEnvironment(root)),
+    options
   );
+
+export let discoverAsync = async (
+  root: string,
+  options: { stackOnly?: boolean } = {}
+): Promise<LoadedManifest[]> =>
+  validateDiscovered(
+    root,
+    await loadManyAsync(walkManifests(root), evaluationEnvironment(root)),
+    options
+  );
+
+let validateDiscovered = (
+  root: string,
+  loaded: LoadedManifest[],
+  options: { stackOnly?: boolean }
+): LoadedManifest[] => {
+  let manifests = loaded.filter(item => options.stackOnly || !item.manifest.stack_only);
   let packages = new Map<string, LoadedManifest>();
 
   for (let loaded of manifests) {

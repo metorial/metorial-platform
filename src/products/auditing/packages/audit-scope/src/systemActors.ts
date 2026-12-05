@@ -15,6 +15,10 @@ export let systemActors = defineSystemActors({
   },
 
   organization_creation: { name: 'Organization creation' },
+  resource_deletion_tombstone: {
+    name: 'Resource deletion',
+    legacyIds: ['resource_deletion.tombstone']
+  },
   instance_setup: {
     name: 'Instance setup',
     legacyIds: ['instance-setup/admin-membership']

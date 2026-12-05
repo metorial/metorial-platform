@@ -1,25 +1,34 @@
 import { createCachedFunction } from '@lowerdeck/cache';
 import { db } from '@mtsrc/ai-gateway-db';
-import type { GatewayPrincipal } from '@mtsrc/ai-gateway-spec';
+import type { GatewayPrincipal, GatewayTokenKind } from '@mtsrc/ai-gateway-spec';
 import { env } from '../env';
-import { isTokenScopeArchived, tokenPrincipal } from './buildPrincipal';
+import { isTokenScopeArchived, principalInclude, tokenPrincipal } from './buildPrincipal';
 
 let cacheTtlSeconds = 300;
 let negativeCacheTtlSeconds = 30;
 
 export type CachedGatewayToken = {
   id: string;
+  kind: GatewayTokenKind;
   secretHash: string;
 
   expiresAt: Date | null;
   revokedAt: Date | null;
 
   principal: GatewayPrincipal;
+  groupIds: string[];
 };
 
 export let organizationCacheTag = (organizationId: string) => `organization:${organizationId}`;
 
 export let instanceCacheTag = (instanceId: string) => `instance:${instanceId}`;
+
+export let consumerCacheTag = (d: { instanceId: string; consumerRef: string }) =>
+  `consumer:${d.instanceId}:${d.consumerRef}`;
+
+export let rulesetCacheTag = (rulesetId: string) => `ruleset:${rulesetId}`;
+
+export let consumerGroupCacheTag = (groupId: string) => `consumer-group:${groupId}`;
 
 export let getCachedGatewayToken = createCachedFunction<
   { prefix: string },
@@ -33,14 +42,24 @@ export let getCachedGatewayToken = createCachedFunction<
     o
       ? [
           organizationCacheTag(o.principal.organization.id),
-          instanceCacheTag(o.principal.instance.id)
+          instanceCacheTag(o.principal.instance.id),
+          ...(o.principal.consumer
+            ? [
+                consumerCacheTag({
+                  instanceId: o.principal.instance.id,
+                  consumerRef: o.principal.consumer.ref
+                })
+              ]
+            : []),
+          ...o.principal.rules.rulesets.map(ruleset => rulesetCacheTag(ruleset.id)),
+          ...(o.groupIds ?? []).map(consumerGroupCacheTag)
         ]
       : [],
 
   provider: async (i, { setTTL }) => {
     let gatewayToken = await db.gatewayToken.findUnique({
       where: { prefix: i.prefix },
-      include: { organization: true, instance: { include: { project: true } } }
+      include: principalInclude
     });
     if (!gatewayToken || isTokenScopeArchived(gatewayToken)) {
       setTTL(negativeCacheTtlSeconds);
@@ -49,12 +68,16 @@ export let getCachedGatewayToken = createCachedFunction<
 
     return {
       id: gatewayToken.id,
+      kind: gatewayToken.kind,
       secretHash: gatewayToken.secretHash,
 
       expiresAt: gatewayToken.expiresAt,
       revokedAt: gatewayToken.revokedAt,
 
-      principal: tokenPrincipal(gatewayToken)
+      principal: tokenPrincipal(gatewayToken),
+      groupIds: (gatewayToken.consumer?.groupMemberships ?? []).map(
+        membership => membership.group.id
+      )
     };
   }
 });

@@ -16,6 +16,23 @@ let unifiedFinish: Record<ScriptFinish, LanguageModelV4FinishReason['unified']> 
   'content-filter': 'content-filter'
 };
 
+let rawCacheWrites = (usage: ReturnType<typeof usageOf>) => {
+  let ttls = usage.cacheWriteTtls;
+
+  return {
+    cache_creation: {
+      ephemeral_5m_input_tokens: ttls['5m'] ?? 0,
+      ephemeral_1h_input_tokens: ttls['1h'] ?? 0
+    },
+    input_tokens_details: {
+      cache_write_tokens_details: {
+        ttl_30m_tokens: ttls['30m'] ?? 0,
+        ttl_12h_tokens: ttls['12h'] ?? 0
+      }
+    }
+  };
+};
+
 export let scriptUsage = (script: Script): LanguageModelV4Usage => {
   let usage = usageOf(script);
 
@@ -30,7 +47,8 @@ export let scriptUsage = (script: Script): LanguageModelV4Usage => {
       total: usage.output,
       text: usage.output - usage.reasoning,
       reasoning: usage.reasoning
-    }
+    },
+    ...(Object.keys(usage.cacheWriteTtls).length ? { raw: rawCacheWrites(usage) } : {})
   };
 };
 

@@ -13,14 +13,19 @@
   "dependencies": {
     "@lowerdeck/base62": "workspace:2.0.0",
     "@lowerdeck/cache": "workspace:2.0.0",
+    "@lowerdeck/cron": "workspace:2.0.0",
     "@lowerdeck/error": "workspace:2.0.0",
     "@lowerdeck/hash": "workspace:2.0.0",
     "@lowerdeck/pagination": "workspace:2.0.0",
+    "@lowerdeck/queue": "workspace:2.0.0",
     "@lowerdeck/service": "workspace:2.0.0",
     "@metorial/settings": "workspace:*",
     "@metorial/shared-settings": "workspace:*",
     "@mtsrc/ai-gateway-db": "workspace:*",
     "@mtsrc/ai-gateway-events": "workspace:*",
+    "@mtsrc/ai-gateway-module-cache": "workspace:*",
+    "@mtsrc/ai-gateway-module-guardrails": "workspace:*",
+    "@mtsrc/ai-gateway-module-rules": "workspace:*",
     "@mtsrc/ai-gateway-spec": "workspace:*"
   },
   "devDependencies": {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { inferenceRest, inferenceUrl, openaiClient } from '../support/client';
 import {
   apiKeys,
+  createLimitedToken,
   createToken,
   drain,
   useCatalog,
@@ -258,9 +259,9 @@ describe('ai-gateway /v1/chat/completions', () => {
   });
 
   it('rate limit headers appear when limits apply', async () => {
-    let token = await createToken(tenant, {
-      limits: [{ metric: 'requests', amount: 50, interval: '1d' }]
-    });
+    let token = await createLimitedToken(tenant, [
+      { metric: 'requests', amount: 50, interval: '1d', mode: 'enforce' }
+    ]);
 
     let response = await inferenceRest(token.secret).post('/v1/chat/completions', {
       body: { model: catalogModels.haiku, messages: [{ role: 'user', content: 'Hi' }] }

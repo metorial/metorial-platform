@@ -37,8 +37,9 @@ describe('fineGrainedAuthService', () => {
       lastUsedAt: null,
       instance: {
         id: 'ins_1',
-        organization: { id: 'org_1' },
-        project: { id: 'prj_1' }
+        status: 'active',
+        organization: { id: 'org_1', status: 'active' },
+        project: { id: 'prj_1', status: 'active' }
       },
       accessTag: {
         accessTagEntities: [
@@ -97,7 +98,12 @@ describe('fineGrainedAuthService', () => {
       status: 'deleted',
       expiresAt: null,
       lastUsedAt: new Date(),
-      instance: { id: 'ins_1', organization: { id: 'org_1' }, project: { id: 'prj_1' } },
+      instance: {
+        id: 'ins_1',
+        status: 'active',
+        organization: { id: 'org_1', status: 'active' },
+        project: { id: 'prj_1', status: 'active' }
+      },
       accessTag: { accessTagEntities: [] }
     });
 

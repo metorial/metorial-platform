@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceAiToolsPolicyUpdateBody,
@@ -61,6 +64,8 @@ export class MetorialManagementInstanceAiToolsPolicyEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._patch(request).transform(mapDashboardInstanceAiToolsPolicyUpdateOutput);
+    return this._patch(request).transform(
+      mapDashboardInstanceAiToolsPolicyUpdateOutput
+    );
   }
 }

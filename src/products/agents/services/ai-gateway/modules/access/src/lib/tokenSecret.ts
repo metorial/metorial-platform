@@ -17,8 +17,19 @@ export let generateGatewayToken = () => {
   let prefix = randomBase62(prefixBytes);
   let secret = randomBase62(secretBytes);
 
-  return { prefix, secret, token: `${tokenPrefix}_${prefix}_${secret}` };
+  return {
+    prefix,
+    secret,
+    token: `${tokenPrefix}_${prefix}_${secret}`,
+    redacted: `${tokenPrefix}_${prefix.slice(0, 4)}...${secret.slice(-4)}`
+  };
 };
+
+// Tokens created before secretRedacted existed only have their (public) prefix to show.
+export let getGatewayTokenPreview = (gatewayToken: {
+  prefix: string;
+  secretRedacted: string | null;
+}) => gatewayToken.secretRedacted ?? `${tokenPrefix}_${gatewayToken.prefix.slice(0, 4)}...`;
 
 export let parseGatewayToken = (token: string): ParsedGatewayToken | null => {
   let match = tokenPattern.exec(token);

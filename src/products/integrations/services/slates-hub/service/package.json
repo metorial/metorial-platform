@@ -59,6 +59,7 @@
     "@mtsrc/slates-hub-module-instances": "workspace:*",
     "@mtsrc/slates-hub-module-invocations": "workspace:*",
     "@mtsrc/slates-hub-module-retention": "workspace:*",
+    "@mtsrc/slates-hub-module-tenant-purge": "workspace:*",
     "@mtsrc/slates-hub-module-trigger-routing": "workspace:*",
     "@mtsrc/slates-hub-module-triggers": "workspace:*",
     "@mtsrc/slates-hub-network": "workspace:*",

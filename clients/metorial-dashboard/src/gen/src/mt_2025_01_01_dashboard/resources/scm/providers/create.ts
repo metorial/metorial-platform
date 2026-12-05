@@ -30,6 +30,7 @@ export type ScmProvidersCreateOutput = {
     apiUrl: string | null;
     webUrl: string | null;
     isDefault: boolean;
+    isManaged: boolean;
     createdAt: Date;
     updatedAt: Date;
   } | null;
@@ -43,7 +44,17 @@ export let mapScmProvidersCreateOutput =
       [
         'provider',
         0,
-        [1, ['api_url', 'web_url', 'is_default', 'created_at', 'updated_at']]
+        [
+          1,
+          [
+            'api_url',
+            'web_url',
+            'is_default',
+            'is_managed',
+            'created_at',
+            'updated_at'
+          ]
+        ]
       ],
       'created_at',
       'expires_at'

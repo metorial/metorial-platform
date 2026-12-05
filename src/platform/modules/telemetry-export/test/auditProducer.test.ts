@@ -1,3 +1,4 @@
+import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let mocks = vi.hoisted(() => ({
@@ -102,6 +103,48 @@ describe('pushAuditLogs', () => {
     expect(await pushAuditLogs({ organizationOid: 1n })).toBe('skipped');
     expect(mocks.telemetryExport.ingest.push).not.toHaveBeenCalled();
   });
+
+  it('skips a queued push for a deleted organization', async () => {
+    mocks.findOrganization.mockResolvedValue({ ...organization, status: 'deleted' });
+
+    expect(await pushAuditLogs({ organizationOid: 1n })).toBe('skipped');
+    expect(mocks.telemetryExport.source.get).not.toHaveBeenCalled();
+    expect(mocks.telemetryExport.scope.upsertOrganization).not.toHaveBeenCalled();
+    expect(mocks.updateCursor).not.toHaveBeenCalled();
+  });
+
+  it('syncs a missing organization scope and rechecks subscriptions before moving the cursor', async () => {
+    mocks.telemetryExport.source.get.mockRejectedValueOnce(
+      new ServiceError(notFoundError('organization'))
+    );
+    mocks.listForExport.mockResolvedValue([row(11n)]);
+
+    expect(await pushAuditLogs({ organizationOid: 1n })).toBe('idle');
+
+    let upsert = mocks.telemetryExport.scope.upsertOrganization;
+    let get = mocks.telemetryExport.source.get;
+    expect(upsert).toHaveBeenCalledExactlyOnceWith({ ref: 'org_1', name: 'Acme' });
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(upsert.mock.invocationCallOrder[0]).toBeLessThan(get.mock.invocationCallOrder[1]!);
+    expect(mocks.telemetryExport.ingest.push).toHaveBeenCalledTimes(1);
+    expect(mocks.updateCursor).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { lastAuditLogOid: 11n } })
+    );
+  });
+
+  it.each(['source', 'organization'])(
+    'keeps the cursor if the %s lookup still fails',
+    async entity => {
+      let error = new ServiceError(notFoundError(entity));
+      mocks.telemetryExport.source.get.mockRejectedValue(error);
+
+      await expect(pushAuditLogs({ organizationOid: 1n })).rejects.toBe(error);
+      expect(mocks.telemetryExport.scope.upsertOrganization).toHaveBeenCalledTimes(
+        entity == 'organization' ? 1 : 0
+      );
+      expect(mocks.updateCursor).not.toHaveBeenCalled();
+    }
+  );
 
   it('pushes the next page after the cursor and advances it', async () => {
     mocks.listForExport.mockResolvedValue([row(11n), row(12n)]);

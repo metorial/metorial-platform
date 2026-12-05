@@ -35,31 +35,40 @@ export type DashboardInstanceAgentTrackingToolsProviderCallsOutput = {
 };
 
 export let mapDashboardInstanceAgentTrackingToolsProviderCallsOutput =
-  /* @__PURE__ */ mapObject<DashboardInstanceAgentTrackingToolsProviderCallsOutput>([
-    ['range', 0, [1, [['from', 0, 4], ['to', 0, 4], 'time_zone']]],
-    'group_by',
-    'provider_id',
-    'tool_key',
-    ['items', 0, [2, [1, [['member', 0, [1, ['needs_review']]]]]]]
-  ]);
+  /* @__PURE__ */ mapObject<DashboardInstanceAgentTrackingToolsProviderCallsOutput>(
+    [
+      ['range', 0, [1, [['from', 0, 4], ['to', 0, 4], 'time_zone']]],
+      'group_by',
+      'provider_id',
+      'tool_key',
+      ['items', 0, [2, [1, [['member', 0, [1, ['needs_review']]]]]]]
+    ]
+  );
 
 export type DashboardInstanceAgentTrackingToolsProviderCallsQuery = {
   groupBy: 'repository' | 'member' | 'client';
   providerId?: string | undefined;
   toolKey?: string | undefined;
   range?:
-    'today' | 'last_7_days' | 'last_30_days' | 'month_to_date' | 'last_month' | undefined;
+    | 'today'
+    | 'last_7_days'
+    | 'last_30_days'
+    | 'month_to_date'
+    | 'last_month'
+    | undefined;
   from?: Date | undefined;
   to?: Date | undefined;
   timeZone?: string | undefined;
 };
 
 export let mapDashboardInstanceAgentTrackingToolsProviderCallsQuery =
-  /* @__PURE__ */ mapObject<DashboardInstanceAgentTrackingToolsProviderCallsQuery>([
-    'group_by',
-    'provider_id',
-    'tool_key',
-    ['from', 0, 4],
-    ['to', 0, 4],
-    'time_zone'
-  ]);
+  /* @__PURE__ */ mapObject<DashboardInstanceAgentTrackingToolsProviderCallsQuery>(
+    [
+      'group_by',
+      'provider_id',
+      'tool_key',
+      ['from', 0, 4],
+      ['to', 0, 4],
+      'time_zone'
+    ]
+  );

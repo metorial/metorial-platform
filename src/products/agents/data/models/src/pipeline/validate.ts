@@ -5,6 +5,11 @@ import { normalizeAgentKey } from './agents';
 let outlierFactor = 5;
 let outlierMinOfferings = 3;
 
+// Vendors whose APIs report cached input tokens, and those that also report and bill cache writes.
+// The gateway can only price those tokens when the catalog has the rates.
+let cacheReadingVendors = new Set(['anthropic', 'openai', 'azure', 'google-ai-studio']);
+let cacheWritingVendors = new Set(['anthropic']);
+
 export interface PriceOutlier {
   offeringId: string;
   modelId: string;
@@ -43,7 +48,8 @@ let pricesOf = (pricing: Pricing | null) => {
     values.push(
       ...[tier.input, tier.output, tier.cacheRead].filter(
         (value): value is number => value !== null
-      )
+      ),
+      ...tier.cacheWrite.map(write => write.price)
     );
 
   return values;
@@ -178,6 +184,14 @@ export let validateCatalog = (catalog: Catalog): ValidationResult => {
       errors.push(`${owner} has a negative price`);
 
     if (offering.status === 'retired') continue;
+
+    let text = offering.pricing?.text;
+    if (text && offering.capabilities.promptCaching) {
+      if (cacheReadingVendors.has(offering.vendorId) && text.cacheRead === null)
+        warnings.push(`${owner} supports prompt caching but has no cache read price`);
+      if (cacheWritingVendors.has(offering.vendorId) && !text.cacheWrite.length)
+        warnings.push(`${owner} supports prompt caching but has no cache write price`);
+    }
 
     if (
       offering.resolution.method === 'unresolved' &&

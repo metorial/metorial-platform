@@ -42,6 +42,7 @@ export let enqueueRepositoryWebhookReconcilePage = async (data: {
   let repos = await db.scmRepository.findMany({
     where: {
       ...(data.cursor ? { oid: { gt: BigInt(data.cursor) } } : {}),
+      tenant: { status: 'active' },
       OR: [
         { webhookReconcileBlockedUntil: null },
         { webhookReconcileBlockedUntil: { lte: now } }

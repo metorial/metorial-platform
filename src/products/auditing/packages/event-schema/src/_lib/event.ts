@@ -9,7 +9,7 @@ export interface EventDefinition<Name extends string, Payload extends Validation
   name: Name;
   description: string;
   payload: Payload;
-  presenter: EventPresenter;
+  presenter?: EventPresenter;
 }
 
 export let event = <T extends EventDefinition<string, any>>(definition: T) => definition;

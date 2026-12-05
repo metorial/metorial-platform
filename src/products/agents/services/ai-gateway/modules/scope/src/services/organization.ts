@@ -2,9 +2,18 @@ import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { Service } from '@lowerdeck/service';
 import { db, snowflake, type Organization } from '@mtsrc/ai-gateway-db';
 import { Events } from '@mtsrc/ai-gateway-events';
+import { scopeErasingError } from '../lib/errors';
+import { retryOnUniqueViolation } from '../lib/retryOnUniqueViolation';
 
 class OrganizationServiceImpl {
   async upsertOrganization(d: { input: { ref: string; name?: string | null } }) {
+    return await retryOnUniqueViolation(() => this.upsertOrganizationOnce(d));
+  }
+
+  private async upsertOrganizationOnce(d: { input: { ref: string; name?: string | null } }) {
+    let existing = await db.organization.findUnique({ where: { ref: d.input.ref } });
+    if (existing?.erasingAt) throw scopeErasingError('organization', existing.id);
+
     let organization = await db.organization.upsert({
       where: { ref: d.input.ref },
       create: {
@@ -41,6 +50,23 @@ class OrganizationServiceImpl {
       where: { oid: d.organization.oid },
       data: { nebulaTenantId: d.nebulaTenantId }
     });
+  }
+
+  async markOrganizationErasing(d: { organization: Organization }) {
+    if (d.organization.erasingAt) return d.organization;
+
+    let now = new Date();
+    let organization = await db.organization.update({
+      where: { oid: d.organization.oid },
+      data: { archivedAt: d.organization.archivedAt ?? now, erasingAt: now }
+    });
+
+    await Events.fire('scope.organization.changed:after', {
+      organizationId: organization.id,
+      change: 'archived'
+    });
+
+    return organization;
   }
 
   async archiveOrganization(d: { organization: Organization }) {

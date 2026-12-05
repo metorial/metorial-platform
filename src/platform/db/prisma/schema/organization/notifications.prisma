@@ -34,6 +34,9 @@ model OrganizationNotification {
 
   kind String
 
+  // Makes creating the same notification twice return the first one.
+  dedupeKey String?
+
   organizationOid BigInt
   organization    Organization @relation(fields: [organizationOid], references: [oid])
 
@@ -63,6 +66,7 @@ model OrganizationNotification {
 
   destinations OrganizationNotificationDestination[]
 
+  @@unique([organizationOid, dedupeKey])
   @@index([organizationOid, createdAt])
   @@index([typeOid])
 }

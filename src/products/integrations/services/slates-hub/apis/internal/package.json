@@ -23,6 +23,7 @@
     "@mtsrc/slates-hub-module-invocations": "workspace:*",
     "@mtsrc/slates-hub-module-secrets": "workspace:*",
     "@mtsrc/slates-hub-module-sessions": "workspace:*",
+    "@mtsrc/slates-hub-module-tenant-purge": "workspace:*",
     "@mtsrc/slates-hub-module-tenants": "workspace:*",
     "@mtsrc/slates-hub-module-triggers": "workspace:*",
     "@mtsrc/slates-hub-presenters": "workspace:*",

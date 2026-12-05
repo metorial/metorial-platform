@@ -32,6 +32,10 @@ export type Flags = {
   'networking-enabled': FlagValue;
   'sandbox-enabled': FlagValue;
   'ai-gateway-enabled': FlagValue;
+  'ai-gateway-exports': FlagValue;
+  'ai-gateway-caching': FlagValue;
+  'ai-gateway-guardrails': FlagValue;
+  'ai-gateway-log-drains': FlagValue;
   'security-reviews-enabled': FlagValue;
   'public-mcp-servers-enabled': FlagValue;
   'devices-enabled': FlagValue;
@@ -107,6 +111,10 @@ export let defaultFlags: Flags = {
   'networking-enabled': false,
   'sandbox-enabled': false,
   'ai-gateway-enabled': false,
+  'ai-gateway-exports': false,
+  'ai-gateway-caching': false,
+  'ai-gateway-guardrails': false,
+  'ai-gateway-log-drains': false,
   'security-reviews-enabled': false,
   'public-mcp-servers-enabled': false,
   'devices-enabled': false,

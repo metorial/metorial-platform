@@ -28,8 +28,6 @@ export type ManagementInstanceConsumerDeviceSettingsUpdateBody = {
 };
 
 export let mapManagementInstanceConsumerDeviceSettingsUpdateBody =
-  /* @__PURE__ */ mapObject<ManagementInstanceConsumerDeviceSettingsUpdateBody>([
-    'ai_tool_detection_enabled',
-    'privacy_notice_accepted',
-    'connection_mode'
-  ]);
+  /* @__PURE__ */ mapObject<ManagementInstanceConsumerDeviceSettingsUpdateBody>(
+    ['ai_tool_detection_enabled', 'privacy_notice_accepted', 'connection_mode']
+  );

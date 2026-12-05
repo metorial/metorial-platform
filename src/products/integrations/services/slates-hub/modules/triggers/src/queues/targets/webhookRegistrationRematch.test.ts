@@ -102,7 +102,7 @@ describe('retry after a delivery config is set up', () => {
         id: undefined,
         status: 'failed',
         tenantOid: 1n,
-        tenant: { disableCallbacks: false },
+        tenant: { disableCallbacks: false, status: 'active' },
         triggerGroup: { slateOid: 7n, key: 'mail' }
       },
       orderBy: { id: 'asc' },
