@@ -43,6 +43,7 @@ import { skillTemplateQueueProcessor } from '@metorial/module-skill-templates';
 import { usageQueueProcessor } from '@metorial/module-usage';
 import { userQueueProcessor } from '@metorial/module-user';
 import { webQueueProcessor } from '@metorial/module-web';
+import { telemetryExportQueueProcessor } from '@metorial/module-telemetry-export';
 import { multiRegionQueueProcessor } from '@metorial/multi-region';
 
 process.env.TZ = 'UTC';
@@ -89,6 +90,7 @@ export let worker = runQueueProcessors([
   agentTrackingSyncQueueProcessor,
   agentTrackingAccessQueueProcessor,
   aiGatewayQueueProcessor,
+  telemetryExportQueueProcessor,
   multiRegionQueueProcessor
 ]);
 

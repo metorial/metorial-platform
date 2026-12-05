@@ -155,7 +155,9 @@ export let systemActors = defineSystemActors({
     name: 'Outpost log retention',
     legacyIds: ['outpost_instance_log_retention']
   },
-  outpost_token_key_pair: { name: 'Outpost token key pair' }
+  outpost_token_key_pair: { name: 'Outpost token key pair' },
+
+  data_export_migration: { name: 'Data export migration' }
 });
 
 export type SystemActorKey = keyof typeof systemActors;

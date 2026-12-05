@@ -22,7 +22,7 @@ export let syncAuditLogStreamQueue = createQueue<SyncAuditLogStreamJob>({
   }
 });
 
-let syncAuditLogStreamLock = createLock({
+export let syncAuditLogStreamLock = createLock({
   name: 'audit/stream/sync/lock'
 });
 
@@ -80,7 +80,8 @@ export let scavengeDirtyAuditLogOrganizationsQueueProcessor =
             auditLogStreams: {
               where: {
                 status: 'active',
-                isPausedDueToError: false
+                isPausedDueToError: false,
+                migratedAt: null
               },
               select: { id: true }
             }

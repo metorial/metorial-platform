@@ -65,22 +65,31 @@ export let ingestAuditEventsToPostgres = async (
 
     if (auditLogs.length == 0) return;
 
-    await db.auditLog.createMany({
-      data: auditLogs,
-      skipDuplicates: true
-    });
-
     // Concurrent batches must lock tracker rows in the same order, or they deadlock each other.
+    // The export cursor row is locked before inserting so that, per organization, audit log oids
+    // become visible in order: the telemetry export producer reads `oid > lastAuditLogOid` while
+    // holding the same lock and would otherwise skip rows committed late with a lower oid.
     let organizationOids = [
       ...new Set(auditLogs.map(auditLog => auditLog.organizationOid))
     ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     for (let organizationOid of organizationOids) {
+      await db.auditLogExportCursor.upsert({
+        where: { organizationOid },
+        create: { organizationOid, revision: 1 },
+        update: { revision: { increment: 1 } }
+      });
+
       await db.auditLogDirtyTracker.upsert({
         where: { organizationOid },
         create: { organizationOid },
         update: { revision: { increment: 1 } }
       });
     }
+
+    await db.auditLog.createMany({
+      data: auditLogs,
+      skipDuplicates: true
+    });
   });
 };
 

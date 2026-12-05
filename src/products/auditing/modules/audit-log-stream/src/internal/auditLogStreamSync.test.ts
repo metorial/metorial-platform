@@ -140,6 +140,7 @@ let stream = {
   encryptedProviderData: 'encrypted',
   lastEventId: null,
   lastAuditLogOid: null,
+  migratedAt: null as Date | null,
   createdAt,
   updatedAt: createdAt
 };
@@ -170,6 +171,22 @@ describe('auditLogStreamSyncService', () => {
     dirtyUpsert.mockResolvedValue({});
     findOrganization.mockResolvedValue({ oid: 2n, id: 'org_1' });
     getSystemActor.mockResolvedValue({ oid: 9n, id: 'oac_system' });
+  });
+
+  it('skips a stream that was migrated to telemetry export', async () => {
+    findStream.mockResolvedValue({ ...stream, migratedAt: new Date() });
+
+    let result = await auditLogStreamSyncService.syncBatch(job);
+
+    expect(result).toEqual({
+      status: 'skipped',
+      recordsSynced: 0,
+      successfulBatchCount: 0,
+      shouldContinue: false
+    });
+    expect(upsertRun).not.toHaveBeenCalled();
+    expect(listBatch).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   it('creates and completes a run while advancing the cursor after delivery', async () => {

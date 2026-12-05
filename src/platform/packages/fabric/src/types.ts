@@ -887,6 +887,22 @@ export type AuditAiGatewayVirtualModel = {
   versionNumber: number | null;
 };
 
+export type AuditTelemetryExportDestination = {
+  id: string;
+  provider: string;
+  name: string;
+  description: string | null;
+  status: string;
+  config: Record<string, unknown>;
+};
+
+export type AuditTelemetryExportSource = {
+  kind: string;
+  status: string;
+  filter: Record<string, unknown>;
+  destinationIds: string[];
+};
+
 export type SandboxMachineLifecycleAction = 'start' | 'pause' | 'hibernate' | 'restart';
 export type SandboxMachineAccessKind = 'shell' | 'files' | 'port';
 export type SandboxMachineExecOutcome = 'exited' | 'deadline' | 'disconnected' | 'rejected';
@@ -1062,6 +1078,12 @@ export type MagicMcpServerMembershipFabricChange = {
 export interface FabricEvents {
   'sandbox.tenant.created:after': { tenant: SandboxTenant };
 
+  'organization.telemetry_export.destination.created:after': { organization: Organization; auditScope: AuditScope; destination: AuditTelemetryExportDestination };
+  'organization.telemetry_export.destination.updated:after': { organization: Organization; auditScope: AuditScope; destination: AuditTelemetryExportDestination; previousDestination: AuditTelemetryExportDestination };
+  'organization.telemetry_export.destination.deleted:after': { organization: Organization; auditScope: AuditScope; destination: AuditTelemetryExportDestination };
+  'organization.telemetry_export.destination.resumed:after': { organization: Organization; auditScope: AuditScope; destination: AuditTelemetryExportDestination };
+  'organization.telemetry_export.source.updated:after': { organization: Organization; auditScope: AuditScope; source: AuditTelemetryExportSource; previousSource: AuditTelemetryExportSource };
+  'organization.telemetry_export.migrated:after': { organization: Organization; auditLogStreamIds: string[]; destinationIds: string[] };
   'ai_gateway.project.created:after': { organization: Organization; project: Project; gatewayProjectId: string };
   'ai_gateway.config.updated:after': { auditScope: AuditScope; instance: Instance; config: AuditAiGatewayConfig; previousConfig: AuditAiGatewayConfig };
   'ai_gateway.token.created:after': { auditScope: AuditScope; instance: Instance; token: AuditAiGatewayToken };

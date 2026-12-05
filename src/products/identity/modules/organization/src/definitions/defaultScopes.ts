@@ -14,6 +14,7 @@ let adminOnlyScopes: Scope[] = [
   'organization.instance:write',
   'organization.outpost:write',
   'organization.audit_log_stream:write',
+  'organization.telemetry_export:write',
   'organization.event_destination:write',
   'organization.event_delivery:write',
   'organization.api_key:write',

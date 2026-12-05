@@ -34,6 +34,11 @@ import {
   eventDestinationListenerResource,
   eventDestinationResource
 } from './eventDestination';
+import {
+  telemetryExportDestinationResource,
+  telemetryExportResource,
+  telemetryExportSourceResource
+} from './telemetryExport';
 import { teamMemberResource, teamResource } from './team';
 
 export let organizationResources = resourceSet({
@@ -46,6 +51,9 @@ export let organizationResources = resourceSet({
   organization_flag_cohort: organizationFlagCohortResource,
   audit_log_stream: auditLogStreamResource,
   audit_log_retention: auditLogRetentionResource,
+  telemetry_export: telemetryExportResource,
+  telemetry_export_destination: telemetryExportDestinationResource,
+  telemetry_export_source: telemetryExportSourceResource,
   event_destination: eventDestinationResource,
   event_destination_listener: eventDestinationListenerResource,
   event_delivery: eventDeliveryResource,

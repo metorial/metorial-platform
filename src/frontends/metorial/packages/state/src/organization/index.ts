@@ -1,6 +1,7 @@
 export * from './loaders/accessPolicy';
 export * from './loaders/accessRole';
 export * from './loaders/auditLogStream';
+export * from './loaders/telemetryExport';
 export * from './loaders/auditLogRetention';
 export * from './loaders/boot';
 export * from './loaders/event';
