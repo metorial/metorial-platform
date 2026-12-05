@@ -8,6 +8,7 @@ import { fileUploadCleanupProcessors } from './fileUploadCleanup';
 
 export * from './delegatedContentCacheCleanup';
 export * from './fileCleanup';
+export * from './objectDelete';
 export * from './fileContentFlush';
 export * from './fileExpiration';
 export * from './fileHash';

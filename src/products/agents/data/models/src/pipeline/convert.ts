@@ -161,7 +161,8 @@ let toContextTiers = (input: RateCost | undefined, output: RateCost | undefined)
       minInputTokens: min,
       input: null,
       output: null,
-      cacheRead: null
+      cacheRead: null,
+      cacheWrite: []
     };
     tiers.set(min, created);
     return created;
@@ -172,7 +173,10 @@ let toContextTiers = (input: RateCost | undefined, output: RateCost | undefined)
     if (min === null) continue;
 
     tier(min).input = override.price ?? null;
-    tier(min).cacheRead = override.cache?.read ?? null;
+    tier(min).cacheRead = override.cache?.read ?? override.cache?.explicit?.read ?? null;
+    tier(min).cacheWrite = cacheWrites(
+      override.cache?.write ?? override.cache?.explicit?.write
+    );
   }
 
   for (let override of output?.overrides ?? []) {

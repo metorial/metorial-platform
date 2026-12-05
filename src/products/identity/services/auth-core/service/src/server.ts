@@ -13,7 +13,7 @@ async function main() {
 
   if (checkEdition('cloud')) {
     await import('./adminServer');
-    let { ensureAdminApp } = await import('@mtsrc/auth-core-module-admin');
+    let { ensureAdminApp } = await import('@mtsrc/auth-core-module-admin/src/lib/adminApp');
     await ensureAdminApp();
   }
 }

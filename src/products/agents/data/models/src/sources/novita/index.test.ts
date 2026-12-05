@@ -29,6 +29,6 @@ it('extracts the selected Novita price and its context tiers', async () => {
   let price = parseNovita(await fixture()).data[0]!;
   expect(price.rates.input).toBe(0.3);
   expect(price.contextTiers).toEqual([
-    { minInputTokens: 100, input: 0.6, output: 2.4, cacheRead: null }
+    { minInputTokens: 100, input: 0.6, output: 2.4, cacheRead: null, cacheWrite: [] }
   ]);
 });

@@ -45,7 +45,7 @@ export class MetorialAiGatewayModelsEndpoint {
 
   /**
    * @name List AI gateway models
-   * @description Returns a paginated list of the models in the catalog that are not retired.
+   * @description Returns a paginated list of the models in the catalog that are not retired, each with whether this instance can route requests to it.
    *
    * @param `query` - DashboardInstanceAiGatewayModelsListQuery
    * @param `opts` - { headers?: Record<string, string> }

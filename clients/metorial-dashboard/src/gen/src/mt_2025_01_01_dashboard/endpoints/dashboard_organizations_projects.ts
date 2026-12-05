@@ -142,7 +142,7 @@ export class MetorialDashboardOrganizationsProjectsEndpoint {
 
   /**
    * @name Delete organization project
-   * @description Remove an organization project
+   * @description Schedule a project for deletion. Metorial support can restore it until the grace period ends.
    *
    * @param `organizationId` - string
    * @param `projectId` - string

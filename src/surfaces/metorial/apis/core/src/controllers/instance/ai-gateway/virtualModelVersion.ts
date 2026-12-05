@@ -8,6 +8,8 @@ import { checkAccess } from '../../../middleware/checkAccess';
 import { instancePath } from '../../../middleware/instanceGroup';
 import { aiGatewayReadScopes } from './_middleware';
 import { aiGatewayVirtualModelGroup } from './virtualModel';
+import { idFilter } from './_filters';
+import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
 
 export let aiGatewayVirtualModelVersionController = Controller.create(
   {
@@ -29,11 +31,15 @@ export let aiGatewayVirtualModelVersionController = Controller.create(
       )
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .outputList(aiGatewayVirtualModelVersionPresenter)
-      .query('default', Paginator.validate(v.object({})))
+      .query(
+        'default',
+        Paginator.validate(v.object({ id: idFilter('Only versions with one of these IDs.') }))
+      )
       .do(async ctx => {
         let paginator = aiGatewayVirtualModelService.listVersions({
           instance: ctx.instance,
-          virtualModel: ctx.virtualModel
+          virtualModel: ctx.virtualModel,
+          ids: normalizeArrayParam(ctx.query.id)
         });
         let list = await paginator.run(ctx.query);
 

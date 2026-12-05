@@ -14,6 +14,11 @@ let ensureFilePurpose = async (d: {
 
 export let chatMessageAttachmentFilePurposeSlug = 'chat_message_attachment';
 
+export let aiGatewayExportFilePurposeSlug = 'ai_gateway_export';
+
+// Purposes whose files are only ever created by the platform, never uploaded.
+let generatedFilePurposeSlugs: string[] = [aiGatewayExportFilePurposeSlug];
+
 export let purposes = {
   user_image: ensureFilePurpose({
     name: 'User Image',
@@ -64,6 +69,13 @@ export let purposes = {
     canHaveLinks: true
   }),
 
+  ai_gateway_export: ensureFilePurpose({
+    name: 'AI Gateway Export',
+    slug: aiGatewayExportFilePurposeSlug,
+    ownerType: 'instance',
+    canHaveLinks: true
+  }),
+
   ...(checkEdition('cloud')
     ? {
         sandbox_image_build_context: ensureFilePurpose({
@@ -76,4 +88,6 @@ export let purposes = {
     : {})
 };
 
-export let purposeSlugs = Object.keys(purposes) as (keyof typeof purposes)[];
+export let purposeSlugs = (Object.keys(purposes) as (keyof typeof purposes)[]).filter(
+  slug => !generatedFilePurposeSlugs.includes(slug)
+);

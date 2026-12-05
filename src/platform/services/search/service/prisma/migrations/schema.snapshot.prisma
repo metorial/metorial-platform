@@ -17,13 +17,23 @@ generator json {
   provider = "prisma-json-types-generator"
 }
 
+enum TenantStatus {
+  active
+  suspended
+  deleted
+}
+
 model Tenant {
   oid BigInt @id
   id  String @unique
 
-  identifier String @unique
+  identifier String       @unique
+  status     TenantStatus @default(active)
 
-  createdAt DateTime @default(now())
+  createdAt      DateTime  @default(now())
+  deletedAt      DateTime?
+  purgeStartedAt DateTime?
+  purgedAt       DateTime?
 }
 
 model Source {

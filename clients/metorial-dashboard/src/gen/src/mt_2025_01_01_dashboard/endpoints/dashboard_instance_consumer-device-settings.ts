@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceConsumerDeviceSettingsGetOutput,
@@ -11,7 +14,7 @@ import {
 
 /**
  * @name Consumer Device Settings controller
- * @description Consumer device settings decide what Metorial Desktop monitors on enrolled devices in an instance and how it connects their AI tools. AI tool detection stays off until an admin accepts its privacy notice.
+ * @description Consumer device settings decide what Metorial Desktop monitors on enrolled devices in an instance and how it connects their AI tools. AI tool detection is off by default.
  *
  * @see https://metorial.com/api
  * @see https://metorial.com/docs
@@ -58,7 +61,9 @@ export class MetorialDashboardInstanceConsumerDeviceSettingsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceConsumerDeviceSettingsGetOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceConsumerDeviceSettingsGetOutput
+    );
   }
 
   /**
@@ -81,7 +86,9 @@ export class MetorialDashboardInstanceConsumerDeviceSettingsEndpoint {
 
     let request = {
       path,
-      body: mapDashboardInstanceConsumerDeviceSettingsUpdateBody.transformTo(body),
+      body: mapDashboardInstanceConsumerDeviceSettingsUpdateBody.transformTo(
+        body
+      ),
 
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;

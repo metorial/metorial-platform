@@ -1,7 +1,9 @@
 import type { Instance, VirtualModel, VirtualModelVersion } from '@mtsrc/ai-gateway-db';
 import type {
   GatewayRoute,
-  VirtualModelTemplate
+  ResolvedSuggestion,
+  VirtualModelTemplate,
+  VirtualModelWarning
 } from '@mtsrc/ai-gateway-module-virtual-models';
 import type { RequestSummary } from '@mtsrc/ai-gateway-request-features';
 import { previewCandidate } from './route';
@@ -21,7 +23,7 @@ export let virtualModelPresenter = (
     currentVersion: VirtualModelVersion | null;
     instance: Instance;
   },
-  warnings: string[] = []
+  warnings: VirtualModelWarning[] = []
 ) => ({
   object: 'ai_gateway#virtual_model',
 
@@ -41,14 +43,30 @@ export let virtualModelPresenter = (
   updatedAt: virtualModel.updatedAt
 });
 
-export let virtualModelTemplatePresenter = (template: VirtualModelTemplate) => ({
+export let virtualModelTemplatePresenter = (d: {
+  template: VirtualModelTemplate;
+  suggestions: Map<string, ResolvedSuggestion>;
+  decision: { model: string; available: boolean } | null;
+}) => ({
   object: 'ai_gateway#virtual_model_template',
 
-  slug: template.slug,
-  name: template.name,
-  description: template.description,
-  parameters: template.parameters,
-  usesDecisionModel: template.usesDecisionModel
+  slug: d.template.slug,
+  name: d.template.name,
+  description: d.template.description,
+  parameters: d.template.parameters.map(parameter => {
+    let suggestion = d.suggestions.get(parameter.key);
+
+    return {
+      key: parameter.key,
+      name: parameter.name,
+      description: parameter.description,
+      suggestedModels: parameter.suggestedModels,
+      suggestedModel: suggestion?.model ?? parameter.suggestedModels[0]!,
+      available: suggestion?.available ?? false
+    };
+  }),
+  usesDecisionModel: d.template.usesDecisionModel,
+  decision: d.decision
 });
 
 export let virtualModelTestPresenter = (d: {

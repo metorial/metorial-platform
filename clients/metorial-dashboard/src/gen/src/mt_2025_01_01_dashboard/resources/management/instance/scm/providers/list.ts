@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ManagementInstanceScmProvidersListOutput = {
+  object: 'list';
   items: {
     object: 'scm.provider';
     id: string;
@@ -16,15 +17,34 @@ export type ManagementInstanceScmProvidersListOutput = {
     apiUrl: string | null;
     webUrl: string | null;
     isDefault: boolean;
+    isManaged: boolean;
     createdAt: Date;
     updatedAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapManagementInstanceScmProvidersListOutput =
   /* @__PURE__ */ createMapper<ManagementInstanceScmProvidersListOutput>(
-    [7, [1, ['api_url', 'web_url', 'is_default', 'created_at', 'updated_at']]],
+    [
+      7,
+      [
+        1,
+        [
+          'api_url',
+          'web_url',
+          'is_default',
+          'is_managed',
+          'created_at',
+          'updated_at'
+        ]
+      ]
+    ],
     1
   );
 

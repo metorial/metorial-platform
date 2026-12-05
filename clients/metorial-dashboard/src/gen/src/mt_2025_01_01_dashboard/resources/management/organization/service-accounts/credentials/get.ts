@@ -48,6 +48,7 @@ export type ManagementOrganizationServiceAccountsCredentialsGetOutput = {
     instance: {
       object: 'organization.instance';
       id: string;
+      status: 'active' | 'pending_deletion' | 'deleted';
       slug: string;
       name: string;
       organizationId: string;
@@ -58,7 +59,7 @@ export type ManagementOrganizationServiceAccountsCredentialsGetOutput = {
       project: {
         object: 'organization.project';
         id: string;
-        status: 'active' | 'deleted';
+        status: 'active' | 'pending_deletion' | 'deleted';
         slug: string;
         name: string;
         assistantEnabled: boolean;
@@ -71,6 +72,7 @@ export type ManagementOrganizationServiceAccountsCredentialsGetOutput = {
       object: 'organization';
       id: string;
       type: 'default';
+      status: 'active' | 'pending_deletion' | 'deleted' | 'banned';
       slug: string;
       name: string;
       imageUrl: string;
@@ -81,7 +83,7 @@ export type ManagementOrganizationServiceAccountsCredentialsGetOutput = {
     user: {
       object: 'user';
       id: string;
-      status: 'active' | 'deleted';
+      status: 'active' | 'deleted' | 'banned';
       type: 'user' | 'consumer';
       email: string;
       name: string;

@@ -42,6 +42,7 @@ export let ID = createIdGenerator({
   syncListener: idType.sorted('usl_'),
 
   emailDomain: idType.sorted('emd_'),
+  accessBlock: idType.sorted('acb_'),
 
   ssoTenant: idType.sorted('stn_'),
   ssoTenant_clientId: idType.key('sso_tenant_'),

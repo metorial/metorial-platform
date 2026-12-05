@@ -1,8 +1,13 @@
 import { summarizeRequest } from '@mtsrc/ai-gateway-request-features';
 import type { SignalValues, VirtualModelDefinition } from '@mtsrc/ai-gateway-spec';
 import { describe, expect, it, vi } from 'vitest';
-import { compileDefinition, evaluateRules, type RuleContext } from '../src/lib/cel';
-import { parseDefinition } from '../src/lib/definition';
+import {
+  compileDefinition,
+  evaluateRules,
+  ruleIssues,
+  type RuleContext
+} from '../src/lib/cel';
+import { parseDefinition, semanticIssues, shapeIssues } from '../src/lib/definition';
 
 let definition = (
   overrides: Partial<VirtualModelDefinition> = {}
@@ -230,5 +235,66 @@ describe('parseDefinition', () => {
       })
     ).toThrow(/Signal "Complexity"/);
     expect(() => parseDefinition({ ...base, default: { models: [] } })).toThrow(/default/);
+  });
+});
+
+describe('semanticIssues', () => {
+  it('reports every problem with where it is', () => {
+    let base = definition();
+
+    expect(
+      semanticIssues({
+        ...base,
+        decision: undefined,
+        signals: {
+          Complexity: { type: 'boolean', instructions: 'x' },
+          task: { type: 'choice', instructions: 'x', options: { only: 'One option' } }
+        },
+        rules: [base.rules[0]!, { ...base.rules[1]!, id: 'vision' }]
+      }).map(issue => issue.path)
+    ).toEqual([
+      ['signals', 'Complexity'],
+      ['signals', 'task', 'options'],
+      ['decision'],
+      ['rules', 1, 'id']
+    ]);
+  });
+
+  it('finds nothing in a valid definition', () => {
+    expect(semanticIssues(definition())).toEqual([]);
+  });
+});
+
+describe('shapeIssues', () => {
+  it('returns the definition when the shape is valid', () => {
+    expect(shapeIssues(definition())).toMatchObject({ issues: [] });
+  });
+
+  it('returns schema errors with their paths instead of throwing', () => {
+    let result = shapeIssues({ ...definition(), default: { models: [] } });
+
+    expect(result.definition).toBeNull();
+    expect(result.issues[0]?.path).toEqual(['default', 'models']);
+  });
+});
+
+describe('ruleIssues', () => {
+  it('reports every broken condition by rule index', () => {
+    let base = definition();
+    let issues = ruleIssues({
+      ...base,
+      rules: [
+        { id: 'syntax', when: 'request.has_images &&', models: [{ model: 'x' }] },
+        base.rules[0]!,
+        { id: 'not-bool', when: 'request.input_tokens', models: [{ model: 'x' }] }
+      ]
+    });
+
+    expect(issues.map(issue => issue.path)).toEqual([
+      ['rules', 0, 'when'],
+      ['rules', 2, 'when']
+    ]);
+    expect(issues[0]?.message).toMatch(/^Rule "syntax": /);
+    expect(issues[1]?.message).toMatch(/must evaluate to a bool/);
   });
 });

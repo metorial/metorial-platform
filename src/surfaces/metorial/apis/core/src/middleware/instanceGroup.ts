@@ -1,6 +1,7 @@
 import { badRequestError, notFoundError, ServiceError } from '@lowerdeck/error';
 import { createAuditScope } from '@metorial/audit-scope';
 import { resolveConsumerProfileAccess } from '@metorial/consumer-auth';
+import { assertTenantAccessible } from '@metorial/tenant-access';
 import { accessService } from '@metorial/module-access';
 import { consumerProfileService } from '@metorial/module-consumer-core';
 import { Path } from '@metorial/rest';
@@ -29,6 +30,11 @@ export let instanceGroup = apiGroup.use(async ctx => {
 
   if (ctx.auth.type == 'fine_grained' && ctx.auth.restrictions.type == 'instance') {
     assertPathInstance(ctx.params.instanceId, ctx.auth.restrictions.instance);
+    assertTenantAccessible({
+      organization: ctx.auth.restrictions.organization,
+      project: ctx.auth.restrictions.instance.project,
+      instance: ctx.auth.restrictions.instance
+    });
 
     return {
       type: 'fine_grained' as const,
@@ -48,6 +54,11 @@ export let instanceGroup = apiGroup.use(async ctx => {
 
   if (ctx.auth.type == 'machine' && ctx.auth.restrictions.type == 'instance') {
     assertPathInstance(ctx.params.instanceId, ctx.auth.restrictions.instance);
+    assertTenantAccessible({
+      organization: ctx.auth.restrictions.organization,
+      project: ctx.auth.restrictions.instance.project,
+      instance: ctx.auth.restrictions.instance
+    });
 
     let base = {
       type: 'actor' as const,

@@ -1,10 +1,12 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type DashboardOrganizationsListOutput = {
+  object: 'list';
   items: {
     object: 'organization';
     id: string;
     type: 'default';
+    status: 'active' | 'pending_deletion' | 'deleted' | 'banned';
     slug: string;
     name: string;
     imageUrl: string;
@@ -12,7 +14,12 @@ export type DashboardOrganizationsListOutput = {
     createdAt: Date;
     updatedAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapDashboardOrganizationsListOutput =

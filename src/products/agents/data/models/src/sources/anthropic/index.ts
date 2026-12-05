@@ -44,7 +44,8 @@ let parseAnthropicDocument = (raw: unknown) => {
             minInputTokens: Number(threshold[1]!.replace(/,/g, '')) + 1,
             input: rates.input,
             output: rates.output,
-            cacheRead: rates.cacheRead
+            cacheRead: rates.cacheRead,
+            cacheWrite: rates.cacheWrite
           }
         ];
       } else {

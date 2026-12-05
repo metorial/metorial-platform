@@ -14,7 +14,13 @@ describe('toPricing', () => {
           input: {
             price: 3,
             cache: { read: 0.3, write: { '5m': 3.75, '1h': 6 } },
-            overrides: [{ when: { context: { gt: 200_000 } }, price: 6, cache: { read: 0.6 } }]
+            overrides: [
+              {
+                when: { context: { gt: 200_000 } },
+                price: 6,
+                cache: { read: 0.6, write: { '5m': 7.5, '1h': 12 } }
+              }
+            ]
           },
           output: {
             price: 15,
@@ -36,7 +42,16 @@ describe('toPricing', () => {
       reasoning: null
     });
     expect(pricing?.contextTiers).toEqual([
-      { minInputTokens: 200_001, input: 6, output: 22.5, cacheRead: 0.6 }
+      {
+        minInputTokens: 200_001,
+        input: 6,
+        output: 22.5,
+        cacheRead: 0.6,
+        cacheWrite: [
+          { ttl: '5m', price: 7.5 },
+          { ttl: '1h', price: 12 }
+        ]
+      }
     ]);
     expect(pricing?.webSearchPer1k).toBe(10);
   });

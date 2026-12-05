@@ -1,4 +1,7 @@
-import { createMapper, mapObject } from '@metorial/util-resource-mapper/compact';
+import {
+  createMapper,
+  mapObject
+} from '@metorial/util-resource-mapper/compact';
 
 export type ManagementInstanceAiToolsListOutput = {
   object: 'list';
@@ -59,4 +62,6 @@ export type ManagementInstanceAiToolsListQuery = {
 };
 
 export let mapManagementInstanceAiToolsListQuery =
-  /* @__PURE__ */ mapObject<ManagementInstanceAiToolsListQuery>(['policy_status']);
+  /* @__PURE__ */ mapObject<ManagementInstanceAiToolsListQuery>([
+    'policy_status'
+  ]);

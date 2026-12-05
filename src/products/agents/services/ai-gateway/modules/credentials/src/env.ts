@@ -52,12 +52,18 @@ let platformSettings = defineSettings('platform', {
     audience: 'deployment',
     secret: true,
     description:
-      'Workers AI token behind the platform Clef decision models that virtual models use to classify requests.'
+      'Cloudflare token behind the platform Clef decision models and, with AI_GATEWAY_PLATFORM_CLOUDFLARE_GATEWAY_ID set, the platform Cloudflare AI Gateway connection. Needs Workers AI and AI Gateway Run permissions.'
   }),
   cloudflareAccountId: setting(v.optional(v.string()), {
     env: 'AI_GATEWAY_PLATFORM_CLOUDFLARE_ACCOUNT_ID',
     audience: 'deployment',
     description: 'Cloudflare account that AI_GATEWAY_PLATFORM_CLOUDFLARE_API_TOKEN belongs to.'
+  }),
+  cloudflareGatewayId: setting(v.optional(v.string()), {
+    env: 'AI_GATEWAY_PLATFORM_CLOUDFLARE_GATEWAY_ID',
+    audience: 'deployment',
+    description:
+      'Cloudflare AI Gateway the metorial provider falls back to, billed through Unified Billing or the keys stored on that gateway. Its platform connection stays disabled while unset.'
   }),
   typesafeApiKey: setting(v.optional(v.string()), {
     env: 'AI_GATEWAY_PLATFORM_TYPESAFE_API_KEY',

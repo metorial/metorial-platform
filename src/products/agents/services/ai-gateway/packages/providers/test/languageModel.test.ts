@@ -6,12 +6,14 @@ import {
   getProviderDefinition,
   prepareProviderCallOptions,
   providerDefinitions,
-  providerKindOf
+  providerKindOf,
+  providerPromptCaching
 } from '../src';
 
 type ProviderCase = {
   slug: string;
   config?: Record<string, string>;
+  modelId?: string;
   url: RegExp;
   auth: (headers: Record<string, string>) => boolean;
   modelInBody?: boolean;
@@ -20,6 +22,17 @@ type ProviderCase = {
 let apiKey = 'sk-test-secret-1234';
 
 let bearer = (headers: Record<string, string>) => headers.authorization == `Bearer ${apiKey}`;
+
+let cloudflareConfig = { accountId: '0123456789abcdef0123456789abcdef', gatewayId: 'main' };
+
+let cloudflareGatewayUrl =
+  'https://gateway.ai.cloudflare.com/v1/0123456789abcdef0123456789abcdef/main';
+
+let cloudflareAuth = (headers: Record<string, string>) =>
+  headers['cf-aig-authorization'] == `Bearer ${apiKey}` &&
+  !('authorization' in headers) &&
+  !('x-api-key' in headers) &&
+  !('x-goog-api-key' in headers);
 
 let providerCases: ProviderCase[] = [
   { slug: 'openai', url: /^https:\/\/api\.openai\.com\/v1\/responses$/, auth: bearer },
@@ -76,7 +89,14 @@ let providerCases: ProviderCase[] = [
     url: /^https:\/\/api\.deepinfra\.com\/v1\/openai\/chat\/completions$/,
     auth: bearer
   },
-  { slug: 'cohere', url: /^https:\/\/api\.cohere\.com\/v2\/chat$/, auth: bearer }
+  { slug: 'cohere', url: /^https:\/\/api\.cohere\.com\/v2\/chat$/, auth: bearer },
+  {
+    slug: 'cloudflare-ai-gateway',
+    config: cloudflareConfig,
+    modelId: 'anthropic/test-model',
+    url: /^https:\/\/gateway\.ai\.cloudflare\.com\/v1\/0123456789abcdef0123456789abcdef\/main\/anthropic\/v1\/messages$/,
+    auth: cloudflareAuth
+  }
 ];
 
 let basicPrompt: LanguageModelV4CallOptions = {
@@ -103,6 +123,7 @@ let run = async (d: {
   slug: string;
   script: Script;
   config?: Record<string, string>;
+  modelId?: string;
   options?: LanguageModelV4CallOptions;
   fragmentBytes?: number;
 }) => {
@@ -111,7 +132,7 @@ let run = async (d: {
     providerSlug: d.slug,
     credentials: { apiKey },
     config: d.config ?? {},
-    modelId: 'test-model',
+    modelId: d.modelId ?? 'test-model',
     fetch: upstream.fetch
   });
 
@@ -171,6 +192,7 @@ describe('provider language models', () => {
       let { parts, upstream } = await run({
         slug: providerCase.slug,
         config: providerCase.config,
+        modelId: providerCase.modelId,
         script: {
           steps: [{ type: 'text', text: 'Hello there, friend! 👋' }],
           usage: { input: 21, output: 9 }
@@ -198,6 +220,7 @@ describe('provider language models', () => {
       let { parts, upstream } = await run({
         slug: providerCase.slug,
         config: providerCase.config,
+        modelId: providerCase.modelId,
         options: {
           ...basicPrompt,
           tools: [
@@ -235,6 +258,7 @@ describe('provider language models', () => {
       let { parts } = await run({
         slug: providerCase.slug,
         config: providerCase.config,
+        modelId: providerCase.modelId,
         script: { steps: [{ type: 'text', text: 'Once upon a' }], finish: 'length' }
       });
 
@@ -254,7 +278,7 @@ describe('provider language models', () => {
         providerSlug: providerCase.slug,
         credentials: { apiKey },
         config: providerCase.config ?? {},
-        modelId: 'test-model',
+        modelId: providerCase.modelId ?? 'test-model',
         fetch: upstream.fetch
       });
 
@@ -271,6 +295,7 @@ describe('provider language models', () => {
       let { parts } = await run({
         slug: providerCase.slug,
         config: providerCase.config,
+        modelId: providerCase.modelId,
         fragmentBytes: 7,
         script: { steps: [{ type: 'text', text: 'Grüße aus Zürich – 你好 🌍' }], chunkSize: 3 }
       });
@@ -516,5 +541,96 @@ describe('prepareProviderCallOptions', () => {
       expect(getProviderDefinition(definition.slug).providerOptionsKey).toBeTruthy();
       expect(definition.languageModel).toBeTypeOf('function');
     }
+  });
+});
+
+describe('Cloudflare AI Gateway', () => {
+  it.each([
+    ['openai/test-model', `${cloudflareGatewayUrl}/openai/responses`],
+    ['anthropic/test-model', `${cloudflareGatewayUrl}/anthropic/v1/messages`],
+    [
+      'google-ai-studio/test-model',
+      `${cloudflareGatewayUrl}/google-ai-studio/v1beta/models/test-model:streamGenerateContent?alt=sse`
+    ],
+    ['grok/test-model', `${cloudflareGatewayUrl}/grok/v1/chat/completions`],
+    ['groq/test-model', `${cloudflareGatewayUrl}/groq/chat/completions`]
+  ])('relays %s through the gateway without a provider key', async (modelId, url) => {
+    let { upstream } = await run({
+      slug: 'cloudflare-ai-gateway',
+      config: cloudflareConfig,
+      modelId,
+      script: { steps: [{ type: 'text', text: 'Hi' }] }
+    });
+
+    let request = upstream.requests[0]!;
+    expect(request.url).toBe(url);
+    expect(cloudflareAuth(request.headers)).toBe(true);
+  });
+
+  it('reads xAI reasoning content from chat completions', async () => {
+    let { parts } = await run({
+      slug: 'cloudflare-ai-gateway',
+      config: cloudflareConfig,
+      modelId: 'grok/test-model',
+      script: {
+        steps: [
+          { type: 'reasoning', text: 'Hmm.' },
+          { type: 'text', text: 'Ok.' }
+        ],
+        usage: { input: 5, output: 7 }
+      }
+    });
+
+    expect(reasoningOf(parts)).toBe('Hmm.');
+    expect(textOf(parts)).toBe('Ok.');
+    expect(finishOf(parts).usage.outputTokens.total).toBe(7);
+  });
+
+  it('keeps slashes in the upstream model id', async () => {
+    let { upstream } = await run({
+      slug: 'cloudflare-ai-gateway',
+      config: cloudflareConfig,
+      modelId: 'groq/openai/gpt-oss-120b',
+      script: { steps: [{ type: 'text', text: 'Hi' }] }
+    });
+
+    expect(upstream.requests[0]!.body.model).toBe('openai/gpt-oss-120b');
+  });
+
+  it('never lets OpenAI store generations through the gateway', async () => {
+    let { upstream } = await run({
+      slug: 'cloudflare-ai-gateway',
+      config: cloudflareConfig,
+      modelId: 'openai/test-model',
+      options: { ...basicPrompt, providerOptions: { openai: { store: true } } },
+      script: { steps: [{ type: 'text', text: 'Hi' }] }
+    });
+
+    expect(upstream.requests[0]!.body.store).toBe(false);
+  });
+
+  it.each(['test-model', 'mistral/test-model', 'anthropic/'])(
+    'rejects the model id %s',
+    modelId => {
+      expect(() =>
+        createProviderLanguageModel({
+          providerSlug: 'cloudflare-ai-gateway',
+          credentials: { apiKey },
+          config: cloudflareConfig,
+          modelId
+        })
+      ).toThrow(/must start with one of/);
+    }
+  );
+
+  it('caches the way the upstream the model id names does', () => {
+    expect(
+      providerPromptCaching('cloudflare-ai-gateway', 'anthropic/claude-sonnet-5')
+    ).toEqual(providerPromptCaching('anthropic'));
+    expect(providerPromptCaching('cloudflare-ai-gateway', 'openai/gpt-6')).toEqual(
+      providerPromptCaching('openai')
+    );
+    expect(providerPromptCaching('cloudflare-ai-gateway', 'groq/llama')).toBeNull();
+    expect(providerPromptCaching('cloudflare-ai-gateway')).toBeNull();
   });
 });

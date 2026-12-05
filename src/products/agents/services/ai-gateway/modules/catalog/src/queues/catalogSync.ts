@@ -3,6 +3,7 @@ import { combineQueueProcessors, createQueue } from '@lowerdeck/queue';
 import { db } from '@mtsrc/ai-gateway-db';
 import { env } from '../env';
 import { pollCatalog, syncCatalog } from '../lib/ingest';
+import { syncDefaultRanks } from '../lib/rank';
 
 let catalogSyncEnabled = () => env.catalog.pollMinutes > 0;
 
@@ -38,6 +39,8 @@ let catalogPollCron = createCron(
 );
 
 export let onCatalogWorkerStart = async () => {
+  await syncDefaultRanks();
+
   if (!catalogSyncEnabled()) return;
 
   let synced = await db.catalogSync.findFirst({

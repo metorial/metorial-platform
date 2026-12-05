@@ -6,7 +6,13 @@ import {
   inferenceRest,
   openaiClient
 } from '../support/client';
-import { createConnection, createTenant, createToken, useCatalog } from '../support/fixtures';
+import {
+  allowOnlyModels,
+  createConnection,
+  createTenant,
+  createToken,
+  useCatalog
+} from '../support/fixtures';
 
 let slugs = Object.values(catalogModels);
 
@@ -55,7 +61,11 @@ describe('ai-gateway models endpoint', () => {
 
   it('only lists models the token may use', async () => {
     let tenant = await createTenant();
-    let token = await createToken(tenant, { allowedModels: ['anthropic/*'] });
+    let token = await createToken(tenant);
+    await allowOnlyModels(tenant, [{ kind: 'lab', slug: 'anthropic' }], {
+      scope: 'token',
+      tokenId: token.id
+    });
 
     let page = await openaiClient(token.secret).models.list();
     let ids = page.data.map(model => model.id);
@@ -68,7 +78,7 @@ describe('ai-gateway models endpoint', () => {
   });
 
   it('lists nothing when the Metorial provider is off and no connection exists', async () => {
-    let tenant = await createTenant({ settings: { metorialProvider: { enabled: false } } });
+    let tenant = await createTenant({ settings: { metorialModels: { enabled: false } } });
     let token = await createToken(tenant);
 
     let page = await openaiClient(token.secret).models.list();
@@ -77,7 +87,7 @@ describe('ai-gateway models endpoint', () => {
   });
 
   it('lists only the models of the connected providers', async () => {
-    let tenant = await createTenant({ settings: { metorialProvider: { enabled: false } } });
+    let tenant = await createTenant({ settings: { metorialModels: { enabled: false } } });
     await createConnection(tenant, { providerSlug: 'openai' });
     let token = await createToken(tenant);
 

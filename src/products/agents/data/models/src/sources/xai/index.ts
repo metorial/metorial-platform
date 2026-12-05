@@ -72,7 +72,8 @@ export let parseXai = (raw: unknown) =>
               minInputTokens: tokenCount(threshold[1]!) + (label.includes('≥') ? 0 : 1),
               input,
               output,
-              cacheRead
+              cacheRead,
+              cacheWrite: []
             }
           ];
         } else {
@@ -96,23 +97,18 @@ export let parseXai = (raw: unknown) =>
       )) {
         // Rates are scoped to the `https://us.api.x.ai/v1` endpoint, and the
         // listed long-context rates apply once a prompt exceeds the threshold.
-        add(
-          rate[1]!,
-          priceCell(rate[2]),
-          priceCell(rate[4]),
-          priceCell(rate[3]),
-          {
-            endpoint: 'us',
-            contextTiers: [
-              {
-                minInputTokens: tokenCount(rate[5]!) + 1,
-                input: priceCell(rate[6]),
-                output: priceCell(rate[8]),
-                cacheRead: priceCell(rate[7])
-              }
-            ]
-          }
-        );
+        add(rate[1]!, priceCell(rate[2]), priceCell(rate[4]), priceCell(rate[3]), {
+          endpoint: 'us',
+          contextTiers: [
+            {
+              minInputTokens: tokenCount(rate[5]!) + 1,
+              input: priceCell(rate[6]),
+              output: priceCell(rate[8]),
+              cacheRead: priceCell(rate[7]),
+              cacheWrite: []
+            }
+          ]
+        });
       }
 
     return { ...requirePrices(data, 'xai'), issues };

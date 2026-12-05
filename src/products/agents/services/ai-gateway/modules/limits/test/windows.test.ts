@@ -43,6 +43,16 @@ describe('intervalWindow', () => {
     });
   });
 
+  it('resets the month window exactly at midnight UTC on the first', () => {
+    let reset = at('2026-12-01T00:00:00Z');
+
+    expect(intervalWindow('1mo', reset - 1).end).toBe(reset);
+    expect(intervalWindow('1mo', reset)).toEqual({
+      start: reset,
+      end: at('2027-01-01T00:00:00Z')
+    });
+  });
+
   it('uses the real length of February in leap years', () => {
     expect(intervalWindow('1mo', at('2028-02-29T10:00:00Z'))).toEqual({
       start: at('2028-02-01T00:00:00Z'),

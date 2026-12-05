@@ -95,7 +95,7 @@ describe('organization member portal reconciliation', () => {
       automatic: true,
       auditScope: expect.objectContaining({
         organizationOid: 1n,
-        actor: { type: 'system', id: 'portal/reconcileOrganizationMembers' }
+        actor: { type: 'system', id: 'portal_member_reconciliation' }
       })
     });
     expect(ensureConsumerProfile.mock.calls[0]![0]).not.toHaveProperty('member');

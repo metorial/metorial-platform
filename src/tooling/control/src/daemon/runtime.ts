@@ -17,6 +17,7 @@ import type {
   JobKind,
   LinkInfo,
   Phase,
+  ReloadResult,
   StartOptions,
   UnitInfo,
   WorkspaceInfo
@@ -51,6 +52,9 @@ export class WorkspaceRuntime {
   private unregister?: () => Promise<void>;
   private lastStart: StartOptions = {};
   private stopWatching?: () => void;
+  private staleError?: string;
+  private retryTimer?: ReturnType<typeof setTimeout>;
+  private retryAttempts = 0;
   private routes = '';
   private infrastructure = '';
   private jobCounter = 0;
@@ -83,7 +87,8 @@ export class WorkspaceRuntime {
       ),
       jobs: this.jobs,
       links: this.links,
-      devLogin: this.devLogin
+      devLogin: this.devLogin,
+      definitionsStale: this.staleError
     };
   }
 
@@ -206,18 +211,21 @@ export class WorkspaceRuntime {
       commands.checkInterrupted();
       this.routes = reload.routeKey(selected);
       this.infrastructure = reload.infrastructureKey(selected);
-      this.stopWatching?.();
-      this.stopWatching = reload.watchDefinitions(manifests, file => {
-        this.logs.system(
-          'control',
-          `definition changed: ${relative(this.project.root, file)}`
-        );
-        void this.reloadDefinitions();
-      });
+      this.stopWatchingDefinitions();
+      this.stopWatching = reload.watchDefinitions(
+        reload.watchTargets(this.project, manifests),
+        file => {
+          this.logs.system(
+            'control',
+            `definition changed: ${relative(this.project.root, file)}`
+          );
+          this.retryAttempts = 0;
+          void this.reloadDefinitions();
+        }
+      );
       this.set('running');
     } catch (error) {
-      this.stopWatching?.();
-      this.stopWatching = undefined;
+      this.stopWatchingDefinitions();
       await commands.cancellation.run(undefined, async () => {
         await this.killServices();
         await this.unregister?.().catch(() => {});
@@ -372,8 +380,7 @@ export class WorkspaceRuntime {
 
     await this.serialized(async () => {
       this.set('stopping');
-      this.stopWatching?.();
-      this.stopWatching = undefined;
+      this.stopWatchingDefinitions();
       await this.killServices();
 
       try {
@@ -431,9 +438,50 @@ export class WorkspaceRuntime {
     });
   }
 
-  async reloadDefinitions() {
-    await this.serialized(async () => {
-      if (this.phase !== 'running') return;
+  private stopWatchingDefinitions() {
+    this.stopWatching?.();
+    this.stopWatching = undefined;
+    this.clearStale();
+  }
+
+  private clearStale() {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+    this.retryAttempts = 0;
+
+    if (this.staleError === undefined) return;
+
+    this.staleError = undefined;
+    this.changed();
+  }
+
+  // A reload often fails mid-checkout or mid-merge, while files are only half written, and no
+  // further file event follows once the writes finish. Retrying is what lets it recover.
+  private markStale(message: string) {
+    let changed = this.staleError !== message;
+    this.staleError = message;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+
+    let delay = reload.reloadRetryDelays[this.retryAttempts];
+    if (delay === undefined) {
+      this.logs.system('control', 'definitions stay stale until a definition file changes');
+    } else {
+      this.retryAttempts++;
+      this.logs.system('control', `retrying the definition reload in ${delay / 1000}s`);
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = undefined;
+        void this.reloadDefinitions();
+      }, delay);
+    }
+
+    if (changed) this.changed();
+  }
+
+  async reloadDefinitions(): Promise<ReloadResult> {
+    return this.serialized(async () => {
+      let result: ReloadResult = { restarted: [], started: [], removed: [] };
+      if (this.phase !== 'running') return result;
 
       let started = Date.now();
       let next: Awaited<ReturnType<typeof dev.selection>>;
@@ -447,12 +495,14 @@ export class WorkspaceRuntime {
         packages = turbo.plan(next.selected, this.project.root, next.env);
         if (!packages.length) throw new Error('selected manifests contain no run commands');
       } catch (error) {
+        let message = error instanceof Error ? error.message : String(error);
         this.logs.system(
           'control',
-          `definition reload failed, keeping the running configuration: ${error instanceof Error ? error.message : error}`
+          `definition reload failed, keeping the running configuration: ${message}`
         );
+        this.markStale(message);
 
-        return;
+        return { ...result, failed: message };
       }
 
       let current = new Map(
@@ -474,8 +524,9 @@ export class WorkspaceRuntime {
         infrastructure === this.infrastructure
       ) {
         this.logs.system('control', 'definitions reloaded, no material changes');
+        this.clearStale();
 
-        return;
+        return result;
       }
 
       this.selected = next.selected;
@@ -514,6 +565,7 @@ export class WorkspaceRuntime {
         let unit = this.units.get(name)!;
         await this.stopUnit(unit);
         this.units.delete(name);
+        result.removed.push(name);
       }
 
       for (let pkg of changes.changed) {
@@ -529,6 +581,7 @@ export class WorkspaceRuntime {
         this.changed();
         await this.stopUnit(unit);
         await this.launchUnit(unit).catch(() => this.scheduleRestart(unit));
+        result.restarted.push(unit.name);
       }
 
       for (let pkg of changes.added) {
@@ -544,6 +597,7 @@ export class WorkspaceRuntime {
         };
         this.units.set(pkg.name, unit);
         await this.launchUnit(unit).catch(() => this.scheduleRestart(unit));
+        result.started.push(pkg.name);
       }
 
       for (let unit of this.units.values())
@@ -559,13 +613,33 @@ export class WorkspaceRuntime {
         'control',
         `definitions reloaded in ${Date.now() - started}ms${summary.length ? `: ${summary.join('; ')}` : ''}`
       );
+      this.clearStale();
       this.changed();
+
+      return result;
     });
   }
 
   async restartUnit(name: string) {
     let unit = this.units.get(name);
     if (!unit) throw new Error(`unknown unit ${JSON.stringify(name)}`);
+
+    // A unit relaunches with the environment from its last evaluated definition, so a plain
+    // restart would keep serving stale env until the next file event. Re-read definitions first.
+    if (unit.kind === 'service' && this.phase === 'running' && !this.startup) {
+      let reloaded = await this.reloadDefinitions();
+
+      if (reloaded.failed)
+        this.logs.system(
+          name,
+          `could not re-read definitions, restarting with the previous ones: ${reloaded.failed}`
+        );
+      else if (reloaded.restarted.includes(name) || reloaded.started.includes(name)) return;
+
+      unit = this.units.get(name);
+      if (!unit) throw new Error(`unknown unit ${JSON.stringify(name)}`);
+    }
+
     if (
       !['preparing', 'infra', 'starting', 'running', 'stopped', 'failed'].includes(this.phase)
     )

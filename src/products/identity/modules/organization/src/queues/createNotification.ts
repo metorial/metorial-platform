@@ -29,6 +29,18 @@ export let createOrganizationNotificationProcessor =
     });
     if (!notification) throw new QueueRetryError();
 
+    let memberIdFilter =
+      notification.onlyForMemberIds.length || notification.notForMemberIds.length
+        ? {
+            ...(notification.onlyForMemberIds.length
+              ? { in: notification.onlyForMemberIds }
+              : {}),
+            ...(notification.notForMemberIds.length
+              ? { notIn: notification.notForMemberIds }
+              : {})
+          }
+        : undefined;
+
     for (let offset = 0; ; offset++) {
       let members = await db.organizationMember.findMany({
         where: {
@@ -37,21 +49,14 @@ export let createOrganizationNotificationProcessor =
           user: { type: { not: 'system' } },
           ...(notification.onlyForMemberRoles.length
             ? { role: { in: notification.onlyForMemberRoles } }
-            : {})
+            : {}),
+          ...(memberIdFilter ? { id: memberIdFilter } : {})
         },
         take: 100,
         skip: offset * 100,
         orderBy: { id: 'asc' }
       });
       if (!members.length) break;
-
-      if (notification.onlyForMemberIds.length) {
-        members = members.filter(member => notification.onlyForMemberIds.includes(member.id));
-      }
-
-      if (notification.notForMemberIds.length) {
-        members = members.filter(member => !notification.notForMemberIds.includes(member.id));
-      }
 
       await createOrganizationNotificationDestinationQueue.addMany(
         members.map(member => ({ notificationId, memberId: member.id }))

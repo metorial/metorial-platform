@@ -1,9 +1,17 @@
 import { cors, createHono } from '@lowerdeck/hono';
 import type { InferenceRequest, InferenceResult } from '@mtsrc/ai-gateway-module-inference';
 import {
+  cacheAgeHeader,
+  cacheHeader,
+  cacheTtlHeader,
+  parseCacheControl,
+  parsePromptCacheMode,
   parseRequestMetadata,
+  promptCacheHeader,
   requestMetadataHeader,
+  type CacheControl,
   type GatewayPrincipal,
+  type PromptCachingMode,
   type RequestMetadata
 } from '@mtsrc/ai-gateway-spec';
 import type { Context } from 'hono';
@@ -18,7 +26,10 @@ import {
 import { sseResponse } from './lib/sse';
 
 export type InferenceDependencies = {
-  authenticate: (token: string | undefined) => Promise<GatewayPrincipal>;
+  authenticate: (d: {
+    token: string | undefined;
+    userAgent: string | undefined;
+  }) => Promise<GatewayPrincipal>;
   extractToken: (headers: { authorization?: string; apiKey?: string }) => string | undefined;
   run: (request: InferenceRequest) => Promise<InferenceResult>;
   listModels: (d: { principal: GatewayPrincipal }) => Promise<ListedModel[]>;
@@ -52,7 +63,17 @@ export let createInferenceApp = (deps: InferenceDependencies) => {
         'anthropic-beta',
         'OpenAI-Organization',
         'OpenAI-Project',
-        requestMetadataHeader
+        requestMetadataHeader,
+        cacheHeader,
+        cacheTtlHeader,
+        promptCacheHeader
+      ],
+      exposeHeaders: [
+        cacheHeader,
+        cacheAgeHeader,
+        'x-metorial-request-id',
+        'x-metorial-model',
+        'x-metorial-provider'
       ],
       maxAge: 86400
     })
@@ -71,12 +92,13 @@ export let createInferenceApp = (deps: InferenceDependencies) => {
       c.set('dialect', resolved);
 
       try {
-        let principal = await deps.authenticate(
-          deps.extractToken({
+        let principal = await deps.authenticate({
+          token: deps.extractToken({
             authorization: c.req.header('authorization'),
             apiKey: c.req.header('x-api-key')
-          })
-        );
+          }),
+          userAgent: c.req.header('user-agent')
+        });
         c.set('principal', principal);
       } catch (error) {
         return errorResponse(resolved, toGatewayError(error));
@@ -87,10 +109,33 @@ export let createInferenceApp = (deps: InferenceDependencies) => {
 
   let readRequest = async (
     c: Context<{ Variables: Variables }>
-  ): Promise<{ body: unknown; metadata: RequestMetadata } | { error: GatewayError }> => {
+  ): Promise<
+    | {
+        body: unknown;
+        metadata: RequestMetadata;
+        cache: CacheControl;
+        promptCache: PromptCachingMode | undefined;
+      }
+    | { error: GatewayError }
+  > => {
     let metadata = parseRequestMetadata(c.req.header(requestMetadataHeader));
     if ('error' in metadata) {
       return { error: { status: 400, code: 'invalid_metadata', message: metadata.error } };
+    }
+
+    let cache = parseCacheControl({
+      mode: c.req.header(cacheHeader),
+      ttl: c.req.header(cacheTtlHeader)
+    });
+    if ('error' in cache) {
+      return { error: { status: 400, code: 'invalid_cache_header', message: cache.error } };
+    }
+
+    let promptCache = parsePromptCacheMode(c.req.header(promptCacheHeader));
+    if ('error' in promptCache) {
+      return {
+        error: { status: 400, code: 'invalid_cache_header', message: promptCache.error }
+      };
     }
 
     let declared = Number(c.req.header('content-length') ?? 0);
@@ -117,7 +162,12 @@ export let createInferenceApp = (deps: InferenceDependencies) => {
       };
     }
 
-    return { body, metadata: metadata.metadata };
+    return {
+      body,
+      metadata: metadata.metadata,
+      cache: cache.control,
+      promptCache: promptCache.mode
+    };
   };
 
   let inference =
@@ -133,6 +183,8 @@ export let createInferenceApp = (deps: InferenceDependencies) => {
         dialect,
         body: request.body,
         metadata: request.metadata,
+        cache: request.cache,
+        promptCache: request.promptCache,
         countTokens: d.countTokens,
         requestId: c.req.header('x-request-id'),
         userAgent: c.req.header('user-agent'),

@@ -27,12 +27,13 @@ let commandOptions: Record<
   dev: { flags: ['no-docker', 'no-prepare', 'stop-docker', 'dry-run', 'foreground'] },
   up: {
     flags: ['no-docker', 'no-prepare', 'no-proxy', 'detach', 'verbose', 'no-color'],
-    values: ['timeout']
+    values: ['ws', 'timeout']
   },
   down: { flags: ['keep-infra', 'all'], values: ['ws', 'stack'], max: 0 },
   ls: { flags: ['json', 'no-color'], max: 0 },
   status: { flags: ['json', 'failing', 'no-color'], values: ['ws', 'stack'], max: 0 },
   restart: { flags: ['infra', 'verbose', 'no-color'], values: ['ws', 'stack', 'timeout'] },
+  reload: { flags: ['json', 'no-color'], values: ['ws'], max: 0 },
   logs: {
     flags: ['follow', 'list', 'tui', 'errors', 'path', 'json', 'no-color'],
     values: ['tail', 'ws', 'stack', 'grep', 'since']
@@ -359,6 +360,7 @@ export let run = async (args = process.argv.slice(2), cwd = process.cwd()) => {
     case 'ls':
     case 'status':
     case 'restart':
+    case 'reload':
     case 'logs':
     case 'tui':
     case 'job':

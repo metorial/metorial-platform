@@ -30,6 +30,7 @@
     "@metorial/module-skill-configurations": "1.0.0",
     "@metorial/portal-url": "1.0.0",
     "@metorial/queue": "1.0.0",
+    "@metorial/tenant-access": "^1.0.0",
     "@metorial-subspace/module-tenant": "^1.0.0",
     "date-fns": "^4.4.0",
     "react": "19.3.0"

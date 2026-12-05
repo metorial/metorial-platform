@@ -13,6 +13,30 @@ export type {
 
 export let metorialProviderSlug = 'metorial';
 
+export let modelCapabilityFilters = [
+  'tools',
+  'structured_output',
+  'reasoning',
+  'prompt_caching',
+  'attachments',
+  'temperature'
+] as const;
+
+export type ModelCapabilityFilter = (typeof modelCapabilityFilters)[number];
+
+export let modelInputModalities = ['text', 'image', 'audio', 'video', 'pdf', 'file'] as const;
+
+export let modelListOrders = [
+  'recommended',
+  'name',
+  'context',
+  'released',
+  'input_price',
+  'output_price'
+] as const;
+
+export type ModelListOrder = (typeof modelListOrders)[number];
+
 export type CatalogSyncCounts = {
   labs: number;
   providers: number;

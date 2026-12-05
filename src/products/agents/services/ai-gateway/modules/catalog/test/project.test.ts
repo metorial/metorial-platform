@@ -270,6 +270,66 @@ describe('projectCatalog', () => {
     ]);
   });
 
+  it("serves relays from their upstream vendors' offerings under the relay's model ids", () => {
+    let withRelay = projectCatalog({
+      catalog,
+      supportedProviderSlugs: ['anthropic', 'openai', 'cloudflare-ai-gateway'],
+      relayProviders: [
+        {
+          slug: 'cloudflare-ai-gateway',
+          name: 'Cloudflare AI Gateway',
+          upstreams: [
+            { vendorSlug: 'anthropic', path: 'anthropic' },
+            { vendorSlug: 'openai', path: 'openai' }
+          ]
+        }
+      ]
+    });
+
+    expect(withRelay.providers.at(-1)).toMatchObject({
+      slug: 'cloudflare-ai-gateway',
+      kind: 'aggregator'
+    });
+
+    let relayed = withRelay.offerings.filter(
+      offering => offering.providerSlug == 'cloudflare-ai-gateway'
+    );
+    expect(
+      relayed.map(offering => [offering.catalogId, offering.vendorModelId, offering.modelSlug])
+    ).toEqual([
+      [
+        'anthropic:claude-sonnet-5@cloudflare-ai-gateway',
+        'anthropic/claude-sonnet-5',
+        'anthropic/claude-sonnet-5'
+      ],
+      [
+        'anthropic:claude-sonnet-latest@cloudflare-ai-gateway',
+        'anthropic/claude-sonnet-latest',
+        'anthropic/claude-sonnet-5'
+      ]
+    ]);
+    expect(relayed[0]!.pricing).toEqual(withRelay.offerings[0]!.pricing);
+  });
+
+  it('leaves out relays that are not supported', () => {
+    let withRelay = projectCatalog({
+      catalog,
+      supportedProviderSlugs: ['anthropic', 'openai'],
+      relayProviders: [
+        {
+          slug: 'cloudflare-ai-gateway',
+          name: 'Cloudflare AI Gateway',
+          upstreams: [{ vendorSlug: 'anthropic', path: 'anthropic' }]
+        }
+      ]
+    });
+
+    expect(withRelay.providers.map(provider => provider.slug)).not.toContain(
+      'cloudflare-ai-gateway'
+    );
+    expect(withRelay.offerings).toHaveLength(projection.offerings.length);
+  });
+
   it('falls back to the input limit when an offering has no context limit', () => {
     expect(projection.offerings[0]!.contextTokens).toBe(100_000);
     expect(projection.models[0]!.contextTokens).toBe(200_000);

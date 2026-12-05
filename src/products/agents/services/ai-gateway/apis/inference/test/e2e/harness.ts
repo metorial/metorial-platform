@@ -15,9 +15,14 @@ import {
   countProviderTokens,
   createProviderLanguageModel,
   prepareProviderCallOptions,
-  providerCountsTokens
+  providerCountsTokens,
+  providerPromptCaching
 } from '@mtsrc/ai-gateway-providers';
-import type { GatewayPrincipal, Pricing } from '@mtsrc/ai-gateway-spec';
+import {
+  emptyEffectiveRules,
+  type GatewayPrincipal,
+  type Pricing
+} from '@mtsrc/ai-gateway-spec';
 import {
   createFakeUpstream,
   type Script,
@@ -55,7 +60,10 @@ let pricing: Pricing = {
     input: 3,
     output: 15,
     cacheRead: 0.3,
-    cacheWrite: [{ ttl: '5m', price: 3.75 }],
+    cacheWrite: [
+      { ttl: '5m', price: 3.75 },
+      { ttl: '1h', price: 6 }
+    ],
     reasoning: null
   },
   image: null,
@@ -67,7 +75,14 @@ let pricing: Pricing = {
 };
 
 export let principal: GatewayPrincipal = {
-  token: { id: 'agtk_e2e', consumerRef: null, allowedModels: [], limits: [], metadata: {} },
+  token: {
+    id: 'agtk_e2e',
+    kind: 'standard',
+    consumerRef: null,
+    metadata: {},
+    playground: null
+  },
+  consumer: null,
   organization: { id: 'agor_e2e', ref: 'org' },
   project: {
     id: 'agpr_e2e',
@@ -80,14 +95,13 @@ export let principal: GatewayPrincipal = {
     id: 'agin_e2e',
     ref: 'instance',
     logRetentionDays: 30,
-    limits: [],
     settings: {
-      contentLogging: { enabled: false, retentionDays: 7 },
-      metorialProviderEnabled: true,
-      fallbacksEnabled: true,
-      zdrRequired: false
+      contentLogging: { retentionDays: 7 },
+      metorialModelsEnabled: true,
+      fallbacksEnabled: true
     }
-  }
+  },
+  rules: emptyEffectiveRules()
 };
 
 type ConnectionOwner = 'customer' | 'platform';
@@ -181,6 +195,7 @@ export let createGateway = (d: {
       }),
     prepareOptions: ({ providerSlug, options }) =>
       prepareProviderCallOptions({ providerSlug, options }),
+    promptCaching: providerPromptCaching,
     countTokens: async ({ candidate, connection, body, signal }) =>
       providerCountsTokens(candidate.providerSlug)
         ? await countProviderTokens({

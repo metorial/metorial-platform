@@ -79,11 +79,9 @@ let config = {
     logRetentionDays: 30,
     settings: {
       contentLogging: { enabled: true, retentionDays: 14 },
-      metorialProviderEnabled: true,
-      fallbacksEnabled: false,
-      zdrRequired: true
+      metorialModelsEnabled: true,
+      fallbacksEnabled: false
     },
-    limits: [{ metric: 'spend_usd', amount: 50, interval: '1d' }],
     archivedAt: null,
     createdAt: new Date('2026-11-01T10:00:00Z'),
     updatedAt: new Date('2026-11-20T10:00:00Z')
@@ -101,6 +99,32 @@ let config = {
     archivedAt: null,
     createdAt: new Date('2026-11-01T10:00:00Z'),
     updatedAt: new Date('2026-11-19T08:00:00Z')
+  },
+  limitUsage: {
+    instance: [
+      {
+        limitId: 'budget',
+        metric: 'spend_usd',
+        amount: 50,
+        interval: '1d',
+        mode: 'monitor',
+        used: 12.5,
+        windowStart: new Date('2026-11-20T00:00:00Z'),
+        resetsAt: new Date('2026-11-21T00:00:00Z')
+      }
+    ],
+    project: [
+      {
+        limitId: null,
+        metric: 'metorial_spend_usd',
+        amount: 5,
+        interval: null,
+        mode: 'enforce',
+        used: null,
+        windowStart: new Date('2026-11-20T00:00:00Z'),
+        resetsAt: new Date('2026-11-21T00:00:00Z')
+      }
+    ]
   }
 };
 
@@ -133,13 +157,21 @@ describe('ai gateway config', () => {
       object: 'ai_gateway.config',
       log_retention_days: 30,
       settings: {
-        content_logging: { enabled: true, retention_days: 14 },
-        metorial_provider: { enabled: true },
-        fallbacks: { enabled: false },
-        zero_data_retention: { required: true }
+        content_logging: { retention_days: 14 },
+        metorial_models: { enabled: true },
+        fallbacks: { enabled: false }
       },
-      limits: [{ metric: 'spend_usd', amount: 50, interval: '1d' }],
-      plan_limits: [{ metric: 'metorial_spend_usd', amount: 5, interval_seconds: 86400 }],
+      inference_url: undefined,
+      plan_limits: [
+        {
+          metric: 'metorial_spend_usd',
+          amount: 5,
+          interval_seconds: 86400,
+          used: null,
+          window_start: new Date('2026-11-20T00:00:00Z'),
+          resets_at: new Date('2026-11-21T00:00:00Z')
+        }
+      ],
       disabled: null,
       billing_restriction: { reason: 'Out of credits.', since: restrictedSince },
       updated_at: config.instance.updatedAt
@@ -154,11 +186,7 @@ describe('ai gateway config', () => {
       request({
         body: {
           log_retention_days: 30,
-          settings: {
-            content_logging: { enabled: true, retention_days: 14 },
-            zero_data_retention: { required: true }
-          },
-          limits: [{ metric: 'spend_usd', amount: 50, interval: '1d' }]
+          settings: { content_logging: { retention_days: 14 } }
         }
       }),
       context
@@ -170,12 +198,10 @@ describe('ai gateway config', () => {
       input: {
         logRetentionDays: 30,
         settings: {
-          contentLogging: { enabled: true, retentionDays: 14 },
-          metorialProvider: undefined,
-          fallbacks: undefined,
-          zeroDataRetention: { required: true }
-        },
-        limits: [{ metric: 'spend_usd', amount: 50, interval: '1d' }]
+          contentLogging: { retentionDays: 14 },
+          metorialModels: undefined,
+          fallbacks: undefined
+        }
       }
     });
   });
@@ -186,7 +212,7 @@ describe('ai gateway config', () => {
     expect(mocks.update).toHaveBeenCalledWith({
       instance,
       auditScope,
-      input: { logRetentionDays: 7, settings: undefined, limits: undefined }
+      input: { logRetentionDays: 7, settings: undefined }
     });
   });
 
@@ -200,10 +226,9 @@ describe('ai gateway config', () => {
       expect.objectContaining({
         input: expect.objectContaining({
           settings: {
-            contentLogging: { enabled: undefined, retentionDays: 14 },
-            metorialProvider: undefined,
-            fallbacks: undefined,
-            zeroDataRetention: undefined
+            contentLogging: { retentionDays: 14 },
+            metorialModels: undefined,
+            fallbacks: undefined
           }
         })
       })
@@ -212,7 +237,7 @@ describe('ai gateway config', () => {
 
   it.each([
     [{ log_retention_days: 401 }],
-    [{ settings: { content_logging: { enabled: true, retention_days: 91 } } }]
+    [{ settings: { content_logging: { retention_days: 91 } } }]
   ])('rejects an invalid body: %o', async body => {
     await expect(
       configHandler('update').run(request({ body }), context)

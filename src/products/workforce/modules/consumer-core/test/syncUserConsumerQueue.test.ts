@@ -96,7 +96,7 @@ describe('sync user consumer queues', () => {
       // The sync runs on a queue, so the rewrite is attributed to the job.
       auditScope: expect.objectContaining({
         organizationOid: 7n,
-        actor: { type: 'system', id: 'consumer/syncUserConsumer' }
+        actor: { type: 'system', id: 'consumer_user_sync' }
       }),
       input: { name: 'Updated User', email: 'updated@example.com' }
     });

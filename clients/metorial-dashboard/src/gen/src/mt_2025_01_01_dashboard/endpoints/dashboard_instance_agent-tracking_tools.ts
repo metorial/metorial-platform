@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceAgentTrackingToolsMcpServersOutput,
@@ -69,7 +72,9 @@ export class MetorialDashboardInstanceAgentTrackingToolsEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardInstanceAgentTrackingToolsSkillsOutput);
+    return this._get(request).transform(
+      mapDashboardInstanceAgentTrackingToolsSkillsOutput
+    );
   }
 
   /**
@@ -94,7 +99,9 @@ export class MetorialDashboardInstanceAgentTrackingToolsEndpoint {
       path,
 
       query: query
-        ? mapDashboardInstanceAgentTrackingToolsMcpServersQuery.transformTo(query)
+        ? mapDashboardInstanceAgentTrackingToolsMcpServersQuery.transformTo(
+            query
+          )
         : undefined,
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
@@ -126,7 +133,9 @@ export class MetorialDashboardInstanceAgentTrackingToolsEndpoint {
       path,
 
       query: query
-        ? mapDashboardInstanceAgentTrackingToolsProviderCallsQuery.transformTo(query)
+        ? mapDashboardInstanceAgentTrackingToolsProviderCallsQuery.transformTo(
+            query
+          )
         : undefined,
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;

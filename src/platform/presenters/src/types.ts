@@ -232,17 +232,36 @@ import type {
   serviceRetentionDefaults
 } from '@metorial/module-agent-tracking-sync';
 import type {
+  AiGatewayAlertMember,
+  AiGatewayAlertRecipient,
   AiGatewayCatalogProvider,
   aiGatewayCatalogService,
   aiGatewayConfigService,
   AiGatewayConsumer,
+  AiGatewayExportWithFile,
+  AiGatewayGuardrailTest,
   AiGatewayInferenceLog,
   AiGatewayLab,
+  AiGatewayLimit,
+  AiGatewayLimitAlert,
+  AiGatewayLimitAlertStatus,
+  AiGatewayLimitAlertTrigger,
+  AiGatewayLogDrain,
   AiGatewayModel,
+  AiGatewayModelAccessEvaluation,
+  AiGatewayModelAccessPolicy,
+  AiGatewayModelAccessRule,
+  AiGatewayModelAccessRuleBatch,
+  AiGatewayEffectiveRules,
+  AiGatewayRuleset,
+  AiGatewayRulesetAssignment,
+  AiGatewayModelAccessTarget,
   AiGatewayModelOffering,
+  aiGatewayPlaygroundService,
   AiGatewayProviderConnection,
   aiGatewayRoutingService,
   AiGatewayToken,
+  AiGatewayTokenPreview,
   aiGatewayUsageService,
   AiGatewayVirtualModel,
   aiGatewayVirtualModelService,
@@ -3646,6 +3665,65 @@ export let aiGatewayTokenType = PresentableType.create<{
   secret?: string;
 }>()('ai_gateway.token');
 
+export let aiGatewayLimitType = PresentableType.create<{
+  limit: AiGatewayLimit;
+  consumer: AiGatewayConsumer | null;
+}>()('ai_gateway.limit');
+
+export let aiGatewayRulesetType = PresentableType.create<{
+  ruleset: AiGatewayRuleset;
+}>()('ai_gateway.ruleset');
+
+export let aiGatewayRulesetAssignmentType = PresentableType.create<{
+  assignment: AiGatewayRulesetAssignment;
+}>()('ai_gateway.ruleset_assignment');
+
+export let aiGatewayEffectiveRulesType = PresentableType.create<{
+  rules: AiGatewayEffectiveRules;
+}>()('ai_gateway.effective_rules');
+
+export let aiGatewayModelAccessRuleType = PresentableType.create<{
+  rule: AiGatewayModelAccessRule;
+  consumer: AiGatewayConsumer | null;
+}>()('ai_gateway.model_access_rule');
+
+export let aiGatewayModelAccessRuleBatchType = PresentableType.create<{
+  batch: AiGatewayModelAccessRuleBatch;
+  consumer: AiGatewayConsumer | null;
+}>()('ai_gateway.model_access_rule_batch');
+
+export let aiGatewayModelAccessPolicyType = PresentableType.create<{
+  policy: AiGatewayModelAccessPolicy;
+}>()('ai_gateway.model_access_policy');
+
+export let aiGatewayModelAccessRuleDeletionType = PresentableType.create<{
+  rules: { rule: AiGatewayModelAccessRule; consumer: AiGatewayConsumer | null }[];
+}>()('ai_gateway.model_access_rule_deletion');
+
+export let aiGatewayModelAccessTargetSearchType = PresentableType.create<{
+  targets: AiGatewayModelAccessTarget[];
+}>()('ai_gateway.model_access_target_search');
+
+export let aiGatewayModelAccessEvaluationType = PresentableType.create<{
+  evaluation: AiGatewayModelAccessEvaluation;
+}>()('ai_gateway.model_access_evaluation');
+
+export let aiGatewayLimitAlertType = PresentableType.create<{
+  limitAlert: AiGatewayLimitAlert;
+  consumer: AiGatewayConsumer | null;
+  members: AiGatewayAlertMember[];
+  status: AiGatewayLimitAlertStatus;
+}>()('ai_gateway.limit_alert');
+
+export let aiGatewayLimitAlertTriggerType = PresentableType.create<{
+  trigger: AiGatewayLimitAlertTrigger;
+}>()('ai_gateway.limit_alert_trigger');
+
+export let aiGatewayAlertRecipientType = PresentableType.create<{
+  recipient: AiGatewayAlertRecipient;
+  member: AiGatewayAlertMember | null;
+}>()('ai_gateway.alert_recipient');
+
 export let aiGatewayProviderConnectionType = PresentableType.create<{
   connection: AiGatewayProviderConnection;
 }>()('ai_gateway.provider_connection');
@@ -3665,6 +3743,19 @@ export let aiGatewayVirtualModelTemplateType = PresentableType.create<{
 export let aiGatewayVirtualModelTestType = PresentableType.create<{
   result: AiGatewayResolved<typeof aiGatewayVirtualModelService.test>;
 }>()('ai_gateway.virtual_model.test');
+
+export let aiGatewayVirtualModelValidationType = PresentableType.create<{
+  validation: {
+    valid: boolean;
+    errors: { path: string; message: string }[];
+    warnings: {
+      code: 'slug_shadows_model' | 'model_unavailable';
+      message: string;
+      path: string | null;
+      model: string | null;
+    }[];
+  };
+}>()('ai_gateway.virtual_model.validation');
 
 export let aiGatewayVirtualModelReplayType = PresentableType.create<{
   replay: AiGatewayResolved<typeof aiGatewayVirtualModelService.replay>;
@@ -3701,11 +3792,36 @@ export let aiGatewayRoutePreviewType = PresentableType.create<{
 export let aiGatewayInferenceLogType = PresentableType.create<{
   log: AiGatewayInferenceLog;
   consumer: AiGatewayConsumer | null;
+  gatewayToken: AiGatewayTokenPreview | null;
 }>()('ai_gateway.inference_log');
 
 export let aiGatewayUsageTimelineType = PresentableType.create<{
   usage: AiGatewayResolved<typeof aiGatewayUsageService.timeline>;
 }>()('ai_gateway.usage.timeline');
+
+export let aiGatewayPlaygroundSessionType = PresentableType.create<{
+  session: AiGatewayResolved<typeof aiGatewayPlaygroundService.createSession>;
+}>()('ai_gateway.playground_session');
+
+export let aiGatewayUsageBreakdownType = PresentableType.create<{
+  breakdown: AiGatewayResolved<typeof aiGatewayUsageService.breakdown>;
+}>()('ai_gateway.usage.breakdown');
+
+export let aiGatewayExportType =
+  PresentableType.create<AiGatewayExportWithFile>()('ai_gateway.export');
+
+export let aiGatewayResponseCachePurgeType = PresentableType.create<{
+  purge: { tokenId: string | null; purged: number };
+}>()('ai_gateway.response_cache.purge');
+
+export let aiGatewayGuardrailTestType = PresentableType.create<{
+  test: AiGatewayGuardrailTest;
+}>()('ai_gateway.guardrail_test');
+
+export let aiGatewayLogDrainType = PresentableType.create<{
+  logDrain: AiGatewayLogDrain;
+  signingSecret?: string | null;
+}>()('ai_gateway.log_drain');
 
 export let integrationType = PresentableType.create<{
   integration: SubspaceIntegration;

@@ -61,6 +61,14 @@ vi.mock('@mtsrc/auth-core-email/src/successfulLogin', () => ({
 }));
 vi.mock('@mtsrc/auth-core-identity-utils/src/socials', () => ({ socials: {} }));
 vi.mock('@mtsrc/auth-core-module-sync', () => ({ markAresUserChanged: vi.fn() }));
+vi.mock('@mtsrc/auth-core-module-user/src/services/accessBlock', () => ({
+  accessBlockService: {
+    isEmailBlocked: vi.fn(async () => false),
+    assertEmailNotBlocked: vi.fn(async () => undefined),
+    assertUserAllowed: vi.fn(async () => undefined)
+  },
+  accountDisabledError: () => new Error('account_disabled')
+}));
 vi.mock('@mtsrc/auth-core-module-user/src/services/user', () => ({ userService }));
 vi.mock('@mtsrc/auth-core-module-user/src/services/userPassword', () => ({
   userPasswordService: passwordService,

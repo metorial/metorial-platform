@@ -25,7 +25,7 @@ import {
   eventAttributeOptions,
   formatEventAttributes
 } from './eventAttributes';
-import { CHAT_EVENT_CATALOG, sentenceCase } from './listenerEditor';
+import { CHAT_EVENT_CATALOG, eventTypeLabel, sentenceCase } from './listenerEditor';
 
 export type EventsFilters = Omit<
   DashboardOrganizationsEventsListQuery,
@@ -65,7 +65,7 @@ let useEventNameFilterOptions = (
   let items = useMemo(() => {
     let resourceItems = (eventTypes.data?.items ?? []).map(eventType => ({
       id: eventType.name,
-      label: sentenceCase(eventType.name),
+      label: eventTypeLabel(eventType.name),
       description: eventType.description ?? undefined
     }));
 

@@ -60,6 +60,36 @@ export let findActiveVirtualModel = async (d: { instanceId: string; slug: string
   return virtualModels.find(virtualModel => virtualModel.slug == slug) ?? null;
 };
 
+export let findVirtualModelVersion = async (d: {
+  instanceId: string;
+  virtualModelId: string;
+  versionId?: string;
+}): Promise<ActiveVirtualModel | null> => {
+  let virtualModel = await db.virtualModel.findFirst({
+    where: { id: d.virtualModelId, instance: { id: d.instanceId }, archivedAt: null },
+    include: { currentVersion: true }
+  });
+  if (!virtualModel) return null;
+
+  let version = d.versionId
+    ? await db.virtualModelVersion.findFirst({
+        where: { id: d.versionId, virtualModelOid: virtualModel.oid }
+      })
+    : virtualModel.currentVersion;
+  if (!version) return null;
+
+  return {
+    id: virtualModel.id,
+    slug: virtualModel.slug,
+    name: virtualModel.name,
+    description: virtualModel.description,
+    versionId: version.id,
+    versionNumber: version.number,
+    definition: version.definition,
+    createdAt: virtualModel.createdAt
+  };
+};
+
 export let loadTargetProfiles = async (targets: string[]) => {
   let resolved = await Promise.all(
     targets.map(async target => {

@@ -1,11 +1,12 @@
 import { Paginator } from '@lowerdeck/pagination';
-import { v } from '@lowerdeck/validation';
+import { v, type ValidationTypeValue } from '@lowerdeck/validation';
 import { aiGatewayVirtualModelService } from '@metorial/module-ai-gateway';
 import {
   aiGatewayVirtualModelInsightsPresenter,
   aiGatewayVirtualModelPresenter,
   aiGatewayVirtualModelReplayPresenter,
-  aiGatewayVirtualModelTestPresenter
+  aiGatewayVirtualModelTestPresenter,
+  aiGatewayVirtualModelValidationPresenter
 } from '@metorial/presenters';
 import { Controller } from '@metorial/rest';
 import { requireParam } from '../../../lib/requireParam';
@@ -18,13 +19,17 @@ import {
 } from './_middleware';
 import {
   toGatewayVirtualModelDefinition,
+  validateVirtualModelDefinition,
   virtualModelDefinitionValidator,
   virtualModelDescriptionValidator,
   virtualModelDialectValidator,
+  virtualModelForcedSignalsValidator,
   virtualModelNameValidator,
   virtualModelRequestMetadataValidator,
   virtualModelSlugValidator
 } from './virtualModelDefinition';
+import { idFilter } from './_filters';
+import { normalizeArrayParam } from '../../../lib/normalizeArrayParam';
 
 export let aiGatewayVirtualModelGroup = aiGatewayInstanceGroup.use(async ctx => {
   let virtualModel = await aiGatewayVirtualModelService.get({
@@ -46,7 +51,8 @@ let testFields = {
   request: v.record(v.any(), {
     description: 'The request body to route, in the format given by dialect'
   }),
-  metadata: v.optional(virtualModelRequestMetadataValidator)
+  metadata: v.optional(virtualModelRequestMetadataValidator),
+  forced_signals: v.optional(virtualModelForcedSignalsValidator)
 };
 
 let toTestInput = (body: {
@@ -54,11 +60,13 @@ let toTestInput = (body: {
   dialect: 'openai_chat' | 'anthropic_messages' | 'open_responses';
   request: Record<string, any>;
   metadata?: Record<string, string>;
+  forced_signals?: ValidationTypeValue<typeof virtualModelForcedSignalsValidator>;
 }) => ({
   gatewayTokenId: body.token_id,
   dialect: body.dialect,
   body: body.request,
-  metadata: body.metadata
+  metadata: body.metadata,
+  forcedSignals: body.forced_signals
 });
 
 export let aiGatewayVirtualModelController = Controller.create(
@@ -75,9 +83,17 @@ export let aiGatewayVirtualModelController = Controller.create(
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .outputList(aiGatewayVirtualModelPresenter)
-      .query('default', Paginator.validate(v.object({})))
+      .query(
+        'default',
+        Paginator.validate(
+          v.object({ id: idFilter('Only virtual models with one of these IDs.') })
+        )
+      )
       .do(async ctx => {
-        let paginator = aiGatewayVirtualModelService.list({ instance: ctx.instance });
+        let paginator = aiGatewayVirtualModelService.list({
+          instance: ctx.instance,
+          ids: normalizeArrayParam(ctx.query.id)
+        });
         let list = await paginator.run(ctx.query);
 
         return Paginator.present(list, virtualModel =>
@@ -112,10 +128,16 @@ export let aiGatewayVirtualModelController = Controller.create(
       .body(
         'default',
         v.object({
-          slug: virtualModelSlugValidator,
+          slug: v.optional(virtualModelSlugValidator, {
+            description:
+              'The model name to send in requests to use the virtual model. Defaults to one derived from the name, with a number added when it is taken.'
+          }),
           name: virtualModelNameValidator,
           description: v.optional(virtualModelDescriptionValidator),
-          definition: virtualModelDefinitionValidator
+          definition: v.optional(virtualModelDefinitionValidator, {
+            description:
+              'How the virtual model routes requests. Defaults to sending every request to one recommended model the instance can use.'
+          })
         })
       )
       .output(aiGatewayVirtualModelPresenter)
@@ -127,7 +149,9 @@ export let aiGatewayVirtualModelController = Controller.create(
             slug: ctx.body.slug,
             name: ctx.body.name,
             description: ctx.body.description,
-            definition: toGatewayVirtualModelDefinition(ctx.body.definition)
+            definition: ctx.body.definition
+              ? toGatewayVirtualModelDefinition(ctx.body.definition)
+              : undefined
           }
         });
 
@@ -154,23 +178,28 @@ export let aiGatewayVirtualModelController = Controller.create(
             description: 'The slug of the template to use',
             examples: ['complexity-tiers']
           }),
-          slug: virtualModelSlugValidator,
+          slug: v.optional(virtualModelSlugValidator, {
+            description:
+              'The model name to send in requests to use the virtual model. Defaults to one derived from the name, with a number added when it is taken.'
+          }),
           name: virtualModelNameValidator,
           description: v.optional(virtualModelDescriptionValidator, {
             description:
               "What the virtual model is for. Defaults to the template's description."
           }),
-          parameters: v.record(v.string({ modifiers: [v.minLength(1), v.maxLength(200)] }), {
-            description:
-              "The model for each of the template's parameters, keyed by parameter key",
-            examples: [
-              {
-                cheap: 'openai/gpt-5-mini',
-                standard: 'anthropic/claude-sonnet-4',
-                premium: 'anthropic/claude-opus-4'
-              }
-            ]
-          }),
+          parameters: v.optional(
+            v.record(v.string({ modifiers: [v.minLength(1), v.maxLength(200)] }), {
+              description:
+                "The model for each of the template's parameters, keyed by parameter key. Parameters left out use the template's suggested_model; the response warns when the instance cannot route to it yet.",
+              examples: [
+                {
+                  cheap: 'openai/gpt-5.4-nano',
+                  standard: 'anthropic/claude-sonnet-5.5',
+                  premium: 'anthropic/claude-opus-5.5'
+                }
+              ]
+            })
+          ),
           decision_connection_id: v.optional(
             v.string({
               description:
@@ -189,8 +218,48 @@ export let aiGatewayVirtualModelController = Controller.create(
             slug: ctx.body.slug,
             name: ctx.body.name,
             description: ctx.body.description,
-            models: ctx.body.parameters,
+            parameters: ctx.body.parameters,
             decisionConnectionId: ctx.body.decision_connection_id
+          }
+        });
+
+        return aiGatewayVirtualModelPresenter.present({ virtualModel });
+      }),
+
+    applyTemplate: aiGatewayVirtualModelGroup
+      .post(
+        instancePath(
+          'ai-gateway/virtual-models/:virtualModelId/apply-template',
+          'aiGateway.virtualModels.applyTemplate'
+        ),
+        {
+          name: 'Apply template to AI gateway virtual model',
+          description:
+            'Creates and activates a new version from a template using the instance’s suggested models. Requires the starter version to still be the only version.'
+        }
+      )
+      .use(checkAccess({ possibleScopes: [...aiGatewayWriteScopes] }))
+      .body(
+        'default',
+        v.object({
+          template: v.string({
+            description: 'The slug of the template that supplies the new routing definition',
+            examples: ['complexity-tiers']
+          }),
+          starter_version_id: v.string({
+            description: 'The ID of the virtual model version created with the virtual model'
+          })
+        })
+      )
+      .output(aiGatewayVirtualModelPresenter)
+      .do(async ctx => {
+        let virtualModel = await aiGatewayVirtualModelService.applyTemplate({
+          instance: ctx.instance,
+          virtualModel: ctx.virtualModel,
+          auditScope: ctx.auditScope,
+          input: {
+            templateSlug: ctx.body.template,
+            starterVersionId: ctx.body.starter_version_id
           }
         });
 
@@ -222,6 +291,40 @@ export let aiGatewayVirtualModelController = Controller.create(
         });
 
         return aiGatewayVirtualModelTestPresenter.present({ result });
+      }),
+
+    validate: aiGatewayInstanceGroup
+      .post(
+        instancePath('ai-gateway/virtual-models/validate', 'aiGateway.virtualModels.validate'),
+        {
+          name: 'Validate AI gateway virtual model definition',
+          description:
+            'Checks a definition the same way saving it does and returns every problem instead of the first one. Nothing is saved and no model is called.'
+        }
+      )
+      .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
+      .body(
+        'default',
+        v.object({
+          definition: v.record(v.any(), {
+            description:
+              'The definition to check, in the shape `definition` has when you create or update a virtual model.'
+          }),
+          slug: v.optional(virtualModelSlugValidator, {
+            description:
+              'The slug the virtual model has or will have. Pass it to also check that the definition does not route to the virtual model itself and whether the slug shadows a catalog model.'
+          })
+        })
+      )
+      .output(aiGatewayVirtualModelValidationPresenter)
+      .do(async ctx => {
+        let validation = await validateVirtualModelDefinition({
+          instance: ctx.instance,
+          definition: ctx.body.definition,
+          slug: ctx.body.slug
+        });
+
+        return aiGatewayVirtualModelValidationPresenter.present({ validation });
       }),
 
     update: aiGatewayVirtualModelGroup
@@ -298,7 +401,7 @@ export let aiGatewayVirtualModelController = Controller.create(
         {
           name: 'Roll back AI gateway virtual model',
           description:
-            "Makes an earlier version's definition current again, as a new version. The version history is kept."
+            'Makes an earlier version current again without creating a new version. Later versions stay in the history.'
         }
       )
       .use(checkAccess({ possibleScopes: [...aiGatewayWriteScopes] }))

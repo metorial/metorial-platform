@@ -5,6 +5,7 @@ export type AiGatewayTokensUpdateOutput = {
   id: string;
   name: string;
   prefix: string;
+  secretRedacted: string;
   secret: string | null;
   consumer: {
     object: 'consumer#preview';
@@ -12,14 +13,9 @@ export type AiGatewayTokensUpdateOutput = {
     name: string;
     email: string;
   } | null;
-  allowedModels: string[];
-  limits: {
-    metric: 'requests' | 'tokens' | 'spend_usd';
-    amount: number;
-    interval: '1m' | '1h' | '1d' | '1mo';
-  }[];
   metadata: Record<string, string>;
   lastUsedAt: Date | null;
+  lastUsedUserAgent: string | null;
   expiresAt: Date | null;
   revokedAt: Date | null;
   createdAt: Date;
@@ -28,8 +24,9 @@ export type AiGatewayTokensUpdateOutput = {
 export let mapAiGatewayTokensUpdateOutput =
   /* @__PURE__ */ mapObject<AiGatewayTokensUpdateOutput>(
     [
-      'allowed_models',
+      'secret_redacted',
       'last_used_at',
+      'last_used_user_agent',
       'expires_at',
       'revoked_at',
       'created_at'
@@ -39,20 +36,9 @@ export let mapAiGatewayTokensUpdateOutput =
 
 export type AiGatewayTokensUpdateBody = {
   name?: string | undefined;
-  allowedModels?: string[] | undefined;
-  limits?:
-    | {
-        metric: 'requests' | 'tokens' | 'spend_usd';
-        amount: number;
-        interval: '1m' | '1h' | '1d' | '1mo';
-      }[]
-    | undefined;
   metadata?: Record<string, string> | undefined;
   expiresAt?: Date | null | undefined;
 };
 
 export let mapAiGatewayTokensUpdateBody =
-  /* @__PURE__ */ mapObject<AiGatewayTokensUpdateBody>(
-    ['allowed_models', 'expires_at'],
-    1
-  );
+  /* @__PURE__ */ mapObject<AiGatewayTokensUpdateBody>(['expires_at'], 1);

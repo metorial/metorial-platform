@@ -5,6 +5,7 @@ export { setConsumerSetup, withDashboardSDK, requireConsumerSetup } from './sdk'
 
 export * from './agent';
 export * from './agent-tracking';
+export * from './ai-gateway';
 export * from './assistant';
 export * from './chat';
 export * from './config';

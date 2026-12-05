@@ -6,6 +6,7 @@ import { createTriggerRegistrationInstanceError } from '../trigger/_instanceErro
 import { createTriggerInstanceStack } from '../trigger/_stack';
 import { triggerWebhookTargetLinkQueue } from './webhookTargetLink';
 import { triggerWebhookTargetPruneQueue } from './webhookTargetSweep';
+import { areTenantCallbacksDisabled } from '../../lib/tenantCallbacks';
 
 let include = {
   triggerGroup: true,
@@ -42,7 +43,7 @@ export let triggerWebhookTargetSearchQueueProcessor = triggerWebhookTargetSearch
     if (
       !instance ||
       instance.triggerRegistration.status !== 'active' ||
-      instance.triggerRegistration.tenant.disableCallbacks
+      areTenantCallbacksDisabled(instance.triggerRegistration.tenant)
     )
       return;
     let invocation = instance.triggerGroup.spec.invocation;

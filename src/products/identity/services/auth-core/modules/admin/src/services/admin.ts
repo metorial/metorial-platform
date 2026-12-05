@@ -1,4 +1,4 @@
-import { notFoundError, ServiceError, unauthorizedError } from '@lowerdeck/error';
+import { goneError, notFoundError, ServiceError, unauthorizedError } from '@lowerdeck/error';
 import { generatePlainId } from '@lowerdeck/id';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
@@ -8,6 +8,17 @@ import { db, type TransactionDB, withTransaction } from '@mtsrc/auth-core-db';
 import { getId, ID } from '@mtsrc/auth-core-db';
 import type { Context } from '@mtsrc/auth-core-runtime';
 import { normalizeRedirectDomains } from '@mtsrc/auth-core-security';
+import { purgeDeletedAppJob } from '../queues/purgeDeletedApp';
+
+let purgeRestartAfterMs = 6 * 60 * 60 * 1000;
+
+export let appDeletedError = () =>
+  new ServiceError(
+    goneError({
+      code: 'app_deleted',
+      message: 'The app has been deleted and cannot be used or recreated.'
+    })
+  );
 
 class AdminServiceImpl {
   async createAdminSession(d: { admin: Admin; context: Context }) {
@@ -157,6 +168,8 @@ class AdminServiceImpl {
         _count: { select: { users: true, tenants: true } }
       }
     });
+    if (existingApp?.status === 'deleted') throw appDeletedError();
+
     try {
       return await this.createApp({
         defaultRedirectUrl: d.defaultRedirectUrl,
@@ -179,6 +192,7 @@ class AdminServiceImpl {
         }
       });
       if (!existingApp) throw e;
+      if (existingApp.status === 'deleted') throw appDeletedError();
     }
 
     return await this.updateApp({
@@ -245,11 +259,17 @@ class AdminServiceImpl {
         async opts =>
           await db.app.findMany({
             ...opts,
-            where: d?.search
-              ? {
-                  OR: [{ clientId: { contains: d.search } }, { slug: { contains: d.search } }]
-                }
-              : undefined,
+            where: {
+              status: 'active',
+              ...(d?.search
+                ? {
+                    OR: [
+                      { clientId: { contains: d.search } },
+                      { slug: { contains: d.search } }
+                    ]
+                  }
+                : {})
+            },
             include: {
               defaultTenant: true,
               _count: { select: { users: true, tenants: true } }
@@ -262,6 +282,7 @@ class AdminServiceImpl {
   async getAppBySlug(d: { slug: string }) {
     let app = await db.app.findUnique({ where: { slug: d.slug } });
     if (!app) throw new ServiceError(notFoundError('app', d.slug));
+    if (app.status === 'deleted') throw appDeletedError();
     return app;
   }
 
@@ -275,7 +296,34 @@ class AdminServiceImpl {
       }
     });
     if (!app) throw new ServiceError(notFoundError('app', d.appId));
+    if (app.status === 'deleted') throw appDeletedError();
+
     return app;
+  }
+
+  async deleteApp(d: { appId: string }) {
+    let app = await db.app.findUnique({ where: { id: d.appId } });
+    if (!app || app.purgedAt) return { status: 'deleted' as const };
+
+    let now = new Date();
+    let shouldStartPurge =
+      app.status !== 'deleted' ||
+      !app.purgeStartedAt ||
+      now.getTime() - app.purgeStartedAt.getTime() > purgeRestartAfterMs;
+    if (!shouldStartPurge) return { status: 'deleting' as const };
+
+    await db.app.update({
+      where: { oid: app.oid },
+      data: {
+        status: 'deleted',
+        deletedAt: app.deletedAt ?? now,
+        purgeStartedAt: now
+      }
+    });
+
+    await purgeDeletedAppJob.start(app.id);
+
+    return { status: 'deleting' as const };
   }
 
   async listTenants(d: { app: App; search?: string }) {

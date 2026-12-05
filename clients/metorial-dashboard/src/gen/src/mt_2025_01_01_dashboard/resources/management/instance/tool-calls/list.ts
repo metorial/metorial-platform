@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ManagementInstanceToolCallsListOutput = {
+  object: 'list';
   items: {
     object: 'session.tool_call';
     id: string;
@@ -88,7 +89,12 @@ export type ManagementInstanceToolCallsListOutput = {
     createdAt: Date;
     intent: { operation: string | null; rationale: string | null } | null;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapManagementInstanceToolCallsListOutput =

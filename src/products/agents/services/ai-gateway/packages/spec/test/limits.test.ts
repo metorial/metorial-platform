@@ -1,36 +1,71 @@
 import { describe, expect, it } from 'vitest';
-import { gatewayLimitsSchema, maxGatewayLimits, platformLimitsSchema } from '../src/limits';
+import {
+  limitInputSchema,
+  limitIntervalFromDb,
+  limitIntervalToDb,
+  platformLimitsSchema,
+  toGatewayLimit
+} from '../src/limits';
 
-describe('gatewayLimitsSchema', () => {
-  it('accepts every metric and interval', () => {
-    expect(
-      gatewayLimitsSchema.validate([
-        { metric: 'requests', amount: 60, interval: '1m' },
-        { metric: 'tokens', amount: 100_000, interval: '1h' },
-        { metric: 'tokens', amount: 1_000_000, interval: '1d' },
-        { metric: 'spend_usd', amount: 12.5, interval: '1mo' }
-      ]).success
-    ).toBe(true);
-    expect(gatewayLimitsSchema.validate([]).success).toBe(true);
+describe('limitInputSchema', () => {
+  it('accepts every metric, interval and mode', () => {
+    for (let input of [
+      { metric: 'requests', amount: 60, interval: '1m' },
+      { metric: 'tokens', amount: 100_000, interval: '1h' },
+      { metric: 'tokens', amount: 1_000_000, interval: '1d' },
+      {
+        name: 'Monthly spend',
+        metric: 'spend_usd',
+        amount: 12.5,
+        interval: '1mo',
+        mode: 'monitor'
+      }
+    ]) {
+      expect(limitInputSchema.validate(input).success).toBe(true);
+    }
   });
 
   it.each([
-    ['a zero amount', [{ metric: 'requests', amount: 0, interval: '1m' }]],
-    ['a negative amount', [{ metric: 'tokens', amount: -5, interval: '1m' }]],
-    ['an unknown metric', [{ metric: 'images', amount: 5, interval: '1m' }]],
-    ['an unknown interval', [{ metric: 'requests', amount: 5, interval: '1w' }]],
-    ['a missing interval', [{ metric: 'requests', amount: 5 }]],
-    [
-      'too many limits',
-      Array.from({ length: maxGatewayLimits + 1 }, () => ({
-        metric: 'requests',
-        amount: 1,
-        interval: '1m'
-      }))
-    ],
+    ['a zero amount', { metric: 'requests', amount: 0, interval: '1m' }],
+    ['a negative amount', { metric: 'tokens', amount: -5, interval: '1m' }],
+    ['an unknown metric', { metric: 'images', amount: 5, interval: '1m' }],
+    ['an unknown interval', { metric: 'requests', amount: 5, interval: '1w' }],
+    ['a missing interval', { metric: 'requests', amount: 5 }],
+    ['an unknown mode', { metric: 'requests', amount: 5, interval: '1m', mode: 'warn' }],
+    ['an empty name', { name: '', metric: 'requests', amount: 5, interval: '1m' }],
     ['the old object shape', { requestsPerMinute: 10 }]
-  ])('rejects %s', (_, limits) => {
-    expect(gatewayLimitsSchema.validate(limits).success).toBe(false);
+  ])('rejects %s', (_, input) => {
+    expect(limitInputSchema.validate(input).success).toBe(false);
+  });
+});
+
+describe('limit interval mapping', () => {
+  it('round-trips every database interval', () => {
+    for (let [dbInterval, interval] of Object.entries(limitIntervalFromDb)) {
+      expect(limitIntervalToDb[interval]).toBe(dbInterval);
+    }
+  });
+
+  it('maps a limit row to the gateway shape', () => {
+    expect(
+      toGatewayLimit({
+        id: 'aglm_1',
+        metric: 'spend_usd',
+        amount: 5,
+        interval: 'month',
+        mode: 'monitor',
+        pool: 'shared',
+        enforced: true
+      })
+    ).toEqual({
+      id: 'aglm_1',
+      metric: 'spend_usd',
+      amount: 5,
+      interval: '1mo',
+      mode: 'monitor',
+      pool: 'shared',
+      enforced: true
+    });
   });
 });
 

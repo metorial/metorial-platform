@@ -37,6 +37,7 @@ import {
   sessionAnchorOf,
   sessionIdOf,
   sessionKeyOf,
+  sessionKeysOf,
   sessionNotFound,
   sessionUsageRange,
   unknownModelNamesOf,
@@ -129,6 +130,7 @@ class AgentTrackingSessionServiceImpl {
   listSessions(
     d: ReadScope &
       ProviderReadScope & {
+        sessionIds?: string[];
         memberIds?: string[];
         modelIds?: string[];
         clientFamilies?: string[];
@@ -142,6 +144,7 @@ class AgentTrackingSessionServiceImpl {
       }
   ) {
     let filters = {
+      sessionKeys: d.sessionIds ? unique(d.sessionIds.flatMap(sessionKeysOf)) : undefined,
       userIds: unknownToNull(d.memberIds),
       modelIds: unknownToNull(d.modelIds),
       clientFamilies: d.clientFamilies

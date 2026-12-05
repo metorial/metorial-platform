@@ -11,6 +11,7 @@ export type ManagementOrganizationSandboxesUpdateOutput = {
   instance: {
     object: 'organization.instance';
     id: string;
+    status: 'active' | 'pending_deletion' | 'deleted';
     slug: string;
     name: string;
     organizationId: string;
@@ -21,7 +22,7 @@ export type ManagementOrganizationSandboxesUpdateOutput = {
     project: {
       object: 'organization.project';
       id: string;
-      status: 'active' | 'deleted';
+      status: 'active' | 'pending_deletion' | 'deleted';
       slug: string;
       name: string;
       assistantEnabled: boolean;

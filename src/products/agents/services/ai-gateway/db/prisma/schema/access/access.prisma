@@ -1,20 +1,28 @@
+enum GatewayTokenKind {
+  standard
+  playground
+}
+
 model GatewayToken {
   oid BigInt @id
   id  String @unique
 
-  prefix     String @unique
-  secretHash String
+  prefix         String  @unique
+  secretHash     String
+  secretRedacted String?
 
-  name        String
-  consumerRef String?
+  kind         GatewayTokenKind @default(standard)
+  createdByRef String?
 
-  allowedModels String[]
-
-  /// [GatewayLimits]
-  limits Json @default("[]")
+  name String
 
   /// [GatewayTokenMetadata]
   metadata Json @default("{}")
+
+  /// [PlaygroundSession]
+  playground Json?
+
+  lastUsedUserAgent String?
 
   lastUsedAt DateTime?
   expiresAt  DateTime?
@@ -28,6 +36,43 @@ model GatewayToken {
   instanceOid BigInt
   instance    Instance @relation(fields: [instanceOid], references: [oid])
 
+  consumerOid BigInt?
+  consumer    Consumer? @relation(fields: [consumerOid], references: [oid])
+
+  customRuleset      Ruleset?            @relation("CustomRuleset")
+  rulesetAssignments RulesetAssignment[]
+
   @@index([organizationOid])
-  @@index([instanceOid])
+  @@index([instanceOid, kind])
+  @@index([kind, expiresAt])
+  @@index([consumerOid])
+}
+
+// A core instance consumer, mirrored when a gateway resource first references it and kept in
+// sync from the core. Deleted consumers stay so logs and exports can still name them.
+model Consumer {
+  oid BigInt @id
+  id  String @unique
+
+  ref       String
+  parentRef String
+
+  name  String
+  email String
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid])
+
+  gatewayTokens      GatewayToken[]
+  customRuleset      Ruleset?              @relation("CustomRuleset")
+  rulesetAssignments RulesetAssignment[]
+  groupMemberships   ConsumerGroupMember[]
+
+  @@unique([instanceOid, ref])
+  @@index([parentRef])
+  @@index([deletedAt, oid])
 }

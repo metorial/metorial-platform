@@ -309,7 +309,8 @@ class AccessPolicyService {
           name: d.input.name,
           description: d.input.description,
           document: resolved?.document,
-          hasBeenCustomized: !d.allowDefaultDocumentUpdate && d.auditScope.actor.type != 'system',
+          hasBeenCustomized:
+            !d.allowDefaultDocumentUpdate && d.auditScope.actor.type != 'system',
           accessPolicyVersions: resolved
             ? {
                 create: {

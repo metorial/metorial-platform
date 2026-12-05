@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
@@ -128,11 +129,13 @@ describe('local Tiptap bubble adapter', () => {
     roots.push(root);
     await act(async () =>
       root.render(
-        <ThemeProvider theme={lightTheme}>
-          <EditorBubbleMenu editor={editor} />
-          <TableMenu editor={editor} />
-          <CalloutMenu editor={editor} />
-        </ThemeProvider>
+        <MemoryRouter>
+          <ThemeProvider theme={lightTheme}>
+            <EditorBubbleMenu editor={editor} />
+            <TableMenu editor={editor} />
+            <CalloutMenu editor={editor} />
+          </ThemeProvider>
+        </MemoryRouter>
       )
     );
     await act(async () => {

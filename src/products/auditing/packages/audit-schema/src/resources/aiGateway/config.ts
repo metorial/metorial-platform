@@ -6,7 +6,6 @@ export let aiGatewayConfigAuditResource = resource({
   payload: v.typedAny<{
     logRetentionDays: number;
     settings: Record<string, unknown>;
-    limits: unknown[];
   }>('ai_gateway_config'),
   presenter: undefined,
   actions: {

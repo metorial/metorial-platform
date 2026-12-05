@@ -30,6 +30,8 @@ export let connectionCheckManyProcessor = connectionCheckManyQueue.process(async
     where: {
       archivedAt: null,
       status: { not: 'disabled' },
+      organization: { archivedAt: null },
+      instance: { archivedAt: null, project: { archivedAt: null } },
       nextCheckAt: { lte: new Date() },
       id: data.cursor ? { gt: data.cursor } : undefined
     },

@@ -105,6 +105,8 @@ model Model {
   /// [ModelCapabilities]
   capabilities Json
 
+  defaultRank Int @default(0)
+
   removedAt DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -114,6 +116,7 @@ model Model {
 
   offerings ModelOffering[]
   aliases   ModelAlias[]
+  usage     InstanceModelUsage[]
 
   @@index([labOid])
   @@index([status])

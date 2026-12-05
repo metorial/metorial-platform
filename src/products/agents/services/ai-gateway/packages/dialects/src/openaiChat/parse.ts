@@ -4,19 +4,23 @@ import type {
   LanguageModelV4ToolChoice,
   SharedV4ProviderOptions
 } from '@ai-sdk/provider';
+import { promptCacheRetentions, readCacheControl } from '../lib/cacheControl';
 import { reasoningOptionsFromSignature } from '../lib/envelope';
 import { invalidParam, unsupportedParam } from '../lib/errors';
 import { filePartFromBase64, filePartFromUrl, parseDataUrl } from '../lib/media';
 import {
+  addSystemText,
   assertKnownTool,
   assertUniqueToolNames,
+  cachedTextParts,
   functionTool,
+  joinedCacheOptions,
+  joinTexts,
   mergeProviderOptions,
   readJsonSchema,
   readJsonSchemaFormat,
   readToolName,
-  reasoningEfforts,
-  stringOrTextParts
+  reasoningEfforts
 } from '../lib/options';
 import { createPromptBuilder } from '../lib/prompt';
 import {
@@ -65,9 +69,14 @@ let readUserContent = (value: unknown, path: string): UserPart[] => {
   return readArray(value, path).map((raw, position): UserPart => {
     let partPath = index(path, position);
     let part = readObject(raw, partPath);
+    let cache = readCacheControl(part, partPath);
 
     if (part.type == 'text')
-      return { type: 'text', text: readString(part.text, at(partPath, 'text')) };
+      return {
+        type: 'text',
+        text: readString(part.text, at(partPath, 'text')),
+        providerOptions: cache
+      };
 
     if (part.type == 'image_url') {
       let image = readObject(part.image_url, at(partPath, 'image_url'));
@@ -79,7 +88,10 @@ let readUserContent = (value: unknown, path: string): UserPart[] => {
         url: readString(image.url, at(partPath, 'image_url.url')),
         path: at(partPath, 'image_url.url'),
         fallbackMediaType: 'image',
-        providerOptions: detail ? { openai: { imageDetail: detail } } : undefined
+        providerOptions: mergeProviderOptions(
+          detail ? { openai: { imageDetail: detail } } : undefined,
+          cache
+        )
       });
     }
 
@@ -89,7 +101,8 @@ let readUserContent = (value: unknown, path: string): UserPart[] => {
 
       return filePartFromBase64({
         data: readString(audio.data, at(partPath, 'input_audio.data')),
-        mediaType: audioMediaTypes[format]!
+        mediaType: audioMediaTypes[format]!,
+        providerOptions: cache
       });
     }
 
@@ -109,8 +122,18 @@ let readUserContent = (value: unknown, path: string): UserPart[] => {
       let dataUrl = parseDataUrl(fileData);
 
       return dataUrl
-        ? filePartFromBase64({ data: dataUrl.data, mediaType: dataUrl.mediaType, filename })
-        : filePartFromBase64({ data: fileData, mediaType: 'application/pdf', filename });
+        ? filePartFromBase64({
+            data: dataUrl.data,
+            mediaType: dataUrl.mediaType,
+            filename,
+            providerOptions: cache
+          })
+        : filePartFromBase64({
+            data: fileData,
+            mediaType: 'application/pdf',
+            filename,
+            providerOptions: cache
+          });
     }
 
     throw invalidParam(
@@ -177,7 +200,11 @@ let readAssistantContent = (message: JsonObject, path: string): AssistantPart[] 
       let part = readObject(raw, partPath);
 
       if (part.type == 'text')
-        parts.push({ type: 'text', text: readString(part.text, at(partPath, 'text')) });
+        parts.push({
+          type: 'text',
+          text: readString(part.text, at(partPath, 'text')),
+          providerOptions: readCacheControl(part, partPath)
+        });
       else if (part.type == 'refusal') {
         parts.push({ type: 'text', text: readString(part.refusal, at(partPath, 'refusal')) });
       } else {
@@ -220,11 +247,6 @@ let readAssistantContent = (message: JsonObject, path: string): AssistantPart[] 
   return parts;
 };
 
-let readToolContent = (value: unknown, path: string) => {
-  if (typeof value == 'string') return value;
-  return stringOrTextParts(value, path);
-};
-
 let readTools = (value: unknown): LanguageModelV4FunctionTool[] | undefined => {
   if (value === undefined || value === null) return undefined;
 
@@ -245,7 +267,8 @@ let readTools = (value: unknown): LanguageModelV4FunctionTool[] | undefined => {
         readString(value, at(path, 'function.description'))
       ),
       schema: readJsonSchema(fn.parameters, at(path, 'function.parameters')),
-      strict: optional(fn.strict, value => readBoolean(value, at(path, 'function.strict')))
+      strict: optional(fn.strict, value => readBoolean(value, at(path, 'function.strict'))),
+      providerOptions: readCacheControl(tool, path)
     });
   });
 
@@ -340,7 +363,7 @@ export let parseOpenAIChatRequest = (raw: unknown): ParsedRequest => {
     let role = message.role;
 
     if (role == 'system' || role == 'developer') {
-      builder.system(stringOrTextParts(message.content, at(path, 'content')));
+      addSystemText(builder, cachedTextParts(message.content, at(path, 'content')));
       return;
     }
 
@@ -355,14 +378,13 @@ export let parseOpenAIChatRequest = (raw: unknown): ParsedRequest => {
     }
 
     if (role == 'tool') {
+      let parts = cachedTextParts(message.content, at(path, 'content'));
       builder.toolResult(
         {
           type: 'tool-result',
           toolCallId: readString(message.tool_call_id, at(path, 'tool_call_id')),
-          output: {
-            type: 'text',
-            value: readToolContent(message.content, at(path, 'content'))
-          }
+          output: { type: 'text', value: joinTexts(parts) },
+          providerOptions: joinedCacheOptions(parts)
         },
         at(path, 'tool_call_id')
       );
@@ -424,6 +446,9 @@ export let parseOpenAIChatRequest = (raw: unknown): ParsedRequest => {
           parallelToolCalls,
           promptCacheKey: optional(body.prompt_cache_key, value =>
             readString(value, 'prompt_cache_key')
+          ),
+          promptCacheRetention: optional(body.prompt_cache_retention, value =>
+            readEnum(value, 'prompt_cache_retention', promptCacheRetentions)
           ),
           textVerbosity: optional(body.verbosity, value =>
             readEnum(value, 'verbosity', ['low', 'medium', 'high'])

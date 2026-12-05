@@ -29,4 +29,9 @@ export type AiGatewayEvents = {
   };
 
   'catalog.synced:after': { fingerprint: string };
+
+  // Fired inside the deleting transaction.
+  'access.consumers.deleted:after': { consumerOids: bigint[] };
+
+  'limits.limit.updated:after': { limitOid: bigint };
 };

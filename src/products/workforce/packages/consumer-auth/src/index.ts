@@ -14,6 +14,7 @@ import {
   type Prisma,
   type Project
 } from '@metorial/db';
+import { accessibleInstanceWhere } from '@metorial/tenant-access';
 import { resourceActorService } from '@metorial/module-resource-actor';
 
 let tokenSecret = `${getConfig().encryptionSecret}:consumer`;
@@ -387,7 +388,8 @@ export let authenticateWithConsumerToken = async (d: {
         status: 'active',
         surface: {
           id: payload.data.surfaceId,
-          status: 'active'
+          status: 'active',
+          instance: accessibleInstanceWhere
         }
       }
     },
@@ -523,7 +525,8 @@ export let authenticateWithConsumerSessionToken = async (d: {
       consumerProfile: {
         surfaceOid: d.surfaceOid,
         surface: {
-          status: 'active'
+          status: 'active',
+          instance: accessibleInstanceWhere
         }
       }
     },

@@ -97,7 +97,8 @@ describe('unified extraction', () => {
               minInputTokens,
               input: 2,
               output: 4,
-              cacheRead: null
+              cacheRead: null,
+              cacheWrite: []
             }))
           }
         ],

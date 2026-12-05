@@ -1,4 +1,4 @@
-import { addAwaitedAfterTransactionHook } from '@metorial/db';
+import { addAwaitedAfterTransactionHook, db } from '@metorial/db';
 import { Fabric } from '@metorial/fabric';
 import {
   cachedCredentialLookup,
@@ -25,13 +25,33 @@ let clearAfterCommit = (clears: [TaggedCache, string][]) =>
     }
   });
 
-let clearOutpost = (outpostId: string) =>
-  clearAfterCommit([
-    [cachedCredentialLookup, outpostTag(outpostId)],
-    [cachedInstanceAccessGrant, outpostTag(outpostId)],
-    [cachedInstanceAuthorization, outpostTag(outpostId)],
-    [cachedManifest, outpostTag(outpostId)]
-  ]);
+let outpostClears = (outpostId: string): [TaggedCache, string][] => [
+  [cachedCredentialLookup, outpostTag(outpostId)],
+  [cachedInstanceAccessGrant, outpostTag(outpostId)],
+  [cachedInstanceAuthorization, outpostTag(outpostId)],
+  [cachedManifest, outpostTag(outpostId)]
+];
+
+let clearOutpost = (outpostId: string) => clearAfterCommit(outpostClears(outpostId));
+
+let clearOutpostsWithAccess = (where: {
+  organizationOid?: bigint;
+  projectOid?: bigint;
+  instanceOid?: bigint;
+}) =>
+  addAwaitedAfterTransactionHook(async () => {
+    let access = await db.outpostAccess.findMany({
+      where,
+      select: { outpost: { select: { id: true } } },
+      distinct: ['outpostOid']
+    });
+
+    for (let [cache, tag] of access.flatMap(entry => outpostClears(entry.outpost.id))) {
+      await cache
+        .clearByTagAndWait(tag)
+        .catch(error => console.error('Outpost cache invalidation failed', error));
+    }
+  });
 
 let clearCredential = (credentialId: string) =>
   clearAfterCommit([
@@ -91,6 +111,38 @@ export let registerOutpostCacheInvalidation = () => {
   ] as const) {
     Fabric.listen(event, async ({ keyPair }) =>
       clearAfterCommit([[cachedVerificationKey, outpostTokenKeyPairTag(keyPair.id)]])
+    );
+  }
+
+  for (let event of [
+    'organization.deleted:after',
+    'organization.restored:after',
+    'organization.banned:after',
+    'organization.unbanned:after',
+    'organization.purged:after'
+  ] as const) {
+    Fabric.listen(event, async ({ organization }) =>
+      clearOutpostsWithAccess({ organizationOid: organization.oid })
+    );
+  }
+
+  for (let event of [
+    'organization.project.deleted:after',
+    'organization.project.restored:after',
+    'organization.project.purged:after'
+  ] as const) {
+    Fabric.listen(event, async ({ project }) =>
+      clearOutpostsWithAccess({ projectOid: project.oid })
+    );
+  }
+
+  for (let event of [
+    'organization.project.instance.deleted:after',
+    'organization.project.instance.restored:after',
+    'organization.project.instance.purged:after'
+  ] as const) {
+    Fabric.listen(event, async ({ instance }) =>
+      clearOutpostsWithAccess({ instanceOid: instance.oid })
     );
   }
 };

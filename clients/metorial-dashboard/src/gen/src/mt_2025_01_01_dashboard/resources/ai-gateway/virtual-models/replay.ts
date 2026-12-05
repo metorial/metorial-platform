@@ -18,6 +18,7 @@ export type AiGatewayVirtualModelsReplayOutput = {
         model: 'clef-flash' | 'clef' | 'jev';
         source: 'customer' | 'platform' | null;
         cached: boolean;
+        forced: string[];
         latencyMs: number;
         inputTokens: number;
         costUsd: number;

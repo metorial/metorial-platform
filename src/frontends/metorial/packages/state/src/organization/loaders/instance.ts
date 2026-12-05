@@ -1,6 +1,6 @@
 import { createLoader } from '@metorial/data-hooks';
 import { autoPaginate } from '../../lib/autoPaginate';
-import { withAuth } from '../../user';
+import { withAuth, withVerification } from '../../user';
 import { bootLoader } from './boot';
 
 export let instancesLoader = createLoader({
@@ -59,7 +59,7 @@ export let instanceLoader = createLoader({
       ),
 
     delete: (_, { output: { id, organizationId } }) =>
-      withAuth(sdk => sdk.instances.delete(organizationId, id))
+      withAuth(sdk => withVerification(opts => sdk.instances.delete(organizationId, id, opts)))
   }
 });
 

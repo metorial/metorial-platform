@@ -6,8 +6,10 @@ export let tenantPresenter = (tenant: Tenant) => ({
   id: tenant.id,
   identifier: tenant.identifier,
   name: tenant.name,
+  status: tenant.status,
   isServiceDefault: tenant.isServiceDefault,
   hasAutomaticEnclaveOverride: tenant.hasAutomaticEnclaveOverride,
 
-  createdAt: tenant.createdAt
+  createdAt: tenant.createdAt,
+  deletedAt: tenant.deletedAt
 });

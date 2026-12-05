@@ -24,7 +24,8 @@ import {
   getRepositorySyncRetry,
   recordRepositorySyncRetry,
   logRepositorySyncQueueError,
-  logRepositorySyncQueueEvent
+  logRepositorySyncQueueEvent,
+  activeTenantFilter
 } from './_lib';
 
 export let mergeRepositorySyncQueue = createQueue<{ syncId: string }>({
@@ -41,7 +42,7 @@ export let mergeRepositorySyncQueueProcessor = mergeRepositorySyncQueue.process(
         expectedStatus: 'merging'
       });
       let pendingMerge = await db.scmRepositorySync.findFirst({
-        where: { id: data.syncId, status: 'merging' },
+        where: { id: data.syncId, status: 'merging', tenant: activeTenantFilter },
         select: { repoOid: true }
       });
       if (pendingMerge) {
@@ -80,7 +81,8 @@ export let mergeRepositorySyncQueueProcessor = mergeRepositorySyncQueue.process(
       let sync = await db.scmRepositorySync.findFirst({
         where: {
           id: data.syncId,
-          status: 'merging'
+          status: 'merging',
+          tenant: activeTenantFilter
         },
         include: {
           repo: {

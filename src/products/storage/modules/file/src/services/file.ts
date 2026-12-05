@@ -871,6 +871,20 @@ class FileServiceImpl {
     });
   }
 
+  async updateDelegatedFileSize(d: { file: Pick<File, 'id' | 'delegatorOid'>; size: number }) {
+    if (!d.file.delegatorOid) {
+      throw new ServiceError(
+        badRequestError({ message: `File ${d.file.id} is not a delegated file` })
+      );
+    }
+
+    return await db.file.update({
+      where: { id: d.file.id },
+      data: { fileSize: BigInt(d.size) },
+      include
+    });
+  }
+
   async updateFile(d: {
     file: File;
     input: {

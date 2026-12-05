@@ -1,3 +1,3 @@
 export { computeCost } from './cost';
-export { applyConnectionPricing, scalePricing } from './pricing';
-export { normalizeUsage, type ReportedUsage } from './usage';
+export { applyConnectionPricing, scalePricing, withBaseCacheRates } from './pricing';
+export { cacheWritesFromRaw, normalizeUsage, type ReportedUsage } from './usage';

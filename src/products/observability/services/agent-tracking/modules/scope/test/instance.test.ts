@@ -15,7 +15,12 @@ vi.mock('@mtsrc/agent-tracking-db', () => ({
         row = row ? { ...row, ...update } : create;
         mocks.rows.set(where.ref, row);
         return { ...row, project: { oid: row.projectOid } };
-      })
+      }),
+      update: vi.fn(async ({ data }: any) => ({ oid: 3n, id: 'inst_1', ...data })),
+      findUniqueOrThrow: vi.fn()
+    },
+    organization: {
+      findUniqueOrThrow: vi.fn(async () => ({ id: 'org_1' }))
     }
   }
 }));
@@ -84,6 +89,54 @@ describe('instanceService.upsertInstance', () => {
     await expect(
       instanceService.upsertInstance({ organization, project, input: { ref: 'inst_2' } })
     ).rejects.toBe(failure);
+    expect(mocks.fire).not.toHaveBeenCalled();
+  });
+});
+
+describe('instance erasure', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.rows.clear();
+  });
+
+  it('refuses to upsert an instance that is being erased', async () => {
+    mocks.rows.set('inst_1', {
+      id: 'inst_1',
+      ref: 'inst_1',
+      organizationOid: 1n,
+      projectOid: 2n,
+      settings: {},
+      erasingAt: new Date()
+    });
+
+    await expect(
+      instanceService.upsertInstance({ organization, project, input: { ref: 'inst_1' } })
+    ).rejects.toMatchObject({ data: { code: 'instance_deleted' } });
+    expect(db.instance.upsert).not.toHaveBeenCalled();
+  });
+
+  it('archives the instance and tells listeners when erasure starts', async () => {
+    await instanceService.markInstanceErasing({
+      instance: { oid: 3n, id: 'inst_1', archivedAt: null, erasingAt: null } as any
+    });
+
+    expect(vi.mocked(db.instance.update).mock.calls[0]![0].data).toEqual({
+      archivedAt: expect.any(Date),
+      erasingAt: expect.any(Date)
+    });
+    expect(mocks.fire).toHaveBeenCalledWith('scope.instance.changed:after', {
+      organizationId: 'org_1',
+      instanceId: 'inst_1',
+      change: 'archived'
+    });
+  });
+
+  it('does nothing for an instance already being erased', async () => {
+    await instanceService.markInstanceErasing({
+      instance: { oid: 3n, id: 'inst_1', erasingAt: new Date() } as any
+    });
+
+    expect(db.instance.update).not.toHaveBeenCalled();
     expect(mocks.fire).not.toHaveBeenCalled();
   });
 });

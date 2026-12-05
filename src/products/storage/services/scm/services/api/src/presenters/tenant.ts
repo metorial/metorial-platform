@@ -6,6 +6,8 @@ export let tenantPresenter = (tenant: Tenant) => ({
   id: tenant.id,
   identifier: tenant.identifier,
   name: tenant.name,
+  status: tenant.status,
 
-  createdAt: tenant.createdAt
+  createdAt: tenant.createdAt,
+  deletedAt: tenant.deletedAt
 });

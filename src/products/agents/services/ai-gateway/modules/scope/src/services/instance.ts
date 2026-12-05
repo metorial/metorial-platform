@@ -3,17 +3,16 @@ import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
 import {
   db,
+  getId,
   snowflake,
   type Instance,
   type Organization,
   type Project
 } from '@mtsrc/ai-gateway-db';
 import { Events } from '@mtsrc/ai-gateway-events';
-import {
-  mergeSettings,
-  type GatewayLimit,
-  type InstanceSettings
-} from '@mtsrc/ai-gateway-spec';
+import { mergeSettings, type InstanceSettings } from '@mtsrc/ai-gateway-spec';
+import { scopeErasingError } from '../lib/errors';
+import { retryOnUniqueViolation } from '../lib/retryOnUniqueViolation';
 
 export let instanceInclude = { project: true } as const;
 
@@ -26,11 +25,24 @@ class InstanceServiceImpl {
       name?: string | null;
       logRetentionDays?: number;
       settings?: InstanceSettings;
-      limits?: GatewayLimit[];
+    };
+  }) {
+    return await retryOnUniqueViolation(() => this.upsertInstanceOnce(d));
+  }
+
+  private async upsertInstanceOnce(d: {
+    organization: Organization;
+    project: Project;
+    input: {
+      ref: string;
+      name?: string | null;
+      logRetentionDays?: number;
+      settings?: InstanceSettings;
     };
   }) {
     let existing = await db.instance.findUnique({ where: { ref: d.input.ref } });
     if (existing) this.assertInstanceChangeable(existing, d);
+    if (existing?.erasingAt) throw scopeErasingError('instance', existing.id);
 
     let settings = mergeSettings(existing?.settings, d.input.settings);
 
@@ -43,7 +55,6 @@ class InstanceServiceImpl {
         name: d.input.name,
         logRetentionDays: d.input.logRetentionDays,
         settings,
-        limits: d.input.limits,
         organizationOid: d.organization.oid,
         projectOid: d.project.oid
       },
@@ -51,10 +62,20 @@ class InstanceServiceImpl {
         name: d.input.name,
         logRetentionDays: d.input.logRetentionDays,
         settings,
-        limits: d.input.limits,
         archivedAt: null
       },
       include: instanceInclude
+    });
+
+    await db.ruleset.upsert({
+      where: { globalInstanceOid: instance.oid },
+      create: {
+        ...getId('ruleset'),
+        kind: 'global',
+        instanceOid: instance.oid,
+        globalInstanceOid: instance.oid
+      },
+      update: {}
     });
 
     await Events.fire('scope.instance.changed:after', {
@@ -95,6 +116,24 @@ class InstanceServiceImpl {
           })
       )
     );
+  }
+
+  async markInstanceErasing(d: { organization: Organization; instance: Instance }) {
+    if (d.instance.erasingAt) return d.instance;
+
+    let now = new Date();
+    let instance = await db.instance.update({
+      where: { oid: d.instance.oid },
+      data: { archivedAt: d.instance.archivedAt ?? now, erasingAt: now }
+    });
+
+    await Events.fire('scope.instance.changed:after', {
+      organizationId: d.organization.id,
+      instanceId: instance.id,
+      change: 'archived'
+    });
+
+    return instance;
   }
 
   async archiveInstance(d: { organization: Organization; instance: Instance }) {

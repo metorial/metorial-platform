@@ -9,17 +9,11 @@ import {
   aiGatewayReadScopes,
   aiGatewayWriteScopes
 } from './_middleware';
-import { limitsValidator } from './_validators';
 
 let settingsValidator = v.object(
   {
     content_logging: v.optional(
       v.object({
-        enabled: v.optional(
-          v.boolean({
-            description: 'Store request and response bodies with inference logs'
-          })
-        ),
         retention_days: v.optional(
           v.number({
             description: 'How many days stored bodies are kept, from 1 to 90. Defaults to 7.',
@@ -29,19 +23,19 @@ let settingsValidator = v.object(
       }),
       {
         description:
-          'Storing prompts and responses. Applies to requests made after the change.'
+          'How long stored prompts and responses are kept. Turning storage on is a rule in a ruleset. Applies to requests made after the change.'
       }
     ),
-    metorial_provider: v.optional(
+    metorial_models: v.optional(
       v.object({
         enabled: v.optional(
           v.boolean({
             description:
-              "Allow requests to be served with Metorial's own provider accounts, billed by Metorial. Your own provider connections are always tried first."
+              'Allow requests to use models billed via Metorial. Your own provider connections are always tried first.'
           })
         )
       }),
-      { description: 'The Metorial provider' }
+      { description: 'Models billed via Metorial.' }
     ),
     fallbacks: v.optional(
       v.object({
@@ -53,17 +47,6 @@ let settingsValidator = v.object(
         )
       }),
       { description: 'Provider fallbacks' }
-    ),
-    zero_data_retention: v.optional(
-      v.object({
-        required: v.optional(
-          v.boolean({
-            description:
-              'Only route requests to providers that do not retain prompts or responses. Models without such a provider become unavailable.'
-          })
-        )
-      }),
-      { description: 'Zero data retention' }
     )
   },
   { description: 'The settings to change. Fields you omit keep their current value.' }
@@ -73,14 +56,14 @@ export let aiGatewayConfigController = Controller.create(
   {
     name: 'AI gateway configuration',
     description:
-      'Settings, limits and log retention for every request made through the AI gateway in this instance.'
+      'Settings and log retention for every request made through the AI gateway in this instance.'
   },
   {
     get: aiGatewayInstanceGroup
       .get(instancePath('ai-gateway/config', 'aiGateway.config.get'), {
         name: 'Get AI gateway configuration',
         description:
-          "Retrieves the instance's AI gateway settings and limits, along with the limits and restrictions of your plan."
+          "Retrieves the instance's AI gateway settings, along with the limits and restrictions of your plan."
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayReadScopes] }))
       .output(aiGatewayConfigPresenter)
@@ -94,7 +77,7 @@ export let aiGatewayConfigController = Controller.create(
       .patch(instancePath('ai-gateway/config', 'aiGateway.config.update'), {
         name: 'Update AI gateway configuration',
         description:
-          'Updates the log retention, settings or limits. Fields you omit keep their current value.'
+          'Updates the log retention or settings. Fields you omit keep their current value.'
       })
       .use(checkAccess({ possibleScopes: [...aiGatewayWriteScopes] }))
       .body(
@@ -107,8 +90,7 @@ export let aiGatewayConfigController = Controller.create(
               modifiers: [v.integer(), v.minValue(1), v.maxValue(400)]
             })
           ),
-          settings: v.optional(settingsValidator),
-          limits: v.optional(limitsValidator)
+          settings: v.optional(settingsValidator)
         })
       )
       .output(aiGatewayConfigPresenter)
@@ -122,18 +104,13 @@ export let aiGatewayConfigController = Controller.create(
             logRetentionDays: ctx.body.log_retention_days,
             settings: settings && {
               contentLogging: settings.content_logging && {
-                enabled: settings.content_logging.enabled,
                 retentionDays: settings.content_logging.retention_days
               },
-              metorialProvider: settings.metorial_provider && {
-                enabled: settings.metorial_provider.enabled
+              metorialModels: settings.metorial_models && {
+                enabled: settings.metorial_models.enabled
               },
-              fallbacks: settings.fallbacks && { enabled: settings.fallbacks.enabled },
-              zeroDataRetention: settings.zero_data_retention && {
-                required: settings.zero_data_retention.required
-              }
-            },
-            limits: ctx.body.limits
+              fallbacks: settings.fallbacks && { enabled: settings.fallbacks.enabled }
+            }
           }
         });
 

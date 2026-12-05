@@ -63,6 +63,7 @@ vi.mock('@metorial/presenters', () => {
     aiGatewayVirtualModelTestPresenter: virtualModelPresenter,
     aiGatewayVirtualModelReplayPresenter: virtualModelPresenter,
     aiGatewayVirtualModelInsightsPresenter: virtualModelPresenter,
+    aiGatewayVirtualModelValidationPresenter: virtualModelPresenter,
     aiGatewayVirtualModelVersionPresenter: declarePresenter(aiGatewayVirtualModelVersionType, {
       mt_2025_01_01_dashboard: v1AiGatewayVirtualModelVersionPresenter,
       mt_2026_01_01_magnetar: v1AiGatewayVirtualModelVersionPresenter

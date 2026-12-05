@@ -3,6 +3,8 @@ import { Service } from '@lowerdeck/service';
 import { db, snowflake, type Organization, type Project } from '@mtsrc/ai-gateway-db';
 import { Events, type ScopeChange } from '@mtsrc/ai-gateway-events';
 import type { PlatformLimit, ProjectRestriction } from '@mtsrc/ai-gateway-spec';
+import { scopeErasingError } from '../lib/errors';
+import { retryOnUniqueViolation } from '../lib/retryOnUniqueViolation';
 
 let restrictionUpdate = (d: {
   restriction: ProjectRestriction;
@@ -23,8 +25,16 @@ class ProjectServiceImpl {
     organization: Organization;
     input: { ref: string; name?: string | null };
   }) {
+    return await retryOnUniqueViolation(() => this.upsertProjectOnce(d));
+  }
+
+  private async upsertProjectOnce(d: {
+    organization: Organization;
+    input: { ref: string; name?: string | null };
+  }) {
     let existing = await db.project.findUnique({ where: { ref: d.input.ref } });
     if (existing) this.assertProjectChangeable(existing, d.organization);
+    if (existing?.erasingAt) throw scopeErasingError('project', existing.id);
 
     let project = await db.project.upsert({
       where: { ref: d.input.ref },
@@ -56,6 +66,20 @@ class ProjectServiceImpl {
       }
     });
     if (!project) throw new ServiceError(notFoundError('project'));
+
+    return project;
+  }
+
+  async markProjectErasing(d: { organization: Organization; project: Project }) {
+    if (d.project.erasingAt) return d.project;
+
+    let now = new Date();
+    let project = await db.project.update({
+      where: { oid: d.project.oid },
+      data: { archivedAt: d.project.archivedAt ?? now, erasingAt: now }
+    });
+
+    await this.fireChanged(project, d.organization, 'archived');
 
     return project;
   }

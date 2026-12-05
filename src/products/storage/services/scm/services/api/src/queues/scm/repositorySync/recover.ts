@@ -1,6 +1,7 @@
 import { createCron } from '@lowerdeck/cron';
 import { db } from '../../../db';
 import { env } from '../../../env';
+import { activeTenantFilter } from './_lib';
 import { createBranchRepositorySyncQueue } from './createBranch';
 import { createPrRepositorySyncQueue } from './createPr';
 import { mergeRepositorySyncQueue } from './merge';
@@ -19,6 +20,7 @@ export let recoverRepositorySyncProcessor = createCron(
     let stale = new Date(now.getTime() - 5 * 60_000);
     let syncs = await db.scmRepositorySync.findMany({
       where: {
+        tenant: activeTenantFilter,
         OR: [
           {
             status: { in: ['waiting_for_ci', 'waiting_for_review'] },
@@ -45,7 +47,8 @@ export let recoverRepositorySyncProcessor = createCron(
     let bucket = Math.floor(now.getTime() / 60_000);
     for (let sync of syncs) {
       let options = { id: `${sync.id}:recovery:${sync.status}:${bucket}` };
-      if (sync.status === 'pending') await startRepositorySyncQueue.add({ syncId: sync.id }, options);
+      if (sync.status === 'pending')
+        await startRepositorySyncQueue.add({ syncId: sync.id }, options);
       else if (sync.status === 'creating_branch')
         await createBranchRepositorySyncQueue.add({ syncId: sync.id }, options);
       else if (sync.status === 'syncing_contents')

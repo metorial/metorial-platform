@@ -1,12 +1,7 @@
 import { v } from '@lowerdeck/validation';
 import { Presenter } from '@metorial/presenter';
 import { aiGatewayTokenType } from '../../types';
-import {
-  aiGatewayConsumerSchema,
-  aiGatewayLimitsSchema,
-  presentAiGatewayConsumer,
-  presentAiGatewayLimit
-} from './_shared';
+import { aiGatewayConsumerSchema, presentAiGatewayConsumer } from './_shared';
 
 export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
   .presenter(async ({ gatewayToken, consumer, secret }) => ({
@@ -15,14 +10,14 @@ export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
     id: gatewayToken.id,
     name: gatewayToken.name,
     prefix: gatewayToken.prefix,
+    secret_redacted: gatewayToken.secretRedacted,
     secret: secret ?? null,
     consumer: presentAiGatewayConsumer(consumer),
 
-    allowed_models: gatewayToken.allowedModels,
-    limits: gatewayToken.limits.map(presentAiGatewayLimit),
     metadata: gatewayToken.metadata,
 
     last_used_at: gatewayToken.lastUsedAt,
+    last_used_user_agent: gatewayToken.lastUsedUserAgent,
     expires_at: gatewayToken.expiresAt,
     revoked_at: gatewayToken.revokedAt,
     created_at: gatewayToken.createdAt
@@ -38,6 +33,11 @@ export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
       prefix: v.string({
         description: 'The first characters of the secret, to recognize the token by'
       }),
+      secret_redacted: v.string({
+        description:
+          'A shortened form of the secret showing its first and last characters, to recognize the token by.',
+        examples: ['metorial_aigt_4eC3...p7dc']
+      }),
       secret: v.nullable(
         v.string({
           description:
@@ -48,17 +48,18 @@ export let v1AiGatewayTokenPresenter = Presenter.create(aiGatewayTokenType)
         'The consumer the token was created for. Inference logs and usage can be filtered by it. Null if the token has no consumer or the consumer no longer exists.'
       ),
 
-      allowed_models: v.array(v.string(), {
-        description:
-          'Models and virtual models the token can call. An empty list allows every model.'
-      }),
-      limits: aiGatewayLimitsSchema,
       metadata: v.record(v.string(), {
         description:
           'User-defined metadata. Virtual model rules can read it as token.metadata.'
       }),
 
       last_used_at: v.nullable(v.date({ description: 'When the token last made a request' })),
+      last_used_user_agent: v.nullable(
+        v.string({
+          description:
+            'The user agent of the latest request made with the token, up to 200 characters. Updated at most once a minute, like last_used_at.'
+        })
+      ),
       expires_at: v.nullable(
         v.date({ description: 'When the token stops working. Null if it never expires.' })
       ),

@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type DashboardInstanceAgentTrackingSessionsListOutput = {
+  object: 'list';
   items: {
     object: 'agent_tracking.session';
     id: string;
@@ -78,7 +79,12 @@ export type DashboardInstanceAgentTrackingSessionsListOutput = {
     lastActivityAt: Date;
     endedAt: Date | null;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapDashboardInstanceAgentTrackingSessionsListOutput =
@@ -139,6 +145,7 @@ export type DashboardInstanceAgentTrackingSessionsListQuery = {
   cursor?: string | undefined;
   order?: 'asc' | 'desc' | undefined;
 } & {
+  id?: string | string[] | undefined;
   memberId?: string | string[] | undefined;
   modelId?: string | string[] | undefined;
   clientFamily?: string | string[] | undefined;
@@ -149,33 +156,40 @@ export type DashboardInstanceAgentTrackingSessionsListQuery = {
   providerId?: string | string[] | undefined;
   orderBy?: 'last_activity' | 'cost' | undefined;
   range?:
-    'today' | 'last_7_days' | 'last_30_days' | 'month_to_date' | 'last_month' | undefined;
+    | 'today'
+    | 'last_7_days'
+    | 'last_30_days'
+    | 'month_to_date'
+    | 'last_month'
+    | undefined;
   from?: Date | undefined;
   to?: Date | undefined;
   timeZone?: string | undefined;
 };
 
 export let mapDashboardInstanceAgentTrackingSessionsListQuery =
-  /* @__PURE__ */ createMapper<DashboardInstanceAgentTrackingSessionsListQuery>([
-    3,
+  /* @__PURE__ */ createMapper<DashboardInstanceAgentTrackingSessionsListQuery>(
     [
+      3,
       [
-        0,
         [
-          1,
+          0,
           [
-            'member_id',
-            'model_id',
-            'client_family',
-            'repository_id',
-            'pull_request',
-            'provider_id',
-            'order_by',
-            ['from', 0, 4],
-            ['to', 0, 4],
-            'time_zone'
+            1,
+            [
+              'member_id',
+              'model_id',
+              'client_family',
+              'repository_id',
+              'pull_request',
+              'provider_id',
+              'order_by',
+              ['from', 0, 4],
+              ['to', 0, 4],
+              'time_zone'
+            ]
           ]
         ]
       ]
     ]
-  ]);
+  );

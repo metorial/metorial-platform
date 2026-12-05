@@ -4,6 +4,7 @@ import type { Organization } from '@mtsrc/agent-tracking-db';
 export let sessionStates = ['active', 'idle', 'ended'] as const;
 
 export type SessionListFilters = {
+  sessionKeys?: string[];
   projectIds?: string[];
   instanceIds?: string[];
   userIds?: (string | null)[];
@@ -67,6 +68,7 @@ export let sessionListFilter = (
   defined({
     ...sessionScopeFilter(organization, filters),
     ...listedSessionFilter,
+    _id: inFilter(filters.sessionKeys),
     'observed.userId': inFilter(filters.userIds),
     'observed.deviceId': inFilter(filters.deviceIds),
     'observed.agentId': inFilter(filters.agentIds),

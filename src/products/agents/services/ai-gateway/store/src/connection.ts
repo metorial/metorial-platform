@@ -55,9 +55,9 @@ export let createStore = (url: string): Store => {
     });
 
     await Promise.all([
-      inferenceLogs.createIndexes(),
-      inferenceContents.createIndexes(),
-      connectionChecks.createIndexes()
+      inferenceLogs.syncIndexes(),
+      inferenceContents.syncIndexes(),
+      connectionChecks.syncIndexes()
     ]);
   };
 

@@ -201,7 +201,9 @@ export let DataListComponent = reactMemo(
       layoutOptions,
       activeLayout,
       isTable,
-      isFullLoading
+      isFullLoading,
+      sort,
+      setSort
     } = controller;
 
     let isGroup = useIsGroup();
@@ -216,6 +218,7 @@ export let DataListComponent = reactMemo(
       !props.hideToolbar &&
       (!!props.toolbarEnd ||
         !!config.search ||
+        !!config.sort ||
         !!config.headerActions ||
         !!props.headerActions ||
         filters.length > 0 ||
@@ -298,6 +301,16 @@ export let DataListComponent = reactMemo(
                 config.search?.placeholder ?? (filters.length ? 'Filter...' : undefined)
               }
               barEnd={hasBar ? columnPicker : undefined}
+              sort={
+                config.sort && sort
+                  ? {
+                      options: config.sort.options,
+                      value: sort,
+                      defaultValue: config.sort.default,
+                      onChange: setSort
+                    }
+                  : undefined
+              }
               end={
                 <>
                   {props.toolbarEnd}

@@ -12,6 +12,7 @@ import {
 } from '@metorial/db';
 import { Fabric } from '@metorial/fabric';
 import { generatePlainId } from '@metorial/id';
+import { accessibleOrganizationWhere } from '@metorial/tenant-access';
 import { addDays, differenceInDays } from 'date-fns';
 import { sendOrgInviteEmail } from '../email/invite';
 import { env } from '../env';
@@ -262,7 +263,8 @@ class OrganizationInviteService {
       where: {
         key: d.key,
         status: 'pending',
-        expiresAt: { gt: new Date() }
+        expiresAt: { gt: new Date() },
+        organization: accessibleOrganizationWhere
       },
       include: {
         organization: true,

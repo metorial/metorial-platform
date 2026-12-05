@@ -45,6 +45,7 @@ import { userQueueProcessor } from '@metorial/module-user';
 import { webQueueProcessor } from '@metorial/module-web';
 import { telemetryExportQueueProcessor } from '@metorial/module-telemetry-export';
 import { multiRegionQueueProcessor } from '@metorial/multi-region';
+import { resourceDeletionQueueProcessor } from '@metorial/module-resource-deletion';
 
 process.env.TZ = 'UTC';
 
@@ -65,6 +66,7 @@ export let worker = runQueueProcessors([
   userQueueProcessor,
   machineAccessQueueProcessor,
   organizationQueueProcessor,
+  resourceDeletionQueueProcessor,
   outpostQueueProcessor,
   emailQueueProcessor,
   accessQueueProcessor,

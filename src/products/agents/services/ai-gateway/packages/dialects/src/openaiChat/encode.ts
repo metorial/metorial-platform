@@ -10,6 +10,7 @@ import { dialectErrorBody } from '../lib/errors';
 import { effectiveFinish, toUnixSeconds } from '../lib/finish';
 import { usageFromPart } from '../lib/collect';
 import type { DialectAdapter, ResponseContext, SseEvent } from '../lib/types';
+import { costField } from '../lib/usage';
 
 let finishReasons: Record<string, string> = {
   stop: 'stop',
@@ -20,12 +21,16 @@ let finishReasons: Record<string, string> = {
 
 let finishReasonOf = (unified: string) => finishReasons[unified] ?? 'stop';
 
-export let openaiChatUsage = (usage: GatewayUsage) => ({
+export let openaiChatUsage = (usage: GatewayUsage, context?: ResponseContext) => ({
   prompt_tokens: usage.input.total,
   completion_tokens: usage.output.total,
   total_tokens: usage.input.total + usage.output.total,
-  prompt_tokens_details: { cached_tokens: usage.input.cacheRead },
-  completion_tokens_details: { reasoning_tokens: usage.output.reasoning }
+  prompt_tokens_details: {
+    cached_tokens: usage.input.cacheRead,
+    cache_write_tokens: usage.input.cacheWrite.total
+  },
+  completion_tokens_details: { reasoning_tokens: usage.output.reasoning },
+  ...(context ? costField(context, usage) : {})
 });
 
 let reasoningDetail = (text: string, metadata: SharedV4ProviderMetadata | undefined) => {
@@ -87,7 +92,7 @@ export let openaiChatEncoding: Pick<DialectAdapter, 'toResponse' | 'createStream
         finish_reason: finishReasonOf(effectiveFinish(collected))
       }
     ],
-    usage: openaiChatUsage(collected.usage)
+    usage: openaiChatUsage(collected.usage, context)
   }),
 
   createStreamEncoder: ({ context, request }) => {
@@ -211,7 +216,7 @@ export let openaiChatEncoding: Pick<DialectAdapter, 'toResponse' | 'createStream
                 model: context.model,
                 system_fingerprint: null,
                 choices: [],
-                usage: openaiChatUsage(usageFromPart(part))
+                usage: openaiChatUsage(usageFromPart(part), context)
               })
             );
           }

@@ -7,7 +7,7 @@ import type {
   VirtualModelDefinition,
   VirtualModelRule
 } from '@mtsrc/ai-gateway-spec';
-import { invalidDefinition } from './definition';
+import { invalidDefinition, type DefinitionIssue } from './definition';
 
 let celLimits = {
   maxAstNodes: 400,
@@ -148,25 +148,28 @@ export type CompiledDefinition = {
   usesSignals: boolean;
 };
 
-export let compileRule = (environment: Environment, rule: VirtualModelRule): CompiledRule => {
-  let fail = (message: string) => invalidDefinition(`Rule "${rule.id}": ${message}`);
-
+let checkRule = (
+  environment: Environment,
+  rule: VirtualModelRule
+): CompiledRule | { error: string } => {
   let program: ParseResult;
   try {
     program = environment.parse(rule.when);
   } catch (error) {
-    throw fail(errorSummary(error));
+    return { error: errorSummary(error) };
   }
 
   let unsupported = Object.keys(unsupportedFunctions).find(name =>
     someNode(program.ast, node => calledFunction(node) == name)
   );
-  if (unsupported) throw fail(unsupportedFunctions[unsupported]!);
+  if (unsupported) return { error: unsupportedFunctions[unsupported]! };
 
   let checked = program.check();
-  if (!checked.valid) throw fail(errorSummary(checked.error));
+  if (!checked.valid) return { error: errorSummary(checked.error) };
   if (checked.type != 'bool') {
-    throw fail(`the condition must evaluate to a bool, but evaluates to ${checked.type}.`);
+    return {
+      error: `the condition must evaluate to a bool, but evaluates to ${checked.type}.`
+    };
   }
 
   return {
@@ -176,11 +179,32 @@ export let compileRule = (environment: Environment, rule: VirtualModelRule): Com
   };
 };
 
+let ruleMessage = (rule: VirtualModelRule, error: string) => `Rule "${rule.id}": ${error}`;
+
+export let compileRule = (environment: Environment, rule: VirtualModelRule): CompiledRule => {
+  let checked = checkRule(environment, rule);
+  if ('error' in checked) throw invalidDefinition(ruleMessage(rule, checked.error));
+
+  return checked;
+};
+
 export let compileDefinition = (definition: VirtualModelDefinition): CompiledDefinition => {
   let environment = environmentFor(definition);
   let rules = definition.rules.map(rule => compileRule(environment, rule));
 
   return { definition, rules, usesSignals: rules.some(rule => rule.usesSignals) };
+};
+
+export let ruleIssues = (definition: VirtualModelDefinition): DefinitionIssue[] => {
+  let environment = environmentFor(definition);
+
+  return definition.rules.flatMap((rule, index) => {
+    let checked = checkRule(environment, rule);
+
+    return 'error' in checked
+      ? [{ path: ['rules', index, 'when'], message: ruleMessage(rule, checked.error) }]
+      : [];
+  });
 };
 
 let int = (value: number) => BigInt(Math.max(0, Math.trunc(value)));

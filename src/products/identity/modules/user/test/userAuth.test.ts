@@ -84,7 +84,8 @@ describe('userAuthService', () => {
     const mockContext = { requestId: 'test-request' } as any;
 
     it('should login successfully with valid credentials', async () => {
-      const mockUser = {
+      let mockUser = {
+        status: 'active',
         id: 'user_123',
         email: 'test@example.com',
         passwordHash: 'hashed_password123'
@@ -148,7 +149,8 @@ describe('userAuthService', () => {
     });
 
     it('should throw error if password is invalid', async () => {
-      const mockUser = {
+      let mockUser = {
+        status: 'active',
         id: 'user_123',
         email: 'test@example.com',
         passwordHash: 'hashed_password123'
@@ -177,7 +179,8 @@ describe('userAuthService', () => {
     });
 
     it('should throw error if user has no password hash', async () => {
-      const mockUser = {
+      let mockUser = {
+        status: 'active',
         id: 'user_123',
         email: 'test@example.com',
         passwordHash: null
@@ -204,7 +207,8 @@ describe('userAuthService', () => {
     });
 
     it('should search for user by email', async () => {
-      const mockUser = {
+      let mockUser = {
+        status: 'active',
         id: 'user_123',
         email: 'test@example.com',
         passwordHash: 'hashed_password123'
@@ -318,7 +322,8 @@ describe('userAuthService', () => {
     const mockContext = { requestId: 'test-request' } as any;
 
     it('should authenticate successfully with valid session secret', async () => {
-      const mockUser = {
+      let mockUser = {
+        status: 'active',
         id: 'user_123',
         email: 'test@example.com',
         name: 'Test User'
@@ -359,7 +364,8 @@ describe('userAuthService', () => {
     });
 
     it('should return both session and user', async () => {
-      const mockUser = {
+      let mockUser = {
+        status: 'active',
         id: 'user_123',
         email: 'test@example.com'
       };
@@ -485,7 +491,8 @@ describe('userAuthService', () => {
     const mockContext = { requestId: 'test-request' } as any;
 
     it('should handle case-sensitive email in login', async () => {
-      const mockUser = {
+      let mockUser = {
+        status: 'active',
         id: 'user_123',
         email: 'Test@Example.COM',
         passwordHash: 'hashed_password123'
@@ -515,7 +522,8 @@ describe('userAuthService', () => {
     });
 
     it('should handle empty password in login', async () => {
-      const mockUser = {
+      let mockUser = {
+        status: 'active',
         id: 'user_123',
         email: 'test@example.com',
         passwordHash: 'hashed_password123'
@@ -544,7 +552,8 @@ describe('userAuthService', () => {
     });
 
     it('should handle concurrent login attempts', async () => {
-      const mockUser = {
+      let mockUser = {
+        status: 'active',
         id: 'user_123',
         email: 'test@example.com',
         passwordHash: 'hashed_password123'
@@ -579,7 +588,8 @@ describe('userAuthService', () => {
 
     it('should handle very long password', async () => {
       const longPassword = 'a'.repeat(1000);
-      const mockUser = {
+      let mockUser = {
+        status: 'active',
         id: 'user_123',
         email: 'test@example.com',
         passwordHash: 'hashed_long_password'

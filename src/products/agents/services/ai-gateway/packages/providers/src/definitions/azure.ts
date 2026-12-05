@@ -2,6 +2,7 @@ import { createAzure } from '@ai-sdk/azure';
 import { v } from '@lowerdeck/validation';
 import { defineProvider, lastFourHint } from '../lib/definition';
 import { checkModelList } from '../lib/modelList';
+import { openaiPromptCaching } from './openaiCompatible';
 
 // The resource name becomes part of a hostname we call, so it is restricted to what Azure allows
 // for resource names instead of accepting a free-form URL.
@@ -37,5 +38,6 @@ export let azureProvider = defineProvider({
     }).responses(ctx.modelId),
   providerOptionsKey: 'azure',
   inheritsProviderOptions: ['openai'],
-  enforcedProviderOptions: { azure: { store: false } }
+  enforcedProviderOptions: { azure: { store: false } },
+  promptCaching: openaiPromptCaching
 });

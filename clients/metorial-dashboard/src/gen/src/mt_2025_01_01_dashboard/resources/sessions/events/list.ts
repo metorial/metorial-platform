@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type SessionsEventsListOutput = {
+  object: 'list';
   items: {
     object: 'session.event';
     id: string;
@@ -277,7 +278,12 @@ export type SessionsEventsListOutput = {
     } | null;
     createdAt: Date;
   }[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapSessionsEventsListOutput =

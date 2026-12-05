@@ -6,6 +6,7 @@ import {
 } from '@lowerdeck/error';
 import { createAuditScope } from '@metorial/audit-scope';
 import { accessService } from '@metorial/module-access';
+import { assertTenantAccessible } from '@metorial/tenant-access';
 import { flagService } from '@metorial/module-flags';
 import { Path } from '@metorial/rest';
 import { managementGroup } from './managementGroup';
@@ -37,6 +38,7 @@ export let organizationGroup = managementGroup.use(async ctx => {
     ) {
       throw new ServiceError(notFoundError('organization', pathOrganizationId));
     }
+    assertTenantAccessible({ organization });
 
     return {
       type: 'actor' as const,

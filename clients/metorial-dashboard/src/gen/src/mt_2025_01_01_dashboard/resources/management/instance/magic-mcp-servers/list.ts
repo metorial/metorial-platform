@@ -1,6 +1,7 @@
 import { createMapper } from '@metorial/util-resource-mapper/compact';
 
 export type ManagementInstanceMagicMcpServersListOutput = {
+  object: 'list';
   items: ({
     object: 'magic_mcp.server';
     id: string;
@@ -98,6 +99,7 @@ export type ManagementInstanceMagicMcpServersListOutput = {
         status: 'active' | 'archived' | 'deleted';
         isDefault: boolean;
         isManaged: boolean;
+        managedBy: 'metorial' | 'installation' | null;
         name: string | null;
         description: string | null;
         metadata: Record<string, any> | null;
@@ -251,6 +253,7 @@ export type ManagementInstanceMagicMcpServersListOutput = {
         status: 'active' | 'archived' | 'deleted';
         isDefault: boolean;
         isManaged: boolean;
+        managedBy: 'metorial' | 'installation' | null;
         name: string | null;
         description: string | null;
         metadata: Record<string, any> | null;
@@ -286,7 +289,12 @@ export type ManagementInstanceMagicMcpServersListOutput = {
       archivedAt: Date | null;
     } & { canUpdate: boolean; canDelete: boolean })[];
   })[];
-  pagination: { hasMoreBefore: boolean; hasMoreAfter: boolean };
+  pagination: {
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+    before?: string | undefined;
+    after?: string | undefined;
+  };
 };
 
 export let mapManagementInstanceMagicMcpServersListOutput =
@@ -360,6 +368,7 @@ export let mapManagementInstanceMagicMcpServersListOutput =
                                   [
                                     'is_default',
                                     'is_managed',
+                                    'managed_by',
                                     'provider_id',
                                     'created_at',
                                     'updated_at'

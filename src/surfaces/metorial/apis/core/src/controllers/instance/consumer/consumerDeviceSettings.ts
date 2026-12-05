@@ -15,7 +15,7 @@ export let consumerDeviceSettingsController = Controller.create(
   {
     name: 'Consumer Device Settings',
     description:
-      'Consumer device settings decide what Metorial Desktop monitors on enrolled devices in an instance and how it connects their AI tools. AI tool detection stays off until an admin accepts its privacy notice.',
+      'Consumer device settings decide what Metorial Desktop monitors on enrolled devices in an instance and how it connects their AI tools. AI tool detection is off by default.',
     hideInDocs: true
   },
   {
@@ -50,7 +50,7 @@ export let consumerDeviceSettingsController = Controller.create(
             v.boolean({
               name: 'ai_tool_detection_enabled',
               description:
-                'When `true`, Metorial Desktop looks for AI tools on enrolled devices and reports them. Fails with 412 until the privacy notice is accepted. Only a user signed in to the dashboard can set `true`; API keys get 403. Refused with 403 while the organization has no AI tool detection.'
+                'When `true`, Metorial Desktop looks for AI tools on enrolled devices and reports them. Only a user signed in to the dashboard can set `true`; API keys get 403. Refused with 403 while the organization has no AI tool detection.'
             })
           ),
           privacy_notice_accepted: v.optional(

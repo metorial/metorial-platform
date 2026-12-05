@@ -68,6 +68,7 @@ describe('repository webhook reconciliation fan-out', () => {
       expect.objectContaining({
         where: {
           oid: { gt: 10n },
+          tenant: { status: 'active' },
           OR: [
             { webhookReconcileBlockedUntil: null },
             { webhookReconcileBlockedUntil: { lte: expect.any(Date) } }

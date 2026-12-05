@@ -115,6 +115,125 @@ describe('checkProviderConnection', () => {
   });
 });
 
+describe('Cloudflare AI Gateway connection check', () => {
+  let config = { accountId: '0123456789abcdef0123456789abcdef', gatewayId: 'main' };
+
+  let gatewayProbeUrl =
+    'https://gateway.ai.cloudflare.com/v1/0123456789abcdef0123456789abcdef/main/compat/chat/completions';
+
+  let cloudflare = (d: { account?: number; user?: number; gateway: number }) =>
+    asFetch(async (url: string) => {
+      let status = url.startsWith('https://gateway.ai.cloudflare.com/')
+        ? d.gateway
+        : url.includes('/user/')
+          ? (d.user ?? 401)
+          : (d.account ?? 200);
+
+      return new Response(JSON.stringify({ message: 'Invalid API Token' }), { status });
+    });
+
+  it('verifies the token, then probes the gateway with an unbillable request', async () => {
+    let fetch = cloudflare({ gateway: 400 });
+
+    let result = await checkProviderConnection({
+      providerSlug: 'cloudflare-ai-gateway',
+      credentials: { apiKey: 'cf-token-1234' },
+      config,
+      fetch
+    });
+
+    expect(result).toEqual({ outcome: 'valid', httpStatus: 400 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenNthCalledWith(
+      1,
+      'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/tokens/verify',
+      expect.objectContaining({
+        headers: expect.objectContaining({ authorization: 'Bearer cf-token-1234' })
+      })
+    );
+    expect(fetch).toHaveBeenNthCalledWith(
+      2,
+      gatewayProbeUrl,
+      expect.objectContaining({
+        body: '{}',
+        headers: expect.objectContaining({ 'cf-aig-authorization': 'Bearer cf-token-1234' })
+      })
+    );
+  });
+
+  it('is invalid when the gateway rejects an active token', async () => {
+    let result = await checkProviderConnection({
+      providerSlug: 'cloudflare-ai-gateway',
+      credentials: { apiKey: 'cf-token-1234' },
+      config,
+      fetch: cloudflare({ gateway: 401 })
+    });
+
+    expect(result.outcome).toBe('invalid');
+    expect(result.message).toMatch(/AI Gateway Run/);
+  });
+
+  it('is unreachable when the gateway is down', async () => {
+    let result = await checkProviderConnection({
+      providerSlug: 'cloudflare-ai-gateway',
+      credentials: { apiKey: 'cf-token-1234' },
+      config,
+      fetch: cloudflare({ gateway: 503 })
+    });
+
+    expect(result.outcome).toBe('unreachable');
+  });
+
+  it('falls back to verifying a user token', async () => {
+    let fetch = cloudflare({ account: 401, user: 200, gateway: 400 });
+
+    let result = await checkProviderConnection({
+      providerSlug: 'cloudflare-ai-gateway',
+      credentials: { apiKey: 'cf-user-token' },
+      config,
+      fetch
+    });
+
+    expect(result.outcome).toBe('valid');
+    expect(fetch).toHaveBeenCalledWith(
+      'https://api.cloudflare.com/client/v4/user/tokens/verify',
+      expect.anything()
+    );
+  });
+
+  it('reports the account error when neither endpoint accepts the token', async () => {
+    let result = await checkProviderConnection({
+      providerSlug: 'cloudflare-ai-gateway',
+      credentials: { apiKey: 'bad' },
+      config,
+      fetch: respond(401, { message: 'Invalid API Token' })
+    });
+
+    expect(result).toEqual({
+      outcome: 'invalid',
+      httpStatus: 401,
+      message: 'Invalid API Token'
+    });
+  });
+
+  it('rejects account and gateway ids that do not fit in the gateway URL', () => {
+    expect(() =>
+      parseProviderInput({
+        providerSlug: 'cloudflare-ai-gateway',
+        credentials: { apiKey: 'key' },
+        config: { ...config, accountId: 'not-an-account' }
+      })
+    ).toThrow(/account id/);
+    expect(() =>
+      parseProviderInput({
+        providerSlug: 'cloudflare-ai-gateway',
+        credentials: { apiKey: 'key' },
+        config: { ...config, gatewayId: '../evil' }
+      })
+    ).toThrow(/gateway id/);
+  });
+});
+
 describe('parseProviderInput', () => {
   it('rejects unsupported providers', () => {
     expect(() => parseProviderInput({ providerSlug: 'openrouter' })).toThrow(/not supported/);

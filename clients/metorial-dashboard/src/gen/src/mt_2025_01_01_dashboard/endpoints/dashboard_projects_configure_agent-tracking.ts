@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardProjectsConfigureAgentTrackingGetOutput,
@@ -52,7 +55,7 @@ export class MetorialDashboardProjectsConfigureAgentTrackingEndpoint {
     projectId: string,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardProjectsConfigureAgentTrackingGetOutput> {
-    let path = `dashboard/organizations/${organizationId}/projects/${projectId}/configure/agent-tracking`;
+    let path = `dashboard/organizations/${encodeURIComponent(organizationId)}/projects/${encodeURIComponent(projectId)}/configure/agent-tracking`;
 
     let request = {
       path,
@@ -60,7 +63,9 @@ export class MetorialDashboardProjectsConfigureAgentTrackingEndpoint {
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
-    return this._get(request).transform(mapDashboardProjectsConfigureAgentTrackingGetOutput);
+    return this._get(request).transform(
+      mapDashboardProjectsConfigureAgentTrackingGetOutput
+    );
   }
 
   /**
@@ -81,11 +86,13 @@ export class MetorialDashboardProjectsConfigureAgentTrackingEndpoint {
     body: DashboardProjectsConfigureAgentTrackingUpdateBody,
     opts?: { headers?: Record<string, string> }
   ): Promise<DashboardProjectsConfigureAgentTrackingUpdateOutput> {
-    let path = `dashboard/organizations/${organizationId}/projects/${projectId}/configure/agent-tracking`;
+    let path = `dashboard/organizations/${encodeURIComponent(organizationId)}/projects/${encodeURIComponent(projectId)}/configure/agent-tracking`;
 
     let request = {
       path,
-      body: mapDashboardProjectsConfigureAgentTrackingUpdateBody.transformTo(body),
+      body: mapDashboardProjectsConfigureAgentTrackingUpdateBody.transformTo(
+        body
+      ),
 
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;

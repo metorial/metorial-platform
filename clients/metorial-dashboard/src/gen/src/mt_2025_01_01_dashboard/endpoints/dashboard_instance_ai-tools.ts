@@ -1,4 +1,7 @@
-import { BaseMetorialEndpoint, MetorialEndpointManager } from '@metorial/util-endpoint';
+import {
+  BaseMetorialEndpoint,
+  MetorialEndpointManager
+} from '@metorial/util-endpoint';
 
 import {
   mapDashboardInstanceAiToolsGetOutput,
@@ -57,7 +60,9 @@ export class MetorialDashboardInstanceAiToolsEndpoint {
     let request = {
       path,
 
-      query: query ? mapDashboardInstanceAiToolsListQuery.transformTo(query) : undefined,
+      query: query
+        ? mapDashboardInstanceAiToolsListQuery.transformTo(query)
+        : undefined,
       ...(opts?.headers ? { headers: opts.headers } : {})
     } as any;
 
