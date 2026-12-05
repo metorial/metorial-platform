@@ -731,6 +731,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "stealth/tinsel-alpha": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "Tinsel Alpha is an unreleased stealth/codename model; its identity has not been revealed and the model index has no entry or credible match for it (web search results only confirm it is a stealth codename; no owner is listed). Defer until it is revealed or indexed.",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "stepfun/step-5": {
     "decision": "defer",
     "until": "2026-12-30",

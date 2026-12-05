@@ -783,6 +783,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "stealth/tinsel-alpha": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "Same stealth codename offering as OpenRouter's Tinsel Alpha; the underlying model is unknown and absent from the model index. Defer until the identity is revealed or a catalog entry appears.",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "stepfun/step-5": {
     "decision": "defer",
     "until": "2026-12-30",
