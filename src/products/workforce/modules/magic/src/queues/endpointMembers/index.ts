@@ -10,14 +10,14 @@ import { enqueueEndpointResync } from '../lifecycle/magicMcpEndpointResync';
 
 let pendingMembersWhere = { servers: { some: {} }, members: { none: {} } };
 
-// Started per region from the admin backfill list. Converting copies each endpoint's server links
-// into members with the links' ids, so the endpoint routes to exactly the same servers and its
-// backing stays as it was; endpoints where that doesn't hold fail and keep their links.
+// Converting copies each endpoint's server links into members with the links' ids, so the
+// endpoint routes to exactly the same servers and its backing stays as it was; endpoints where
+// that doesn't hold fail and keep their links.
 export let magicMcpEndpointMembersBackfill = createBackfill({
   db,
   key: 'magic/endpoint/members/v1',
   redisUrl: getConfig().redisUrl,
-  start: 'manual',
+  start: 'auto',
   item: { concurrency: 5, limiter: { max: 20, duration: 1000 } },
   scan: async ({ cursor, take }) => ({
     items: await db.magicMcpEndpoint.findMany({
