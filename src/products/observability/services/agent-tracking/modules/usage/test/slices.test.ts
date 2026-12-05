@@ -142,6 +142,45 @@ describe('buildSessionSlices', () => {
     expect(plain).not.toHaveProperty('branch');
   });
 
+  it('stamps the pull request keys of the session summary', () => {
+    let tracked = {
+      ...session,
+      summary: {
+        pullRequestRefs: [
+          {
+            key: 'github.com/acme/api#7',
+            provider: 'github.com',
+            repository: 'acme/api',
+            number: 7,
+            kind: 'opened'
+          },
+          {
+            key: 'github.com/acme/web#12',
+            provider: 'github.com',
+            repository: 'acme/web',
+            number: 12,
+            kind: 'linked'
+          }
+        ]
+      }
+    } as unknown as SessionDocument;
+
+    let [document] = buildSessionSlices({
+      session: tracked,
+      attribution,
+      now,
+      slices: [baseSlice()]
+    });
+    let [plain] = buildSessionSlices({ session, attribution, now, slices: [baseSlice()] });
+
+    expect(document!.pullRequestKeys).toEqual([
+      'github.com/acme/api#7',
+      'github.com/acme/web#12'
+    ]);
+    expect(plain!.pullRequestKeys).toEqual([]);
+    expect(document!._id).toBe(plain!._id);
+  });
+
   it('keeps slice ids stable so rewrites replace documents in place', () => {
     let first = buildSessionSlices({ session, attribution, now, slices: [baseSlice()] });
     let second = buildSessionSlices({
@@ -195,6 +234,7 @@ describe('buildSessionlessSlices', () => {
     });
     expect(documents[0]!.sessionKey).toBeUndefined();
     expect(documents[0]!.ticketRefs).toEqual([]);
+    expect(documents[0]!.pullRequestKeys).toEqual([]);
     expect(documents[1]!.client).toEqual({ family: 'unknown' });
     expect(documents[0]!.expiresAt).toEqual(new Date('2026-12-11T00:00:00Z'));
   });

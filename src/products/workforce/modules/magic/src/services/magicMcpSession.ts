@@ -4,8 +4,21 @@ import { Service } from '@lowerdeck/service';
 import { db, Instance, Prisma } from '@metorial/db';
 import { consumerMagicMcpReadRoles, type AnyAccessTagSelector } from '@metorial/module-access';
 import { getAccessTagFilter } from './consumerAccess';
+import { endpointHasServerMemberWhere } from '../lib/endpointMembers';
 import { magicMcpServerOwnerActorSelect } from '../lib/ownerActor';
 import { magicMcpEndpointSkillSelectionInclude } from './magicMcpEndpoint';
+
+let endpointMemberServerInclude = {
+  aliases: true,
+  consumerIntegrations: {
+    include: {
+      consumer: true,
+      consumerProfile: true
+    }
+  },
+  subspaceSession: true,
+  ownerActor: magicMcpServerOwnerActorSelect
+} as const;
 
 let include = {
   magicMcpServer: {
@@ -31,21 +44,16 @@ let include = {
           consumerProfile: true
         }
       },
+      members: {
+        include: {
+          magicMcpServer: { include: endpointMemberServerInclude },
+          connectionAccount: { include: { serviceAccount: true } }
+        },
+        orderBy: { oid: 'asc' as const }
+      },
       servers: {
         include: {
-          magicMcpServer: {
-            include: {
-              aliases: true,
-              consumerIntegrations: {
-                include: {
-                  consumer: true,
-                  consumerProfile: true
-                }
-              },
-              subspaceSession: true,
-              ownerActor: magicMcpServerOwnerActorSelect
-            }
-          }
+          magicMcpServer: { include: endpointMemberServerInclude }
         }
       },
       skillSelections: magicMcpEndpointSkillSelectionInclude,
@@ -138,11 +146,7 @@ class MagicMcpSessionImpl {
             await db.magicMcpEndpoint.findMany({
               where: {
                 instanceOid: d.instance.oid,
-                servers: {
-                  some: {
-                    magicMcpServerOid: { in: magicMcpServerOids }
-                  }
-                }
+                ...endpointHasServerMemberWhere({ oid: { in: magicMcpServerOids } })
               },
               select: {
                 oid: true

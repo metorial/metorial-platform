@@ -10,6 +10,10 @@ export let magicMcpTargetServerInclude = {
 let magicMcpTargetEndpointInclude = {
   consumerProfile: true,
   instance: true,
+  members: {
+    include: { magicMcpServer: true, connectionAccount: true },
+    orderBy: { oid: 'asc' as const }
+  },
   servers: { include: { magicMcpServer: true } },
   subspaceSession: true
 } as const;

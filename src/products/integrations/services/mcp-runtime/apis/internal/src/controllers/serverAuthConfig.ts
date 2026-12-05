@@ -71,6 +71,26 @@ export let serverAuthConfigController = app.controller({
       return Paginator.presentLight(list, serverAuthConfigPresenter);
     }),
 
+  getMany: app
+    .handler()
+    .input(
+      v.object({
+        serverAuthConfigIds: v.array(v.string(), { modifiers: [v.maxLength(500)] }),
+        resolveMissingProfiles: v.optional(v.boolean())
+      })
+    )
+    .do(async ctx => {
+      let serverAuthConfigs = await serverAuthConfigService.getManyServerAuthConfigsGlobal({
+        serverAuthConfigIds: ctx.input.serverAuthConfigIds,
+        resolveMissingProfiles: ctx.input.resolveMissingProfiles
+      });
+
+      return {
+        items: serverAuthConfigs.map(serverAuthConfigPresenter),
+        missingProfilesResolved: !!ctx.input.resolveMissingProfiles
+      };
+    }),
+
   create: tenantApp
     .handler()
     .input(

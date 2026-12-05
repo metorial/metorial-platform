@@ -3,7 +3,11 @@ import {
   clientAgentEntityInput,
   consumerEntityInput,
   deviceEntityInput,
-  normalizeEmail
+  groupEntityInput,
+  groupMembersWhere,
+  isTeamGroup,
+  normalizeEmail,
+  profileTeamGroupsWhere
 } from '../src/lib/mapping';
 
 let organization = { id: 'org_1' };
@@ -134,5 +138,128 @@ describe('clientAgentEntityInput', () => {
       attributes: {},
       identifiers: [{ type: 'client_family', value: 'claude-code' }]
     });
+  });
+});
+
+let teamGroup = {
+  status: 'active' as const,
+  type: 'default' as const,
+  isDefault: false,
+  isDefaultEveryoneGroup: false,
+  surface: { status: 'active' as const }
+};
+
+describe('isTeamGroup', () => {
+  it('takes an active customer group on an active surface', () => {
+    expect(isTeamGroup(teamGroup)).toBe(true);
+  });
+
+  it.each([
+    ['archived', { status: 'archived' as const }],
+    ['deleted', { status: 'deleted' as const }],
+    ['personal', { type: 'user_access' as const }],
+    ['default', { isDefault: true }],
+    ['managed everyone', { isDefault: true, isDefaultEveryoneGroup: true }],
+    ['on an archived surface', { surface: { status: 'archived' as const } }]
+  ])('leaves out a %s group', (_, overrides) => {
+    expect(isTeamGroup({ ...teamGroup, ...overrides })).toBe(false);
+  });
+});
+
+describe('groupEntityInput', () => {
+  it('maps a group to a team keyed by the group id, without a slug', () => {
+    expect(
+      groupEntityInput({ organization, consumerGroup: { id: 'cgrp_1', name: 'Platform' } })
+    ).toEqual({
+      organizationId: 'org_1',
+      kind: 'team',
+      source: 'metorial.consumer_group',
+      ref: 'cgrp_1',
+      name: 'Platform',
+      attributes: {},
+      identifiers: []
+    });
+  });
+});
+
+describe('groupMembersWhere', () => {
+  let group = { oid: 3n, surfaceOid: 4n, ssoGroupIds: [] as string[] };
+
+  it('takes assigned profiles of a plain group', () => {
+    expect(groupMembersWhere(group)).toEqual({
+      surfaceOid: 4n,
+      status: 'active',
+      OR: [{ groups: { some: { groupOid: 3n } } }]
+    });
+  });
+
+  it('adds profiles reporting one of the SSO groups the group maps', () => {
+    expect(groupMembersWhere({ ...group, ssoGroupIds: ['sso_a', 'sso_b'] }).OR).toEqual([
+      { groups: { some: { groupOid: 3n } } },
+      { ssoGroupIds: { hasSome: ['sso_a', 'sso_b'] } }
+    ]);
+  });
+});
+
+describe('profileTeamGroupsWhere', () => {
+  let profile = {
+    oid: 7n,
+    surfaceOid: 4n,
+    consumerOid: 9n,
+    status: 'active' as const,
+    ssoGroupIds: ['sso_a']
+  };
+
+  let surfaceWhere = {
+    status: 'active',
+    type: 'default',
+    isDefault: false,
+    isDefaultEveryoneGroup: false,
+    surface: { status: 'active' },
+    surfaceOid: 4n
+  };
+
+  it('takes every group a new profile can be in', () => {
+    expect(profileTeamGroupsWhere({ consumerProfile: profile })).toEqual({
+      ...surfaceWhere,
+      OR: [{ profiles: { some: { profileOid: 7n } } }, { ssoGroupIds: { hasSome: ['sso_a'] } }]
+    });
+  });
+
+  it('takes every group of the profile when it moves to another consumer', () => {
+    expect(
+      profileTeamGroupsWhere({
+        consumerProfile: { ...profile, consumerOid: 10n },
+        previousConsumerProfile: profile
+      })
+    ).toMatchObject({
+      OR: expect.arrayContaining([{ profiles: { some: { profileOid: 7n } } }])
+    });
+  });
+
+  it('takes every group, old and new SSO groups included, when the status changes', () => {
+    let where = profileTeamGroupsWhere({
+      consumerProfile: { ...profile, status: 'deleted' },
+      previousConsumerProfile: { ...profile, ssoGroupIds: ['sso_b'] }
+    });
+
+    expect(where).toMatchObject({
+      OR: expect.arrayContaining([{ ssoGroupIds: { hasSome: ['sso_b', 'sso_a'] } }])
+    });
+  });
+
+  it('takes only the groups of SSO groups that were added or dropped', () => {
+    expect(
+      profileTeamGroupsWhere({
+        consumerProfile: { ...profile, ssoGroupIds: ['sso_a', 'sso_c'] },
+        previousConsumerProfile: { ...profile, ssoGroupIds: ['sso_a', 'sso_b'] }
+      })
+    ).toEqual({ ...surfaceWhere, ssoGroupIds: { hasSome: ['sso_c', 'sso_b'] } });
+  });
+
+  it('takes nothing when the membership inputs did not change', () => {
+    expect(
+      profileTeamGroupsWhere({ consumerProfile: profile, previousConsumerProfile: profile })
+    ).toBeNull();
   });
 });

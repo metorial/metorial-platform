@@ -163,7 +163,7 @@ class SkillDestinationStorageServiceImpl {
         createSystemAuditScope({
           organization: { oid: owner.organizationOid },
           instance: { oid: owner.instanceOid },
-          job: 'cargo/skill/destination/demote-storage'
+          job: 'skill_destination_storage_demotion'
         }),
       skillDestination: demoted!,
       previousCodeBucketId: destination.codeBucketId

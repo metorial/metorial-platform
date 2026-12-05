@@ -1,0 +1,109 @@
+enum ConsumerConnectionStatus {
+  active
+  archived
+}
+
+model ConsumerConnection {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  status ConsumerConnectionStatus
+
+  instanceOid BigInt
+  instance    Instance @relation(fields: [instanceOid], references: [oid], onDelete: Cascade)
+
+  consumerOid BigInt
+  consumer    Consumer @relation(fields: [consumerOid], references: [oid], onDelete: Cascade)
+
+  consumerProfileOid BigInt
+  consumerProfile    ConsumerProfile @relation(fields: [consumerProfileOid], references: [oid], onDelete: Cascade)
+
+  providerTemplateOid BigInt
+  providerTemplate    ProviderTemplate @relation(fields: [providerTemplateOid], references: [oid], onDelete: Cascade)
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @default(now()) @updatedAt
+  archivedAt DateTime?
+
+  accounts ConsumerConnectionAccount[]
+
+  @@unique([consumerProfileOid, providerTemplateOid])
+  @@index([instanceOid, status])
+  @@index([providerTemplateOid, status])
+  @@index([consumerOid])
+}
+
+enum ConsumerConnectionAccountType {
+  personal
+  service_account
+}
+
+enum ConsumerConnectionAccountStatus {
+  active
+  needs_reauth
+  archived
+}
+
+model ConsumerConnectionAccount {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  type   ConsumerConnectionAccountType
+  status ConsumerConnectionAccountStatus
+
+  subspaceIntegrationProviderId                String
+  currentSubspaceIntegrationInstanceProviderId String?
+
+  label String?
+
+  profileUid       String?
+  profileEmail     String?
+  profileName      String?
+  profileImageUrl  String?
+  isProfilePending Boolean @default(false)
+
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @default(now()) @updatedAt
+  archivedAt DateTime?
+
+  connectionOid BigInt
+  connection    ConsumerConnection @relation(fields: [connectionOid], references: [oid], onDelete: Cascade)
+
+  serviceAccountOid BigInt?
+  serviceAccount    ProviderTemplateServiceAccount? @relation(fields: [serviceAccountOid], references: [oid], onDelete: Cascade)
+
+  sources         ConsumerConnectionAccountSource[]
+  endpointMembers MagicMcpEndpointMember[]
+
+  @@unique([connectionOid, subspaceIntegrationProviderId, profileUid], map: "consumer_connection_account_profile_key")
+  @@unique([connectionOid, subspaceIntegrationProviderId, serviceAccountOid], map: "consumer_connection_account_service_account_key")
+  @@index([connectionOid, status])
+  @@index([currentSubspaceIntegrationInstanceProviderId])
+  @@index([serviceAccountOid, status])
+}
+
+enum ConsumerConnectionAccountSourceStatus {
+  current
+  superseded
+  archived
+}
+
+model ConsumerConnectionAccountSource {
+  oid BigInt @id @default(autoincrement())
+  id  String @unique
+
+  status ConsumerConnectionAccountSourceStatus
+
+  subspaceIntegrationInstanceId         String
+  subspaceIntegrationInstanceProviderId String @unique
+
+  createdAt    DateTime  @default(now())
+  supersededAt DateTime?
+
+  accountOid BigInt
+  account    ConsumerConnectionAccount @relation(fields: [accountOid], references: [oid], onDelete: Cascade)
+
+  @@index([accountOid, status])
+  @@index([subspaceIntegrationInstanceId])
+}

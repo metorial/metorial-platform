@@ -456,7 +456,8 @@ describe('workforce audit listeners', () => {
         enableSkillEditing: true,
         enableSkillResources: false,
         skillSelections: [],
-        servers: [{ id: 'mgep_1' }]
+        members: [{ type: 'magic_mcp_server', magicMcpServer: { id: 'mms_1', name: 'Docs' } }],
+        servers: []
       },
       auditScope
     } as any);
@@ -497,6 +498,7 @@ describe('workforce audit listeners', () => {
           { skill: { id: 'skl_1' }, skillGroup: null },
           { skill: null, skillGroup: { id: 'skg_1' } }
         ],
+        members: [],
         servers: []
       },
       auditScope

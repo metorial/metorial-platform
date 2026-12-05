@@ -1,4 +1,5 @@
 export * from './discovery';
+export * from './identity';
 export * from './normalizeAuthorizationUrl';
 export * from './oauthDebug';
 export * from './oauthErrors';

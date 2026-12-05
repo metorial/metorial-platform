@@ -171,6 +171,25 @@ describe('module-agent-tracking-query with individuals hidden: filters and range
           field: 'client',
           range: {}
         }),
+      () =>
+        agentTrackingSpendService.getTimeline({
+          ...scope,
+          range: {},
+          filters: { teamIds: ['unknown'] }
+        }),
+      () => agentTrackingSpendService.getBreakdown({ ...scope, groupBy: 'team', range: {} }),
+      () =>
+        agentTrackingSpendService.getBreakdown({
+          ...scope,
+          groupBy: 'pull_request',
+          range: {}
+        }),
+      () =>
+        agentTrackingFilterValueService.listFilterValues({
+          ...scope,
+          field: 'team',
+          range: {}
+        }),
       () => agentTrackingSpendService.getTimeline({ ...scope, range: { preset: 'today' } }),
       () =>
         agentTrackingSpendService.getBreakdown({

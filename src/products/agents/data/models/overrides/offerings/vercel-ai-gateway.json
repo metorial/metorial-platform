@@ -27,6 +27,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "alibaba/qwen4-35b-a3b": {
+    "decision": "defer",
+    "until": "2027-01-03",
+    "reason": "Qwen4-35B-A3B is a new Alibaba open-weight Qwen 4 checkpoint (35B MoE, 3B active, 1M context); the model index has no qwen4-35b-a3b entry (only qwen4-max), so defer until models.dev adds it.",
+    "by": "agent",
+    "at": "2026-12-04"
+  },
   "alibaba/qwen4-max": {
     "decision": "defer",
     "until": "2026-12-11",
@@ -90,6 +97,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "amazon/ergo-1.0": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "Vercel AI Gateway lists Amazon Ergo 1.0, the new open-weight agentic reasoning model Amazon announced at re:Invent on 2026-12-01. The model index has no ergo entry yet.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "amazon/titan-embed-text-v2": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -131,6 +145,13 @@
     "reason": "Baseten's joey-1, a 2B open-weights decision model from its in-house Base Labs released 2026-10-29 (per Baseten's announcement and coverage); the index has only elephant-1 and mammoth-1 from the decision family, so defer until models.dev adds it.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "bfl/flux-3.1-image": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "Black Forest Labs' FLUX 3.1 Image is a new generation released after FLUX 3 Image (BFL blog and API docs confirm it); the model index has no flux-3.1 image entry yet, so linking to black-forest-labs/flux-3-image would be wrong.",
+    "by": "agent",
+    "at": "2026-12-03"
   },
   "bfl/flux-pro-1.0-fill": {
     "decision": "exclude",
@@ -271,6 +292,27 @@
     "reason": "Elorian's Glimpse, the startup's first visual-thinking model, released 2026-10-16 as a research preview (per Elorian's announcement and coverage); a real new first-party model the index has no entry for.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "fish-audio/s3-pro": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "Fish Audio's own blog announces S3 Pro as its new flagship text-to-speech model on 2026-12-02; the index has only S1, S2 Pro, S2.1 Pro and Drama 3, so defer this new speech model.",
+    "by": "agent",
+    "at": "2026-12-02"
+  },
+  "fish-audio/s3-pro-free": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "Fish Audio's blog says s3-pro-free serves the same S3 Pro model at no cost; S3 Pro is a new 2026-12-02 speech model absent from the index.",
+    "by": "agent",
+    "at": "2026-12-02"
+  },
+  "fish-audio/transcribe-2-pro": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "Fish Audio announced Transcribe 2 Pro on 2026-12-02 for recorded-audio transcription; the index has only Transcribe 1 and Transcribe 1 Pro.",
+    "by": "agent",
+    "at": "2026-12-02"
   },
   "google/gemini-4-hydrogen": {
     "decision": "defer",
@@ -426,6 +468,13 @@
     "by": "agent",
     "at": "2026-11-17"
   },
+  "liquid/d1.3-ultra": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "Liquid AI released d1.3-ultra on 2026-11-27 as a new decision model recursively improved from d1-ultra; the index only has liquid/d1 (2026-09-29), so defer until models.dev adds d1.3-ultra.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "liquid/lfm2.5-24b-a2b": {
     "decision": "defer",
     "until": "2026-12-12",
@@ -482,12 +531,26 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "microsoft/mai-transcribe-2.5": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "MAI-Transcribe-2.5 is Microsoft's new speech-to-text model announced in public preview on 2026-12-03 (Microsoft Community Hub/Azure docs). The model index only has MAI-Transcribe-1.5 and 2, so defer until it is added.",
+    "by": "agent",
+    "at": "2026-12-03"
+  },
   "microsoft/microsoft-decision-1": {
     "decision": "defer",
     "until": "2026-12-12",
     "reason": "Microsoft-Decision-1, Microsoft AI's decision-scoring model post-trained from Qwen3.5-9B and released Oct 2026 in Foundry (per Microsoft's announcement); the index has no entry (only Google's Gemini Decision 1), so defer.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "minimax/minimax-m4": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "Vercel AI Gateway serves MiniMax M4, a flagship released 2026-12-03 (1M context, $0.8/$3.1 pricing matches MiniMax and OpenRouter listings). The index only goes up to minimax/minimax-m3.1-flash; defer until minimax-m4 is indexed.",
+    "by": "agent",
+    "at": "2026-12-03"
   },
   "mistral/voxtral-mini-transcribe-3": {
     "decision": "defer",
@@ -650,6 +713,13 @@
     "by": "agent",
     "at": "2026-11-26"
   },
+  "recursive/flint-v1.1": {
+    "decision": "defer",
+    "until": "2027-01-02",
+    "reason": "Flint 1.1 is a new updated checkpoint from Recursive (released 2026-12-02, per Hugging Face RecursiveSI/flint-v1.1), not a serving of the Flint v1 already in the index (recursive/flint, 2026-10-21). No flint-v1.1 entry exists in the model index yet.",
+    "by": "agent",
+    "at": "2026-12-03"
+  },
   "scaledown/extract-1": {
     "decision": "defer",
     "until": "2026-12-18",
@@ -678,6 +748,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "scaledown/toolcall": {
+    "decision": "defer",
+    "until": "2026-12-31",
+    "reason": "ScaleDown's Toolcall is a real Constrained Decoding Model (alpha) that only returns schema-valid tool calls; the model index has no ScaleDown models to link it to.",
+    "by": "agent",
+    "at": "2026-12-01"
+  },
   "spacexai/grok-4.20-multi-agent-beta": {
     "decision": "link",
     "model": "xai/grok-4.20-multi-agent-0309",
@@ -705,6 +782,34 @@
     "reason": "Glyph Cluster is a stealth-preview reasoning model from a third-party provider that has chosen to remain anonymous, free during stealth (per Vercel's changelog); a real new model with no named lab and no index entry, so defer until it is revealed.",
     "by": "agent",
     "at": "2026-11-12"
+  },
+  "stealth/tinsel-alpha": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "Same stealth codename offering as OpenRouter's Tinsel Alpha; the underlying model is unknown and absent from the model index. Defer until the identity is revealed or a catalog entry appears.",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
+  "stepfun/step-5": {
+    "decision": "defer",
+    "until": "2026-12-30",
+    "reason": "Offering is named 'Step 5' but the index only has stepfun/step-5-preview (1M context, text/image/video input, matching $1 input price). Search results show only Step 5 Preview exists; cannot confirm whether this is the preview under a shortened id or a newer final Step 5 the index lacks.",
+    "by": "agent",
+    "at": "2026-11-30"
+  },
+  "subquadratic/subq-savant-1.4": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "SubQ Savant 1.4 is Subquadratic's new 4M-context reasoning model released in November 2026; the model index has no Subquadratic or Savant entry.",
+    "by": "agent",
+    "at": "2026-12-02"
+  },
+  "subquadratic/subq-snap-1.2": {
+    "decision": "defer",
+    "until": "2027-01-01",
+    "reason": "SubQ Snap 1.2 is Subquadratic's long-context decision model released 2026-11-11; the index has no Subquadratic or SubQ Snap entry.",
+    "by": "agent",
+    "at": "2026-12-02"
   },
   "tencent/hy-mt2-lite": {
     "decision": "link",

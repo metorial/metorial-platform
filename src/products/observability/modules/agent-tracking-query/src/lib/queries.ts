@@ -3,6 +3,7 @@ import {
   fromServiceFamily,
   toServiceFamily
 } from '@metorial/module-agent-tracking-sync';
+import { chunks } from './entities';
 import { unknownMemberKey } from './members';
 import { invalidInputError } from './errors';
 import { dayMs, queryRange, type ResolvedRange } from './range';
@@ -16,10 +17,13 @@ import type {
 
 let breakdownLimit = 10;
 
+export let teamBreakdownLimit = 50;
+
 export let reportBreakdownLimits = {
   model: 50,
   client: 50,
-  member: 1000
+  member: 1000,
+  team: teamBreakdownLimit
 } satisfies Record<SpendReportGroup, number>;
 
 let unknownModelNamesLimit = 10;
@@ -37,6 +41,12 @@ export let maxInsightMembers = 2000;
 export let requestRecordDays = 90;
 
 let engineMaxLimit = 10_000;
+
+let engineMaxGroups = 10_000;
+
+let engineMaxListValues = 1000;
+
+let maxUsageDaysQueries = 3;
 
 export let maxDistinctCount = 10_000;
 
@@ -63,7 +73,9 @@ export let breakdownGroups = {
   model: 'model',
   repository: 'repo',
   branch: 'branch',
-  ticket: 'ticket'
+  ticket: 'ticket',
+  team: 'team',
+  pull_request: 'pull_request'
 } as const satisfies Record<BreakdownGroup, string>;
 
 export let filterFields = {
@@ -74,7 +86,8 @@ export let filterFields = {
   repository: 'repo',
   branch: 'branch',
   ticket: 'ticket',
-  provider: 'metorial.provider'
+  provider: 'metorial.provider',
+  team: 'team'
 } as const satisfies Record<FilterField, string>;
 
 export let filterValueDatasets: Partial<Record<FilterField, 'requests' | 'tool_calls'>> = {
@@ -85,7 +98,8 @@ export let filterValueDatasets: Partial<Record<FilterField, 'requests' | 'tool_c
 export let reportBreakdownGroups = {
   member: breakdownGroups.member,
   model: breakdownGroups.model,
-  client: filterFields.client
+  client: filterFields.client,
+  team: breakdownGroups.team
 } as const satisfies Record<SpendReportGroup, string>;
 
 export let spendGroupColumns = {
@@ -170,7 +184,8 @@ export let normalizeSpendFilters = (
 ): AgentTrackingSpendFilters => ({
   clientFamilies: sortedUnique(filters?.clientFamilies?.map(fromServiceFamily)),
   modelIds: sortedUnique(filters?.modelIds),
-  memberIds: sortedUnique(filters?.memberIds)
+  memberIds: sortedUnique(filters?.memberIds),
+  teamIds: sortedUnique(filters?.teamIds)
 });
 
 let idWhere = (field: string, ids: string[]): Filter => {
@@ -190,6 +205,7 @@ let spendWhere = (filters: AgentTrackingSpendFilters): Filter | undefined => {
   }
   if (filters.modelIds) clauses.push(idWhere('model', filters.modelIds));
   if (filters.memberIds) clauses.push(idWhere('user', filters.memberIds));
+  if (filters.teamIds) clauses.push(idWhere('team', filters.teamIds));
 
   return allOf(clauses);
 };
@@ -255,7 +271,7 @@ export let breakdownQuery = (d: {
   dimensions: [spendGroupColumns[d.groupBy]],
   measures: spendMeasures,
   orderBy: [{ by: 'cost.usd', direction: 'desc' }],
-  limit: d.limit ?? breakdownLimit,
+  limit: d.limit ?? (d.groupBy == 'team' ? teamBreakdownLimit : breakdownLimit),
   other: true,
   totals: true,
   labels: true
@@ -268,7 +284,8 @@ export let unknownModelsQuery = (
   let unknownModel = { field: 'model', op: 'isNull' };
   let otherFilters = spendWhere({
     clientFamilies: filters.clientFamilies,
-    memberIds: filters.memberIds
+    memberIds: filters.memberIds,
+    teamIds: filters.teamIds
   });
 
   return {
@@ -505,6 +522,57 @@ export let memberInsightsRequestsQuery = (d: {
   orderBy: [{ by: 'requests', direction: 'desc' }],
   limit: engineMaxLimit,
   totals: true,
+  labels: false
+});
+
+// Chunked so each query's member×day groups fit under the engine's group cap; members past the last chunk are not counted.
+export let memberUsageDaysQueries = (range: ResolvedRange, memberIds: string[]) => {
+  let days = Math.ceil((range.to.getTime() - range.from.getTime()) / dayMs) + 1;
+  let perQuery = Math.max(
+    1,
+    Math.min(engineMaxListValues, Math.floor(engineMaxGroups / days))
+  );
+  let counted = memberIds.slice(0, perQuery * maxUsageDaysQueries);
+
+  return chunks(counted, perQuery).map(ids => ({
+    memberIds: ids,
+    query: {
+      ...usageQuery(range, { and: [withUsage, { field: 'user', op: 'in', value: ids }] }),
+      dimensions: ['user', 'time.day'],
+      measures: ['requests'],
+      limit: engineMaxLimit,
+      labels: false
+    }
+  }));
+};
+
+export let coverageMembersQuery = (range: ResolvedRange, serviceFamily: string) => ({
+  ...usageQuery(range, {
+    and: [withUsage, { field: 'client.family', op: 'eq', value: serviceFamily }]
+  }),
+  dimensions: [{ field: 'user', missing: 'exclude' }],
+  measures: ['requests'],
+  limit: engineMaxLimit,
+  labels: false
+});
+
+export let coverageFamilyMembersQuery = (range: ResolvedRange, serviceFamilies: string[]) => ({
+  ...usageQuery(range, {
+    and: [withUsage, { field: 'client.family', op: 'in', value: serviceFamilies }]
+  }),
+  dimensions: ['client.family'],
+  measures: [{ fn: 'countDistinct', field: 'user', as: memberCountColumn }],
+  limit: engineMaxLimit,
+  labels: false
+});
+
+export let coverageLastDaysQuery = (range: ResolvedRange, serviceFamilies: string[]) => ({
+  ...usageQuery(range, {
+    and: [withUsage, { field: 'client.family', op: 'in', value: serviceFamilies }]
+  }),
+  dimensions: ['client.family', 'time.day'],
+  measures: ['requests'],
+  limit: engineMaxLimit,
   labels: false
 });
 

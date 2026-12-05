@@ -36,7 +36,9 @@ export default project({
       CONSUMER_REGISTRATION_SLATES: 'local-dev-nebula-slates-registration-secret',
       CONSUMER_REGISTRATION_SHUTTLE: 'local-dev-nebula-shuttle-registration-secret',
       CONSUMER_REGISTRATION_ORIGIN: 'local-dev-nebula-origin-registration-secret',
-      CONSUMER_REGISTRATION_AI_GATEWAY: 'local-dev-nebula-ai-gateway-registration-secret'
+      CONSUMER_REGISTRATION_AI_GATEWAY: 'local-dev-nebula-ai-gateway-registration-secret',
+      CONSUMER_REGISTRATION_TELEMETRY_EXPORT:
+        'local-dev-nebula-telemetry-export-registration-secret'
     }),
     databases: {
       main: postgres({

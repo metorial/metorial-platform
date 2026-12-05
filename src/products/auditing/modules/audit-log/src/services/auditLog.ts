@@ -1,6 +1,7 @@
 import { notFoundError, ServiceError } from '@lowerdeck/error';
 import { Paginator } from '@lowerdeck/pagination';
 import { Service } from '@lowerdeck/service';
+import { resolveSystemActor } from '@metorial/audit-scope';
 import { checkEdition } from '@metorial/editions';
 import { db, getImageUrl, Prisma } from '@metorial/db';
 
@@ -123,6 +124,8 @@ class AuditLogService {
     return await Promise.all(
       auditLogs.map(async auditLog => {
         let auditEvent = auditEventsById.get(auditLog.event?.id ?? auditLog.id);
+        let systemActor =
+          auditLog.actorType == 'system' ? resolveSystemActor(auditLog.actorId) : undefined;
         let actorRecord =
           auditLog.actorType == 'org_actor' && auditLog.organizationActor
             ? {
@@ -177,7 +180,9 @@ class AuditLogService {
                         }
                       : undefined;
                   })()
-                : undefined;
+                : auditLog.actorType == 'system'
+                  ? { object: 'system_actor' as const, ...systemActor! }
+                  : undefined;
 
         return {
           id: auditLog.id,
@@ -190,7 +195,7 @@ class AuditLogService {
           actor: auditLog.actorType
             ? {
                 type: auditLog.actorType,
-                id: auditLog.actorId,
+                id: systemActor?.key ?? auditLog.actorId,
                 metadata: auditLog.actorMetadata,
                 record: actorRecord
               }
@@ -248,6 +253,35 @@ class AuditLogService {
       items: await this.hydrateAuditLogs(auditLogs, d.organizationOid),
       lastAuditLogOid: auditLogs.at(-1)?.oid ?? null
     };
+  }
+
+  async listAuditLogsForExport(d: {
+    organizationOid: bigint;
+    recordedAtGte: Date;
+    afterOid?: bigint | null;
+    limit: number;
+  }) {
+    let auditLogs = await db.auditLog.findMany({
+      where: {
+        organizationOid: d.organizationOid,
+        recordedAt: { gte: d.recordedAtGte },
+        oid: d.afterOid == null ? undefined : { gt: d.afterOid }
+      },
+      include: {
+        ...auditLogInclude,
+        instance: { include: { project: true } }
+      },
+      orderBy: { oid: 'asc' },
+      take: Math.min(d.limit, 500)
+    });
+
+    let hydrated = await this.hydrateAuditLogs(auditLogs, d.organizationOid);
+
+    return auditLogs.map((auditLog, index) => ({
+      oid: auditLog.oid,
+      instance: auditLog.instance,
+      auditLog: hydrated[index]!
+    }));
   }
 
   async getAuditLog(d: { organizationId: string; auditLogId: string }) {

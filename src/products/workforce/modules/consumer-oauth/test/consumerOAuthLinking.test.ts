@@ -434,6 +434,7 @@ describe('consumer OAuth integration endpoint linking', () => {
       oid: 60n,
       instanceOid: 1n,
       consumerProfileOid: 30n,
+      members: [],
       servers: [{ magicMcpServerOid: 70n }]
     } as any);
     vi.mocked(db.consumerAuthAttempt.update).mockResolvedValue({
@@ -477,6 +478,7 @@ describe('consumer OAuth integration endpoint linking', () => {
         oid: 60n,
         instanceOid: 1n,
         consumerProfileOid: 30n,
+        members: [],
         servers: [{ magicMcpServerOid: 70n }]
       },
       isManaged: false
@@ -564,6 +566,7 @@ describe('consumer OAuth integration endpoint linking', () => {
       id: 'endpoint-1',
       consumerProfileOid: 30n,
       skillPluginOid: null,
+      members: [],
       servers: [{ magicMcpServerOid: 70n }]
     } as any);
     vi.mocked(db.consumerAuthClient.findFirst).mockResolvedValue({
@@ -640,6 +643,7 @@ describe('consumer OAuth integration endpoint linking', () => {
       id: 'endpoint-1',
       consumerProfileOid: 30n,
       skillPluginOid: null,
+      members: [],
       servers: [{ magicMcpServerOid: 70n }]
     } as any);
     vi.mocked(db.consumerAuthClient.findFirst).mockResolvedValue({
@@ -737,6 +741,7 @@ describe('consumer OAuth integration endpoint linking', () => {
       oid: 60n,
       id: 'endpoint-1',
       consumerProfileOid: 30n,
+      members: [],
       servers: [{ magicMcpServerOid: 70n }]
     } as any);
     vi.mocked(db.consumerAuthAttempt.update)

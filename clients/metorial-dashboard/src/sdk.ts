@@ -18,6 +18,7 @@ import {
   MetorialDashboardInstanceAgentTrackingSpendEndpoint,
   MetorialDashboardInstanceAgentTrackingToolCallSessionsEndpoint,
   MetorialDashboardInstanceAgentTrackingToolsEndpoint,
+  MetorialDashboardInstanceAgentTrackingUsageCoverageEndpoint,
   MetorialDashboardInstanceAgentTrackingViewsEndpoint,
   MetorialDashboardInstanceAiToolDetectionsEndpoint,
   MetorialDashboardInstanceAiToolsEndpoint,
@@ -215,6 +216,9 @@ import {
   MetorialDashboardOrganizationsApiKeysEndpoint,
   MetorialDashboardOrganizationsAuditLogStreamsEndpoint,
   MetorialDashboardOrganizationsAuditLogStreamsEventsEndpoint,
+  MetorialDashboardOrganizationsTelemetryExportDestinationsEndpoint,
+  MetorialDashboardOrganizationsTelemetryExportDestinationsEventsEndpoint,
+  MetorialDashboardOrganizationsTelemetryExportSourcesEndpoint,
   MetorialDashboardOrganizationsConfigsEndpoint,
   MetorialDashboardOrganizationsConfigureAgentTrackingEndpoint,
   MetorialDashboardOrganizationsConfigureAuditLogRetentionEndpoint,
@@ -1258,6 +1262,7 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
     filterValues: new MetorialDashboardInstanceAgentTrackingFilterValuesEndpoint(manager),
     members: new MetorialDashboardInstanceAgentTrackingMembersEndpoint(manager),
     setupStatus: new MetorialDashboardInstanceAgentTrackingSetupStatusEndpoint(manager),
+    usageCoverage: new MetorialDashboardInstanceAgentTrackingUsageCoverageEndpoint(manager),
     settings: new MetorialDashboardInstanceAgentTrackingSettingsEndpoint(manager),
     views: new MetorialDashboardInstanceAgentTrackingViewsEndpoint(manager)
   },
@@ -1324,6 +1329,18 @@ export let createMetorialDashboardSDK = sdkBuilder.build(
       events: new MetorialDashboardOrganizationsAuditLogStreamsEventsEndpoint(manager)
     }
   ),
+
+  telemetryExport: {
+    destinations: Object.assign(
+      new MetorialDashboardOrganizationsTelemetryExportDestinationsEndpoint(manager),
+      {
+        events: new MetorialDashboardOrganizationsTelemetryExportDestinationsEventsEndpoint(
+          manager
+        )
+      }
+    ),
+    sources: new MetorialDashboardOrganizationsTelemetryExportSourcesEndpoint(manager)
+  },
 
   customProviders: Object.assign(
     new MetorialDashboardInstanceCustomProvidersEndpoint(manager),

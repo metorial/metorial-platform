@@ -197,19 +197,22 @@ let archiveLinkedMagicMcpServer = async (d: ServerCleanupSingleInput) => {
   if (!magicMcpServer) return;
 
   let archived = await withTransaction(async db => {
-    let endpointLinks = await db.magicMcpEndpointServer.findMany({
-      where: {
-        magicMcpServerOid: magicMcpServer.oid
-      },
-      select: {
-        magicMcpEndpointOid: true
-      }
-    });
+    let endpointLinks = [
+      ...(await db.magicMcpEndpointMember.findMany({
+        where: { magicMcpServerOid: magicMcpServer.oid },
+        select: { magicMcpEndpointOid: true }
+      })),
+      ...(await db.magicMcpEndpointServer.findMany({
+        where: { magicMcpServerOid: magicMcpServer.oid },
+        select: { magicMcpEndpointOid: true }
+      }))
+    ];
 
+    await db.magicMcpEndpointMember.deleteMany({
+      where: { magicMcpServerOid: magicMcpServer.oid }
+    });
     await db.magicMcpEndpointServer.deleteMany({
-      where: {
-        magicMcpServerOid: magicMcpServer.oid
-      }
+      where: { magicMcpServerOid: magicMcpServer.oid }
     });
 
     if (endpointLinks.length) {
@@ -247,7 +250,7 @@ let archiveLinkedMagicMcpServer = async (d: ServerCleanupSingleInput) => {
     auditScope: createSystemAuditScope({
       organization: magicMcpServer.instance.organization,
       instance: magicMcpServer.instance,
-      job: 'magicMcp/backingCleanup'
+      job: 'magic_mcp_backing_cleanup'
     })
   });
 };

@@ -10,6 +10,9 @@
     "lint": "prettier src/**/*.ts --check"
   },
   "dependencies": {
+    "@lowerdeck/backfill": "workspace:2.0.0",
+    "@lowerdeck/canonicalize": "workspace:2.0.0",
+    "@lowerdeck/hash": "workspace:2.0.0",
     "@metorial/consumer-auth": "^1.0.0",
     "@lowerdeck/env": "workspace:2.0.0",
     "@lowerdeck/error": "workspace:2.0.0",

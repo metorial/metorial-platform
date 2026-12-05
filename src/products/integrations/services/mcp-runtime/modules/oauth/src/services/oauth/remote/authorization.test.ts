@@ -336,3 +336,131 @@ describe('remoteOauthAuthorizationService.completeAuthorization', () => {
     });
   });
 });
+
+describe('remoteOauthAuthorizationService.completeAuthorization profiles', () => {
+  let unsignedJwt = (claims: Record<string, unknown>) =>
+    [
+      Buffer.from(JSON.stringify({ alg: 'none' })).toString('base64url'),
+      Buffer.from(JSON.stringify(claims)).toString('base64url'),
+      ''
+    ].join('.');
+
+  let prepare = (d: { userinfoEndpoint?: string; tokens: Record<string, unknown> }) => {
+    let connection = {
+      oid: 12n,
+      id: 'remote_connection_test',
+      configOid: 14n,
+      serverOid: 15n,
+      tenantOid: 11n,
+      registrationOid: null,
+      config: {
+        config: {
+          authorization_endpoint: 'https://provider.example.com/authorize',
+          token_endpoint: 'https://provider.example.com/token',
+          userinfo_endpoint: d.userinfoEndpoint
+        }
+      },
+      serverOAuthCredentials: { oid: 16n }
+    };
+    let serverOAuthSetup = {
+      oid: 17n,
+      id: 'oauth_setup_test',
+      tenantOid: 11n,
+      callbackUrlOverride: null,
+      redirectUri: 'https://app.example.com/oauth/complete',
+      serverInstanceConfiguration: null
+    };
+
+    dbMock.remoteOAuthConnectionSetup.findFirst.mockResolvedValue({
+      oid: 18n,
+      redirectUri: null,
+      registrationOid: null,
+      stateIdentifier: 'test-state',
+      codeVerifier: null,
+      connection,
+      tenant: { oid: 11n, identifier: 'tenant', functionBayTenantId: null },
+      serverOAuthSetup
+    });
+    dbMock.remoteOAuthConnectionSetup.updateMany.mockResolvedValue({ count: 1 });
+    dbMock.remoteOAuthConnectionProfile.upsert.mockResolvedValue({ oid: 30n });
+    dbMock.remoteOAuthConnectionAuthToken.create.mockResolvedValue({ oid: 19n });
+    dbMock.serverAuthConfig.create.mockResolvedValue({ oid: 20n, id: 'auth_config_test' });
+    dbMock.serverOAuthSetup.update.mockResolvedValue(serverOAuthSetup);
+    oauthUtilsMock.exchangeCodeForTokens.mockResolvedValue({
+      access_token: 'opaque-access-token',
+      token_type: 'Bearer',
+      ...d.tokens
+    });
+    secretServiceMock.createSecret.mockResolvedValue({ oid: 21n });
+  };
+
+  let complete = () =>
+    remoteOauthAuthorizationService.completeAuthorization({
+      fullUrl: 'https://shuttle.example.com/shuttle-oauth/callback?code=test&state=test-state',
+      response: { code: 'test-code', state: 'test-state' }
+    });
+
+  it('stores the userinfo profile with its source, image and sanitized raw profile', async () => {
+    prepare({ userinfoEndpoint: 'https://provider.example.com/userinfo', tokens: {} });
+    oauthUtilsMock.getUserProfile.mockResolvedValue({
+      sub: 'user-1',
+      raw: {
+        sub: 'user-1',
+        name: 'Ada',
+        email: 'ada@example.com',
+        picture: 'https://cdn.example.com/ada.png',
+        access_token: 'leaked'
+      }
+    });
+
+    await complete();
+
+    expect(dbMock.remoteOAuthConnectionProfile.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { connectionOid_sub: { connectionOid: 12n, sub: 'user-1' } },
+        create: expect.objectContaining({
+          source: 'userinfo',
+          name: 'Ada',
+          email: 'ada@example.com',
+          imageUrl: 'https://cdn.example.com/ada.png',
+          rawProfile: {
+            sub: 'user-1',
+            name: 'Ada',
+            email: 'ada@example.com',
+            picture: 'https://cdn.example.com/ada.png'
+          }
+        })
+      })
+    );
+    expect(dbMock.remoteOAuthConnectionAuthToken.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ connectionProfileOid: 30n })
+    });
+  });
+
+  it('falls back to the id_token when the provider has no userinfo endpoint', async () => {
+    prepare({
+      tokens: { id_token: unsignedJwt({ sub: 'user-2', email: 'grace@example.com' }) }
+    });
+
+    await complete();
+
+    expect(oauthUtilsMock.getUserProfile).not.toHaveBeenCalled();
+    expect(dbMock.remoteOAuthConnectionProfile.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { connectionOid_sub: { connectionOid: 12n, sub: 'user-2' } },
+        create: expect.objectContaining({ source: 'id_token', email: 'grace@example.com' })
+      })
+    );
+  });
+
+  it('completes without a profile when nothing identifies the account', async () => {
+    prepare({ tokens: {} });
+
+    await complete();
+
+    expect(dbMock.remoteOAuthConnectionProfile.upsert).not.toHaveBeenCalled();
+    expect(dbMock.remoteOAuthConnectionAuthToken.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ connectionProfileOid: undefined })
+    });
+  });
+});

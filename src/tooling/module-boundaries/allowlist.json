@@ -1,0 +1,540 @@
+{
+  "sanctioned": {
+    "cross-package-relative": [
+      "src/platform/clients/",
+      "src/products/*/clients/",
+      "src/tooling/",
+      "src/control/"
+    ]
+  },
+  "violations": {
+    "subspace-db": {
+      "src/platform/modules/networking/src/internal/subspaceImport.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/modules/networking/src/internal/subspaceMirror.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/modules/networking/src/lib/networkPolicyRules.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/modules/networking/src/queues/backfill.ts": ["@metorial-subspace/db"],
+      "src/platform/modules/networking/src/queues/mirror.ts": ["@metorial-subspace/db"],
+      "src/platform/modules/networking/src/services/firewall.ts": ["@metorial-subspace/db"],
+      "src/platform/modules/networking/src/services/networkPolicy.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/modules/usage/src/lib/subspace.ts": ["@metorial-subspace/db"],
+      "src/platform/modules/usage/src/queues/backfill.ts": ["@metorial-subspace/db"],
+      "src/platform/modules/usage/src/queues/recordSession.ts": ["@metorial-subspace/db"],
+      "src/platform/packages/fabric/src/types.ts": ["@metorial-subspace/db"],
+      "src/platform/presenters/src/implementation/_shared/toolFilter.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/chat/identity.ts": ["@metorial-subspace/db"],
+      "src/platform/presenters/src/implementation/integrationNetworking/integrationFirewallAssignment.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/provider/auth/_raw.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/provider/auth/authConfigError.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/provider/auth/authConfigProfile.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/provider/integrations/integrationInstanceProvider.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/provider/integrations/integrationProvider.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/provider/integrations/integrationSetupSession.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/provider/provider/provider.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/provider/provider/providerType.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/provider/provider/securityReview.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/provider/sessions/sessionError.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/provider/sessions/sessionMessage.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/provider/sessions/toolCall.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/implementation/skills/skillSecurityReview.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/platform/presenters/src/types.ts": ["@metorial-subspace/db"],
+      "src/products/auditing/modules/event-delivery/src/lib/payload.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/products/auditing/modules/event-tracker/src/queues/systemEventCleanup.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/products/identity/modules/organization/src/services/projectDataRetentionConfiguration.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/products/observability/modules/agent-tracking-sync/src/queues/pushToolCalls.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/products/oss/services/oss-core/src/components.ts": ["@metorial-subspace/db"],
+      "src/products/skills/modules/skill-templates/src/services/skillTemplateItem.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/products/skills/modules/skill/src/queues/reconcileSkillProviderLinks.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/products/skills/modules/skill/src/services/resource.ts": ["@metorial-subspace/db"],
+      "src/products/skills/modules/skill/src/services/skillItem.ts": ["@metorial-subspace/db"],
+      "src/products/workforce/modules/consumer-entities/src/lib/consumerProviderContext.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/products/workforce/modules/consumer-entities/src/queues/consumerActorSync.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/products/workforce/modules/consumer-entities/src/queues/deletedConsumerProfile.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/surfaces/metorial/apis/core/src/controllers/consumer/provider.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/surfaces/metorial/apis/core/src/controllers/instance/custom-provider/customProvider.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/surfaces/metorial/apis/core/src/controllers/instance/provider/provider.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/surfaces/metorial/apis/core/src/controllers/instance/provider/providerIssue.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/surfaces/metorial/apis/core/src/controllers/instance/provider/providerListing.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/surfaces/metorial/apis/core/src/controllers/instance/sessions/sessionEvent.ts": [
+        "@metorial-subspace/db"
+      ],
+      "src/surfaces/metorial/apis/core/src/controllers/instance/sessions/sessionParticipant.ts": [
+        "@metorial-subspace/db"
+      ]
+    },
+    "deep-import": {
+      "src/frontends/metorial/apps/dashboard/src/product/scenes/entityFilters/sandbox.ts": [
+        "@metorial/state/src/sandbox"
+      ],
+      "src/platform/presenters/src/implementation/_shared/triggerSchema.ts": [
+        "@metorial-subspace/provider-utils/src/lib/schemaMarkers"
+      ],
+      "src/platform/presenters/src/implementation/observability/agentTrackingSettings.ts": [
+        "@metorial/module-agent-tracking-sync/src/lib/settings"
+      ],
+      "src/platform/presenters/src/implementation/platform/instanceUsage.ts": [
+        "@metorial/module-usage/src/lib/interval",
+        "@metorial/module-usage/src/lib/types"
+      ],
+      "src/platform/presenters/src/implementation/provider/auth/authMethod.ts": [
+        "@metorial-subspace/module-auth/src/lib/effectiveProviderAuthMethod"
+      ],
+      "src/platform/presenters/src/implementation/provider/integrations/integrationSetupSession.ts": [
+        "@metorial-subspace/module-auth/src/env"
+      ],
+      "src/platform/presenters/src/implementation/provider/sessions/setupSession.ts": [
+        "@metorial-subspace/module-auth/src/lib/setupSessionUrl"
+      ],
+      "src/platform/presenters/src/implementation/provider/sessions/setupSessionEmail.ts": [
+        "@metorial-subspace/module-auth/src/lib/setupSessionEmailLimits"
+      ],
+      "src/platform/presenters/src/implementation/webhooks/event.ts": [
+        "@metorial-subspace/module-callback/src/lib/eventAttributes",
+        "@metorial/module-event-tracker/src/lib/resolvePayload"
+      ],
+      "src/products/agents/services/ai-gateway/modules/routing/src/lib/modelName.ts": [
+        "@metorial/model-catalog/src/normalize/parseName"
+      ],
+      "src/products/agents/services/ai-gateway/packages/spec/src/catalog.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/agents/services/ai-gateway/packages/spec/src/pricing.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/agents/services/ai-gateway/service/src/listeners.ts": [
+        "@mtsrc/ai-gateway-module-access/src/listeners"
+      ],
+      "src/products/auditing/modules/event-log/src/services/eventLog.ts": [
+        "@metorial-subspace/module-callback/src/lib/eventAttributes"
+      ],
+      "src/products/auditing/packages/audit-stash/src/record.ts": ["@metorial/db/src/id"],
+      "src/products/identity/modules/machine-access/src/cron/expireKeys.ts": [
+        "@metorial/module-organization/src/services/organizationActor"
+      ],
+      "src/products/identity/modules/machine-access/src/lib/oauthAuthorizationScopes.ts": [
+        "@metorial/module-organization/src/services/effectiveAccess"
+      ],
+      "src/products/identity/modules/machine-access/src/services/internalOAuth.ts": [
+        "@metorial/module-organization/src/services/organizationActor"
+      ],
+      "src/products/identity/modules/machine-access/src/services/machineAccess.ts": [
+        "@metorial/module-organization/src/services/organizationActor"
+      ],
+      "src/products/identity/modules/machine-access/src/services/oauthAuthorization.ts": [
+        "@metorial/module-organization/src/services/organization"
+      ],
+      "src/products/identity/modules/machine-access/src/services/oauthAuthorizationInstallation.ts": [
+        "@metorial/module-organization/src/services/organizationActor"
+      ],
+      "src/products/identity/modules/machine-access/src/services/oauthOidc.ts": [
+        "@metorial/module-organization/src/definitions/userEmailVerification"
+      ],
+      "src/products/identity/modules/organization/src/lib/accessControl.ts": [
+        "@metorial/module-access/src/definitions/scopeDefinitions",
+        "@metorial/module-access/src/definitions/scopeValues"
+      ],
+      "src/products/identity/services/auth-core/apis/admin/src/controllers/user.ts": [
+        "@mtsrc/auth-core-api-auth/src/presenters"
+      ],
+      "src/products/identity/services/auth-core/apis/internal/src/controllers/oauth.ts": [
+        "@mtsrc/auth-core-api-auth/src/presenters"
+      ],
+      "src/products/identity/services/auth-core/apis/internal/src/controllers/user.ts": [
+        "@mtsrc/auth-core-api-auth/src/presenters"
+      ],
+      "src/products/identity/services/auth-core/apis/internal/src/presenters/sso.ts": [
+        "@mtsrc/auth-core-http/src/ssoDiagnostics"
+      ],
+      "src/products/identity/services/auth-core/apis/sso/src/endpoints/jxn.ts": [
+        "@mtsrc/auth-core-api-auth/src/middleware/device"
+      ],
+      "src/products/identity/services/auth-core/apis/sso/src/endpoints/scim.ts": [
+        "@mtsrc/auth-core-http/src/ssoDiagnostics"
+      ],
+      "src/products/identity/services/auth-core/apis/sso/src/lib/providerProfile.ts": [
+        "@mtsrc/auth-core-http/src/ssoDiagnostics"
+      ],
+      "src/products/identity/services/auth-core/apis/sso/src/pages/auth-select-connection.ts": [
+        "@mtsrc/auth-core-http/src/htmlEncode"
+      ],
+      "src/products/identity/services/auth-core/frontends/admin/src/state/client.ts": [
+        "@mtsrc/auth-core-api-admin/src/controllers"
+      ],
+      "src/products/identity/services/auth-core/frontends/auth/src/state/auth.ts": [
+        "@mtsrc/auth-core-api-auth/src/controllers"
+      ],
+      "src/products/identity/services/auth-core/frontends/auth/src/state/client.ts": [
+        "@mtsrc/auth-core-api-auth/src/controllers"
+      ],
+      "src/products/identity/services/auth-core/service/src/doctor.ts": [
+        "@mtsrc/auth-core-module-sso/src/lib/ssoSql"
+      ],
+      "src/products/integrations/apis/integration-setup/src/subspace-internal/callbackEvent.ts": [
+        "@metorial-subspace/module-callback/src/lib/eventAttributes"
+      ],
+      "src/products/integrations/modules/auth/src/lib/effectiveProviderAuthMethod.ts": [
+        "@metorial-subspace/module-provider-internal/src/lib/providerVersionSource"
+      ],
+      "src/products/integrations/modules/auth/src/lib/managedCredentialsAudit.ts": [
+        "@metorial-subspace/module-tenant/src/lib/systemAuditScope"
+      ],
+      "src/products/integrations/modules/auth/src/queues/lifecycle/providerAuthConfig.ts": [
+        "@metorial-subspace/module-identity/src/queues/lifecycle/integrationInstanceProviderCredential"
+      ],
+      "src/products/integrations/modules/connection/src/audit/scope.ts": [
+        "@metorial-subspace/module-tenant/src/lib/systemAuditScope"
+      ],
+      "src/products/integrations/modules/connection/src/lib/sessionless.ts": [
+        "@metorial-subspace/module-tenant/src/lib/sessionlessMcp"
+      ],
+      "src/products/integrations/modules/connection/src/sender/manager.ts": [
+        "@metorial-subspace/module-session/src/services/ephemeralManagedSession"
+      ],
+      "src/products/integrations/modules/custom-provider/src/_shuttle/backend.ts": [
+        "@metorial-subspace/provider-shuttle/src/client"
+      ],
+      "src/products/integrations/modules/custom-provider/src/queues/deployment/monitor.ts": [
+        "@metorial-subspace/provider-shuttle/src/client"
+      ],
+      "src/products/integrations/modules/custom-provider/src/queues/deployment/succeeded.ts": [
+        "@metorial-subspace/provider-shuttle/src/client",
+        "@metorial-subspace/provider-shuttle/src/lib/upsertShuttleVersion"
+      ],
+      "src/products/integrations/modules/custom-provider/src/queues/lifecycle/customProvider.ts": [
+        "@metorial-subspace/module-auth/src/queues/lifecycle/providerAuthConfig",
+        "@metorial-subspace/module-auth/src/queues/lifecycle/providerAuthCredentials",
+        "@metorial-subspace/module-deployment/src/queues/lifecycle/providerConfig",
+        "@metorial-subspace/module-deployment/src/queues/lifecycle/providerConfigVault",
+        "@metorial-subspace/module-deployment/src/queues/search/providerDeployment",
+        "@metorial-subspace/module-enclave/src/queues/lifecycle/firewallAssignment",
+        "@metorial-subspace/module-identity/src/queues/lifecycle/identityCredential",
+        "@metorial-subspace/module-provider-internal/src/queues/lifecycle/listing",
+        "@metorial-subspace/module-provider-internal/src/queues/lifecycle/provider"
+      ],
+      "src/products/integrations/modules/custom-provider/src/services/customProviderDeployment.ts": [
+        "@metorial-subspace/provider-shuttle/src/client"
+      ],
+      "src/products/integrations/modules/deployment/src/queues/lifecycle/providerConfig.ts": [
+        "@metorial-subspace/module-identity/src/queues/lifecycle/integrationInstanceProviderCredential"
+      ],
+      "src/products/integrations/modules/deployment/src/queues/reconcile/providerDeploymentMonitor.ts": [
+        "@metorial-subspace/module-monitor/src/queues/schemaChange"
+      ],
+      "src/products/integrations/modules/deployment/src/services/providerConfig.ts": [
+        "@metorial-subspace/module-tenant/src/lib/ownerActor"
+      ],
+      "src/products/integrations/modules/enclave/src/lib/compileNetworkRules.ts": [
+        "@metorial/module-networking/src/lib/networkPolicyRules"
+      ],
+      "src/products/integrations/modules/enclave/src/lib/ingressAllowList.ts": [
+        "@metorial/module-networking/src/lib/compileNetworkAllowList"
+      ],
+      "src/products/integrations/modules/enclave/src/services/integrationEnclave.ts": [
+        "@metorial/module-networking/src/lib/compileNetworkAllowList"
+      ],
+      "src/products/integrations/modules/integration/src/adapter/primitives.ts": [
+        "@metorial-subspace/module-callback/src/queues/reconcile/callback"
+      ],
+      "src/products/integrations/modules/integration/src/adapter/session.ts": [
+        "@metorial-subspace/module-session/src/services/_shared/createSession",
+        "@metorial-subspace/module-session/src/services/_shared/internalAdapter"
+      ],
+      "src/products/integrations/modules/integration/src/queues/delete/integration.ts": [
+        "@metorial-subspace/module-callback/src/queues/reconcile/callback"
+      ],
+      "src/products/integrations/modules/integration/src/queues/delete/integrationInstance.ts": [
+        "@metorial-subspace/module-callback/src/queues/reconcile/callbackInstance"
+      ],
+      "src/products/integrations/modules/integration/src/queues/lifecycle/integration.ts": [
+        "@metorial-subspace/module-callback/src/queues/reconcile/callback"
+      ],
+      "src/products/integrations/modules/integration/src/queues/lifecycle/integrationInstance.ts": [
+        "@metorial-subspace/module-callback/src/queues/reconcile/callbackInstance",
+        "@metorial-subspace/module-identity/src/queues/lifecycle/identity",
+        "@metorial-subspace/module-session/src/queues/lifecycle/linkedIntegrationInstanceGroupTemplate",
+        "@metorial-subspace/module-session/src/queues/lifecycle/linkedSessionTemplate"
+      ],
+      "src/products/integrations/modules/integration/src/queues/lifecycle/integrationInstanceGroup.ts": [
+        "@metorial-subspace/module-session/src/queues/lifecycle/linkedIntegrationInstanceGroupTemplate"
+      ],
+      "src/products/integrations/modules/integration/src/queues/lifecycle/integrationInstanceGroupProvider.ts": [
+        "@metorial-subspace/module-session/src/lib/sessionTemplateSync",
+        "@metorial-subspace/module-session/src/queues/lifecycle/linkedIntegrationInstanceGroupTemplate"
+      ],
+      "src/products/integrations/modules/integration/src/queues/lifecycle/integrationInstanceProvider.ts": [
+        "@metorial-subspace/module-callback/src/queues/reconcile/callbackInstance",
+        "@metorial-subspace/module-session/src/lib/sessionTemplateSync",
+        "@metorial-subspace/module-session/src/queues/lifecycle/linkedIntegrationInstanceGroupTemplate",
+        "@metorial-subspace/module-session/src/queues/lifecycle/linkedSessionTemplate"
+      ],
+      "src/products/integrations/modules/integration/src/queues/lifecycle/integrationProvider.ts": [
+        "@metorial-subspace/module-callback/src/queues/reconcile/callback",
+        "@metorial-subspace/module-session/src/queues/lifecycle/linkedIntegrationInstanceGroupTemplate",
+        "@metorial-subspace/module-session/src/queues/lifecycle/linkedSessionTemplate"
+      ],
+      "src/products/integrations/modules/integration/src/queues/lifecycle/magicMcpBackingSync.ts": [
+        "@metorial-subspace/module-session/src/queues/lifecycle/sessionTemplateProvider"
+      ],
+      "src/products/integrations/modules/integration/src/services/integrationInstance.ts": [
+        "@metorial-subspace/module-session/src/queues/lifecycle/linkedSessionTemplate",
+        "@metorial-subspace/module-session/src/services/sessionProviderInput"
+      ],
+      "src/products/integrations/modules/integration/src/services/integrationInstanceGroup.ts": [
+        "@metorial-subspace/module-session/src/queues/lifecycle/linkedIntegrationInstanceGroupTemplate",
+        "@metorial-subspace/module-session/src/services/sessionProviderInput"
+      ],
+      "src/products/integrations/modules/provider-internal/src/queues/deploymentConfigPair/setSpec.ts": [
+        "@metorial-subspace/module-monitor/src/queues/schemaChange"
+      ],
+      "src/products/integrations/modules/provider-internal/src/queues/version/setSpec.ts": [
+        "@metorial-subspace/module-monitor/src/queues/schemaChange"
+      ],
+      "src/products/integrations/modules/provider-internal/src/services/providerVersionSpecificationMerge.ts": [
+        "@metorial-subspace/module-monitor/src/queues/schemaChange"
+      ],
+      "src/products/integrations/modules/session/src/lib/ephemeralSessionAudit.ts": [
+        "@metorial-subspace/module-tenant/src/lib/systemAuditScope"
+      ],
+      "src/products/integrations/modules/tenant/src/services/environment.ts": [
+        "@metorial-subspace/module-deployment/src/queues/reconcile/providerDeploymentMonitor"
+      ],
+      "src/products/integrations/modules/tenant/src/services/tenant.ts": [
+        "@metorial-subspace/module-auth/src/queues/reconcile",
+        "@metorial-subspace/module-deployment/src/queues/reconcile/providerDeploymentMonitor"
+      ],
+      "src/products/integrations/provider-backends/provider-manager/src/index.ts": [
+        "@metorial-subspace/provider-native/src/impl",
+        "@metorial-subspace/provider-shuttle/src/impl",
+        "@metorial-subspace/provider-slates/src/impl"
+      ],
+      "src/products/integrations/provider-backends/provider-slates/src/impl/schemaMarkers.ts": [
+        "@metorial-subspace/provider-utils/src/lib/schemaMarkers"
+      ],
+      "src/products/integrations/services/subspace-worker/service/src/endpoints.ts": [
+        "@metorial-subspace/module-connection/src/health"
+      ],
+      "src/products/integrations/services/subspace-worker/service/src/federationQueues.ts": [
+        "@metorial-subspace/module-agent/src/queues",
+        "@metorial-subspace/module-auth/src/queues",
+        "@metorial-subspace/module-callback/src/queues",
+        "@metorial-subspace/module-catalog/src/queues",
+        "@metorial-subspace/module-chat/src/queues",
+        "@metorial-subspace/module-connection/src/queueProcessor",
+        "@metorial-subspace/module-custom-provider/src/queues",
+        "@metorial-subspace/module-deployment/src/queues",
+        "@metorial-subspace/module-enclave/src/queues",
+        "@metorial-subspace/module-identity/src/queues",
+        "@metorial-subspace/module-integration/src/queues",
+        "@metorial-subspace/module-monitor/src/queues",
+        "@metorial-subspace/module-provider-internal/src/queues",
+        "@metorial-subspace/module-session/src/queues",
+        "@metorial-subspace/module-tenant/src/queues"
+      ],
+      "src/products/integrations/services/subspace-worker/service/src/worker.ts": [
+        "@metorial-subspace/module-agent/src/queues",
+        "@metorial-subspace/module-auth/src/queues",
+        "@metorial-subspace/module-callback/src/queues",
+        "@metorial-subspace/module-catalog/src/queues",
+        "@metorial-subspace/module-chat/src/queues",
+        "@metorial-subspace/module-connection/src/queueProcessor",
+        "@metorial-subspace/module-custom-provider/src/queues",
+        "@metorial-subspace/module-deployment/src/queues",
+        "@metorial-subspace/module-enclave/src/queues",
+        "@metorial-subspace/module-identity/src/queues",
+        "@metorial-subspace/module-integration/src/queues",
+        "@metorial-subspace/module-monitor/src/queues",
+        "@metorial-subspace/module-provider-internal/src/queues",
+        "@metorial-subspace/module-public-mcp/src/queues",
+        "@metorial-subspace/module-session/src/queues",
+        "@metorial-subspace/module-tenant/src/queues"
+      ],
+      "src/products/observability/modules/agent-tracking-sync/src/definitions/clientFamilies.ts": [
+        "@metorial/model-catalog/src/registry/agents"
+      ],
+      "src/products/observability/services/agent-tracking/apis/internal/src/presenters/knowledgeResolution.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/db/src/json/knowledge.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/knowledge/src/lib/cache.ts": [
+        "@metorial/model-catalog/src/normalize/parseName",
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/knowledge/src/lib/corrections.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/knowledge/src/lib/dimensions.ts": [
+        "@metorial/model-catalog/src/normalize/parseName",
+        "@metorial/model-catalog/src/pipeline/agents"
+      ],
+      "src/products/observability/services/agent-tracking/modules/knowledge/src/lib/guardrails.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/knowledge/src/lib/ingest.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/knowledge/src/lib/parse.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/knowledge/src/lib/prices.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/knowledge/src/lib/rows.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/knowledge/src/lib/tables.ts": [
+        "@metorial/model-catalog/src/pipeline/agents",
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/knowledge/src/lib/triggers.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/knowledge/src/services/knowledgeSync.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/pricing/src/lib/contract.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/pricing/src/lib/match.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/pricing/src/lib/validate.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/pricing/src/services/effectivePrice.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/modules/pricing/src/services/priceOverride.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/packages/model-resolver/src/cost.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/packages/model-resolver/src/lookup.ts": [
+        "@metorial/model-catalog/src/normalize/parseName",
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/packages/model-resolver/src/periods.ts": [
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/packages/model-resolver/src/vendors.ts": [
+        "@metorial/model-catalog/src/pipeline/agents",
+        "@metorial/model-catalog/src/types"
+      ],
+      "src/products/observability/services/agent-tracking/service/src/listeners.ts": [
+        "@mtsrc/agent-tracking-module-attribution/src/listeners",
+        "@mtsrc/agent-tracking-module-classification/src/listeners",
+        "@mtsrc/agent-tracking-module-identity/src/listeners",
+        "@mtsrc/agent-tracking-module-ingest-access/src/listeners",
+        "@mtsrc/agent-tracking-module-rebuild/src/listeners",
+        "@mtsrc/agent-tracking-module-sessions/src/listeners"
+      ],
+      "src/products/outpost/modules/outpost/src/cron/expireCredentials.ts": [
+        "@metorial/module-organization/src/services/organizationActor"
+      ],
+      "src/surfaces/metorial/apis/core/src/controllers/dashboard/resourceCounts.ts": [
+        "@metorial/presenters/src/implementation/resourceCounts"
+      ]
+    },
+    "cross-package-relative": {
+      "src/lib/rpc/go/interop/vectors.ts": [
+        "../../../encoding/serialize/src/index.ts",
+        "../../node/signature/src/index.ts"
+      ],
+      "src/products/identity/modules/machine-access/src/lib/oauthAuthorizationScopes.ts": [
+        "../../../access/src/definitions"
+      ],
+      "src/products/identity/modules/machine-access/src/lib/oauthScopeValidation.ts": [
+        "../../../access/src/definitions"
+      ],
+      "src/products/identity/modules/machine-access/src/services/oauthOidc.ts": [
+        "../../../access/src/definitions"
+      ],
+      "src/products/integrations/modules/deployment/src/queues/lifecycle/providerDeployment.ts": [
+        "../../../../auth/src/queues/lifecycle/providerAuthConfig"
+      ],
+      "src/products/integrations/modules/identity/src/queues/lifecycle/agent.ts": [
+        "../../../../agent/src/env"
+      ],
+      "src/products/integrations/modules/identity/src/queues/reconciler/reconcile.ts": [
+        "../../../../agent/src/env"
+      ],
+      "src/products/integrations/modules/identity/src/queues/search/agent.ts": [
+        "../../../../agent/src/env"
+      ],
+      "src/products/integrations/modules/integration/src/lib/versions.ts": [
+        "../../../provider-internal/src/lib/toolFilter"
+      ],
+      "src/products/runtime/services/cluster-manager/images/build-ubuntu/smoke-fixtures.ts": [
+        "../../../../../integrations/services/mcp-runtime/packages/function-bay/src/function/getFs",
+        "../../../../../integrations/services/slates-hub/packages/function-bay/src/packageFiles"
+      ]
+    }
+  }
+}

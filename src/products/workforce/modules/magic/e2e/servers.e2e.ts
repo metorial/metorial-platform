@@ -98,11 +98,11 @@ describe('module-magic servers', () => {
     expect(archived.status).toBe('archived');
     expect(archived.deletedAt).toBeTruthy();
 
-    let links = await db.magicMcpEndpointServer.findMany({
+    let members = await db.magicMcpEndpointMember.findMany({
       where: { magicMcpEndpointOid: endpoint.oid },
       include: { magicMcpServer: true }
     });
-    expect(links.map(link => link.magicMcpServer.id)).toEqual([kept.id]);
+    expect(members.map(member => member.magicMcpServer?.id)).toEqual([kept.id]);
     expect(await isReconciled(session)).toBe(false);
 
     expect(await listServerIds(fixture)).not.toContain(server.id);

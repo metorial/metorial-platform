@@ -343,7 +343,7 @@ export let reconcileUserConsumerQueueProcessor = reconcileUserConsumerQueue.proc
             surface: consumerProfile.surface,
             auditScope: createSystemAuditScope({
               organization: consumerProfile.organization,
-              job: 'consumer/reconcileUserConsumer'
+              job: 'consumer_user_reconciliation'
             })
           });
 

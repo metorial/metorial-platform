@@ -3,7 +3,7 @@ import { Service } from '@lowerdeck/service';
 import type { AgentTrackingPrivacy } from '@metorial/module-agent-tracking-sync';
 import { clientOf } from '../lib/catalog';
 import { invalidInputError } from '../lib/errors';
-import { ticketUrl } from '../lib/urls';
+import { pullRequestOfKey, ticketUrl } from '../lib/urls';
 import { lookupMembers, unknownMemberKey } from '../lib/members';
 import { countOf } from '../lib/money';
 import { individualsHiddenError, loadPrivacy, loadSettings } from '../lib/privacy';
@@ -281,7 +281,8 @@ class AgentTrackingSpendServiceImpl {
     };
 
     let started = to > from;
-    let groups: SpendReportGroup[] = started && !hidden ? ['model', 'client', 'member'] : [];
+    let groups: SpendReportGroup[] =
+      started && !hidden ? ['model', 'client', 'member', 'team'] : [];
     let [daily = noRows, monthly = noRows, ...grouped] = (
       await runUsageQueries(d.scope, [
         timelineQuery(series),
@@ -345,7 +346,8 @@ class AgentTrackingSpendServiceImpl {
     let breakdowns: AgentTrackingSpendReport['breakdowns'] = {
       model: null,
       client: null,
-      member: null
+      member: null,
+      team: null
     };
     await Promise.all(
       groups.map(async (groupBy, index) => {
@@ -469,7 +471,14 @@ class AgentTrackingSpendServiceImpl {
         : new Map<string, AgentTrackingRepository>()
     ]);
 
-    let none = { member: null, client: null, repository: null, ticket: null };
+    let none = {
+      member: null,
+      client: null,
+      repository: null,
+      ticket: null,
+      team: null,
+      pullRequest: null
+    };
 
     return rows.map((cells): AgentTrackingSpendBreakdownItem => {
       let row: Cells = { ...cells, share: shareOfTotalCost(cells, d.result.totals) };
@@ -498,6 +507,10 @@ class AgentTrackingSpendServiceImpl {
         ...none,
         ...(d.groupBy == 'member' ? { member: members.get(value) ?? null } : {}),
         ...(d.groupBy == 'repository' ? { repository: repositories.get(value) ?? null } : {}),
+        ...(d.groupBy == 'team'
+          ? { team: { id: value, name: labels[value]?.name ?? null } }
+          : {}),
+        ...(d.groupBy == 'pull_request' ? { pullRequest: pullRequestOfKey(value) } : {}),
         ...(d.groupBy == 'ticket'
           ? {
               ticket: {

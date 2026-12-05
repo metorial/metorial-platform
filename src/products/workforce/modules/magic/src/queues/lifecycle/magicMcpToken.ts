@@ -45,7 +45,7 @@ export let consumerProfileDeletedMagicMcpTokensQueueProcessor =
     let auditScope = createSystemAuditScope({
       organization: { oid: profile.organizationOid },
       instance: { oid: profile.instanceOid },
-      job: 'magicMcp/consumerProfileDeleted'
+      job: 'magic_mcp_consumer_profile_cleanup'
     });
 
     for (let token of tokens) {

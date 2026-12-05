@@ -2,11 +2,11 @@ import { titleCase } from '../lib/util';
 import { normalizeKey } from '../normalize/parseName';
 import { organizationSeeds } from '../registry/organizations';
 import type { ModelsDevSnapshot } from '../sources/modelsDev';
+import { noProviderLogos, type ProviderLogos } from '../sources/providerLogos';
 import type { Organization, OrganizationRole } from '../types';
 
 export interface OrganizationIndex {
   organizations: Map<string, Organization>;
-  logoSources: Map<string, string>;
   resolveOrg: (alias: string) => string | null;
   resolveLab: (alias: string) => string | null;
   labForUpstream: (modelsDevLabId: string) => string;
@@ -24,10 +24,12 @@ let aliasForms = (value: string) => {
   return [value.toLowerCase(), key, key.replace(/-/g, '')];
 };
 
-export let buildOrganizations = (snapshot: ModelsDevSnapshot): OrganizationIndex => {
+export let buildOrganizations = (
+  snapshot: ModelsDevSnapshot,
+  logos: ProviderLogos = noProviderLogos
+): OrganizationIndex => {
   let organizations = new Map<string, Organization>();
   let aliases = new Map<string, string>();
-  let logoSources = new Map<string, string>();
   let upstreamLabs = new Map<string, string>();
 
   let addAlias = (alias: string, id: string) => {
@@ -99,10 +101,7 @@ export let buildOrganizations = (snapshot: ModelsDevSnapshot): OrganizationIndex
     org.description = org.description ?? lab.description;
     upstreamLabs.set(lab.id, id);
 
-    if (lab.logoPath && !org.logo) {
-      org.logo = `logos/organizations/${id}.svg`;
-      logoSources.set(org.logo, lab.logoPath);
-    }
+    org.logo = org.logo ?? logos.urlFor('labs', [lab.id, id]);
   }
 
   for (let labModel of snapshot.labModels) {
@@ -125,7 +124,6 @@ export let buildOrganizations = (snapshot: ModelsDevSnapshot): OrganizationIndex
 
   return {
     organizations,
-    logoSources,
     resolveOrg,
     resolveLab,
     labForUpstream,

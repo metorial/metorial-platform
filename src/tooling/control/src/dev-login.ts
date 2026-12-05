@@ -105,12 +105,16 @@ let failure = async (result: Response) =>
 export let login = async (
   base: string,
   root: string,
-  input: { email: string; create: boolean; redirect?: string }
+  input: { user: string; create: boolean; redirect?: string }
 ) => {
   let result = await request(base, root, '/login', { method: 'POST', body: input });
 
   if (result.status === 404 && (await result.clone().text()).includes('user_not_found'))
-    throw new Error(`no user with the email ${input.email}; pass --create to create one`);
+    throw new Error(
+      input.user.includes('@')
+        ? `no user with the email ${input.user}; pass --create to create one`
+        : `no user with the id ${input.user}`
+    );
 
   if (!result.ok) throw await failure(result);
 

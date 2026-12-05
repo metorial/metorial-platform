@@ -1,0 +1,193 @@
+enum DestinationProvider {
+  datadog
+  splunk
+}
+
+enum DestinationStatus {
+  active
+  disabled
+}
+
+enum SourceKind {
+  audit_logs
+  agent_tracking
+  ai_gateway
+}
+
+enum SourceStatus {
+  active
+  inactive
+}
+
+model Destination {
+  oid             BigInt              @id
+  id              String              @unique
+  organizationOid BigInt
+  provider        DestinationProvider
+  name            String
+  description     String?
+  status          DestinationStatus   @default(active)
+
+  /// [DestinationConfigRedacted]
+  configRedacted Json
+  nebulaSecretId String
+
+  legacyAuditLogStreamId String? @unique
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  organization Organization  @relation(fields: [organizationOid], references: [oid])
+  targets      Target[]
+  events       ExportEvent[]
+
+  @@index([organizationOid, deletedAt])
+}
+
+model Source {
+  oid             BigInt       @id
+  id              String       @unique
+  organizationOid BigInt
+  kind            SourceKind
+  status          SourceStatus @default(inactive)
+
+  /// [SourceFilter]
+  filter Json
+
+  headSeq BigInt @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationOid], references: [oid])
+  targets      Target[]
+  chunks       Chunk[]
+
+  @@unique([organizationOid, kind])
+}
+
+model Target {
+  oid             BigInt @id
+  id              String @unique
+  organizationOid BigInt
+  sourceOid       BigInt
+  destinationOid  BigInt
+
+  cursorSeq            BigInt  @default(0)
+  skipThroughSourceKey String?
+
+  isPausedDueToError    Boolean   @default(false)
+  pausedAt              DateTime?
+  failingSince          DateTime?
+  consecutiveErrorCount Int       @default(0)
+  lastErrorMessage      String?
+  lastErrorCode         String?
+  lastErrorAt           DateTime?
+  nextAttemptAt         DateTime?
+  deliveryLeaseUntil    DateTime?
+
+  lastDeliveredAt      DateTime?
+  deliveredRecordCount BigInt    @default(0)
+  droppedRecordCount   BigInt    @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization  @relation(fields: [organizationOid], references: [oid])
+  source       Source        @relation(fields: [sourceOid], references: [oid], onDelete: Cascade)
+  destination  Destination   @relation(fields: [destinationOid], references: [oid], onDelete: Cascade)
+  runs         DeliveryRun[]
+  events       ExportEvent[]
+
+  @@unique([sourceOid, destinationOid])
+  @@index([destinationOid])
+}
+
+model Chunk {
+  oid             BigInt @id
+  organizationOid BigInt
+  sourceOid       BigInt
+  seq             BigInt
+  idempotencyKey  String
+  recordCount     Int
+  byteSize        Int
+  firstSourceKey  String
+  lastSourceKey   String
+  data            Bytes
+
+  createdAt DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationOid], references: [oid])
+  source       Source       @relation(fields: [sourceOid], references: [oid], onDelete: Cascade)
+
+  @@unique([sourceOid, seq])
+  @@unique([sourceOid, idempotencyKey])
+  @@index([createdAt])
+}
+
+enum DeliveryRunStatus {
+  succeeded
+  failed
+}
+
+model DeliveryRun {
+  oid       BigInt            @id
+  id        String            @unique
+  targetOid BigInt
+  status    DeliveryRunStatus
+
+  fromSeq        BigInt
+  toSeq          BigInt
+  recordCount    Int
+  droppedCount   Int     @default(0)
+  batchCount     Int
+  durationMs     Int
+  httpStatusCode Int?
+  errorMessage   String?
+
+  createdAt DateTime @default(now())
+
+  target Target @relation(fields: [targetOid], references: [oid], onDelete: Cascade)
+
+  @@index([targetOid, createdAt])
+  @@index([createdAt])
+}
+
+enum ExportEventType {
+  destination_created
+  destination_updated
+  destination_enabled
+  destination_disabled
+  destination_resumed
+  destination_migrated
+  test_succeeded
+  test_failed
+  delivery_error
+  delivery_paused
+  delivery_recovered
+  gap
+}
+
+model ExportEvent {
+  oid             BigInt          @id
+  id              String          @unique
+  organizationOid BigInt
+  destinationOid  BigInt?
+  targetOid       BigInt?
+  type            ExportEventType
+  message         String?
+
+  /// [ExportEventDetails]
+  details Json?
+
+  createdAt DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationOid], references: [oid])
+  destination  Destination? @relation(fields: [destinationOid], references: [oid], onDelete: Cascade)
+  target       Target?      @relation(fields: [targetOid], references: [oid], onDelete: SetNull)
+
+  @@index([destinationOid, createdAt])
+  @@index([organizationOid, createdAt])
+  @@index([createdAt])
+}

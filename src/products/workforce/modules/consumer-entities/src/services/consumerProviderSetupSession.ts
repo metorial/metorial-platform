@@ -139,6 +139,7 @@ class ConsumerProviderSetupSessionServiceImpl {
     });
 
     let redirectUrl: string | undefined;
+    let portalId: string | null = null;
     if (!isMemberCliSurface(d.consumerSurface)) {
       let portal = await db.portal.findFirst({
         where: {
@@ -147,12 +148,14 @@ class ConsumerProviderSetupSessionServiceImpl {
         },
         select: {
           oid: true,
+          id: true,
           slug: true
         }
       });
       if (!portal) {
         throw new ServiceError(notFoundError('portal'));
       }
+      portalId = portal.id;
       redirectUrl = await buildProviderSetupRedirectUrl({
         portal,
         requestOrigin: d.requestOrigin
@@ -207,6 +210,12 @@ class ConsumerProviderSetupSessionServiceImpl {
       },
       internal: {
         skipConfirmation: true
+      },
+      provenance: {
+        purpose: 'consumer_connection',
+        origin: 'portal',
+        originPortalId: portalId,
+        createdByActorId: consumerIdentity.identityActorId
       }
     });
 

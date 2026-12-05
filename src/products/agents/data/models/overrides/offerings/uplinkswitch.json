@@ -1,0 +1,9 @@
+{
+  "gemini-4-argon": {
+    "decision": "link",
+    "model": "google/gemini-4-argon",
+    "reason": "Offering name, 1M context and multimodal inputs match Gemini 4 Argon exactly (index id google/gemini-4-argon, released 2026-10-13); web search confirms it is Google's flagship Gemini 4 model. The 0.6/3 pricing is UplinkSwitch's own discounted gateway price below Google's ~4 median list price, so the existing link is correct.",
+    "by": "agent",
+    "at": "2026-12-01"
+  }
+}

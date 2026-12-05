@@ -125,12 +125,26 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "step-5": {
+    "decision": "defer",
+    "until": "2026-12-30",
+    "reason": "OpenCode lists the full Step 5 (no 'preview' in the name) at $1/$2.7 per M tokens, matching OpenRouter's stepfun/step-5-20261130 full release, not the Preview's ~$1.08/$3.09. The index only has stepfun/step-5-preview, a different checkpoint, so defer until the full Step 5 is added.",
+    "by": "agent",
+    "at": "2026-11-30"
+  },
   "tidepool-alpha-free": {
     "decision": "exclude",
     "category": "other",
     "reason": "OpenCode lists Tidepool Alpha Free (added 2026-11-18) as a 'stealth reasoning model, free for a limited time': an undisclosed model served under a codename. No lab has claimed it, the catalog index and models.dev have no Tidepool entry, and the web search finds no model, so like Big Pickle/Cat Jam/Iceman Free there is no model identity to link.",
     "by": "agent",
     "at": "2026-11-18"
+  },
+  "tinsel-alpha-free": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "No search result identifies what model 'Tinsel Alpha Free' serves and candidates are unrelated; cannot tell which catalog model this is",
+    "by": "agent",
+    "at": "2026-12-05"
   },
   "x-preview-f-free": {
     "decision": "exclude",

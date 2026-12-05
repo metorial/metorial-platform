@@ -53,6 +53,7 @@ import {
   subspaceScopeService,
   type OwnershipFilter
 } from '@metorial-subspace/module-tenant';
+import { endpointHasServerMemberWhere } from '../lib/endpointMembers';
 import {
   applyMagicMcpServerBacking,
   type ConsumerOwner,
@@ -535,19 +536,22 @@ class MagicMcpServerImpl {
     }
 
     let magicMcpServer = await withTransaction(async db => {
-      let endpointLinks = await db.magicMcpEndpointServer.findMany({
-        where: {
-          magicMcpServerOid: d.server.oid
-        },
-        select: {
-          magicMcpEndpointOid: true
-        }
-      });
+      let endpointLinks = [
+        ...(await db.magicMcpEndpointMember.findMany({
+          where: { magicMcpServerOid: d.server.oid },
+          select: { magicMcpEndpointOid: true }
+        })),
+        ...(await db.magicMcpEndpointServer.findMany({
+          where: { magicMcpServerOid: d.server.oid },
+          select: { magicMcpEndpointOid: true }
+        }))
+      ];
 
+      await db.magicMcpEndpointMember.deleteMany({
+        where: { magicMcpServerOid: d.server.oid }
+      });
       await db.magicMcpEndpointServer.deleteMany({
-        where: {
-          magicMcpServerOid: d.server.oid
-        }
+        where: { magicMcpServerOid: d.server.oid }
       });
 
       if (endpointLinks.length) {
@@ -645,12 +649,10 @@ class MagicMcpServerImpl {
         (await getConsumerOwnerForServer({ instance: d.instance, server: d.server }))
     });
 
-    let { endpointLinks } = await withTransaction(async db => {
-      let endpointLinks = await db.magicMcpEndpointServer.findMany({
-        where: { magicMcpServerOid: d.server.oid },
-        select: {
-          magicMcpEndpoint: { select: { oid: true, id: true } }
-        }
+    let endpoints = await withTransaction(async db => {
+      let endpoints = await db.magicMcpEndpoint.findMany({
+        where: endpointHasServerMemberWhere({ oid: d.server.oid }),
+        select: { oid: true, id: true }
       });
 
       await db.magicMcpSession.updateMany({
@@ -659,7 +661,7 @@ class MagicMcpServerImpl {
             { magicMcpServerOid: d.server.oid },
             {
               magicMcpEndpointOid: {
-                in: endpointLinks.map(link => link.magicMcpEndpoint.oid)
+                in: endpoints.map(endpoint => endpoint.oid)
               }
             }
           ]
@@ -676,12 +678,12 @@ class MagicMcpServerImpl {
         }
       });
 
-      return { endpointLinks };
+      return endpoints;
     });
 
-    if (endpointLinks.length) {
+    if (endpoints.length) {
       await magicMcpEndpointUpdatedQueue.addMany(
-        endpointLinks.map(link => ({ magicMcpEndpointId: link.magicMcpEndpoint.id }))
+        endpoints.map(endpoint => ({ magicMcpEndpointId: endpoint.id }))
       );
     }
 

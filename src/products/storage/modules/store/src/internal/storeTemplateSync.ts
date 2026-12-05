@@ -709,7 +709,7 @@ class InternalStoreTemplateSyncServiceImpl {
     let auditScope = createSystemAuditScope({
       organization: { oid: instance.organizationOid },
       instance,
-      job: 'store-template-sync',
+      job: 'store_template_sync',
       metadata: { storeTemplateId: storeTemplate.id }
     });
 

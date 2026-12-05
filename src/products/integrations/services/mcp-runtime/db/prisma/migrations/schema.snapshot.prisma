@@ -1116,14 +1116,22 @@ model RemoteOAuthConnectionEvent {
   @@unique([connectionOid, type, discriminator])
 }
 
+enum RemoteOAuthConnectionProfileSource {
+  userinfo
+  id_token
+  access_token
+}
+
 model RemoteOAuthConnectionProfile {
   oid BigInt @id
   id  String @unique
 
-  sub String
+  sub    String
+  source RemoteOAuthConnectionProfileSource @default(userinfo)
 
-  name  String?
-  email String?
+  name     String?
+  email    String?
+  imageUrl String?
 
   rawProfile Json?
 

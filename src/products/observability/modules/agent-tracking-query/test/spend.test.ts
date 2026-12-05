@@ -242,6 +242,118 @@ describe('spend breakdowns by repository, branch and ticket', () => {
   });
 });
 
+describe('spend breakdowns by team', () => {
+  beforeEach(() => resetMocks());
+
+  it('lists up to 50 teams by their names, No Team as unknown, each a share of the total', async () => {
+    rpc.handlers['query:run'] = () => ({
+      rows: [
+        { team: 'aten_platform', ...figures(8), share: 0.8 },
+        { team: 'aten_web', ...figures(6), share: 0.6 },
+        { team: null, ...figures(2), share: 0.2 },
+        { team: '$other', ...figures(1), share: 0.1 }
+      ],
+      totals: figures(10),
+      labels: { team: { aten_platform: { name: 'Platform' }, aten_web: { name: null } } }
+    });
+
+    let breakdown = await agentTrackingSpendService.getBreakdown({
+      ...scope,
+      groupBy: 'team',
+      range: {}
+    });
+
+    expect(callsTo('query:run')[0]!.input.query).toMatchObject({
+      dimensions: ['team'],
+      limit: 50,
+      other: true
+    });
+    expect(callsTo('entity:list')).toHaveLength(0);
+    expect(breakdown.items.map(item => [item.kind, item.key, item.team, item.share])).toEqual([
+      ['team', 'aten_platform', { id: 'aten_platform', name: 'Platform' }, 0.8],
+      ['team', 'aten_web', { id: 'aten_web', name: null }, 0.6],
+      ['unknown', 'unknown', null, 0.2],
+      ['other', 'other', null, 0.1]
+    ]);
+    expect(breakdown.items.every(item => item.member === null)).toBe(true);
+  });
+
+  it('filters by team, unknown meaning usage without a team, also behind Unknown Model', async () => {
+    expect(
+      timelineQuery(resolved, { teamIds: ['aten_platform', 'aten_web', 'unknown'] }).where
+    ).toEqual({
+      or: [
+        { field: 'team', op: 'in', value: ['aten_platform', 'aten_web'] },
+        { field: 'team', op: 'isNull' }
+      ]
+    });
+    expect(
+      breakdownQuery({
+        range: resolved,
+        groupBy: 'member',
+        filters: { modelIds: ['x'], teamIds: ['aten_web'] }
+      }).where
+    ).toEqual({
+      and: [
+        { field: 'model', op: 'in', value: ['x'] },
+        { field: 'team', op: 'in', value: ['aten_web'] }
+      ]
+    });
+    expect(unknownModelsQuery(resolved, { teamIds: ['aten_web'] }).where).toEqual({
+      and: [
+        { field: 'model', op: 'isNull' },
+        { field: 'team', op: 'in', value: ['aten_web'] }
+      ]
+    });
+  });
+});
+
+describe('spend breakdowns by pull request', () => {
+  beforeEach(() => resetMocks());
+
+  it('reads each pull request from its key, usage without one as unknown', async () => {
+    rpc.handlers['query:run'] = () => ({
+      rows: [
+        { pull_request: 'github.com/acme/api#7', ...figures(6), share: 0.6 },
+        { pull_request: null, ...figures(4), share: 0.4 },
+        { pull_request: '$other', ...figures(1), share: 0.1 }
+      ],
+      totals: figures(10),
+      labels: {}
+    });
+
+    let breakdown = await agentTrackingSpendService.getBreakdown({
+      ...scope,
+      groupBy: 'pull_request',
+      range: {}
+    });
+
+    expect(callsTo('query:run')[0]!.input.query).toMatchObject({
+      dimensions: ['pull_request'],
+      limit: 10,
+      other: true
+    });
+    expect(callsTo('entity:list')).toHaveLength(0);
+    expect(breakdown.items.map(item => [item.kind, item.key, item.share])).toEqual([
+      ['pull_request', 'github.com/acme/api#7', 0.6],
+      ['unknown', 'unknown', 0.4],
+      ['other', 'other', 0.1]
+    ]);
+    expect(breakdown.items.map(item => item.pullRequest)).toEqual([
+      {
+        key: 'github.com/acme/api#7',
+        provider: 'github.com',
+        host: 'github.com',
+        repository: 'acme/api',
+        number: 7,
+        url: 'https://github.com/acme/api/pull/7'
+      },
+      null,
+      null
+    ]);
+  });
+});
+
 describe('spend filters', () => {
   it('filters by the service client family and by model, Unknown Model by a missing model', () => {
     expect(

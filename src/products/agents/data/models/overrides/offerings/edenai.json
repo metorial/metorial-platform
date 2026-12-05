@@ -69,6 +69,27 @@
     "by": "agent",
     "at": "2026-11-25"
   },
+  "sonar-deep-research": {
+    "decision": "link",
+    "model": "perplexity/sonar-deep-research",
+    "reason": "Offering matches Sonar Deep Research exactly (128K context, text-in/text-out; id verified in models.tsv). Eden AI is an aggregator charging its own flat $0.25/$2.50 rate instead of Perplexity's $2/$8 list price, which explains the price gap.",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
+  "sonar-pro": {
+    "decision": "link",
+    "model": "perplexity/sonar-pro",
+    "reason": "Offering matches Sonar Pro exactly (200K context, text+image input; id verified in models.tsv). Eden AI applies its own flat $0.25/$2.50 aggregator pricing rather than Perplexity's $3/$15 list, explaining the outlier.",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
+  "sonar-reasoning-pro": {
+    "decision": "link",
+    "model": "perplexity/sonar-reasoning-pro",
+    "reason": "Offering matches Sonar Reasoning Pro exactly (128K context, text+image input; id verified in models.tsv). Eden AI's flat $0.25/$2.50 aggregator rate differs from the $2/$8 median; the link itself is correct.",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "~glm-flash-latest": {
     "decision": "link",
     "model": "zhipu/glm-5.3-flash",

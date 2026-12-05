@@ -4,16 +4,25 @@
 export type RangePreset =
   'today' | 'last_7_days' | 'last_30_days' | 'month_to_date' | 'last_month';
 
-export type BreakdownGroup = 'member' | 'model' | 'repository' | 'branch' | 'ticket';
+export type BreakdownGroup =
+  'member' | 'model' | 'repository' | 'branch' | 'ticket' | 'team' | 'pull_request';
 
-export type SpendReportGroup = 'member' | 'model' | 'client';
+export type SpendReportGroup = 'member' | 'model' | 'client' | 'team';
 
 export type SpendGroup = BreakdownGroup | SpendReportGroup;
 
 export type SessionListOrderBy = 'last_activity' | 'cost';
 
 export type FilterField =
-  'member' | 'model' | 'client' | 'seat' | 'repository' | 'branch' | 'ticket' | 'provider';
+  | 'member'
+  | 'model'
+  | 'client'
+  | 'seat'
+  | 'repository'
+  | 'branch'
+  | 'ticket'
+  | 'provider'
+  | 'team';
 
 export type ProviderCallGroup = 'repository' | 'member' | 'client';
 
@@ -21,6 +30,7 @@ export type AgentTrackingSpendFilters = {
   clientFamilies?: string[];
   modelIds?: string[];
   memberIds?: string[];
+  teamIds?: string[];
 };
 
 export type MemberInsightsGroup = 'models' | 'practices' | 'seat';
@@ -45,6 +55,10 @@ export type MemberInsightsFlag =
   | 'outdated_models'
   | 'low_cache_hit_rate'
   | 'low_usage_seat';
+
+export type SeatRecommendationAction = 'move_to_standard';
+
+export type SeatRecommendationConfidence = 'low' | 'medium' | 'high';
 
 export type MemberInsightsThresholds = {
   modelShareMin?: number;
@@ -114,6 +128,8 @@ export type AgentTrackingRepository = {
 export type AgentTrackingTicket = { key: string; url: string | null };
 
 export type AgentTrackingProvider = { id: string; name: string | null };
+
+export type AgentTrackingTeam = { id: string; name: string | null };
 
 export type AgentTrackingPullRequest = {
   key: string;
@@ -206,6 +222,8 @@ export type AgentTrackingSpendBreakdownItem = AgentTrackingSpendFigures & {
   client: Pick<AgentTrackingClient, 'family' | 'name'> | null;
   repository: AgentTrackingRepository | null;
   ticket: AgentTrackingTicket | null;
+  team: AgentTrackingTeam | null;
+  pullRequest: Omit<AgentTrackingPullRequest, 'kind'> | null;
   unknownModelNames: string[];
   share: number | null;
 };
@@ -355,6 +373,7 @@ export type AgentTrackingFilterValue = {
   client: Pick<AgentTrackingClient, 'family' | 'name'> | null;
   repository: AgentTrackingRepository | null;
   provider: AgentTrackingProvider | null;
+  team: AgentTrackingTeam | null;
   requests: number | null;
 };
 
@@ -415,10 +434,21 @@ export type AgentTrackingMemberPractices = AgentTrackingPracticeFigures & {
   outdatedModels: AgentTrackingOutdatedModel[];
 };
 
-export type AgentTrackingMemberSeat = {
+export type AgentTrackingMemberSeatFigures = {
   seat: string | null;
   plan: string | null;
   listPriceMicros: number | null;
+  usageDays: number | null;
+  reportingDays: number | null;
+};
+
+export type AgentTrackingSeatRecommendation = {
+  action: SeatRecommendationAction;
+  confidence: SeatRecommendationConfidence;
+};
+
+export type AgentTrackingMemberSeat = AgentTrackingMemberSeatFigures & {
+  recommendation: AgentTrackingSeatRecommendation | null;
 };
 
 export type AgentTrackingMemberInsightFigures = {
@@ -473,6 +503,42 @@ export type AgentTrackingMemberInsights = {
 export type AgentTrackingSetupStatus = {
   lastReceivedAt: Date | null;
   options: Record<SetupOptionKey, SetupOptionStatus>;
+};
+
+export type AgentTrackingCoverageTool = {
+  toolKey: string;
+  name: string;
+  clientFamily: string | null;
+  members: number | null;
+  sendingMembers: number | null;
+  coveredMembers: number | null;
+  gaps: number | null;
+  reportingWithoutDetection: number | null;
+  lastReportedOn: string | null;
+};
+
+export type AgentTrackingCoverageGap = {
+  toolKey: string;
+  toolName: string;
+  member: { id: string; name: string; email: string };
+  devices: { id: string; name: string }[];
+  lastDetectedAt: Date;
+};
+
+export type AgentTrackingCoverage = {
+  range: AgentTrackingRange;
+  detectionEnabled: boolean;
+  individualsHidden: boolean;
+  minGroupUsers: number | null;
+  usageCapped: boolean;
+  summary: {
+    trackedMembers: number | null;
+    coveredMembers: number | null;
+    membersWithGaps: number | null;
+    reportingWithoutDetection: number | null;
+  };
+  tools: AgentTrackingCoverageTool[];
+  gaps: { items: AgentTrackingCoverageGap[]; total: number; truncated: boolean } | null;
 };
 
 export type AgentTrackingToolCallFigures = {

@@ -5,6 +5,7 @@ import { buildCatalog } from './pipeline/build';
 import { emitCatalog } from './pipeline/emit';
 import { evaluateDeployGate } from './pipeline/gate';
 import { ensureModelsDevRepo } from './sources/modelsDev';
+import { ensureProviderLogosRepo } from './sources/providerLogos';
 
 let defaultOut = 'out';
 let defaultCacheDir = '.cache';
@@ -13,6 +14,7 @@ let { values } = parseArgs({
   options: {
     out: { type: 'string', default: defaultOut },
     'models-dev': { type: 'string' },
+    'provider-logos': { type: 'string' },
     previous: { type: 'string' },
     sources: { type: 'string' },
     'cache-dir': { type: 'string', default: defaultCacheDir },
@@ -27,8 +29,14 @@ let modelsDevPath = await ensureModelsDevRepo({
   cacheDir: path.resolve(values['cache-dir']!)
 });
 
+let providerLogosPath = await ensureProviderLogosRepo({
+  repoPath: values['provider-logos'] ? path.resolve(values['provider-logos']) : undefined,
+  cacheDir: path.resolve(values['cache-dir']!)
+});
+
 let result = await buildCatalog({
   modelsDevPath,
+  providerLogosPath,
   previousDir: values.previous ? path.resolve(values.previous) : null,
   sourcesDir: values.sources ? path.resolve(values.sources) : null,
   offline: values.offline!

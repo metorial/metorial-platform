@@ -132,7 +132,6 @@ export interface ModelsDevLab {
   id: string;
   name: string | null;
   description: string | null;
-  logoPath: string | null;
 }
 
 export interface ModelsDevLabModel {
@@ -148,7 +147,6 @@ export interface ModelsDevProvider {
   npm: string | null;
   api: string | null;
   doc: string | null;
-  logoPath: string | null;
 }
 
 export interface ModelsDevProviderModel {
@@ -220,8 +218,6 @@ let listDirs = async (dir: string) => {
     .sort();
 };
 
-let logoIfExists = (file: string) => (existsSync(file) ? file : null);
-
 export let readModelsDev = async (root: string): Promise<ModelsDevSnapshot> => {
   let issues: string[] = [];
   let sha = await readGitSha(root);
@@ -234,8 +230,7 @@ export let readModelsDev = async (root: string): Promise<ModelsDevSnapshot> => {
     labs.push({
       id: labId,
       name: data.name ?? null,
-      description: data.description ?? null,
-      logoPath: logoIfExists(path.join(root, 'labs', labId, 'logo.svg'))
+      description: data.description ?? null
     });
   }
 
@@ -269,8 +264,7 @@ export let readModelsDev = async (root: string): Promise<ModelsDevSnapshot> => {
       env: provider.env ?? [],
       npm: provider.npm ?? null,
       api: provider.api ?? null,
-      doc: provider.doc ?? null,
-      logoPath: logoIfExists(path.join(root, 'providers', providerId, 'logo.svg'))
+      doc: provider.doc ?? null
     });
 
     let modelsDir = path.join(root, 'providers', providerId, 'models');

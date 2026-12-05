@@ -1,0 +1,26 @@
+{
+  "name": "@metorial/explainer",
+  "version": "1.0.0",
+  "author": "Tobias Herber",
+  "license": "FSL-1.1",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "lint": "prettier src/**/*.ts --check"
+  },
+  "dependencies": {
+    "@metorial/ui": "^1.0.0",
+    "@remixicon/react": "^4.9.0",
+    "apexcharts": "4.7.0",
+    "framer-motion": "^14.12.0",
+    "react": "19.3.0",
+    "react-apexcharts": "1.7.0",
+    "react-use": "^17.6.1",
+    "styled-components": "^6.6.0"
+  },
+  "devDependencies": {
+    "@metorial/tsconfig": "^1.0.0",
+    "typescript": "5.9.3",
+    "vitest": "^5.0.4"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "node-liblzma",
+  "version": "0.0.0-stub",
+  "description": "Empty stand-in for the LGPL-3.0 node-liblzma optional dependency of just-bash; xz support is intentionally disabled.",
+  "license": "MIT",
+  "private": true,
+  "main": "index.js"
+}
