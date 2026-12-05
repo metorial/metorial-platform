@@ -335,6 +335,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "TEE/deepseek-v4.1-flash-1017-uncensored": {
+    "decision": "exclude",
+    "category": "fine-tune",
+    "reason": "dealignai abliterated/LoRA de-aligned variant of DeepSeek V4.1 Flash 1017 served in TEE; a fine-tune is not the base model",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "TEE/gemma-4-26b-a4b-uncensored": {
     "decision": "exclude",
     "category": "fine-tune",
@@ -1015,6 +1022,13 @@
     "by": "agent",
     "at": "2026-11-12"
   },
+  "inclusionai/ling-3.2-air": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "Real new open-weight model: inclusionAI Ling-3.2-air released 2026-11-23 (HF card, MIT). Index only has ling-3.2-flash, a different model in the same generation",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "inflatebot/MN-12B-Mag-Mell-R1": {
     "decision": "exclude",
     "category": "fine-tune",
@@ -1091,6 +1105,13 @@
     "reason": "Lyber's abliterated build of Moonshot's Kimi K3.1 Pro with refusal behavior removed in the weights (the Hugging Face card lists moonshotai/Kimi-K3.1-Pro as base and Lyber AI and dealign.ai for uncensoring); a weight-edited derivative is not moonshot/kimi-k3.1-pro itself.",
     "by": "agent",
     "at": "2026-11-16"
+  },
+  "lyber/ling-3.1-flash-abliterated": {
+    "decision": "exclude",
+    "category": "fine-tune",
+    "reason": "Lyber's abliterated (uncensored) variant of Ling 3.1 Flash; a modified fine-tune, not the base model",
+    "by": "agent",
+    "at": "2026-12-05"
   },
   "meganova-ai/manta-flash-1.0": {
     "decision": "defer",
