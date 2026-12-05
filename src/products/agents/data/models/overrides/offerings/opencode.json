@@ -139,6 +139,13 @@
     "by": "agent",
     "at": "2026-11-18"
   },
+  "tinsel-alpha-free": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "No search result identifies what model 'Tinsel Alpha Free' serves and candidates are unrelated; cannot tell which catalog model this is",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "x-preview-f-free": {
     "decision": "exclude",
     "category": "other",

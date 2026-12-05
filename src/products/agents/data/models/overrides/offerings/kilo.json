@@ -20,6 +20,13 @@
     "by": "agent",
     "at": "2026-12-01"
   },
+  "anthropic/claude-mythos-5.2": {
+    "decision": "defer",
+    "until": "2027-01-04",
+    "reason": "Anthropic's own pages announce Claude Mythos 5.2 released 2026-11-09; the index only has Mythos 5 and 5.1, so this newer checkpoint is not in the catalog yet",
+    "by": "agent",
+    "at": "2026-12-05"
+  },
   "baidu/ernie-5.5-flash-preview:free": {
     "decision": "defer",
     "until": "2026-12-12",
